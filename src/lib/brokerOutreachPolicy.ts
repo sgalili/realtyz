@@ -151,5 +151,5 @@ export function brokerLoginLinkDeclined(gender: unknown): string {
 export function brokerAutoReplyNudge(fullName: string | null | undefined, gender: unknown): string {
   const female = normalizeRitaGender(gender) === 'female';
   const first = String(fullName ?? '').trim().split(/\s+/)[0] ?? '';
-  return `${first ? `${first}, ` : ''}ראיתי שקיבלתי מענה אוטומטי, אז אני כותבת לך אישית 🙂\nפניתי ${female ? 'אלייך' : 'אליך'} בקשר לנכסים שלך ביד2. יש לי משהו קצר שיחסוך לך זמן בכל יום.\n${female ? 'תרצי' : 'תרצה'} שאשלח לך הסבר של דקה? מספיק להשיב כן.`;
+  return `היי${first ? ` ${first}` : ''} 🙂 קיבלתי ממך מענה אוטומטי, אז אני כותבת שוב בקצרה.\nכבר העליתי את הנכסים שלך מיד2 לאזור אישי שמחכה לך.\n${female ? 'תרצי' : 'תרצה'} שאשלח לך הסבר קצר של דקה? מספיק להשיב כן.`;
 }
