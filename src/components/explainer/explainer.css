@@ -63,9 +63,9 @@
 .explainer-x:hover, .explainer-root .explainer-x:focus-visible { color: #f6e27a; }
 .explainer-root .explainer-x, .explainer-root .explainer-x:focus, .explainer-root .explainer-x:focus-visible { outline: none !important; border: 0; background: transparent; box-shadow: none; }
 .explainer-root :is(.explainer-arrow, .explainer-lines button, .explainer-got-it):focus-visible { outline: 1px solid #f6e27a !important; outline-offset: 2px; }
-/* "הבנתי": a quiet gold word that ends the guide for good */
-.explainer-got-it { position: relative; z-index: 10; display: block; margin: .75rem auto 0; padding: .25rem .75rem; font-size: .95rem; font-weight: 600; letter-spacing: .02em; color: var(--ex-gold-hi); border-radius: 8px; transition: color .2s, background .2s; }
-.explainer-got-it:hover { color: #fff; background: rgba(212,175,55,.1); }
+/* "הבנתי": a muted gray word, so nobody ends the guide by reflex */
+.explainer-got-it { position: relative; z-index: 10; display: block; margin: .75rem auto 0; padding: .25rem .75rem; font-size: .85rem; font-weight: 500; letter-spacing: .02em; color: rgba(255,255,255,.38); border-radius: 8px; transition: color .2s, background .2s; }
+.explainer-got-it:hover { color: rgba(255,255,255,.6); background: rgba(255,255,255,.05); }
 
 /* Replay button in the clip end screen */
 .explainer-cta { color: #1a1406; font-family: var(--font-game); background: linear-gradient(180deg, #f6e27a, #d4af37 55%, #a8862a); box-shadow: inset 0 1px 0 rgba(255,255,255,.6); }

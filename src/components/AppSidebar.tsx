@@ -300,6 +300,15 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     if (tasksAt > 0) rest.unshift(...rest.splice(tasksAt, 1));
     return rest;
   }, [allNavItems, brokersOnly, brokerMenu, demo]);
+  // A new account (first 14 days) sees the general tour once, on its first login, whether it came by invitation or by signing up.
+  useEffect(() => {
+    if (!user?.id || roleLoading || roleError || !navItems.length) return;
+    const created = Date.parse(user.created_at ?? '');
+    const key = `toraff:app-tour-auto:${user.id}`;
+    try { if (!Number.isFinite(created) || Date.now() - created > 14 * 86400_000 || window.localStorage.getItem(key)) return; window.localStorage.setItem(key, '1'); } catch { return; }
+    const timer = window.setTimeout(() => window.dispatchEvent(new CustomEvent(APP_TOUR_EVENT, { detail: { menus: navItems.map(item => ({ path: item.url, title: item.title })) } })), 1500);
+    return () => window.clearTimeout(timer);
+  }, [user?.id, roleLoading, roleError, navItems.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const countFor = (url: string): number | undefined => {
     if (url === '/referral') return counts?.invitations ?? 0;

@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useExplainerGender } from '@/hooks/useExplainerGender';
 import { APP_TOUR_EVENT } from '@/lib/appWalkthrough';
@@ -34,10 +35,12 @@ export function AppTour() {
   const [tour, setTour] = useState<Tutorial | null>(null);
   const [index, setIndex] = useState(0);
   useEffect(() => {
-    const start = () => {
+    const start = (event: Event) => {
       if (!user) return;
       // The side menu is still open when the button is pressed: only the screens this user really has enter the tour.
-      const menus = Array.from(document.querySelectorAll<HTMLElement>('[data-walkthrough-path]'))
+      // The automatic first-login tour sends the menu items itself, since a closed phone menu is not on the page.
+      const sent = (event as CustomEvent<{ menus?: { path: string; title: string }[] }>).detail?.menus;
+      const menus = sent?.length ? sent : Array.from(document.querySelectorAll<HTMLElement>('[data-walkthrough-path]'))
         .map((el) => ({ path: el.dataset.walkthroughPath ?? '', title: el.dataset.walkthroughTitle ?? el.textContent ?? '' }));
       window.dispatchEvent(new Event('realtyz:walkthrough-active'));
       setIndex(0);
@@ -48,5 +51,6 @@ export function AppTour() {
   }, [user]);
   if (!tour) return null;
   const close = () => setTour(null);
-  return <ExplainerCard tutorial={tour} index={index} onIndex={setIndex} gender={gender} onDone={close} onNever={close} />;
+  const never = () => { close(); toast('הסיור לא יוצג שוב. תמיד אפשר לפתוח אותו מסימן השאלה האדום בתפריט הצדדי'); };
+  return <ExplainerCard tutorial={tour} index={index} onIndex={setIndex} gender={gender} onDone={close} onNever={never} />;
 }

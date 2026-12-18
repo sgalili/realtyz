@@ -5,7 +5,7 @@ import { APP_TOUR_EVENT } from '@/lib/appWalkthrough';
 
 const mocks = vi.hoisted(() => ({ navigate: vi.fn(), mobile: vi.fn(), desktop: vi.fn(), count: 0, admin: false, brokersOnly: false }));
 vi.mock('@/lib/router-compat', () => ({ useNavigate: () => mocks.navigate }));
-vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mocks.count }) }));
+vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: mocks.count }), useQueryClient: () => ({ invalidateQueries: () => undefined }), useMutation: () => ({ mutate: () => undefined, isPending: false }) }));
 vi.mock('@/hooks/useSubscription', () => ({ useCreditWallet: () => ({ data: { balance: 200 }, isLoading: false }) }));
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'workspace' }));
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: { id: 'test' } }) }));
