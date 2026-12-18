@@ -17705,6 +17705,7 @@ export type Database = {
             Args: { _phone: string; _phone_number_id: string }
             Returns: boolean
           }
+      toraff_phone_digits: { Args: { p: string }; Returns: string }
       tour_stage_label: { Args: { _s: string }; Returns: string }
       track_affiliate_click: { Args: { _code: string }; Returns: undefined }
       track_listing_referral_view: {
