@@ -1,4 +1,5 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useExplainerGender } from '@/hooks/useExplainerGender';
@@ -34,12 +35,17 @@ export function AppTour() {
   const gender = useExplainerGender(user?.id);
   const [tour, setTour] = useState<Tutorial | null>(null);
   const [index, setIndex] = useState(0);
+  const navigate = useNavigate();
+  // The first-login tour ends on the broker's home screen: all clients, on the properties tab.
+  const landing = useRef<string | null>(null);
   useEffect(() => {
     const start = (event: Event) => {
       if (!user) return;
       // The side menu is still open when the button is pressed: only the screens this user really has enter the tour.
       // The automatic first-login tour sends the menu items itself, since a closed phone menu is not on the page.
-      const sent = (event as CustomEvent<{ menus?: { path: string; title: string }[] }>).detail?.menus;
+      const detail = (event as CustomEvent<{ menus?: { path: string; title: string }[]; landing?: string }>).detail;
+      const sent = detail?.menus;
+      landing.current = detail?.landing ?? null;
       const menus = sent?.length ? sent : Array.from(document.querySelectorAll<HTMLElement>('[data-walkthrough-path]'))
         .map((el) => ({ path: el.dataset.walkthroughPath ?? '', title: el.dataset.walkthroughTitle ?? el.textContent ?? '' }));
       window.dispatchEvent(new Event('realtyz:walkthrough-active'));
@@ -50,7 +56,7 @@ export function AppTour() {
     return () => window.removeEventListener(APP_TOUR_EVENT, start);
   }, [user]);
   if (!tour) return null;
-  const close = () => setTour(null);
+  const close = () => { setTour(null); const to = landing.current; landing.current = null; if (to) navigate(to); };
   const never = () => { close(); toast('הסיור לא יוצג שוב. תמיד אפשר לפתוח אותו מסימן השאלה האדום בתפריט הצדדי'); };
   return <ExplainerCard tutorial={tour} index={index} onIndex={setIndex} gender={gender} onDone={close} onNever={never} />;
 }

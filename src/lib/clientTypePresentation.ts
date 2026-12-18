@@ -42,13 +42,37 @@ export type ClientTypeCounts = {
   buyers?: number;
   landlordClients?: number;
   renters?: number;
+  sellers?: number;
+  landlords?: number;
+  clients?: number;
 };
+
+/** Every property for sale has a seller and every rental a landlord, even before a client card exists for them. */
+export function ownerPeopleCount(kind: 'seller' | 'landlord', counts?: ClientTypeCounts): number | undefined {
+  if (!counts) return undefined;
+  return kind === 'seller' ? Math.max(counts.sellerClients ?? 0, counts.sellers ?? 0) : Math.max(counts.landlordClients ?? 0, counts.landlords ?? 0);
+}
+
+/** All clients, counting the owners behind properties that have no client card yet. */
+export function allClientsCount(counts?: ClientTypeCounts): number | undefined {
+  if (!counts) return undefined;
+  return (counts.clients ?? 0) + (ownerPeopleCount('seller', counts)! - (counts.sellerClients ?? 0)) + (ownerPeopleCount('landlord', counts)! - (counts.landlordClients ?? 0));
+}
+
+/** "clients/properties" for pages that hold both, a plain number otherwise. */
+export function clientTypeCountLabel(kind: ClientPageKind | 'all', counts?: ClientTypeCounts): string {
+  if (!counts) return '0';
+  if (kind === 'all') return `${allClientsCount(counts) ?? 0}/${(counts.sellers ?? 0) + (counts.landlords ?? 0)}`;
+  if (kind === 'seller') return `${ownerPeopleCount('seller', counts) ?? 0}/${counts.sellers ?? 0}`;
+  if (kind === 'landlord') return `${ownerPeopleCount('landlord', counts) ?? 0}/${counts.landlords ?? 0}`;
+  return String(clientTypeCount(kind, counts) ?? 0);
+}
 
 export function clientTypeCount(kind: ClientPageKind, counts?: ClientTypeCounts): number | undefined {
   if (!counts) return undefined;
-  if (kind === 'seller') return counts.sellerClients;
+  if (kind === 'seller') return ownerPeopleCount('seller', counts);
   if (kind === 'buyer') return counts.buyers;
-  if (kind === 'landlord') return counts.landlordClients;
+  if (kind === 'landlord') return ownerPeopleCount('landlord', counts);
   return counts.renters;
 }
 

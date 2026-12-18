@@ -79,7 +79,7 @@ export default function HomeActivityPill() {
   if (!user) return null;
   const n = (v: number | undefined) => v === undefined ? '' : ` (${v.toLocaleString('he-IL')})`;
   const tabs = brokerView ? [
-    { id: 'properties', label: `הנכסים שלי${n(brokerCounts.data?.listings)}` },
+    { id: 'properties', label: `נכסים${n(brokerCounts.data?.listings)}` },
     { id: 'leads', label: `לידים${n(brokerCounts.data?.leads ?? leadCount.data)}` },
     { id: 'earnings', label: 'קיצורי דרך' },
   ] : [

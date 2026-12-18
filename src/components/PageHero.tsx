@@ -62,7 +62,7 @@ import { campaignChannelFromSearch, campaignChannelListUrl, campaignChannelTitle
 import { readReturn, type ReturnState } from "@/lib/returnNav";
 import { takeCampaignChatReturn } from '@/lib/campaignChatReturn';
 import { readClientChatNavigation } from '@/lib/clientChatNavigation';
-import { CLIENT_TYPE_NAVIGATION, clientKindOptions, clientPageKindFromPath, clientTypeCount, clientTypePresentation } from '@/lib/clientTypePresentation';
+import { CLIENT_TYPE_NAVIGATION, clientKindOptions, clientPageKindFromPath, clientTypeCountLabel, clientTypePresentation } from '@/lib/clientTypePresentation';
 import { activityAudience } from '@/lib/activityAudience';
 import VoterAvatar from '@/components/VoterAvatar';
 import { useQuery } from "@tanstack/react-query";
@@ -540,7 +540,7 @@ export function PageHero() {
   // Inside a channel the title names it ("קמפיינים בוואטסאפ אישי") and counts only its campaigns.
   const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns") ? campaignChannelFromSearch(searchParams) : null;
   const { data: sidebarCounts } = useSidebarCounts();
-  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') && (sidebarCounts?.listings ?? 0) > 0 ? 'לקוחות ונכסים' : title;
+  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'כל הלקוחות' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const tasksTotal = useTasksTotal();
   const taskTabLive = useTaskTabCountsLive();
@@ -563,6 +563,7 @@ export function PageHero() {
   const displayTitleWithCount = isTasksPage
     ? `${tasksTab ? TASK_TAB_LABELS[tasksTab] ?? 'מטלות' : 'כל המטלות'}${typeof tasksTitleCount === 'number' ? ` (${tasksTitleCount})` : ''}`
     : location.pathname.startsWith('/feedback') ? (searchParams.get('topic') ?? 'משוב כללי')
+    : categoryCountKey ? `${displayTitle} (${clientTypeCountLabel(categoryCountKey === 'clients' ? 'all' : categoryCountKey === 'sellers' ? 'seller' : categoryCountKey === 'buyers' ? 'buyer' : categoryCountKey === 'landlords' ? 'landlord' : 'renter', sidebarCounts)})`
     : typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
   const [inboxSearchOpen, setInboxSearchOpen] = React.useState(false);
   const inboxSection = searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads';
@@ -744,13 +745,13 @@ export function PageHero() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="center" className="border-0 shadow-lg">
                   <DropdownMenuItem onSelect={() => navigate('/clients/all')} className={cn('text-base', location.pathname === '/clients/all' && 'font-bold')}>
-                    <span>{(sidebarCounts?.listings ?? 0) > 0 ? 'לקוחות ונכסים' : 'כל הלקוחות'}</span>
-                    <span className="ms-auto tabular-nums">({sidebarCounts?.clients ?? 0})</span>
+                    <span>כל הלקוחות</span>
+                    <span dir="ltr" className="ms-auto tabular-nums">({clientTypeCountLabel('all', sidebarCounts)})</span>
                   </DropdownMenuItem>
                   {CLIENT_TYPE_NAVIGATION.map(({ kind, label, path }) => (
                     <DropdownMenuItem key={kind} onSelect={() => navigate(path)} className={cn('text-base', kind === clientPageKind && 'font-bold')}>
                       <span>{label}</span>
-                      <span className="ms-auto tabular-nums">({clientTypeCount(kind, sidebarCounts) ?? 0})</span>
+                      <span dir="ltr" className="ms-auto tabular-nums">({clientTypeCountLabel(kind, sidebarCounts)})</span>
                     </DropdownMenuItem>
                   ))}
                 </DropdownMenuContent>
