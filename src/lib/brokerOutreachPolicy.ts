@@ -3,7 +3,7 @@ import { normalizeRitaGender } from './ritaVoice';
 export const BROKER_CALL_DELAY_MS = 60_000;
 export const BROKER_DEMO_MAX_SECONDS = 90;
 
-export { outreachReply } from '../../supabase/functions/_shared/brokerOutreachReply';
+export { outreachReply, isBrokerAutoReply } from '../../supabase/functions/_shared/brokerOutreachReply';
 
 export function stripHebrewNiqqud(value: string): string {
   return value.normalize('NFKC').replace(/[\u0591-\u05C7]/g, '');
@@ -145,4 +145,11 @@ export function brokerLoginLinkPendingAck(gender: unknown): string {
 export function brokerLoginLinkDeclined(gender: unknown): string {
   const female = normalizeRitaGender(gender) === 'female';
   return `אין בעיה, לא אשלח כרגע קישור להתחברות. ${female ? 'אם תרצי' : 'אם תרצה'} קישור בהמשך, ${female ? 'כתבי' : 'כתוב'} לי כאן.`;
+}
+
+/** After an automatic WhatsApp reply: a short personal line that reaches the broker past the away message. */
+export function brokerAutoReplyNudge(fullName: string | null | undefined, gender: unknown): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  const first = String(fullName ?? '').trim().split(/\s+/)[0] ?? '';
+  return `${first ? `${first}, ` : ''}ראיתי שקיבלתי מענה אוטומטי, אז אני כותבת לך אישית 🙂\nפניתי ${female ? 'אלייך' : 'אליך'} בקשר לנכסים שלך ביד2. יש לי משהו קצר שיחסוך לך זמן בכל יום.\n${female ? 'תרצי' : 'תרצה'} שאשלח לך הסבר של דקה? מספיק להשיב כן.`;
 }

@@ -1,3 +1,4 @@
+import { outreachEventLabel } from '@/lib/outreachEventLabels';
 import { useAdminSelection, useSelectableCard } from '@/components/admin/users/adminSelection';
 import { SelectBox } from '@/components/ui/multi-select-controls';
 import { importRatioLabel } from '@/lib/importRatio';
@@ -333,8 +334,8 @@ const OUTREACH_EVENT: Record<string, string> = { initial_reply_accepted: 'הגי
 function invitationTimeline(b: ContactBroker, thread: Array<HistoryItem & { followups: HistoryItem[] }>, events: { kind: string; created_at: string }[]) {
   const steps: { label: string; at: string }[] = [];
   for (const t of thread) for (const it of [t, ...t.followups]) steps.push({ label: `${it === t ? 'הזמנה' : 'הודעת המשך'} ב${it.channel === 'whatsapp' ? 'וואטסאפ' : 'מייל'} · ${STATUS[it.status] ?? it.status}`, at: it.sent_at });
-  for (const e of events) if (OUTREACH_EVENT[e.kind]) steps.push({ label: OUTREACH_EVENT[e.kind]!, at: e.created_at });
-  if (b.first_login_at) steps.push({ label: 'התחבר לחשבון', at: b.first_login_at });
+  for (const e of events) { const label = outreachEventLabel(e.kind, b.gender) ?? OUTREACH_EVENT[e.kind]; if (label) steps.push({ label, at: e.created_at }); }
+  if (b.first_login_at) steps.push({ label: b.gender === 'female' ? 'התחברה לחשבון' : 'התחבר לחשבון', at: b.first_login_at });
   return steps.sort((x, y) => x.at.localeCompare(y.at));
 }
 
