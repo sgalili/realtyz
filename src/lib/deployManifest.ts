@@ -48,6 +48,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219030000_auto_reminder_due', what: 'ספירה לאחור על כפתור התזכורת עד שהתזכורת האוטומטית יוצאת' },
   { name: '20261219040000_welcome_official_default', what: 'הברכה האוטומטית לנרשמים חדשים יוצאת מהוואטסאפ הרשמי' },
   { name: '20261219050000_admin_bulk_lead_mode', what: 'שינוי מצב מענה אוטומטי לכמה משתמשים בבת אחת, בשרת' },
+  { name: '20261219060000_invite_delivery_ticks', what: 'סימני וי (נשלחה, נמסרה, נקראה) על סטטוס ההזמנה בכרטיסי המשתמשים' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -62,7 +63,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'ai-agent', rev: '2026-12-19a' },
   { name: 'rita-conversation', rev: '2026-12-18c' },
   { name: 'visitor-rita', rev: '2026-12-18a' },
-  { name: 'meta-wa-webhook', rev: '2026-12-19c' },
+  { name: 'meta-wa-webhook', rev: '2026-12-19d' },
   { name: 'public-listing-view', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-19a' },

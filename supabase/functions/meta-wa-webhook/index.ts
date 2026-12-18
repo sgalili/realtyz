@@ -31,7 +31,7 @@ import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
-reportDeployed("meta-wa-webhook", "2026-12-19c");
+reportDeployed("meta-wa-webhook", "2026-12-19d");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -145,7 +145,11 @@ Deno.serve(async (req) => {
               // Rita chats show the same ticks as WhatsApp.
               const { data: ritaRow } = await admin.from("rita_live_messages").select("id, delivery_status").eq("external_id", wamid).maybeSingle();
               const nextStatus = ritaRow ? nextDeliveryStatus(ritaRow.delivery_status, status) : null;
-              if (ritaRow && nextStatus) await admin.from("rita_live_messages").update({ delivery_status: nextStatus }).eq("id", ritaRow.id);
+              if (ritaRow && nextStatus) await admin.from("rita_live_messages").update({ delivery_status: nextStatus, delivery_status_at: new Date().toISOString() }).eq("id", ritaRow.id);
+              // Invitations to imported brokers: the same ticks on their card in users management.
+              const { data: inviteRow } = await admin.from("broker_invitation_sends").select("request_id, delivery_status").eq("message_id", wamid).maybeSingle();
+              const inviteStatus = inviteRow ? nextDeliveryStatus(inviteRow.delivery_status, status) : null;
+              if (inviteRow && inviteStatus) await admin.from("broker_invitation_sends").update({ delivery_status: inviteStatus, delivery_status_at: new Date().toISOString() }).eq("request_id", inviteRow.request_id);
               if (status === "failed") {
                 const err = Array.isArray(st?.errors) ? st.errors[0] : null;
                 await logIntegrationError({
