@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { DragGrip } from '@/components/ui/drag-grip';
-import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle, Eraser, AudioLines } from 'lucide-react';
+import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle, Eraser, Speech } from 'lucide-react';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { RitaCallMeButton, RitaCallMeConfirm, useRitaCallMe } from '@/components/sidebar/RitaCallMeButton';
@@ -69,10 +69,10 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   const callMe = useRitaCallMe();
   const askVoice = () => { callMe.cancel(); if (voice.state === 'idle') void voice.ask(); else if (voice.state === 'live') void voice.end(); };
   const askCall = () => { voice.cancel(); callMe.ask(); };
-  const voiceButton = (size: string, icon: string) => <Button type="button" variant="ghost" size="icon" className={cn(size, 'rounded-full text-primary hover:bg-muted', voice.state === 'live' && 'bg-primary text-primary-foreground hover:bg-primary/90')} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><AudioLines className={icon} /></Button>;
+  const voiceButton = (size: string, icon: string) => <Button type="button" variant="ghost" size="icon" className={cn(size, 'rounded-full text-primary hover:bg-muted', voice.state === 'live' && 'bg-primary text-primary-foreground hover:bg-primary/90')} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} /></Button>;
   // Inline approvals and the live voice strip, shown above the controls instead of a popup.
   const inlineBars = <>
-    {voice.state === 'confirm' && <RitaCostConfirm icon={<AudioLines className="h-4 w-4" />} title="שיחה קולית עם ריטה" detail="מדברים ישירות כאן, כל עוד השיחה פתוחה" pricePerMinute={voice.pricePerMinute} actionLabel="אישור והתחלה" onConfirm={() => { void voice.begin(); }} onCancel={voice.cancel} />}
+    {voice.state === 'confirm' && <RitaCostConfirm icon={<Speech className="h-4 w-4" />} title="שיחה קולית עם ריטה" detail="מדברים ישירות כאן, כל עוד השיחה פתוחה" pricePerMinute={voice.pricePerMinute} actionLabel="אישור והתחלה" onConfirm={() => { void voice.begin(); }} onCancel={voice.cancel} />}
     {(voice.state === 'connecting' || voice.state === 'live' || voice.state === 'ending') && <RitaVoiceLiveBar state={voice.state} speaking={voice.speaking} seconds={voice.seconds} onEnd={() => { void voice.end(); }} />}
     <RitaCallMeConfirm callMe={callMe} />
   </>;
