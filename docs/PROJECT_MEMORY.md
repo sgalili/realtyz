@@ -645,3 +645,4 @@
 - 2026-12-18: כפתורי מגדר (גבר/אישה) ליד השם בכל כרטיס משתמש שאין לו מגדר, בכל הלשוניות; מיובאים נשמרים דרך save_pending_broker_gender, אחרים בפרופיל.
 - 2026-12-18: טעינה אוטומטית בהסכמה (wallet_auto_topup, save_wallet_auto_topup, grow-payments auto_topup_run דרך מסלול Make charge_saved_card) וחשבוניות Grow בארנק (invoice_url/invoice_number בהזמנות, get_my_payment_invoices, כפתור חשבונית). פירוט מסלולי Make ב-docs/grow-make.md.
 - 2026-12-18: ביקורת מספרי וואטסאפ של מתווכים (audit_broker_whatsapp_contacts) ודגימה חוזרת ביד2 (start_broker_wa_audit_sample, משימות verify_only שנשלחות רק מקו הסריקה ולא נוגעות במספרים השמורים). כרטיס BrokerWaAudit בפאנל קו הסריקה.
+- 2026-12-18: כרטיסי משתמשים: הוסרה הטבעת שנראתה כסוגריים סביב התמונה, והחץ מרוכז 6 פיקסלים מתחתיה.
