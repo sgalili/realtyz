@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Venus, Loader2, X } from 'lucide-react';
 import { toast } from 'sonner';
@@ -7,7 +8,7 @@ import { Button } from '@/components/ui/button';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { usePendingInvitations } from './BrokerContactQueueCard';
 type Classification = { processed: number; saved: number; skipped: number; remaining: number; total_pending: number };
-export function BrokerGenderSort({ missing, onShowMissing }: { missing?: number; onShowMissing?: () => void } = {}) {
+export function BrokerGenderSort({ missing, onShowMissing, confirmSlot }: { missing?: number; onShowMissing?: () => void; /** Where the confirmation opens: a strip under the toolbar row. */ confirmSlot?: HTMLElement | null } = {}) {
   const gate = useSuperAdminGate();
   const qc = useQueryClient();
   const alive = useRef(true);
@@ -75,12 +76,13 @@ export function BrokerGenderSort({ missing, onShowMissing }: { missing?: number;
   const total = missing ?? unknown.length;
   if (!gate.enabled) return null;
   return <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1">
-    {confirming ? <span role="group" aria-label="אישור זיהוי מגדר" className="inline-flex shrink-0 items-center gap-1 rounded-md border bg-background px-1.5 py-0.5 text-xs">
-      <span className="whitespace-nowrap">לזהות שוב מגדר ל {unknown.length} כרטיסים?</span>
-      <Button size="sm" className="h-6 bg-success px-2 text-xs text-success-foreground hover:bg-success/90" onClick={() => { setConfirming(false); void run(false); }}>הרצה ({unknown.length})</Button>
-      <Button size="icon" variant="ghost" className="h-6 w-6" aria-label="ביטול" onClick={() => setConfirming(false)}><X className="h-3.5 w-3.5" /></Button>
-    </span> : <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="זיהוי מגדר חוזר לכרטיסים ללא מגדר" title="זיהוי מגדר אוטומטי חוזר לכל מי שעדיין ללא מגדר" disabled={busy || pending.isLoading || !unknown.length} onClick={() => setConfirming(true)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Venus className="h-4 w-4 text-gender-female" />}</Button>}
-    {!confirming && (missing !== undefined && onShowMissing ? <button type="button" className="text-xs tabular-nums text-muted-foreground hover:text-foreground" aria-label={`${missing} כרטיסים ללא מגדר, הצגה`} title="כרטיסים שעדיין לא הוגדר להם מגדר. לחיצה להצגתם" onClick={onShowMissing}><bdi>{missing}</bdi></button> : <span role="status" aria-live="polite" dir="rtl" className="text-xs tabular-nums text-muted-foreground" title="כרטיסים שעדיין לא הוגדר להם מגדר"><bdi>{pending.isLoading && missing === undefined ? '…' : total}</bdi></span>)}
+    {<Button size="icon" variant="ghost" className="h-8 w-7" aria-label="זיהוי מגדר חוזר לכרטיסים ללא מגדר" title="זיהוי מגדר אוטומטי חוזר לכל מי שעדיין ללא מגדר" disabled={busy || pending.isLoading || !unknown.length} onClick={() => setConfirming(c => !c)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Venus className="h-4 w-4 text-gender-female" />}</Button>}
+    {(missing !== undefined && onShowMissing ? <button type="button" className="text-xs tabular-nums text-muted-foreground hover:text-foreground" aria-label={`${missing} כרטיסים ללא מגדר, הצגה`} title="כרטיסים שעדיין לא הוגדר להם מגדר. לחיצה להצגתם" onClick={onShowMissing}><bdi>{missing}</bdi></button> : <span role="status" aria-live="polite" dir="rtl" className="text-xs tabular-nums text-muted-foreground" title="כרטיסים שעדיין לא הוגדר להם מגדר"><bdi>{pending.isLoading && missing === undefined ? '…' : total}</bdi></span>)}
+{confirming && (() => { const box = <div role="group" aria-label="אישור זיהוי מגדר" dir="rtl" className="flex flex-wrap items-center gap-2 rounded-md border bg-background p-2 text-sm">
+      <span className="min-w-0 flex-1">לסרוק שוב את {unknown.length} הכרטיסים ללא מגדר ולזהות אוטומטית? רק זיהוי בטוח נשמר, והשאר נשארים לבחירה ידנית.</span>
+      <Button size="sm" variant="outline" onClick={() => setConfirming(false)}>ביטול</Button>
+      <Button size="sm" className="bg-success text-success-foreground hover:bg-success/90" onClick={() => { setConfirming(false); void run(false); }}>סריקה ({unknown.length})</Button>
+    </div>; return confirmSlot ? createPortal(box, confirmSlot) : box; })()}
     {busy && progress && <span role="status" dir="ltr" className="text-xs tabular-nums text-muted-foreground">{progress.done}/{progress.total}</span>}
   </span>;
 }
