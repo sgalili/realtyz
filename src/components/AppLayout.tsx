@@ -29,7 +29,7 @@ import AiAgentDrawer from '@/components/AiAgentDrawer';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import QuickActionDrawer from '@/components/QuickActionDrawer';
 import { TutorialHost } from '@/components/tutorial/TutorialHost';
-import { GlobalAppTour } from '@/components/tutorial/GlobalAppTour';
+import { AppTour } from '@/components/tutorial/AppTour';
 import { DeveloperTerminology } from '@/components/DeveloperTerminology';
 import { OnboardingWizard } from '@/components/OnboardingWizard';
 import { RealtyzOnboardingWizard } from '@/components/RealtyzOnboardingWizard';
@@ -539,7 +539,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
           {!(brokersOnly && !user) && <AiAgentDrawer key={`${user?.id}:${activeWorkspaceId}`} />}
           <QuickActionDrawer />
           <TutorialHost />
-          <GlobalAppTour />
+          <AppTour />
           <DeveloperTerminology />
           <Dialog open={upgradeOpen} onOpenChange={setUpgradeOpen}>
             <DialogContent dir="rtl" className="premium-auth-modal sm:max-w-md">

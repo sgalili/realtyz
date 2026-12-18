@@ -1,7 +1,7 @@
 import { useWalkthrough } from '@/lib/appWalkthrough';
 import { useAppMode } from '@/hooks/useAppMode';
 import { useEffect, useRef, useState } from 'react';
-import { useLocation } from '@/lib/router-compat';
+import { useLocation, useNavigate } from '@/lib/router-compat';
 import { ChevronLeft, ChevronRight, HelpCircle, X } from 'lucide-react';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useAuth } from '@/hooks/useAuth';
@@ -122,6 +122,7 @@ const AUTO_ADVANCE_MS = 10000;
 export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNever }: {
   tutorial: Tutorial; index: number; onIndex: (i: number) => void; gender: ExplainerGender; onDone: () => void; onNever: () => void;
 }) {
+  const navigate = useNavigate();
   const total = tutorial.slides.length;
   const [pos, setPos] = useState(index); // 0..total, where total is the copy of the first step
   const [animate, setAnimate] = useState(true);
@@ -205,6 +206,7 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
                         ) : null}
                         {s.video && <ExplainerVideo src={s.video} label={t(s.title)} onOpenChange={setPaused} />}
                         {s.cta && <p className="explainer-cta-line"><Rich text={t(s.cta)} /></p>}
+                        {s.action?.to && <div className="flex justify-center pt-1"><button type="button" className="btn-green-3d h-11 rounded-full px-6 text-base font-bold" onClick={() => { const to = s.action!.to!; onDone(); navigate(to); }}>{t(s.action.label)}</button></div>}
                       </div>
                     </section>
                   ))}
