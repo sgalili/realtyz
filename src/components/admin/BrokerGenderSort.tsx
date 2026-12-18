@@ -6,7 +6,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 type Classification = { processed: number; saved: number; skipped: number; remaining: number; total_pending: number };
-export function BrokerGenderSort() {
+export function BrokerGenderSort({ missing, onShowMissing }: { missing?: number; onShowMissing?: () => void } = {}) {
   const gate = useSuperAdminGate();
   const qc = useQueryClient();
   const alive = useRef(true);
@@ -52,7 +52,7 @@ export function BrokerGenderSort() {
   if (!gate.enabled) return null;
   return <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1">
     <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="הגדרת מגדר לממתינים" title="זיהוי מגדר לכל הממתינים; בחירות שמורות נשמרות" disabled={busy || status.isPending || status.isError || !status.data?.remaining} onClick={() => void run(false)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Venus className="h-4 w-4 text-gender-female" />}</Button>
-    <span role="status" aria-live="polite" dir="rtl" className="text-xs tabular-nums text-muted-foreground" title="כרטיסים הממתינים בתור לזיהוי מגדר אוטומטי"><bdi>{status.data?.remaining ?? '…'}</bdi></span>
+    {missing !== undefined && onShowMissing ? <button type="button" className="text-xs tabular-nums text-muted-foreground hover:text-foreground" aria-label={`${missing} כרטיסים ללא מגדר, הצגה`} title="כרטיסים שעדיין לא הוגדר להם מגדר. לחיצה להצגתם" onClick={onShowMissing}><bdi>{missing}</bdi></button> : <span role="status" aria-live="polite" dir="rtl" className="text-xs tabular-nums text-muted-foreground" title="כרטיסים שעדיין לא הוגדר להם מגדר"><bdi>{missing ?? status.data?.remaining ?? '…'}</bdi></span>}
     {busy && progress && <span role="status" dir="ltr" className="text-xs tabular-nums text-muted-foreground">{progress.done}/{progress.total}</span>}
   </span>;
 }

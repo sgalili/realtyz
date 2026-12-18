@@ -24,16 +24,20 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
-import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, type NextStep } from './UserNudgeDialog';
+import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
+import { BrokerContactQueueCard } from '@/components/admin/BrokerContactQueueCard';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
 
 export type LicenseState = 'verified' | 'pending' | 'failed' | 'none';
 export type CommandAccount = { id: string; full_name: string | null; email: string | null; phone: string | null; created_at: string; avatar_url?: string | null; last_sign_in_at?: string | null; city?: string | null; gender?: string | null; is_suspended?: boolean | null; archived_at?: string | null };
-type StatusKey = 'new' | 'active' | 'dormant' | 'stuck';
-type TabKey = 'recent' | StatusKey | 'all';
+type StatusKey = 'waiting' | 'new' | 'active' | 'dormant' | 'stuck';
+type TabKey = StatusKey | 'all';
 
 const DAY = 86400000;
+/** Invitations treat an account that never signed in like a stuck one. */
+const nudgeOf = (s: StatusKey): NudgeStatus => s === 'waiting' ? 'stuck' : s;
 const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edge: string }> = {
+  waiting: { label: 'ממתין', chip: 'bg-muted text-muted-foreground', ring: 'ring-muted-foreground', edge: 'border-s-muted-foreground' },
   new: { label: 'חדש', chip: 'bg-primary/10 text-primary', ring: 'ring-primary', edge: 'border-s-primary' },
   active: { label: 'פעיל', chip: 'bg-success/15 text-success', ring: 'ring-success', edge: 'border-s-success' },
   dormant: { label: 'רדום', chip: 'bg-warning/15 text-warning', ring: 'ring-warning', edge: 'border-s-warning' },
@@ -41,7 +45,7 @@ const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edg
 };
 const TABS: { key: TabKey; label: string; tile: string }[] = [
   { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
-  { key: 'recent', label: 'אחרונים', tile: 'text-sky-700 bg-sky-500/10 border-sky-500/30' },
+  { key: 'waiting', label: 'ממתינים', tile: 'text-sky-700 bg-sky-500/10 border-sky-500/30' },
   { key: 'new', label: 'חדשים', tile: 'text-primary bg-primary/10 border-primary/30' },
   { key: 'active', label: 'פעילים', tile: 'text-success bg-success/10 border-success/30' },
   { key: 'dormant', label: 'רדומים', tile: 'text-warning bg-warning/10 border-warning/30' },
@@ -159,8 +163,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const allIds = useMemo(() => rawAccounts.map(a => a.id), [rawAccounts]);
   const pulse = useUsersPulse(allIds);
   const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
-  // Imported accounts that never signed in are not our users yet: they stay in the import area.
-  // "כולם" shows every registered account; the status tabs leave out imported accounts that never signed in. Archived accounts show only in the archive.
+  // Imported accounts that never signed in get the "waiting" status; that tab shows the broker import queue inline.
+  // "כולם" counts every live account and equals the sum of the five status tiles. Archived accounts show only in the archive.
   const allAccounts = useMemo(() => loginFilter === 'all' ? rawAccounts : rawAccounts.filter(a => !!signedInOf(a) === (loginFilter === 'yes')), [rawAccounts, loginFilter, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useMemo(() => allAccounts.filter(a => !a.archived_at), [allAccounts]);
   const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
@@ -192,7 +196,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return base;
   };
   // The last tab stays chosen when leaving the page and coming back, or after a refresh.
-  const [tab, setTab] = useSessionState<TabKey>('admin-users:tab', 'recent', (v): v is TabKey => TABS.some(t => t.key === v));
+  const [tab, setTab] = useSessionState<TabKey>('admin-users:tab', 'all', (v): v is TabKey => TABS.some(t => t.key === v));
   const [view, setViewState] = useState<'cards' | 'list'>(() => { try { return localStorage.getItem('admin-users-view') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; } });
   const setView = (v: 'cards' | 'list') => { setViewState(v); try { localStorage.setItem('admin-users-view', v); } catch { /* noop */ } };
   // Kept for the session, so back from a user's CRM card returns to the same open card.
@@ -383,7 +387,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const [limit, setLimit] = useState(30);
   const [note, setNote] = useState<{ account: CommandAccount; text: string } | null>(null);
   const [licenseOpenId, setLicenseOpenId] = useState<string | null>(null);
-  const [nudge, setNudge] = useState<{ account: CommandAccount; status: StatusKey; credits: number; step?: NextStep } | null>(null);
+  const [nudge, setNudge] = useState<{ account: CommandAccount; status: NudgeStatus; credits: number; step?: NextStep } | null>(null);
   const adminFirst = firstName(accounts.find(a => a.id === user?.id)?.full_name);
 
   // The Super Admin's own notes and reminders about each account, newest first.
@@ -419,7 +423,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40`;
     return (
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: s, credits })}><WhatsAppIcon className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: nudgeOf(s), credits })}><WhatsAppIcon className="h-4 w-4" /></button>
             <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
             <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
@@ -460,7 +464,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             {/* Instead of invitations: the one next step for this user, and a nudge from Rita to take it. */}
             {(() => { const step = nextStepOf(a); return <div className="mx-3 mt-2 flex items-center gap-2 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
               <span className="min-w-0 flex-1"><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></span>
-              {intlPhone(a.phone) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: statusOf(a), credits: balanceOf(a.id) ?? 0, step })}>לדחוף לצעד הבא</Button>}
+              {intlPhone(a.phone) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(statusOf(a)), credits: balanceOf(a.id) ?? 0, step })}>לדחוף לצעד הבא</Button>}
             </div>; })()}
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
@@ -527,6 +531,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </span>;
   };
   const statusOf = (a: CommandAccount): StatusKey => {
+    // Imported accounts that never signed in wait in the broker import queue.
+    if (isImported(a.id) && !signedInOf(a)) return 'waiting';
     const raw = pulse.lastActionOf(a.id);
     // Listings we imported are not the user's activity: a "listing" action counts only when the user added a listing of their own.
     const last = raw && !(raw.kind === 'listing' && ownListings(a.id) === 0) ? raw : null;
@@ -541,7 +547,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const last = pulse.lastActionOf(id);
     const days = Math.floor((Date.now() - Date.parse(a.created_at)) / 86400000);
     const credits = balanceOf(id);
-    return { status: statusOf(a), line: stepLine(nextStepOf(a), a, false, statusOf(a), credits ?? 0), facts: [
+    return { status: statusOf(a), line: stepLine(nextStepOf(a), a, false, nudgeOf(statusOf(a)), credits ?? 0), facts: [
       `נרשם לפני ${days} ימים`, roleLabel(id) || null, officeOf(id) ? `משרד ${officeOf(id)}` : null,
       `נכסים שהעלה בעצמו: ${ownListings(id)}`, importedListings(id) ? `נכסים שייבאנו עבורו: ${importedListings(id)}` : null,
       `קונים: ${buyersOf(id)}`, `הודעות לריטה: ${pulse.messagesOf(id)}`,
@@ -551,9 +557,10 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   };
   const newestFirst = (xs: CommandAccount[]) => [...xs].sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
   const sorted = useMemo(() => newestFirst(live), [live]);
-  const withStatus = newestFirst(accounts).map(a => ({ a, s: statusOf(a) }));
-  const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? true : key === 'recent' ? Date.now() - Date.parse(row.a.created_at) < 14 * DAY : key === 'new' ? row.s === 'new' : row.s === key;
-  // "כולם" is exactly the sum of new, active, dormant and stuck; imported accounts that never signed in wait in the imports line.
+  const withStatus = newestFirst(live).map(a => ({ a, s: statusOf(a) }));
+  const inTab = (key: TabKey, row: { a: CommandAccount; s: StatusKey }) => key === 'all' ? true : row.s === key;
+  // "כולם" is exactly the sum of waiting, new, active, dormant and stuck.
+  const waitingView = tab === 'waiting' && !searching && !archiveView;
   const count = (key: TabKey) => key === 'all' ? withStatus.length : withStatus.filter(r => inTab(key, r)).length;
   const visible = searching ? newestFirst(allAccounts).map(a => ({ a, s: statusOf(a) }))
     : archiveView ? newestFirst(archived).map(a => ({ a, s: statusOf(a) }))
@@ -697,7 +704,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </div>
     {!linesHidden && (waiting.length > 0 || quietLines) && <div className="relative pe-6">
       <button type="button" className="absolute left-0 top-0.5 z-10 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורות עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setLinesHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
-      {waiting.length > 0 && <button type="button" onClick={onOpenImports} title="מעבר לייבוא מתווכים ויזמים" className="flex w-full min-w-0 items-center gap-1.5 px-1 py-1 text-start text-xs">
+      {waiting.length > 0 && <button type="button" onClick={() => { setTab('waiting'); setArchiveView(false); setOpenId(null); }} title="הצגת הממתינים ליבוא מתווכים ויזמים" className="flex w-full min-w-0 items-center gap-1.5 px-1 py-1 text-start text-xs">
         <PackageOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
         <span className="truncate text-muted-foreground"><b className="tabular-nums text-foreground">{waitingCount.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
       </button>}
@@ -707,6 +714,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {archived.length > 0 && <div className="flex items-center justify-end">
       <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
+    {waitingView ? <BrokerContactQueueCard view="pending" active /> : <>
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       {listView()}
@@ -798,8 +806,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
             <Lightbulb className="h-3.5 w-3.5 shrink-0 text-warning" aria-hidden />
             {/* The opening of the message Rita is about to send, instead of a generic tip. */}
-            <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${stepLine(nextStepOf(a), a, false, s, credits)}"`}</span>
-            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: s, credits, step: nextStepOf(a) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
+            <span className="line-clamp-2 min-w-0 flex-1">{lastNudge ? `תזכורת נשלחה ${ago(lastNudge.created_at)}` : `"${stepLine(nextStepOf(a), a, false, nudgeOf(s), credits)}"`}</span>
+            {phone && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: nextStepOf(a) })}>{lastNudge ? 'שוב' : 'תזכורת'}</Button>}
           </div>}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
@@ -809,6 +817,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       })}
     </ul>}
     {view !== 'list' && visible.length > limit && <div ref={el => { moreRef.current = el; }} role="status" className="py-3 text-center text-xs text-muted-foreground">טוענת עוד…</div>}
+    </>}
 
     <Dialog open={!!note} onOpenChange={o => { if (!o && !saveNote.isPending) setNote(null); }}>
       <DialogContent dir="rtl" className="max-w-md text-right">
