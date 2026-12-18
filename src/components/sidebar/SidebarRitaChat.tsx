@@ -65,15 +65,18 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   });
   const startRecording = () => { baseTextRef.current = text; void rec.start(); };
   const [confirmClear, setConfirmClear] = useState(false);
-  const voice = useRitaAppVoice(scope);
+  const voice = useRitaAppVoice(scope, { inline: true });
   const callMe = useRitaCallMe();
   const askVoice = () => { callMe.cancel(); if (voice.state === 'idle') void voice.ask(); else if (voice.state === 'live') void voice.end(); };
   const askCall = () => { voice.cancel(); callMe.ask(); };
   const voiceButton = (size: string, icon: string) => <Button type="button" variant="ghost" size="icon" className={cn(size, 'rounded-full text-primary hover:bg-muted', voice.state === 'live' && 'bg-primary text-primary-foreground hover:bg-primary/90')} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} /></Button>;
   // Inline approvals and the live voice strip, shown above the controls instead of a popup.
+  const barsRef = useRef<HTMLDivElement>(null);
+  const showingBars = voice.state !== 'idle' || callMe.open;
+  useEffect(() => { if (showingBars) window.setTimeout(() => barsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); }, [showingBars, voice.state]);
   const inlineBars = <>
     {voice.state === 'confirm' && <RitaCostConfirm icon={<Speech className="h-4 w-4" />} title="שיחה קולית עם ריטה" detail="מדברים ישירות כאן, כל עוד השיחה פתוחה" pricePerMinute={voice.pricePerMinute} actionLabel="אישור והתחלה" onConfirm={() => { void voice.begin(); }} onCancel={voice.cancel} />}
-    {(voice.state === 'connecting' || voice.state === 'live' || voice.state === 'ending') && <RitaVoiceLiveBar state={voice.state} speaking={voice.speaking} seconds={voice.seconds} onEnd={() => { void voice.end(); }} />}
+    {(voice.state === 'connecting' || voice.state === 'live' || voice.state === 'ending') && <RitaVoiceLiveBar state={voice.state} speaking={voice.speaking} muted={voice.muted} seconds={voice.seconds} pricePerMinute={voice.pricePerMinute} onMute={voice.toggleMute} onEnd={() => { void voice.end(); }} />}
     <RitaCallMeConfirm callMe={callMe} />
   </>;
   const discardRecording = () => { rec.cancel(); setText(baseTextRef.current); };
@@ -233,7 +236,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           </div>
           <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="relative z-10 rounded-full bg-background p-0.5"><RitaAvatar className="h-9 w-9" /></button>
           <div className="relative z-10 flex items-center gap-1.5 bg-background px-1">
-            {voiceButton('h-9 w-9', 'h-5 w-5')}
+            {voiceButton('h-10 w-10', 'h-6 w-6')}
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="הקלטה ושליחה לריטה בדיבור" title="דיבור" onClick={() => { setClosed(false); startRecording(); }}><Mic className="h-5 w-5" /></Button>
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="פתיחת שיחה עם ריטה" title="פתיחת שיחה" onClick={openDefault}><MessageCircle className="h-5 w-5" /></Button>
             <span className="flex h-9 w-9 items-center justify-center"><RitaCallMeButton className="text-destructive" onClick={askCall} /></span>
@@ -297,8 +300,9 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           })}
           {loading && <div className="flex items-center gap-2"><RitaAvatar className="h-7 w-7" /><p className="animate-pulse text-muted-foreground">ריטה חושבת…</p></div>}
         </div>
+        {/* Inside the measured chat area: the transcript gives up room, so the card is never pushed below the screen. */}
+        {(voice.state !== 'idle' || callMe.open) && <div ref={barsRef} className="shrink-0 space-y-1.5 pt-1">{inlineBars}</div>}
       </div>
-      {(voice.state !== 'idle' || callMe.open) && <div className="mt-2 space-y-1.5">{inlineBars}</div>}
       <form className="mt-2 flex shrink-0 items-end gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
         {/* The user's photo sits inside the field, at its start. */}
         <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 focus-within:border-primary/50">
@@ -333,7 +337,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
           <ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="mb-1 h-10 w-10 shrink-0" aria-label="שליחה" />
         ) : (
           <span className="mb-1 flex shrink-0 items-center gap-1">
-            {voiceButton('h-9 w-9', 'h-4 w-4')}
+            {voiceButton('h-10 w-10', 'h-6 w-6')}
             <Button type="button" size="icon" onClick={startRecording} className="h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
           </span>
         )}

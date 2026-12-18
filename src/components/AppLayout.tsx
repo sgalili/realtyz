@@ -61,6 +61,7 @@ import { PageLoadingRegion } from '@/components/ui/full-page-loading';
 import { adminSectionFromParams } from '@/lib/superAdminViewState';
 import { FacebookConnectionBanner } from '@/components/social/FacebookConnectionBanner';
 import { FacebookConnectionDialog } from '@/components/social/FacebookConnectionDialog';
+import { RitaVoiceFloating } from '@/components/rita/RitaVoiceFloating';
 
 const DEMO_ARCHETYPES: DemoCandidateId[] = ['primary-single', 'primary-slate', 'national-small', 'national-mid', 'national-large'];
 
@@ -490,6 +491,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <SidebarProvider className={brokerGuestHome ? '!min-h-0 !h-[calc(100dvh-var(--app-footer-space)-12px)] overflow-hidden' : undefined}>
       <KeepSidebarOpenAfterModeSwitch />
       <FacebookConnectionDialog />
+      <RitaVoiceFloating />
       {/* A negative wallet locks the app until the balance is topped up. */}
       <WalletLockGate />
       <div className={`realtyz-app-shell h-[calc(100dvh-var(--app-footer-space))] max-h-[calc(100dvh-var(--app-footer-space))] overflow-hidden flex w-full bg-background ${brokerGuestHome ? '!h-full !max-h-full' : ''}`}>
