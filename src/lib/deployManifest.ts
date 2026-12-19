@@ -55,6 +55,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219100000_all_users_rita_autopilot', what: 'הרצה חד פעמית: כל המשתמשים במצב מענה אוטומטי בשם ריטה' },
   { name: '20261219110000_broker_wa_audit_targeted', what: 'בדיקה חוזרת ביד 2 למתווכים שההודעה אליהם לא נמסרה' },
   { name: '20261219120000_broker_wa_audit_targeted_unblock', what: 'בדיקה חוזרת ביד 2 רצה גם כשדגימה קודמת עוד פתוחה' },
+  { name: '20261219130000_super_admin_global_search_partial', what: 'חיפוש כללי מוצא גם חלק ממספר טלפון, עם סוג הלקוח ותמונה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

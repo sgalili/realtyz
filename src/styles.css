@@ -2801,3 +2801,7 @@ main:has([data-chat-composer]) { padding-bottom: 0 !important; }
 /* Search inside a chat: every match, and the current one stronger (like WhatsApp). */
 ::highlight(chat-search) { background-color: rgb(253 230 138); color: inherit; }
 ::highlight(chat-search-current) { background-color: rgb(245 158 11); color: #000; }
+
+/* Chat menu: one size for every row (buttons, links and the Rita mode row), like the other menus. */
+[data-site-popup][data-chat-menu] > :is(button, a),
+[data-site-popup][data-chat-menu] > [data-keep-open] > button { font-size: 16px !important; line-height: 1.4; }
