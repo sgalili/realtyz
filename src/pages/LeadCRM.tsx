@@ -1125,7 +1125,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [cardTaskType, setCardTaskType] = useState<string | null>(null);
   const [cardSignatureTitle, setCardSignatureTitle] = useState<string | null>(null);
   const [cardPanel, setCardPanel] = useState<'rita' | 'task' | 'signature' | 'matching' | 'clientMatching' | 'whatsappScan' | 'whatsapp' | null>(null);
-  useEffect(() => { setCardPanel(null); }, [selectedVoter?.id]);
+  // A chat menu can open the card straight on one of its panels (for example a new task).
+  const openPanelFromRoute = (routeLocation.state as { openCardPanel?: string } | null)?.openCardPanel;
+  useEffect(() => { setCardPanel(selectedVoter?.id && openPanelFromRoute === 'task' ? 'task' : null); }, [selectedVoter?.id, openPanelFromRoute]);
   const { data: clientTasks } = useClientTasks(selectedVoter?.id);
   const { data: clientSignatures } = useClientSignatures(selectedVoter?.id);
   const { data: clientUnread = 0 } = useClientUnreadCount(selectedVoter?.id);

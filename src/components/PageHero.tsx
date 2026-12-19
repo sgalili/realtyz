@@ -672,8 +672,28 @@ export function PageHero() {
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
           {/* Calling the client lives in the band, white, on the right, opposite the back arrow: one tap dials. */}
           {clientCardOpen && clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}
-          {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
-          {inboxLeadChatSlots && <div id="inbox-chat-hero-actions" className="flex items-center text-primary-foreground" />}
+          {/* An open chat: the back arrow sits on the right, pointing right; the chat menu moves to the left. */}
+          {location.pathname.startsWith('/inbox') && inboxChatOpen && (
+            <Button
+              size="icon"
+              variant="ghost"
+              onClick={() => {
+                const campaignReturn = takeCampaignChatReturn(searchParams.get('waChat'));
+                if (campaignReturn) { navigate(campaignReturn.returnTo); return; }
+                if (clientChat) {
+                  navigate(clientChat.returnTo, { state: { restoreScroll: clientChat.returnScroll ?? 0, ...(clientChat.profileReturnLeadId ? { profileReturnLeadId: clientChat.profileReturnLeadId } : {}) } });
+                  return;
+                }
+                window.dispatchEvent(new Event('realtyz:inbox-back'));
+                navigate('/inbox', { replace: true });
+              }}
+              aria-label={clientChat ? 'חזרה לכרטיס הלקוח' : 'חזרה לרשימת השיחות'}
+              title={clientChat ? 'חזרה לכרטיס הלקוח' : 'חזרה לרשימת השיחות'}
+              className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white"
+            >
+              <ArrowRight className="!h-6 !w-6" strokeWidth={2.2} />
+            </Button>
+          )}
           {/* Yad2 scraping balance — owners / super admins, and ONLY on /properties. */}
           {isPublicBoard && user && canSeeMyAds && (
             <Button
@@ -811,27 +831,9 @@ export function PageHero() {
               <Wallet className="!h-5 !w-5" strokeWidth={2.5} />
             </Button>
           ) : null}
-          {location.pathname.startsWith('/inbox') && inboxChatOpen && (
-            <Button
-              size="icon"
-              variant="ghost"
-              onClick={() => {
-                const campaignReturn = takeCampaignChatReturn(searchParams.get('waChat'));
-                if (campaignReturn) { navigate(campaignReturn.returnTo); return; }
-                if (clientChat) {
-                  navigate(clientChat.returnTo, { state: { restoreScroll: clientChat.returnScroll ?? 0, ...(clientChat.profileReturnLeadId ? { profileReturnLeadId: clientChat.profileReturnLeadId } : {}) } });
-                  return;
-                }
-                window.dispatchEvent(new Event('realtyz:inbox-back'));
-                navigate('/inbox', { replace: true });
-              }}
-              aria-label={clientChat ? 'חזרה לכרטיס הלקוח' : 'חזרה לרשימת השיחות'}
-              title={clientChat ? 'חזרה לכרטיס הלקוח' : 'חזרה לרשימת השיחות'}
-              className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white"
-            >
-              <ArrowLeft className="!h-5 !w-5" strokeWidth={2.5} />
-            </Button>
-          )}
+          {/* The open chat's menu, on the left of the band. */}
+          {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
+          {inboxLeadChatSlots && <div id="inbox-chat-hero-actions" className="flex items-center text-primary-foreground" />}
           {access.properties && location.pathname === "/properties" && <PropertiesHeroAddButton />}
           {location.pathname.startsWith('/campaigns') && searchParams.get('view') === 'campaigns' && searchParams.get('channel') === 'whatsapp' && searchParams.get('wa') !== 'official' && (
             <Button size="icon" variant="ghost" aria-label="חזרה ליצירת קמפיין" title="חזרה ליצירת קמפיין"

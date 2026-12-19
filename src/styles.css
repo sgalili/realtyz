@@ -2797,3 +2797,7 @@ tr[data-open-row] > td { position: sticky; top: var(--board-head-h, 0px); z-inde
    so the typing field sits on the bottom edge. */
 :root:has(main [data-chat-composer]) .auth-page-footer { display: none; }
 main:has([data-chat-composer]) { padding-bottom: 0 !important; }
+
+/* Search inside a chat: every match, and the current one stronger (like WhatsApp). */
+::highlight(chat-search) { background-color: rgb(253 230 138); color: inherit; }
+::highlight(chat-search-current) { background-color: rgb(245 158 11); color: #000; }

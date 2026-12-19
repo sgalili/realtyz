@@ -1,4 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { ChatSearchBar } from './ChatSearchBar';
+import { ChatMediaGallery } from './ChatMediaGallery';
+import { RitaModeMenuSection } from './RitaModeMenuSection';
 import { PersonalWaChatBubbles } from './PersonalWaChatBubbles';
 import { CampaignReplyDrafts } from './CampaignReplyDrafts';
 import { useServerFn } from '@tanstack/react-start';
@@ -16,7 +19,7 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { ChatComposerForm, ChatComposerField } from '@/components/chat/ChatComposer';
-import { MessageCircle, Send, Loader2, Search } from 'lucide-react';
+import { MessageCircle, Send, Loader2, Search, Images, UserRound, Phone, Copy, X } from 'lucide-react';
 import { Paperclip } from 'lucide-react';
 import { PersonalWaChatActions } from './PersonalWaChatActions';
 import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
@@ -80,12 +83,13 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
     if(data?.id)navigate(`/lead-crm/${data.id}`,{state:{crmReturnTo:window.location.pathname+window.location.search}});else toast.info('למספר הזה עדיין אין כרטיס לקוח');
   }
   const scroll=useRef<HTMLDivElement>(null);const nearBottom=useRef(true);
+  const [searchOpen,setSearchOpen]=useState(false);const [mediaOpen,setMediaOpen]=useState(false);const searchScope=useCallback(()=>scroll.current,[]);
   const target=params.get('message');const reachedTarget=useRef<string|null>(null);
   useEffect(()=>{if(target&&reachedTarget.current!==target)return;if(nearBottom.current&&scroll.current)scroll.current.scrollTop=scroll.current.scrollHeight;},[messages.length,messages.at(-1)?.id,target]);
   // A campaign card link opens the chat scrolled to its message, highlighted briefly.
   useEffect(()=>{if(!target||reachedTarget.current===target)return;const el=scroll.current?.querySelector(`[data-message-id="${CSS.escape(target)}"]`);if(!el)return;reachedTarget.current=target;nearBottom.current=false;el.scrollIntoView({block:'center'});el.classList.add('ring-2','ring-primary','rounded-md');const timer=setTimeout(()=>el.classList.remove('ring-2','ring-primary'),2500);return()=>clearTimeout(timer);},[target,messages.length]);
   const open=(nextInstance:string|null,nextChat:string|null)=>setParams(current=>{const next=new URLSearchParams(current);next.set('section','leads');if(nextInstance&&nextChat){next.set('instance',nextInstance);next.set('waChat',nextChat);next.delete('chat');next.delete('lead');}else{next.delete('instance');next.delete('waChat');}return next;},{replace:true});
-  useEffect(()=>{setBody('');setFile(null);setConfirm(false);setSendError(null);setCount(300);setMessagePage(0);setOlderMessages([]);nearBottom.current=true;},[instance,chat,user?.id]);
+  useEffect(()=>{setBody('');setFile(null);setConfirm(false);setSendError(null);setCount(300);setMessagePage(0);setSearchOpen(false);setMediaOpen(false);setOrigin(false);setOlderMessages([]);nearBottom.current=true;},[instance,chat,user?.id]);
   async function send(){
     if(!user||!account||!chat||(!body.trim()&&!file)||busy)return;setBusy(true);setConfirm(false);setSendError(null);
     try{
@@ -117,8 +121,19 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
       </div>
     </div>}
     <div className={`${chat?'flex':'hidden lg:flex'} min-h-0 min-w-0 flex-col overflow-hidden border-s border-border`}>
-      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><button type="button" onClick={()=>void openLeadCard()} className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40" aria-label={`פתיחת כרטיס הלקוח ${selected?.name??''}`} title="פתיחת כרטיס הלקוח"><Avatar className="h-10 w-10 shrink-0">{contactPhoto.data&&<AvatarImage src={contactPhoto.data} alt="" className="object-cover"/>}<AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2></button>{chatLead.data?<LeadRitaModeBadge leadId={chatLead.data.id} leadMode={chatLead.data.rita_mode} leadAutopilot={chatLead.data.ai_autopilot}/>:chatPhone?<span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold ${chatRitaMode==='autopilot'?'text-green-600':chatRitaMode==='semi'?'text-orange-500':'text-muted-foreground'}`} title={`${RITA_MODE_HINT[chatRitaMode]}. לפי הגדרת המשרד, אין עדיין כרטיס לקוח`}>{chatRitaMode!=='off'&&<RitaAutomationIcon mode={chatRitaMode}/>}{chatRitaMode==='off'?'התראה בלבד':`מענה ${RITA_MODE_LABEL[chatRitaMode]}`}</span>:null}<ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
-        <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
+      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><button type="button" onClick={()=>void openLeadCard()} className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40" aria-label={`פתיחת כרטיס הלקוח ${selected?.name??''}`} title="פתיחת כרטיס הלקוח"><Avatar className="h-10 w-10 shrink-0">{contactPhoto.data&&<AvatarImage src={contactPhoto.data} alt="" className="object-cover"/>}<AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2></button>{chatLead.data?<LeadRitaModeBadge leadId={chatLead.data.id} leadMode={chatLead.data.rita_mode} leadAutopilot={chatLead.data.ai_autopilot}/>:chatPhone?<span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold ${chatRitaMode==='autopilot'?'text-green-600':chatRitaMode==='semi'?'text-orange-500':'text-muted-foreground'}`} title={`${RITA_MODE_HINT[chatRitaMode]}. לפי הגדרת המשרד, אין עדיין כרטיס לקוח`}>{chatRitaMode!=='off'&&<RitaAutomationIcon mode={chatRitaMode}/>}{chatRitaMode==='off'?'התראה בלבד':`מענה ${RITA_MODE_LABEL[chatRitaMode]}`}</span>:null}<ChatHeaderActions>
+          <Button variant="ghost" onClick={()=>{setMediaOpen(false);setSearchOpen(true);}}><Search className="h-5 w-5"/>חיפוש בשיחה</Button>
+          <Button variant="ghost" onClick={()=>{setSearchOpen(false);setMediaOpen(true);}}><Images className="h-5 w-5"/>מדיה</Button>
+          {chatPhone&&<Button variant="ghost" onClick={()=>void openLeadCard()}><UserRound className="h-5 w-5"/>כרטיס הלקוח</Button>}
+          {chatPhone&&<a href={`tel:+${chatPhone}`} className="text-foreground"><Phone className="h-5 w-5"/>חיוג ללקוח</a>}
+          {chatLead.data&&<RitaModeMenuSection key={chatLead.data.id} leadId={chatLead.data.id} mode={chatRitaMode}/>}
+          {messages.some(row=>row.initiated)&&<Button variant="ghost" onClick={()=>setOrigin(true)}><Send className="h-5 w-5 text-social-whatsapp"/>פרטי שליחה יזומה</Button>}
+          <Button variant="ghost" disabled={!selected?.body} onClick={()=>void navigator.clipboard.writeText(selected?.body??'').then(()=>toast.success('ההודעה הועתקה')).catch(()=>toast.error('לא ניתן להעתיק את ההודעה'))}><Copy className="h-5 w-5"/>העתקת ההודעה האחרונה</Button>
+        </ChatHeaderActions></header>
+        {searchOpen&&<ChatSearchBar scope={searchScope} version={messages.length} onClose={()=>setSearchOpen(false)}/>}
+        {origin&&<div role="note" className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-sm"><Send className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp"/><div className="min-w-0 flex-1"><p className="font-semibold">שליחה יזומה מהחשבון האישי</p><p className="text-muted-foreground">ההודעה נשלחה בקמפיין מהוואטסאפ האישי שלך. ההיסטוריה והתשובות נשארות בשיחה הזו וניתן להשיב מהחשבון המקורי.</p></div><Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="סגירה" onClick={()=>setOrigin(false)}><X className="h-4 w-4"/></Button></div>}
+        {mediaOpen&&<ChatMediaGallery onClose={()=>setMediaOpen(false)} onJump={id=>{setMediaOpen(false);requestAnimationFrame(()=>scroll.current?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView({block:'center'}));}} items={messages.flatMap(row=>row.media?[{id:row.id,media:row.media,time:row.time,outgoing:row.outgoing}]:[])}/>}
+        <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className={`${mediaOpen?'hidden':''} min-h-0 flex-1 space-y-3 overflow-y-auto p-4`}>
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>טעינת הודעות ישנות יותר</Button>}
           <PersonalWaChatBubbles messages={messages} me={{name:'אני',photo:ownPhoto.data??null}} contact={{name:selected?.name??chat,photo:contactPhoto.data??null}} onContact={()=>void openLeadCard()} onOrigin={()=>setOrigin(true)}/>
@@ -133,7 +148,6 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
         </ChatComposerForm>
       </>:<div className="m-auto text-muted-foreground"><MessageCircle className="h-8 w-8"/></div>}
     </div>
-    <Dialog open={origin} onOpenChange={setOrigin}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחה יזומה מהחשבון האישי</DialogTitle><DialogDescription>ההודעה נשלחה בקמפיין מהוואטסאפ האישי שלך. ההיסטוריה והתשובות נשארות בשיחה הזו וניתן להשיב מהחשבון המקורי.</DialogDescription></DialogHeader></DialogContent></Dialog>
     <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחת הודעה אישית</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {selected?.name ?? chat}? {chatPhone?`המשך השיחה: ${RITA_MODE_LABEL[chatRitaMode]}${chatRitaMode==='off'?'':chatFollowup.identity==='rita'?' בשם ריטה':' בשמי'}.`:''}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap break-words">{body}</p>{file && <p className="break-words">{file.name}</p>}<DialogFooter><Button variant="outline" onClick={() => setConfirm(false)}>ביטול</Button><Button variant="success" onClick={()=>void send()} disabled={busy}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
   </section>;
 }
