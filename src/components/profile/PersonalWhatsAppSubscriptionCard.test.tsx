@@ -52,7 +52,7 @@ it('keeps completed steps, the code and benefits stable through 502 retries and 
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
   expect(screen.getByText('ABCD1234')).toBeInTheDocument();
 
-  for (let attempt = 0; attempt < 3; attempt += 1) {
+  for (let attempt = 0; attempt < 12; attempt += 1) {
     await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
   }
 
@@ -67,10 +67,10 @@ it('keeps completed steps, the code and benefits stable through 502 retries and 
   expect(screen.getByText('עבודה ישירה מהמספר האישי והמוכר שלך מול לקוחות')).toBeInTheDocument();
   expect(screen.getByText('בתום 7 ימי הניסיון התעריף הוא 59 ש"ח לחודש')).toBeInTheDocument();
 
-  fireEvent.click(screen.getByRole('button', { name: 'בדיקה חוזרת' }));
+  fireEvent.click(screen.getByRole('button', { name: 'נסו שוב' }));
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
   await act(async () => { await vi.advanceTimersByTimeAsync(10000); });
-  expect(mocks.poll).toHaveBeenCalledTimes(4);
+  expect(mocks.poll).toHaveBeenCalledTimes(13);
   expect(screen.getByText('ABCD1234')).toBeInTheDocument();
   expect(screen.queryByRole('alert')).not.toBeInTheDocument();
 });
