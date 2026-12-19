@@ -22,6 +22,7 @@ import { BrokerCertificateCheck } from '@/components/auth/BrokerCertificateCheck
 import { verifyBrokerLicense, INVALID_BROKER_LICENSE, brokerLicenseSchema } from '@/lib/brokerLicense';
 import { BrokerLicensePhotoUpload, uploadBrokerLicensePhoto, requestBrokerLicenseReview, BROKER_LICENSE_REVIEW_MESSAGE } from '@/components/auth/BrokerLicensePhotoUpload';
 import { clearSmsSignup, readSmsSignup, signupDetailsValid, signupRpc, notifySignupAdmin, signupTypeFields, signupTypes, type SmsSignupType } from '@/lib/smsSignup';
+import { BROKER_HOME } from '@/lib/brokerHome';
 
 export const PRIMARY_SIGNUP_TYPES = signupTypes;
 const labels: Record<SmsSignupType, string> = { property_owner: 'בעל נכס', property_seeker: 'קונה/שוכר', broker: 'מתווך/סוכנות', developer: 'יזם/קבלן', partner: 'תוכנית שותפים', marketing_company: 'חברת שיווק נדל"ן' };
@@ -98,7 +99,7 @@ export function RoleChoiceStep({ onDone }: { onDone?: () => void }) {
       markPostSignupWelcome('broker');
       clearSmsSignup(); clearPendingSignupRole(); notifySignupAdmin();
       await refreshAccount();
-      onDone?.(); navigate('/properties', { replace: true });
+      onDone?.(); navigate(BROKER_HOME, { replace: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       const friendly: Record<string, string> = { invalid_details: 'יש להשלים את כל הפרטים לפני ההמשך.', broker_grace_expired: 'תקופת הגישה הזמנית הסתיימה. יש לאמת את הרישיון בפרופיל.', broker_license_registry_verification_required: INVALID_BROKER_LICENSE, broker_sms_verification_required: 'יש לאמת את מספר הטלפון בקוד לפני ההמשך.', primary_type_already_selected: 'סוג החשבון כבר נשמר. יש לרענן את העמוד.' };
@@ -150,7 +151,7 @@ export function RoleChoiceStep({ onDone }: { onDone?: () => void }) {
         queryClient.invalidateQueries({ queryKey: ['workspaces'] }),
         queryClient.invalidateQueries({ queryKey: ['app-header-user-profile', user.id] }),
       ]);
-      onDone?.(); navigate(selected === 'developer' ? '/profile' : selected === 'marketing_company' ? '/our-clients' : '/', { replace: true });
+      onDone?.(); navigate(selected === 'developer' ? '/profile' : selected === 'marketing_company' ? '/our-clients' : selected === 'broker' ? BROKER_HOME : '/', { replace: true });
     } catch (error) {
       const message = error instanceof Error ? error.message : '';
       const friendly: Record<string, string> = { invalid_details: 'יש להשלים את כל הפרטים לפני ההמשך.', invalid_budget: 'יש להזין תקציב חיובי במספרים בלבד.', primary_type_already_selected: 'סוג המשתמש כבר נשמר. יש לרענן את העמוד.', signup_type_unavailable: 'סוג החשבון הזה אינו זמין כרגע.', invalid_deal_type: 'יש לבחור למכירה או להשכרה.' };

@@ -1,4 +1,4 @@
-import { DEPLOY_PAGE, useDeployPending, usePublishPending } from '@/hooks/useDeployPending';
+import { DEPLOY_PAGE, useDeployDot, useDeployPending, usePublishPending } from '@/hooks/useDeployPending';
 import { useEffect, useRef, useState } from 'react';
 import { safeChannel, removeChannelSafe } from '@/lib/safeRealtime';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -23,7 +23,8 @@ interface AdminLeadRow {
 export function SuperAdminLeadAlert({ onNavigate }: { onNavigate?: () => void }) {
   const { isSuperAdmin } = useUserRole();
   const deployPending = useDeployPending();
-  const publishPending = usePublishPending(true);
+  usePublishPending(true);
+  const deployDot = useDeployDot();
   const queryClient = useQueryClient();
   const lastSeenAtRef = useRef<number>(readSeenAt());
   const [, force] = useState(0);
@@ -87,14 +88,13 @@ export function SuperAdminLeadAlert({ onNavigate }: { onNavigate?: () => void })
       data-super-admin-shortcut
       onClick={handleClick}
       className="relative flex h-full min-h-10 w-10 shrink-0 items-center justify-center border-0 bg-transparent p-0 text-gold shadow-none transition-opacity hover:bg-transparent hover:opacity-80"
-      aria-label={`${newCount > 0 ? `סופר אדמין, ${newCount} התראות חדשות` : 'סופר אדמין'}${deployPending ? (publishPending ? ', יש עדכון: קודם לפרסם ואז להריץ' : ', יש הרצה חדשה') : ''}`}
+      aria-label={`${newCount > 0 ? `סופר אדמין, ${newCount} התראות חדשות` : 'סופר אדמין'}${deployDot === 'new' ? ', יש הרצה חדשה' : deployDot === 'running' ? ', הרצה בבדיקה' : ''}`}
       title={newCount > 0 ? `${newCount} התראות סופר אדמין חדשות` : 'סופר אדמין'}
     >
       <ShieldCheck className="h-[19px] w-[19px] text-destructive" aria-hidden="true" />
-      {/* Order of work: publish first, then run. Orange = a new run is waiting AND the project can be published (publish now);
-          red = the published code already holds the new run (run it now in Lovable). Nothing waiting: no dot at all. */}
-      {deployPending && publishPending && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-background" style={{ background: '#f97316' }} aria-hidden />}
-      {deployPending && !publishPending && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" aria-hidden />}
+      {/* Red: a new run waits to be sent to Lovable. Orange: sent ("I ran it"), until the check confirms it. Done: no dot. */}
+      {deployDot === 'new' && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" aria-hidden />}
+      {deployDot === 'running' && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-background" style={{ background: '#f97316' }} aria-hidden />}
       {newCount > 0 && (
         <span className="absolute -left-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground">
           {newCount > 99 ? '99+' : newCount}

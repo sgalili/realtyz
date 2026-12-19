@@ -60,6 +60,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219150000_remove_shay_from_broker_crms', what: 'הסרת הכרטיס של שי מאנשי הקשר של מירי אורן ושל רומנו מזרחי' },
   { name: '20261219160000_merge_shay_accounts', what: 'איחוד שני החשבונות של שי גלילי לחשבון אחד' },
   { name: '20261219170000_remove_shay_from_miri_crm', what: 'הסרת הכרטיס של שי מאנשי הקשר של מירי אורון' },
+  { name: '20261219180000_activate_invited_broker', what: 'מתווך מוזמן נכנס ישר אחרי הקוד, בלי שלב פרטי משרד ורישיון' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
