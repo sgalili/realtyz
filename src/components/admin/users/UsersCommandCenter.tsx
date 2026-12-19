@@ -239,6 +239,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   };
   // The last tab stays chosen when leaving the page and coming back, or after a refresh.
   const [tab, setTab] = useSessionState<TabKey>('admin-users:tab', 'all', (v): v is TabKey => TABS.some(t => t.key === v));
+  // An empty tab says which group is empty (no active users, no dormant users...).
+  const emptyText = searching ? 'לא נמצאו משתמשים בחיפוש הזה' : tab === 'all' ? 'אין עדיין משתמשים' : `אין משתמשים ${TABS.find(t => t.key === tab)?.label ?? ''}`.trim();
   const [view, setViewState] = useState<'cards' | 'list'>(() => { try { return localStorage.getItem('admin-users-view') === 'list' ? 'list' : 'cards'; } catch { return 'cards'; } });
   const setView = (v: 'cards' | 'list') => { setViewState(v); try { localStorage.setItem('admin-users-view', v); } catch { /* noop */ } };
   // Kept for the session, so back from a user's CRM card returns to the same open card.
@@ -564,7 +566,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         {/* The open details stay within the visible width, not the table's: nothing is cut off at the side. */}
         {open && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="p-0 whitespace-normal"><FixedTablePanel><SlideDown>{details(a)}</SlideDown></FixedTablePanel></TableCell></TableRow>}
       </Fragment>;
-    })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">אין משתמשים בקבוצה הזו</TableCell></TableRow>}
+    })}{!visible.length && <TableRow><TableCell colSpan={selecting ? 12 : 11} className="text-center">{emptyText}</TableCell></TableRow>}
       {visible.length > limit && <TableRow ref={el => { moreRef.current = el; }}><TableCell colSpan={selecting ? 12 : 11} className="text-center text-xs text-muted-foreground">טוענת עוד…</TableCell></TableRow>}</TableBody>
   </Table>;
   const enter = async (id: string) => { try { await setActiveWorkspace(id); navigate('/clients/all?view=properties'); } catch { toast.error('לא ניתן לפתוח את מרחב העבודה. נסו שוב.'); } };
@@ -856,7 +858,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {archived.length > 0 && <div className="flex items-center justify-end">
       <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
     </div>}
-    {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">אין משתמשים בקבוצה הזו</p>}
+    {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       {listView()}
       {canDrag && <button type="button" {...handleProps} aria-label={full ? 'הצגת הלשוניות והחיפוש' : 'הגדלת הטבלה למסך מלא'} title={full ? 'גרירה למטה להצגת הלשוניות' : 'גרירה למעלה להגדלת הטבלה'} aria-pressed={full}
@@ -872,6 +874,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
         const last = pulse.lastActionOf(a.id);
         const signedIn = signedInOf(a);
+        // The same line already shows when, so the action is written without its own time.
+        const stageShort = last ? stageText(a.id, last, female).replace(/ · [^·]*$/, '') : signedIn ? `עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : isImported(a.id) ? `נפתח מייבוא, עוד לא ${female ? 'נכנסה' : 'נכנס'}` : `עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;
         const stage = last ? stageText(a.id, last, female) : signedIn ? `${female ? 'נכנסה' : 'נכנס'} ${ago(signedIn)}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה` : isImported(a.id) ? `נפתח מייבוא, עוד לא ${female ? 'נכנסה' : 'נכנס'}` : `${female ? 'נרשמה' : 'נרשם'}, עוד לא ${female ? 'ביצעה' : 'ביצע'} פעולה`;
         const credits = balanceOf(a.id) ?? 0;
         const phone = intlPhone(a.phone);
@@ -905,17 +909,17 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                     <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
                   </span>
                 </span>
-                {/* The status with the day and time it happened, then what happened in the account on its own line. */}
+                {/* One line: the status, what happened in the account, and when (the time is shown once). */}
                 {(() => { const queued = s === 'waiting' ? scheduledInvites.data?.get(a.id) : undefined; const invited = s === 'waiting' && (lastNudge || !notInvited(a.id)); const delivery = invited && !queued ? inviteDelivery.data?.get(a.id) : undefined;
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
                   return <>
                 <span className="mt-1 flex items-center gap-1.5">
                   <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
                   {invited && !queued && !a.is_suspended && delivery && <span className="shrink-0 text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
+                  {stageShort && <span className="min-w-0 truncate text-xs text-foreground/80" title={stage}>{stageShort}</span>}
                   {(delivery?.at ?? when) && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{statusWhen(delivery?.at ?? when!)}</span>}
                   <span className="flex-1" />
                 </span>
-                <span className="mt-0.5 block min-w-0 truncate text-xs text-foreground/80">{stage}</span>
                 </>; })()}
               </span>
             </button>
