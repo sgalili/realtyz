@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { captureRefFromLocation, getStoredRefCode } from '@/lib/referralAttribution';
-import { readSignupSource } from '@/lib/signupSource';
+import { readSignupSource, readPendingLinkClick, clearPendingLinkClick } from '@/lib/signupSource';
 
 const db = supabase as any;
 
@@ -47,6 +47,14 @@ export function ReferralCapture() {
     try { if (localStorage.getItem(done)) return; } catch { return; }
     const source = readSignupSource() ?? { at: new Date().toISOString() };
     void db.rpc('record_signup_source', { _source: source }).then(({ error }: { error: unknown }) => { if (!error) try { localStorage.setItem(done, '1'); } catch { /* noop */ } });
+  }, [user?.id]);
+
+  // A click on our tracked link before this sign in: tied to the account once, so we know how it arrived and what it did next.
+  useEffect(() => {
+    if (!user?.id) return;
+    const click = readPendingLinkClick();
+    if (!click) return;
+    void db.rpc('claim_link_click', { _click: click }).then(({ error }: { error: unknown }) => { if (!error) clearPendingLinkClick(); });
   }, [user?.id]);
 
   return null;

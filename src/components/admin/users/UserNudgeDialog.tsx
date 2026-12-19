@@ -8,7 +8,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { sendViaOfficialWaba, waMeLink, cleanIntlPhone, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
-import { ChevronDown, MessageCircle } from 'lucide-react';
+import { ChevronDown, LogIn, MessageCircle } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useQueryClient } from '@tanstack/react-query';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
@@ -17,6 +17,7 @@ import { leadModePatch, resolveRitaMode, workspaceRitaMode, type RitaMode } from
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { OfficialBrokerInvitationPanel } from '@/components/admin/OfficialBrokerInvitationDialog';
+import { LOGIN_CTA_LABEL, LOGIN_CUE, createTrackedLink, loginLinkLines, trackedTarget } from '../../../../supabase/functions/_shared/trackedLink';
 
 export type NudgeStatus = 'new' | 'active' | 'dormant' | 'stuck';
 /** The next thing a user should do in TORAFF, from what they already did. */
@@ -33,8 +34,8 @@ function opener(status: NudgeStatus | undefined, account: NudgeAccount, credits:
   return '';
 }
 
-/** The short TORAFF address that opens a chat with Rita on the official WhatsApp, the first message already typed. */
-export const RITA_LINK = 'toraff.co.il/rita';
+/** The TORAFF address that opens a chat with Rita on the official WhatsApp, the first message already typed (full https, so WhatsApp makes it clickable). */
+export const RITA_LINK = 'https://toraff.co.il/rita';
 
 /**
  * One line that moves the user to the next step, opened by their status. Rita speaks of herself ("לי"). In my name,
@@ -50,7 +51,7 @@ export function stepLine(step: NextStep, account: NudgeAccount, aboutRita = fals
   const write = `${g('תכתוב', 'תכתבי')} ${to}`;
   const send = `${g('תשלח', 'תשלחי')} ${to}`;
   const body = {
-    login: `החשבון שלך מוכן, עם קרדיטים מתנה להתחלה. נכנסים ב toraff.co.il, ו${r('אני אעשה', 'ריטה תעשה')} איתך את הצעד הראשון.`,
+    login: `החשבון שלך מוכן, עם קרדיטים מתנה להתחלה. ${LOGIN_CUE}, ו${r('אני אעשה', 'ריטה תעשה')} איתך את הצעד הראשון.`,
     rita: `${r('אני יכולה', 'ריטה יכולה')} לחסוך לך הרבה עבודה: לענות ללקוחות, להעלות נכסים, להכין הסכמים לחתימה דיגיטלית ולמצוא קונים. ${write} "מה את יודעת לעשות?" ו${g('תראה', 'תראי')} בעצמך.`,
     listing: `רוצה שנעלה יחד את הנכס הראשון? ${send} קישור למודעה או כמה תמונות, ו${she('אני אעלה ואפרסם', 'היא תעלה ותפרסם')} אותו בשבילך תוך דקות.`,
     whatsapp: `כדאי לחבר את הוואטסאפ שלך למערכת: ככה ${r('אני עונה', 'ריטה עונה')} ללקוחות בשמך, שולחת להם נכסים ומזכירה לחזור אליהם, ו${g('אתה רק מאשר', 'את רק מאשרת')} בקליק.`,
@@ -242,10 +243,17 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const preview = free ? text : checkinReady && (oneLine(line) || !body.includes('{{2}}')) ? body.replace('{{1}}', name).replace('{{2}}', oneLine(line)) : '';
   const blocked = !phone || !preview.trim() || (channel === 'official' && windowOpen.isLoading);
 
+  // A message that asks to sign in carries a login button (official, free text) or the login link as its last lines (my WhatsApp).
+  // Both are tracked short links, made once per open, so we know if the user clicked and what followed.
+  const wantsLogin = !invite && !target?.reminder && (free ? text : line).includes(LOGIN_CUE);
   // The link to Rita is shown as a button under the bubble, and goes out as its own last line.
   const linkLabel = who === 'rita' ? 'להמשך איתי בוואטסאפ הרשמי' : 'לשיחה עם ריטה';
-  const hasLink = channel === 'personal' && withLink && !invite && !target?.reminder && !!target?.step;
-  const outgoing = hasLink ? `${text.trim()}\n\n${linkLabel} 👈\n${RITA_LINK}` : text.trim();
+  const hasLink = channel === 'personal' && withLink && !invite && !target?.reminder && !!target?.step && !wantsLogin;
+  const linkPath = wantsLogin ? '/auth' : hasLink ? '/rita' : null;
+  const linkSource = wantsLogin ? 'nudge_login' : 'nudge_rita_link';
+  const tracked = useQuery({ queryKey: ['tracked-link', account?.id, linkPath], enabled: !!account && !!linkPath && (wantsLogin ? channel === 'personal' || free : true), staleTime: Infinity, gcTime: 600000, queryFn: () => createTrackedLink(supabase as never, { path: linkPath!, source: linkSource, userId: account!.id }) });
+  const linkUrl = tracked.data ?? (linkPath ? (linkPath === '/rita' ? RITA_LINK : trackedTarget(linkPath, linkSource)) : '');
+  const outgoing = hasLink ? `${text.trim()}\n\n${linkLabel} 👈\n${linkUrl}` : channel === 'personal' && wantsLogin ? `${text.trim()}\n\n${loginLinkLines(linkUrl)}` : text.trim();
   async function send() {
     if (!account) return;
     setSending(true);
@@ -255,7 +263,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
         onSent(account, outgoing, who === 'rita' ? 'הוואטסאפ שלי, בשם ריטה' : 'הוואטסאפ שלי', true);
       } else {
         if (free) {
-          const sent = await sendViaOfficialWaba({ phone_number: phone, message: preview.trim(), template: null });
+          const sent = await sendViaOfficialWaba({ phone_number: phone, message: preview.trim(), template: null, ...(wantsLogin ? { cta: { url: linkUrl, label: LOGIN_CTA_LABEL } } : {}) });
           if (!sent.ok) throw new Error(sent.error || 'השליחה מהוואטסאפ הרשמי נכשלה');
         } else {
           const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'send', via: 'official', ...(alt ? { template: alt.name } : who === 'self' ? { as_who: 'self', sender: adminFirst || 'צוות' } : { template: CHECKIN_TEMPLATE }), items: [{ user_id: account.id, text: oneLine(line) }] } });
@@ -342,10 +350,11 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
               {checkin.isLoading && !free ? <p role="status" className="text-sm">טוענת…</p> : <div className="relative ms-6 rounded-lg rounded-tl-none bg-[#d9fdd3] px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
                 <span aria-hidden className="absolute -left-2 top-0 h-0 w-0 border-r-[8px] border-t-[8px] border-r-transparent border-t-[#d9fdd3]" />
                 {free
-                  ? <><textarea dir="rtl" aria-label="תוכן ההודעה" className="w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none [field-sizing:content]" rows={6} value={text} disabled={sending} onChange={e => setText(e.target.value)} />{hasLink && <span className="mt-1 flex items-center justify-center gap-1.5 border-t border-black/10 pt-1.5 text-[14px] font-semibold text-[#027eb5]"><MessageCircle className="h-4 w-4" aria-hidden />{linkLabel}</span>}</>
+                  ? <><textarea dir="rtl" aria-label="תוכן ההודעה" className="w-full resize-none bg-transparent text-[14px] leading-relaxed outline-none [field-sizing:content]" rows={6} value={text} disabled={sending} onChange={e => setText(e.target.value)} />{(hasLink || wantsLogin) && <span className="mt-1 flex items-center justify-center gap-1.5 border-t border-black/10 pt-1.5 text-[14px] font-semibold text-[#027eb5]">{wantsLogin ? <LogIn className="h-4 w-4" aria-hidden /> : <MessageCircle className="h-4 w-4" aria-hidden />}{wantsLogin ? LOGIN_CTA_LABEL : linkLabel}</span>}</>
                   : (() => { const [head, tail] = body.replace('{{1}}', name).split('{{2}}'); return <>
                     <p className="whitespace-pre-line">{head.trim()}</p>
                     {body.includes('{{2}}') && <textarea dir="rtl" aria-label="השורה האישית" className="my-1 w-full resize-none rounded-md border border-dashed border-[#008069]/40 bg-white/60 p-1.5 text-[14px] leading-relaxed outline-none [field-sizing:content] focus:border-solid focus:border-[#008069]" rows={4} value={line} disabled={sending} onChange={e => setLine(e.target.value)} />}
+                    {wantsLogin && <p dir="rtl" className="mb-1 text-[14px]">{LOGIN_CTA_LABEL} 👈 <span dir="ltr" className="text-[#027eb5] underline">toraff.co.il/l/…</span></p>}
                     <p className="whitespace-pre-line">{(tail ?? '').trim()}</p>
                   </>; })()}
                 <span className="absolute bottom-1 right-2 text-[10px] text-[#667781]">{new Date().toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}</span>
@@ -365,7 +374,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
       <DialogFooter className="flex-row justify-between gap-2 sm:justify-between">
         <Button variant="outline" disabled={sending} onClick={onClose}>ביטול</Button>
         {/* One button: on my WhatsApp it opens the chat with the message ready to send; on the official number it sends now. */}
-        <Button className="min-w-0 gap-2 whitespace-nowrap bg-success text-success-foreground hover:bg-success/90" disabled={blocked || sending} onClick={() => void send()}><IdentityAvatar who={who} className="h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-white/70" />{sending ? 'שולחת…' : sendLabel}</Button>
+        <Button className="min-w-0 gap-2 whitespace-nowrap bg-success text-success-foreground hover:bg-success/90" disabled={blocked || sending || tracked.isFetching} onClick={() => void send()}><IdentityAvatar who={who} className="h-6 w-6 shrink-0 rounded-full object-cover ring-1 ring-white/70" />{sending ? 'שולחת…' : sendLabel}</Button>
       </DialogFooter>
       </>}
     </DialogContent>

@@ -17,11 +17,24 @@ export function readSignupSource(): SignupSource | null {
   try { const raw = localStorage.getItem(KEY); return raw ? JSON.parse(raw) as SignupSource : null; } catch { return null; }
 }
 
+const CLICK_KEY = 'toraff_link_click';
+
+/** The click on our tracked link (/l/<code> or /i/<token>) that brought this visit, waiting for the sign in that claims it. */
+export function readPendingLinkClick(): string | null {
+  try { return localStorage.getItem(CLICK_KEY); } catch { return null; }
+}
+export function clearPendingLinkClick() {
+  try { localStorage.removeItem(CLICK_KEY); } catch { /* storage blocked */ }
+}
+
 /** First touch wins; a plain direct visit is replaced once a tagged or referred visit arrives. */
 export function captureSignupSource() {
   try {
     const url = new URL(window.location.href);
     const q = url.searchParams;
+    // The latest click is the one the next sign in claims.
+    const click = q.get('lc');
+    if (click && /^[0-9a-f-]{36}$/i.test(click)) localStorage.setItem(CLICK_KEY, click);
     let referrer: string | undefined;
     try { const host = document.referrer ? new URL(document.referrer).hostname : ''; if (host && !OWN_HOST.test(host)) referrer = host.replace(/^www\./, ''); } catch { /* bad referrer */ }
     const next: SignupSource = {
