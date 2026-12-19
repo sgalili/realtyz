@@ -5,7 +5,7 @@ import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { DEPLOY_TRACKER_MIGRATION, FUNCTIONS, MIGRATIONS, lovablePrompt } from '@/lib/deployManifest';
-import { usePublishPending } from '@/hooks/useDeployPending';
+import { DEPLOY_STEP_EVENT, DEPLOY_STEP_KEY, usePublishPending } from '@/hooks/useDeployPending';
 
 type Status = { migrations: string[]; functions: Record<string, string> } | 'no-tracker';
 
@@ -13,7 +13,7 @@ type Status = { migrations: string[]; functions: Record<string, string> } | 'no-
  * Super Admin: one thing only, kept live without refreshing: either "all up to date", or one button that copies
  * the text to paste in Lovable. Everything else (what runs, in which order, what marks itself) stays behind the scenes.
  */
-const STEP_KEY = 'toraff:deploy-step';
+const STEP_KEY = DEPLOY_STEP_KEY;
 type Step = { prompt: string; step: 'copied' | 'running'; at: number };
 const readStep = (): Step | null => { try { return JSON.parse(localStorage.getItem(STEP_KEY) ?? 'null'); } catch { return null; } };
 
@@ -22,7 +22,7 @@ export function DeployChecklist() {
   const publishPending = usePublishPending(true);
   // Copy, then "I ran it in Lovable", then the page waits by itself until the run shows up as done.
   const [saved, setSaved] = useState<Step | null>(() => (typeof window === 'undefined' ? null : readStep()));
-  const keep = (next: Step | null) => { setSaved(next); try { if (next) localStorage.setItem(STEP_KEY, JSON.stringify(next)); else localStorage.removeItem(STEP_KEY); } catch { /* private mode */ } };
+  const keep = (next: Step | null) => { setSaved(next); try { if (next) localStorage.setItem(STEP_KEY, JSON.stringify(next)); else localStorage.removeItem(STEP_KEY); } catch { /* private mode */ } window.dispatchEvent(new Event(DEPLOY_STEP_EVENT)); };
   const running = saved?.step === 'running';
   const status = useQuery({ queryKey: ['super-admin-deploy-status'], staleTime: 0, refetchOnWindowFocus: true, refetchInterval: running ? 4000 : 8000, queryFn: async (): Promise<Status> => {
     const { data, error } = await (supabase.rpc as any)('super_admin_deploy_status');

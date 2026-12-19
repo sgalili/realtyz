@@ -57,7 +57,7 @@ import { Button } from '@/components/ui/button';
 import { PostSignupWelcome } from '@/components/onboarding/PostSignupWelcome';
 import { useEarningsFeedback } from '@/hooks/useEarningsFeedback';
 import { useCreditWallet } from '@/hooks/useSubscription';
-import RoleChoiceStep from '@/components/auth/RoleChoiceStep';
+import InvitedBrokerGate from '@/components/auth/InvitedBrokerGate';
 import { readSmsSignup } from '@/lib/smsSignup';
 import { useAppMode, isPartnerModePath } from '@/hooks/useAppMode';
 import { accountIdentity } from '@/lib/accountMode';
@@ -241,7 +241,7 @@ export function ProtectedRoute({ children }: { children: React.ReactNode; allowG
   if (rolesFetched && !roleLoading && (accountRoles.length === 0 || accountRoles.every(role => role === 'user'))) {
     if (!roleApplied) return <PageLoader />;
     if (location.pathname === '/profile') return <AppLayout><Suspense fallback={<PageLoader />}>{children}</Suspense></AppLayout>;
-    return <Suspense fallback={<PageLoader />}><RoleChoiceStep /></Suspense>;
+    return <InvitedBrokerGate userId={user.id} />;
   }
 
 

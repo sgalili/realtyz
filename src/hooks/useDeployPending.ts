@@ -1,7 +1,8 @@
+import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRole } from '@/hooks/useUserRole';
-import { FUNCTIONS, MIGRATIONS } from '@/lib/deployManifest';
+import { DEPLOY_TRACKER_MIGRATION, FUNCTIONS, MIGRATIONS, lovablePrompt } from '@/lib/deployManifest';
 
 type Status = { migrations: string[]; functions: Record<string, string> } | 'no-tracker';
 
@@ -20,6 +21,34 @@ export function useDeployPending() {
   if (status.data === 'no-tracker') return true;
   const live = status.data;
   return MIGRATIONS.some(m => !live.migrations.includes(m.name)) || FUNCTIONS.some(f => live.functions[f.name] !== f.rev);
+}
+
+/** The deploy page remembers "I ran it in Lovable" here, and tells every open screen when it changes. */
+export const DEPLOY_STEP_KEY = 'toraff:deploy-step';
+export const DEPLOY_STEP_EVENT = 'toraff:deploy-step';
+const readStepPrompt = () => { try { const v = JSON.parse(localStorage.getItem(DEPLOY_STEP_KEY) ?? 'null') as { prompt?: string; step?: string } | null; return v?.step === 'running' ? v.prompt ?? null : null; } catch { return null; } };
+
+/**
+ * The dot on the Super Admin shield: 'new' (red) while a run waits to be sent to Lovable,
+ * 'running' (orange) from "I ran it" until the check confirms it, 'none' once everything is done.
+ */
+export function useDeployDot(): 'none' | 'new' | 'running' {
+  const { isSuperAdmin } = useUserRole();
+  const pending = useDeployPending();
+  const [runningPrompt, setRunningPrompt] = useState<string | null>(() => (typeof window === 'undefined' ? null : readStepPrompt()));
+  useEffect(() => {
+    const sync = () => setRunningPrompt(readStepPrompt());
+    window.addEventListener(DEPLOY_STEP_EVENT, sync); window.addEventListener('storage', sync);
+    return () => { window.removeEventListener(DEPLOY_STEP_EVENT, sync); window.removeEventListener('storage', sync); };
+  }, []);
+  const status = useQuery<Status>({ queryKey: ['super-admin-deploy-status'], enabled: false });
+  if (!isSuperAdmin || !pending) return 'none';
+  const data = status.data;
+  const live = data && data !== 'no-tracker' ? data : null;
+  const migrations = data === 'no-tracker' ? [DEPLOY_TRACKER_MIGRATION] : live ? MIGRATIONS.map(m => m.name).filter(n => !live.migrations.includes(n)) : [];
+  const functions = live ? FUNCTIONS.filter(f => live.functions[f.name] !== f.rev).map(f => f.name) : [];
+  // Something new arrived after "I ran it": the prompt differs, so it is a new run waiting (red).
+  return runningPrompt && runningPrompt === lovablePrompt(migrations, functions) ? 'running' : 'new';
 }
 
 export const DEPLOY_PAGE = '/super-admin?section=deploy';
