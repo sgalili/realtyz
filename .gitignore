@@ -24,3 +24,4 @@ dist-ssr
 *.sw?
 tester/report/
 test-results/
+.claude/worktrees/
