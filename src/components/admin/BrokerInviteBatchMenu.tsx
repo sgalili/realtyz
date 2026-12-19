@@ -12,6 +12,7 @@ import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest, BrokerInvitationSkipped } from '@/lib/brokerWhatsAppRequest';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
+import { InvitePrecheck } from './InvitePrecheck';
 
 const call = <T,>(body: Record<string, unknown>) => brokerWhatsAppRequest<T>('admin-broker-contact', body);
 
@@ -64,9 +65,10 @@ export function BrokerInviteBatchMenu() {
   const active = items.filter(i => i.status === 'queued' || i.status === 'sending').length;
   const countValue = Number(count);
   const countValid = count.trim() !== '' && Number.isInteger(countValue) && countValue >= 1 && countValue <= Math.min(200, Math.max(1, eligible.length));
-  const add = useMutation({ mutationFn: () => call<{ added: number }>({ action: 'queue_add', channel, broker_ids: eligible.slice(0, Math.max(1, Math.min(countValue, 200))).map(b => b.user_id) }), onSuccess: d => {
+  const add = useMutation({ mutationFn: (ids: string[]) => call<{ added: number }>({ action: 'queue_add', channel, broker_ids: ids }), onSuccess: d => {
     toast.success(d.added ? `${d.added} נוספו לתור ויישלחו ברצף` : 'לא נמצאו חשבונות מתאימים חדשים');
-    setChannel(null); setConfirmed(false); void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] });
+    if (channel !== 'whatsapp') { setChannel(null); setConfirmed(false); }
+    void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] });
   }, onError: (e: Error) => toast.error(e.message) });
   const open = (c: QueueChannel) => { setChannel(c); setConfirmed(false); setCount('10'); };
   return <>
@@ -82,9 +84,12 @@ export function BrokerInviteBatchMenu() {
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
       <p className="text-base">זמינים כעת: <b>{eligible.length}</b></p>
-      <label className="flex items-center gap-2 text-base">כמה לכלול במחסנית<Input type="number" inputMode="numeric" min={1} max={Math.max(1, eligible.length)} className="h-10 w-24" value={count} onChange={e => setCount(e.target.value)} /></label>
+      <label className="flex items-center gap-2 text-base">{channel === 'whatsapp' ? 'כמה לבדוק ולכלול (עד 100)' : 'כמה לכלול במחסנית'}<Input type="number" inputMode="numeric" min={1} max={Math.max(1, channel === 'whatsapp' ? Math.min(100, eligible.length) : eligible.length)} className="h-10 w-24" value={count} onChange={e => setCount(e.target.value)} /></label>
       <label className="flex items-start gap-2 text-base"><Checkbox checked={confirmed} onCheckedChange={v => setConfirmed(v === true)} className="mt-1" />אני מאשר/ת שליחת הזמנה ראשונה {channel === 'whatsapp' ? 'מהמספר הרשמי בתבנית המאושרת' : 'במייל'} לנמענים שייבחרו</label>
-      <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setChannel(null)}>ביטול</Button><Button disabled={!confirmed || !eligible.length || !countValid || add.isPending} onClick={() => add.mutate()}>{add.isPending ? 'מוסיף…' : `הוספה לתור (${countValid ? Math.min(countValue, eligible.length) : 0})`}</Button></DialogFooter>
+      {channel === 'whatsapp' ? <>
+        <InvitePrecheck candidates={eligible} count={countValid ? countValue : 0} consent={confirmed} adding={add.isPending} onAdd={ids => add.mutate(ids)} />
+        <DialogFooter className="flex-row justify-start gap-2"><Button variant="outline" onClick={() => setChannel(null)}>סגירה</Button></DialogFooter>
+      </> : <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setChannel(null)}>ביטול</Button><Button disabled={!confirmed || !eligible.length || !countValid || add.isPending} onClick={() => add.mutate(eligible.slice(0, Math.max(1, Math.min(countValue, 200))).map(b => b.user_id))}>{add.isPending ? 'מוסיף…' : `הוספה לתור (${countValid ? Math.min(countValue, eligible.length) : 0})`}</Button></DialogFooter>}
     </DialogContent></Dialog>
     <InviteTrackingDialog open={tracking} onOpenChange={setTracking} items={items} pending={pending.data?.brokers ?? []} />
   </>;
