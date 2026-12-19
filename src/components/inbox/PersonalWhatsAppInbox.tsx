@@ -12,7 +12,8 @@ import { getPersonalWaContactDetails, getPersonalWaGroupDetails, launchPersonalW
 import { getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
+import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { ChatComposerForm, ChatComposerField } from '@/components/chat/ChatComposer';
 import { MessageCircle, Send, Loader2, Search } from 'lucide-react';
@@ -26,7 +27,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { waMediaSchema, type WaCampaignMedia } from '@/lib/whatsappCampaignOptions';
 import { toast } from 'sonner';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
-import { resolveRitaMode, workspaceRitaMode, RITA_MODE_LABEL } from '@/lib/ritaMode';
+import { resolveRitaMode, workspaceRitaMode, RITA_MODE_LABEL, RITA_MODE_HINT } from '@/lib/ritaMode';
 import { ritaIdentityFor } from '@/lib/ritaIdentity';
 import { LeadRitaModeBadge } from './LeadRitaModeBadge';
 
@@ -44,7 +45,7 @@ function personalSendError(error: unknown): string {
 export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: boolean; paneOnly?: boolean }) {
   const {user}=useAuth();const [params,setParams]=useSearchParams();const client=useQueryClient();
   const read=useServerFn(getPersonalWaChats);const readAccounts=useServerFn(getPersonalWaAccounts);const launch=useServerFn(launchPersonalWaCampaign);
-  const [limit,setLimit]=useState(0);const [count,setCount]=useState(100);const [messagePage,setMessagePage]=useState(0);const [search,setSearch]=useState('');const [body,setBody]=useState('');const [busy,setBusy]=useState(false);const [confirm,setConfirm]=useState(false);const [origin,setOrigin]=useState(false);const [sendError,setSendError]=useState<string|null>(null);
+  const [limit,setLimit]=useState(0);const [count,setCount]=useState(300);const [messagePage,setMessagePage]=useState(0);const [search,setSearch]=useState('');const [body,setBody]=useState('');const [busy,setBusy]=useState(false);const [confirm,setConfirm]=useState(false);const [origin,setOrigin]=useState(false);const [sendError,setSendError]=useState<string|null>(null);
   const [file, setFile] = useState<File | null>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const instance=params.get('instance');const chat=params.get('waChat');
@@ -76,7 +77,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
     if(!user||!chat||!/@c\.us$/.test(chat)){toast.info('לקבוצה אין כרטיס לקוח');return;}
     const intl=chat.split('@')[0]!;const local=`0${intl.slice(3)}`;
     const {data}=await supabase.from('leads').select('id').eq('workspace_owner_id',user.id).in('phone_number',[intl,local,`+${intl}`]).limit(1).maybeSingle();
-    if(data?.id)navigate(`/lead-crm/${data.id}`);else toast.info('למספר הזה עדיין אין כרטיס לקוח');
+    if(data?.id)navigate(`/lead-crm/${data.id}`,{state:{crmReturnTo:window.location.pathname+window.location.search}});else toast.info('למספר הזה עדיין אין כרטיס לקוח');
   }
   const scroll=useRef<HTMLDivElement>(null);const nearBottom=useRef(true);
   const target=params.get('message');const reachedTarget=useRef<string|null>(null);
@@ -84,7 +85,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
   // A campaign card link opens the chat scrolled to its message, highlighted briefly.
   useEffect(()=>{if(!target||reachedTarget.current===target)return;const el=scroll.current?.querySelector(`[data-message-id="${CSS.escape(target)}"]`);if(!el)return;reachedTarget.current=target;nearBottom.current=false;el.scrollIntoView({block:'center'});el.classList.add('ring-2','ring-primary','rounded-md');const timer=setTimeout(()=>el.classList.remove('ring-2','ring-primary'),2500);return()=>clearTimeout(timer);},[target,messages.length]);
   const open=(nextInstance:string|null,nextChat:string|null)=>setParams(current=>{const next=new URLSearchParams(current);next.set('section','leads');if(nextInstance&&nextChat){next.set('instance',nextInstance);next.set('waChat',nextChat);next.delete('chat');next.delete('lead');}else{next.delete('instance');next.delete('waChat');}return next;},{replace:true});
-  useEffect(()=>{setBody('');setFile(null);setConfirm(false);setSendError(null);setCount(100);setMessagePage(0);setOlderMessages([]);nearBottom.current=true;},[instance,chat,user?.id]);
+  useEffect(()=>{setBody('');setFile(null);setConfirm(false);setSendError(null);setCount(300);setMessagePage(0);setOlderMessages([]);nearBottom.current=true;},[instance,chat,user?.id]);
   async function send(){
     if(!user||!account||!chat||(!body.trim()&&!file)||busy)return;setBusy(true);setConfirm(false);setSendError(null);
     try{
@@ -116,10 +117,10 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
       </div>
     </div>}
     <div className={`${chat?'flex':'hidden lg:flex'} min-h-0 min-w-0 flex-col overflow-hidden border-s border-border`}>
-      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2>{chatLead.data?<LeadRitaModeBadge leadId={chatLead.data.id} leadMode={chatLead.data.rita_mode} leadAutopilot={chatLead.data.ai_autopilot}/>:chatPhone?<span className="shrink-0 text-xs text-muted-foreground" title="אין כרטיס לקוח, לפי הגדרת המשרד">{RITA_MODE_LABEL[chatRitaMode]}</span>:null}<ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
+      {chat?<><header data-chat-header className="flex min-h-16 shrink-0 items-center gap-2 border-b border-border px-3 py-2"><button type="button" onClick={()=>void openLeadCard()} className="flex min-w-0 flex-1 items-center gap-2 rounded-md text-start focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-primary/40" aria-label={`פתיחת כרטיס הלקוח ${selected?.name??''}`} title="פתיחת כרטיס הלקוח"><Avatar className="h-10 w-10 shrink-0">{contactPhoto.data&&<AvatarImage src={contactPhoto.data} alt="" className="object-cover"/>}<AvatarFallback>{(selected?.name ?? chat).slice(0,1)}</AvatarFallback></Avatar><h2 data-chat-title className="min-w-0 flex-1 break-words font-semibold">{selected?.name??chat}</h2></button>{chatLead.data?<LeadRitaModeBadge leadId={chatLead.data.id} leadMode={chatLead.data.rita_mode} leadAutopilot={chatLead.data.ai_autopilot}/>:chatPhone?<span className={`inline-flex shrink-0 items-center gap-1.5 text-xs font-semibold ${chatRitaMode==='autopilot'?'text-green-600':chatRitaMode==='semi'?'text-orange-500':'text-muted-foreground'}`} title={`${RITA_MODE_HINT[chatRitaMode]}. לפי הגדרת המשרד, אין עדיין כרטיס לקוח`}>{chatRitaMode!=='off'&&<RitaAutomationIcon mode={chatRitaMode}/>}{chatRitaMode==='off'?'התראה בלבד':`מענה ${RITA_MODE_LABEL[chatRitaMode]}`}</span>:null}<ChatHeaderActions><PersonalWaChatActions body={selected?.body ?? ''} onOrigin={() => setOrigin(true)} /></ChatHeaderActions></header>
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
-          {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>הודעות קודמות</Button>}
+          {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>טעינת הודעות ישנות יותר</Button>}
           <PersonalWaChatBubbles messages={messages} me={{name:'אני',photo:ownPhoto.data??null}} contact={{name:selected?.name??chat,photo:contactPhoto.data??null}} onContact={()=>void openLeadCard()} onOrigin={()=>setOrigin(true)}/>
           {instance&&/^972\d{8,9}@c\.us$/.test(chat)&&<CampaignReplyDrafts instance={instance} chat={chat}/>}
           {sendError&&<p role="alert" className="text-sm text-destructive">{sendError}</p>}
