@@ -60,6 +60,13 @@ export function brokerDemoCallQuestion(gender: unknown): string {
   return normalizeRitaGender(gender) === 'female' ? 'האם תרצי שאתקשר אלייך לשיחת טלפון להדגמה?' : 'האם תרצה שאתקשר אליך לשיחת טלפון להדגמה?';
 }
 
+/** Written twin of the call question at the end of the recording, for brokers who stop listening early. */
+export function brokerVoiceCallFollowup(gender: unknown): string {
+  return `רוצה שאתקשר ${normalizeRitaGender(gender) === 'female' ? 'אלייך' : 'אליך'} למספר הזה לשיחת הדגמה קצרה? אפשר פשוט לענות "כן"`;
+}
+
+export const BROKER_CALL_BUTTON_TITLE = 'כן';
+
 export function brokerVoiceIntro(firstName: string, gender: string | null, _draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false, includeDemoCallOffer = false): string {
   gender = normalizeRitaGender(gender);
   const greeting = firstName.trim().split(/\s+/)[0] || 'שלום';

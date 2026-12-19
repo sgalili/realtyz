@@ -5,7 +5,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -309,6 +309,18 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       const {error:offerError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(offerError)throw offerError;
       await outreachEvent(admin,brokerId,'voice_accepted',{message_id:messageId});
       const {error:statusError}=await admin.rpc('reconcile_broker_voice_statuses');if(statusError)console.error('[broker-outreach-status-reconcile]',statusError.message);
+      // Many brokers stop before the call question at the end of the recording, so it follows in text once per run
+      // (same flow key as the reactive offer, so a yes then dials directly). After login a yes is not routed to the dialer, so skip.
+      if(!j.first_otp_login_at&&!context.hasLoggedIn){
+        try{
+          const offerId=await sendBrokerCallOffer(admin,{brokerId,owner:j.created_by,phone:contact.whatsapp_phone,outreachId:j.outreach_message_id,gender:context.gender,afterVoice:true});
+          await outreachEvent(admin,brokerId,'voice_call_offer_sent',{message_id:offerId,voice_message_id:messageId});
+        }catch(offerError){
+          const reason=offerError instanceof Error?offerError.message:'שליחת שאלת השיחה נכשלה';
+          console.error('[broker-outreach-call-offer]',reason);
+          try{await outreachEvent(admin,brokerId,'voice_call_offer_failed',{reason,voice_message_id:messageId});}catch(eventError){console.error('[broker-outreach-call-offer-event]',eventError);}
+        }
+      }
       if(voiceOnly)return {sent:true,status:'accepted',message_id:messageId};
       let linkMessageId:string;
       try{
@@ -366,8 +378,9 @@ export async function sendBrokerPermissionQuestion(admin: Admin, j: Record<strin
   }
 }
 
-export async function sendBrokerCallOffer(admin: Admin, input: {brokerId:string;owner:string;phone:string;outreachId:string|null;gender:unknown;declined?:boolean}) {
-  return orderedRitaSend(admin,{flow:`broker-call-offer:${input.brokerId}:${input.outreachId}`,step:'text',phone:input.phone,owner:input.owner,payload:invitationPayload(input.brokerId,input.outreachId,{phone_number:input.phone,message:input.declined?brokerAlternativeCallOffer(input.gender):brokerSimulationAck(input.gender,'voice_sent','')})},payload=>officialOutreachSend(admin,input.owner,payload));
+export async function sendBrokerCallOffer(admin: Admin, input: {brokerId:string;owner:string;phone:string;outreachId:string|null;gender:unknown;declined?:boolean;afterVoice?:boolean}) {
+  const message=input.declined?brokerAlternativeCallOffer(input.gender):input.afterVoice?brokerVoiceCallFollowup(input.gender):brokerSimulationAck(input.gender,'voice_sent','');
+  return orderedRitaSend(admin,{flow:`broker-call-offer:${input.brokerId}:${input.outreachId}`,step:'text',phone:input.phone,owner:input.owner,payload:invitationPayload(input.brokerId,input.outreachId,{phone_number:input.phone,message,...(input.afterVoice?{reply_button:{id:`broker-call:${input.brokerId}`,title:BROKER_CALL_BUTTON_TITLE}}:{})})},payload=>officialOutreachSend(admin,input.owner,payload));
 }
 
 export async function sendBrokerFollowup(admin: Admin, brokerId: string) {

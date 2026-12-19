@@ -96,9 +96,11 @@ it('first invitation yes sends only the permission question; a second yes sends 
   await reply('separate-confirmation');
   expect(state.steps).toContain('audio');
   expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
-  expect(transcripts).toEqual(['text-1','text-2','new-voice','text-4']);
+  expect(payloads.at(-2)?.['message']).toBe('רוצה שאתקשר אלייך למספר הזה לשיחת הדגמה קצרה? אפשר פשוט לענות "כן"');
+  expect(payloads.at(-2)?.['reply_button']).toEqual({id:'broker-call:broker',title:'כן'});
+  expect(transcripts).toEqual(['text-1','text-2','new-voice','text-4','text-5']);
   await reply('separate-confirmation');
-  expect(payloads).toHaveLength(4);
+  expect(payloads).toHaveLength(5);
   expect(outbound).not.toHaveBeenCalled();
 });
 
@@ -168,9 +170,10 @@ it('retries only the missing voice when the login link was already sent',async()
   );
   const result=await resumeBrokerOutreach({data:{brokerId:'broker'},context:{userId:'admin',supabase:state.admin}} as never);
   expect(result).toMatchObject({resumed:true,status:'accepted',message_id:'new-voice'});
-  expect(payloads).toHaveLength(1);
+  expect(payloads).toHaveLength(2);
   expect(payloads[0]?.['type']).toBe('audio');
-  expect(transcripts).toEqual(['new-voice']);
+  expect(payloads[1]?.['message']).toBe('רוצה שאתקשר אליך למספר הזה לשיחת הדגמה קצרה? אפשר פשוט לענות "כן"');
+  expect(transcripts).toEqual(['new-voice','text-2']);
 });
 
 it.each(['male','female',null])('sends link preparation, audio and then the link, with a separate yes required for a call: %s',async gender=>{
@@ -181,7 +184,8 @@ it.each(['male','female',null])('sends link preparation, audio and then the link
   expect(String(payloads[0]?.['message'])).not.toMatch(/מוקלט|הקלטה|קולית/);
   expect(payloads.at(-1)?.['message']).toContain('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
   expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
-  expect(transcripts).toEqual(['text-1','new-voice','text-3']);
+  expect(String(payloads[2]?.['message'])).toContain('שאתקשר');
+  expect(transcripts).toEqual(['text-1','new-voice','text-3','text-4']);
   expect(outbound).not.toHaveBeenCalled();
   expect(await reply('call-consent')).toEqual({handled:true});
   expect(outbound).toHaveBeenCalledOnce();
