@@ -2,7 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 
 export const DAILY_BONUS_CREDITS_DEFAULT = 5;
-export const WELCOME_BONUS_CREDITS_DEFAULT = 20;
+export const WELCOME_BONUS_CREDITS_DEFAULT = 25;
 export type BonusCredits = { daily: number; welcome: number };
 export const BONUS_CREDITS_DEFAULT: BonusCredits = { daily: DAILY_BONUS_CREDITS_DEFAULT, welcome: WELCOME_BONUS_CREDITS_DEFAULT };
 
@@ -23,7 +23,7 @@ export function useBonusCredits() {
   });
 }
 
-/** One line for every screen: "20 קרדיטים מתנה בהצטרפות ועוד 5 קרדיטי בונוס בכל יום". */
+/** One line for every screen: "25 קרדיטים מתנה בהצטרפות ועוד 5 קרדיטי בונוס בכל יום". */
 export function bonusCreditsLine(b: BonusCredits) {
   return `${b.welcome} קרדיטים מתנה בהצטרפות ועוד ${b.daily} קרדיטי בונוס בכל יום`;
 }

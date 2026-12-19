@@ -73,8 +73,8 @@ describe('isolated registered-screen simulation', () => {
     expect(simulationFunction(store,'admin-broker-invitation').status).toBe(403);
   });
   it('serves the configured broker-only mode without changing marketplace defaults', () => {
-    expect(simulationRpc(createPublicWorkspaceData('broker','brokers_only'),'get_public_platform_settings').data).toEqual([{platform_mode:'brokers_only',monthly_free_credits:20,daily_bonus_credits:5,welcome_bonus_credits:20}]);
-    expect(simulationRpc(createPublicWorkspaceData('affiliate','full_marketplace'),'get_public_platform_settings').data).toEqual([{platform_mode:'full_marketplace',monthly_free_credits:20,daily_bonus_credits:5,welcome_bonus_credits:20}]);
+    expect(simulationRpc(createPublicWorkspaceData('broker','brokers_only'),'get_public_platform_settings').data).toEqual([{platform_mode:'brokers_only',monthly_free_credits:20,daily_bonus_credits:5,welcome_bonus_credits:25}]);
+    expect(simulationRpc(createPublicWorkspaceData('affiliate','full_marketplace'),'get_public_platform_settings').data).toEqual([{platform_mode:'full_marketplace',monthly_free_credits:20,daily_bonus_credits:5,welcome_bonus_credits:25}]);
   });
   it('blocks approving a sample signature and keeps the original document unchanged', () => {
     const store=createPublicWorkspaceData('broker','brokers_only');const before=JSON.stringify(store.tables.closing_documents);

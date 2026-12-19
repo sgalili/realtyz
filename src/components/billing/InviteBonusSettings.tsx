@@ -29,7 +29,7 @@ export function InviteBonusSettings() {
     <div className="flex flex-wrap items-end justify-between gap-3">
       <div className="space-y-1"><Label htmlFor="invite-ref-credits">קרדיטים למזמין</Label>
         <Input id="invite-ref-credits" type="number" dir="ltr" min={0} max={1000000} value={ref} onChange={e => setRef(e.target.value)} className="w-32" /></div>
-      <div className="space-y-1"><Label htmlFor="invite-friend-credits">קרדיטים לחבר המוזמן</Label>
+      <div className="space-y-1"><Label htmlFor="invite-friend-credits">קרדיטים לחבר (מעבר למתנת ההצטרפות)</Label>
         <Input id="invite-friend-credits" type="number" dir="ltr" min={0} max={1000000} value={friend} onChange={e => setFriend(e.target.value)} className="w-32" /></div>
       <Button onClick={() => void save()} disabled={query.isError || query.isLoading || saving || !valid(ref) || !valid(friend)}>שמירה</Button>
     </div>
