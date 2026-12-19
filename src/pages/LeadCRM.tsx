@@ -741,6 +741,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   useEffect(() => { if (lockedKind) setImportLeadKind(lockedKind); }, [lockedKind]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [addVoterOpen, setAddVoterOpen] = useState(false);
+  useEffect(() => { if (addVoterOpen) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [addVoterOpen]);
   const nestedMenuAtRef = useRef(0);
   useEffect(() => {
     const mark = () => { if (document.querySelector('[data-radix-select-viewport], [data-radix-menu-content], [data-radix-popper-content-wrapper]')) nestedMenuAtRef.current = Date.now(); };
@@ -2167,9 +2168,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="mb-2 flex justify-center gap-1.5">
         {([[null, 'כל הנכסים', (ownerCounts?.sellers ?? 0) + (ownerCounts?.landlords ?? 0)], ['sale', 'למכירה', ownerCounts?.sellers], ['rent', 'להשכרה', ownerCounts?.landlords]] as const).map(([deal, label, n]) => { const on = propertyDeal === deal; return <button key={deal ?? 'all'} type="button" aria-pressed={on} onClick={() => setPropertyDeal(deal)} className={`h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground'}`}><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
       </div>}
-      {!embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage key={propertyDeal ?? 'all'} lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : propertyDeal ?? undefined} ownOnly hideBanner /></Suspense>}
+      {/* Add Lead: inside the page, not a popup. A real row is inserted only after the broker fills the form. */}
+      {addVoterOpen && <NewLeadDialog inline={!embeddedLeadId && !managedLeadOpen} open onOpenChange={setAddVoterOpen} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />}
+      {!addVoterOpen && !embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage key={propertyDeal ?? 'all'} lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : propertyDeal ?? undefined} ownOnly hideBanner /></Suspense>}
       {/* Data Table */}
-      {!embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
+      {!addVoterOpen && !embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
         {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
@@ -3176,8 +3179,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         </DialogContent>
       </Dialog>
 
-      {/* Add Lead: a real row is inserted only after the broker fills the form. */}
-      <NewLeadDialog open={addVoterOpen} onOpenChange={setAddVoterOpen} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />
 
       <AlertDialog open={!!singleDeleteId} onOpenChange={(o) => { if (!deletingSingle && !o) setSingleDeleteId(null); }}>
         <AlertDialogContent dir="rtl">
