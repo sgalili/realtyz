@@ -1,5 +1,5 @@
 import { OTP_LENGTH, OTP_SLOTS } from '@/lib/otpPolicy';
-import { formatPhoneAsTyped } from '@/lib/formatPhone';
+import { formatPhoneAsTyped, formatPhoneDisplay } from '@/lib/formatPhone';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
@@ -271,6 +271,19 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
   const [formOpen, setFormOpen] = useState(true);
   const [result, setResult] = useState<PersonalWaLinkResult | null>(personalWaResumeResult(progress));
   const validPhone = /^05\d{8}$/.test(phone) || /^9725\d{8}$/.test(phone);
+  // A number we already know (saved progress, the account, the profile or the login) is shown as text; tapping it opens the field.
+  const [phoneKnown, setPhoneKnown] = useState(validPhone);
+  const [editingPhone, setEditingPhone] = useState(false);
+  const knownProfilePhone = useQuery({ queryKey: ['personal-wa-known-phone', user?.id], enabled: !!user && !accountId && !phoneKnown && !phone, staleTime: 300000, queryFn: async () => {
+    const { data } = await supabase.from('profiles').select('phone').eq('id', user?.id ?? '').maybeSingle();
+    return data?.phone ?? user?.phone ?? null;
+  } });
+  useEffect(() => {
+    if (phone || phoneKnown || editingPhone) return;
+    const d = digits(knownProfilePhone.data ?? '');
+    const local = d.startsWith('972') ? `0${d.slice(3)}` : d;
+    if (/^05\d{8}$/.test(local)) { setPhone(local); setPhoneKnown(true); }
+  }, [knownProfilePhone.data, phone, phoneKnown, editingPhone]);
   const [failCount, setFailCount] = useState(0);
   const [autoStarted, setAutoStarted] = useState(false);
   const [error, setError] = useState<{ text: string; retry: () => void; temporary?: boolean } | null>(null);
@@ -330,7 +343,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
 
   function changeNumber() {
     triedOtp.current = '';
-    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setError(null); setSentAt(null);
+    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setError(null); setSentAt(null); setEditingPhone(true);
     if (workspace) void recordOtp({ data: { workspace, phone: null, accountId } }).catch(() => null);
   }
 
@@ -553,8 +566,10 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
           <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button variant="success" data-mode="solid" className={greenBtn} disabled={busy} onClick={() => void newCode()}><RefreshCw className="h-5 w-5" />נסה שוב / הפק קוד חדש</Button>}</div>
         ) : !result || result.kind === 'verify' ? (
           !otpSent ? <div className="space-y-3">
-            <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
-            <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={formatPhoneAsTyped(phone)} onChange={e => { const d = digits(e.target.value); setPhone(d.startsWith('9725') ? `0${d.slice(3)}` : d); }} />
+            {phoneKnown && !editingPhone && validPhone ? <p className="text-center text-base">נשלח לך קוד אימות למספר הוואטסאפ <button type="button" dir="ltr" title="שינוי המספר" aria-label="שינוי המספר" className="rounded-md bg-social-whatsapp/10 px-2 py-0.5 font-bold text-foreground underline decoration-social-whatsapp underline-offset-4" onClick={() => setEditingPhone(true)}>{formatPhoneDisplay(phone)}</button></p> : <>
+              <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
+              <Input id="pwa-phone" dir="ltr" inputMode="tel" autoFocus={editingPhone} className="h-12 text-lg" value={formatPhoneAsTyped(phone)} onChange={e => { const d = digits(e.target.value); setPhone(d.startsWith('9725') ? `0${d.slice(3)}` : d); }} />
+            </>}
             {!error && <Button variant="success" data-mode="solid" className={greenBtn} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
           </div> : <div className="space-y-4">
             <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <button type="button" dir="ltr" title="עריכת המספר" className="font-semibold text-primary underline" onClick={changeNumber}>{phone}</button>. אנא הזן אותו כאן: </p>
