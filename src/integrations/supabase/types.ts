@@ -16528,6 +16528,18 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      get_broker_invite_precheck: {
+        Args: { _ids: string[]; _since: string }
+        Returns: {
+          broker_id: string
+          found_phone: string
+          full_name: string
+          job_status: string
+          name_ok: boolean
+          result: string
+          saved_phone: string
+        }[]
+      }
       get_broker_license_state: { Args: { _user_id: string }; Returns: Json }
       get_broker_registry_batch: { Args: { _id?: string }; Returns: Json }
       get_broker_wa_audit_sample: {
