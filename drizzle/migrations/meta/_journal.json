@@ -3914,6 +3914,13 @@
       "when": 1797721993310,
       "tag": "0557_users_last_rita_message",
       "breakpoints": true
+    },
+    {
+      "idx": 558,
+      "version": "7",
+      "when": 1797720352466,
+      "tag": "0558_invite_join_credits",
+      "breakpoints": true
     }
   ]
 }
