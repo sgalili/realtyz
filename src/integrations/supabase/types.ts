@@ -17884,6 +17884,7 @@ export type Database = {
           owner_id: string
           owner_name: string
           phone: string
+          photo: string
           source: string
         }[]
       }
