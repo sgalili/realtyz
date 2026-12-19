@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { CampaignFollowup } from './campaignFollowup';
 import { waMonitorConversationEnded } from './waMonitorConversationPolicy';
 import { campaignReplyPrompt, CAMPAIGN_REPLY_DAILY_LIMIT, CAMPAIGN_REPLY_WINDOW_DAYS } from './campaignReplyPolicy';
+import { decidePersonalReply, LEAD_REPLY_BATCH_PREFIX, phoneLast9, phoneLast9Pattern, userIsChatting, type PersonalReplyLead } from './personalReplyRouting';
 
 type Client = SupabaseClient<Database>;
 type Reply = Database['public']['Tables']['personal_wa_campaign_replies']['Row'];
@@ -42,10 +43,14 @@ export async function sendCampaignReply(admin: Client, reply: Reply, text: strin
 
 async function writeReply(admin: Client, reply: Reply, incoming: string): Promise<{ reply: string; closed: boolean }> {
   const since = new Date(Date.now() - CAMPAIGN_REPLY_WINDOW_DAYS * 86_400_000).toISOString();
+  // A reply that follows the client card (no campaign) has no campaign message; the chat history carries the context.
+  const leadId = reply.batch.startsWith(LEAD_REPLY_BATCH_PREFIX) ? reply.batch.slice(LEAD_REPLY_BATCH_PREFIX.length) : null;
   const [job, history, lead, owner] = await Promise.all([
-    admin.from('campaign_activity_queue').select('payload').eq('workspace_owner_id', reply.workspace_owner_id).eq('wa_instance_id', reply.instance_id).contains('payload', { wa_batch: reply.batch }).limit(1).maybeSingle(),
+    leadId ? Promise.resolve({ data: null }) : admin.from('campaign_activity_queue').select('payload').eq('workspace_owner_id', reply.workspace_owner_id).eq('wa_instance_id', reply.instance_id).contains('payload', { wa_batch: reply.batch }).limit(1).maybeSingle(),
     admin.from('personal_whatsapp_message_log').select('body,direction,created_at').eq('workspace_owner_id', reply.workspace_owner_id).eq('instance_id', reply.instance_id).eq('chat_id', reply.chat_id).in('direction', ['in', 'out']).gte('created_at', since).order('created_at', { ascending: false }).limit(20),
-    admin.from('leads').select('full_name,preferences').eq('workspace_owner_id', reply.workspace_owner_id).in('phone_number', [reply.chat_id.split('@')[0]!, `0${reply.chat_id.slice(3).split('@')[0]}`]).limit(1).maybeSingle(),
+    leadId
+      ? admin.from('leads').select('full_name,preferences').eq('id', leadId).eq('workspace_owner_id', reply.workspace_owner_id).maybeSingle()
+      : admin.from('leads').select('full_name,preferences').eq('workspace_owner_id', reply.workspace_owner_id).in('phone_number', [reply.chat_id.split('@')[0]!, `0${reply.chat_id.slice(3).split('@')[0]}`]).limit(1).maybeSingle(),
     admin.from('profiles').select('full_name').eq('id', reply.workspace_owner_id).maybeSingle(),
   ]);
   const payload = job.data?.payload && typeof job.data.payload === 'object' && !Array.isArray(job.data.payload) ? job.data.payload : {};
@@ -88,23 +93,58 @@ async function processCampaignReply(admin: Client, input: IncomingReply): Promis
   // Only campaigns sent before this reply count, so an older reply never answers a newer campaign.
   jobQuery = jobQuery.lte('completed_at', new Date(input.timestamp * 1000 + 60_000).toISOString());
   const job = await jobQuery.order('completed_at', { ascending: false }).limit(1).maybeSingle();
-  const batch = job.data?.payload && typeof job.data.payload === 'object' && !Array.isArray(job.data.payload) ? job.data.payload['wa_batch'] : null;
+  const jobBatch = job.data?.payload && typeof job.data.payload === 'object' && !Array.isArray(job.data.payload) ? job.data.payload['wa_batch'] : null;
   if (job.error) return { ok: false, error: 'job_read_failed' };
-  if (!job.data || typeof batch !== 'string') return { ok: true, managed: false };
-  const followup = await admin.from('personal_wa_campaign_followups').select('mode,identity').eq('batch', batch).maybeSingle();
+  const batch = job.data && typeof jobBatch === 'string' ? jobBatch : null;
+  // A group reply only counts when it quotes our campaign post; a private one may also follow a single send or the client card's mode.
+  if (input.group && !batch) return { ok: true, managed: false };
+  const followup = batch ? await admin.from('personal_wa_campaign_followups').select('mode,identity').eq('batch', batch).maybeSingle() : { data: null, error: null };
   if (followup.error) { console.error('[campaign-replies] followup_read_failed', followup.error.message); return { ok: false, error: 'followup_read_failed' }; }
-  if (!followup.data || followup.data.mode === 'off') return { ok: true, managed: false };
-  const workspace = job.data.workspace_owner_id;
+  if (input.group && !followup.data) return { ok: true, managed: false };
+  const workspace = job.data && batch ? job.data.workspace_owner_id : await personalLineOwner(admin, input.instance);
+  if (!workspace) return { ok: true, managed: false };
+  const [lead, settings] = await Promise.all([findReplyLead(admin, workspace, input.sender), admin.from('platform_settings').select('rita_mode,enable_ai_autopilot,ai_paused,extra').eq('user_id', workspace).maybeSingle()]);
+  if (lead === 'failed' || settings.error) return { ok: false, error: 'choice_read_failed' };
+  const decision = decidePersonalReply({ campaign: batch && followup.data ? { batch, ...followup.data } : null, lead, settings: settings.data });
+  if (!decision.act) return { ok: true, managed: false, reason: decision.reason };
+  // Without a campaign the line must still be inside the trial or subscription before Rita writes anything.
+  if (decision.source === 'lead') {
+    const { personalWaAccess } = await import('../../supabase/functions/_shared/personalWaTrialRuntime');
+    if (!(await personalWaAccess(admin, workspace, input.instance).catch(() => false))) return { ok: true, managed: false, reason: 'no_access' };
+  }
   // Once the user writes in this chat himself, Rita stops answering on her own: answers wait for approval.
-  let mode = followup.data.mode;
-  if (mode === 'autopilot' && !input.group && job.data.completed_at) {
+  let mode = decision.mode;
+  if (mode === 'autopilot' && !input.group && decision.source === 'campaign' && job.data?.completed_at) {
     const typed = await admin.from('personal_whatsapp_message_log').select('id').eq('instance_id', input.instance).eq('chat_id', input.sender).eq('event_type', 'outgoingMessageReceived').gt('created_at', job.data.completed_at).limit(1);
     if (typed.error || typed.data?.length) mode = 'semi';
   }
-  const inserted = await admin.from('personal_wa_campaign_replies').insert({ workspace_owner_id: workspace, instance_id: input.instance, chat_id: input.sender, batch, incoming_external_id: input.externalId, incoming_text: input.group ? `(בקבוצה) ${input.text}` : input.text, mode, identity: followup.data.identity }).select('*').single();
+  if (mode === 'autopilot' && decision.source === 'lead') {
+    const incomingAt = new Date(input.timestamp * 1000).toISOString();
+    const recent = await admin.from('personal_whatsapp_message_log').select('direction,event_type,created_at').eq('instance_id', input.instance).eq('chat_id', input.sender).in('direction', ['in', 'out']).gte('created_at', new Date(input.timestamp * 1000 - 12 * 3_600_000).toISOString()).neq('external_id', input.externalId).order('created_at', { ascending: false }).limit(50);
+    if (recent.error || userIsChatting(recent.data ?? [], incomingAt)) mode = 'semi';
+  }
+  const inserted = await admin.from('personal_wa_campaign_replies').insert({ workspace_owner_id: workspace, instance_id: input.instance, chat_id: input.sender, batch: decision.batch, incoming_external_id: input.externalId, incoming_text: input.group ? `(בקבוצה) ${input.text}` : input.text, mode, identity: decision.identity }).select('*').single();
   if (inserted.error?.code === '23505') return { ok: true, duplicate: true };
   if (inserted.error) { console.error('[campaign-replies] insert_failed', inserted.error.message); return { ok: false, error: 'insert_failed' }; }
   return answerReply(admin, inserted.data, input.text);
+}
+
+/** The workspace whose personal line this is (main or additional connected account); never the scanner line. */
+async function personalLineOwner(admin: Client, instance: string): Promise<string | null> {
+  if (instance === process.env['GREEN_SCANNER_INSTANCE_ID']) return null;
+  const primary = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('connection_type', 'qr_session').maybeSingle();
+  if (primary.data?.workspace_owner_id) return primary.data.workspace_owner_id;
+  const secondary = await admin.from('personal_whatsapp_accounts').select('workspace_owner_id').eq('green_api_instance_id', instance).eq('qr_status', 'connected').maybeSingle();
+  return secondary.data?.workspace_owner_id ?? null;
+}
+
+/** The contact's client card in this workspace, matched by the last 9 digits of the phone (the newest card when there are several). */
+async function findReplyLead(admin: Client, workspace: string, chat: string): Promise<PersonalReplyLead | null | 'failed'> {
+  const last9 = phoneLast9(chat);
+  if (!last9) return null;
+  const { data, error } = await admin.from('leads').select('id,rita_mode,ai_autopilot,wa_opt_out,phone_number').eq('workspace_owner_id', workspace).ilike('phone_number', phoneLast9Pattern(last9)).order('created_at', { ascending: false }).limit(20);
+  if (error) { console.error('[campaign-replies] lead_read_failed', error.message); return 'failed'; }
+  return (data ?? []).find(row => phoneLast9(row.phone_number) === last9) ?? null;
 }
 
 /** Drafts Rita's answer for a saved reply; in auto mode sends it unless a safety check asks for review. */
