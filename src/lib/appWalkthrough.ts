@@ -1,6 +1,8 @@
 import { useSyncExternalStore } from 'react';
 
 export const APP_TOUR_EVENT = 'realtyz:start-tour';
+/** Per user flag in localStorage: set only by "הבנתי", after which the first-login tour never opens by itself again. */
+export const appTourSeenKey = (userId: string) => `toraff:app-tour-auto:${userId}`;
 export type WalkthroughStep = {
   title: string;
   body: string;

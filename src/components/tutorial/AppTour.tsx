@@ -3,7 +3,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useExplainerGender } from '@/hooks/useExplainerGender';
-import { APP_TOUR_EVENT } from '@/lib/appWalkthrough';
+import { APP_TOUR_EVENT, appTourSeenKey } from '@/lib/appWalkthrough';
 import { tutorialForPath, type Tutorial, type TutorialSlide } from '@/lib/tutorials';
 import { ExplainerCard } from './TutorialHost';
 
@@ -60,7 +60,13 @@ export function AppTour() {
     return () => window.removeEventListener(APP_TOUR_EVENT, start);
   }, [user]);
   if (!tour) return null;
+  // The X, a tap outside the card or Escape only close it: the automatic tour comes back on the next entry.
   const close = () => { setTour(null); const to = landing.current; landing.current = null; if (to) navigate(to); };
-  const never = () => { close(); toast('הסיור לא יוצג שוב. תמיד אפשר לפתוח אותו מסימן השאלה האדום בתפריט הצדדי'); };
-  return <ExplainerCard tutorial={tour} index={index} onIndex={setIndex} gender={gender} onDone={close} onNever={never} />;
+  // "הבנתי" closes it for good for this user.
+  const never = () => {
+    if (user) { try { window.localStorage.setItem(appTourSeenKey(user.id), '1'); } catch { /* storage blocked: it may show again */ } }
+    close();
+    toast('הסיור לא יוצג שוב. אפשר לפתוח אותו בכל עת מסימן השאלה האדום בתפריט הצדדי');
+  };
+  return <ExplainerCard tutorial={tour} index={index} onIndex={setIndex} gender={gender} onDone={close} onNever={never} closeOnBackdrop />;
 }

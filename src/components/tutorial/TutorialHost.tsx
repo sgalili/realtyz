@@ -120,8 +120,10 @@ const AUTO_ADVANCE_MS = 8000;
  * (a copy of the first step follows the last, then the track snaps back unseen). Small gold
  * arrows and fine gold lines replace big buttons. It pauses while the viewer interacts.
  */
-export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNever }: {
+export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNever, closeOnBackdrop }: {
   tutorial: Tutorial; index: number; onIndex: (i: number) => void; gender: ExplainerGender; onDone: () => void; onNever: () => void;
+  /** A tap on the dimmed screen around the card closes it, like the X. */
+  closeOnBackdrop?: boolean;
 }) {
   const navigate = useNavigate();
   const total = tutorial.slides.length;
@@ -134,9 +136,12 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
   const slide = tutorial.slides[current];
   const rect = useTargetRect(slide.target);
   const cardRef = useRef<HTMLDivElement>(null);
-  // A sideways swipe anywhere on the card, the action button included, moves between the steps (RTL: the next step sits on the left, so a swipe to the right pulls it in).
-  const swipeRef = useRef<{ x: number; y: number } | null>(null);
+  // A sideways drag anywhere on the card, the action button included, moves the steps with the finger, then snaps to the next or previous one
+  // (the next step sits on the left, so dragging to the right pulls it in).
+  const swipeRef = useRef<{ x: number; y: number; axis: 'x' | 'y' | null; width: number } | null>(null);
   const swipedRef = useRef(false);
+  const [drag, setDrag] = useState(0);
+  const backdropDownRef = useRef(false);
   const slideRefs = useRef<(HTMLElement | null)[]>([]);
   const [height, setHeight] = useState<number | undefined>(undefined);
   const t = (text: Gendered) => genderText(text, gender);
@@ -149,14 +154,40 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
     const id = window.setTimeout(() => { setAnimate(true); setPos((p) => p + 1); }, AUTO_ADVANCE_MS);
     return () => window.clearTimeout(id);
   }, [pos, paused, held, total, reduced]);
-  // A sideways swipe (RTL: the next step sits on the left, so a swipe to the right pulls it in). Touch events, since a pointer swipe is cancelled by the browser on phones.
-  const endSwipe = (x: number, y: number) => {
-    const s0 = swipeRef.current; swipeRef.current = null;
-    if (!s0 || total < 2) return;
+  // Touch events on phones (touch-action: pan-y keeps vertical scrolling for the browser), mouse pointer events on desktop.
+  const startSwipe = (x: number, y: number) => {
+    swipeRef.current = { x, y, axis: null, width: cardRef.current?.offsetWidth || 320 };
+    swipedRef.current = false;
+  };
+  /** Returns true once the gesture is a sideways drag. */
+  const moveSwipe = (x: number, y: number) => {
+    const s0 = swipeRef.current;
+    if (!s0 || total < 2) return false;
     const dx = x - s0.x, dy = y - s0.y;
-    if (Math.abs(dx) < 40 || Math.abs(dx) < Math.abs(dy) * 1.2) return;
+    let at = pos;
+    if (!s0.axis) {
+      if (Math.abs(dx) < 8 && Math.abs(dy) < 8) return false;
+      s0.axis = Math.abs(dx) > Math.abs(dy) ? 'x' : 'y';
+      // Dragging back from the first step: stand on its seamless copy at the end, so the last step is right behind it.
+      if (s0.axis === 'x' && dx < 0 && pos === 0) { at = total; setPos(total); }
+    }
+    if (s0.axis !== 'x') return false;
+    setAnimate(false);
+    // Nothing lies beyond the copy of the first step: resist there instead of showing an empty gap.
+    const edge = (dx < 0 && at === 0) || (dx > 0 && at >= total);
+    setDrag(edge ? dx * 0.3 : dx);
+    return true;
+  };
+  const endSwipe = (x: number) => {
+    const s0 = swipeRef.current; swipeRef.current = null;
+    if (!s0 || s0.axis !== 'x' || total < 2) { setDrag(0); return; }
+    const dx = x - s0.x;
     swipedRef.current = true; window.setTimeout(() => { swipedRef.current = false; }, 350);
-    go(dx > 0 ? pos + 1 : pos - 1);
+    setDrag(0);
+    setAnimate(true);
+    if (Math.abs(dx) < Math.min(60, s0.width * 0.18)) return;
+    if (dx > 0 && pos < total) setPos(pos + 1);
+    else if (dx < 0 && pos > 0) setPos(pos - 1);
   };
   const go = (next: number) => {
     setAnimate(true);
@@ -189,16 +220,18 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
           aria-roledescription="קרוסלה"
           className={cn('explainer-root fixed inset-0 z-[91] flex justify-center px-4 outline-none', placement)}
           onPointerDownOutside={(e) => e.preventDefault()}
+          onPointerDown={(e) => { backdropDownRef.current = e.target === e.currentTarget; }}
+          onClick={(e) => { if (closeOnBackdrop && backdropDownRef.current && e.target === e.currentTarget) onDone(); backdropDownRef.current = false; }}
           onOpenAutoFocus={(e) => { e.preventDefault(); cardRef.current?.focus({ preventScroll: true }); }}
           onKeyDown={(e) => { if (e.key === 'ArrowLeft') go(pos + 1); if (e.key === 'ArrowRight') go(pos - 1); }}
         >
-          <div key={tutorial.id} ref={cardRef} tabIndex={-1} className="explainer-card mt-32 w-full max-w-[360px] touch-pan-y outline-none" onTouchStart={(e) => { const p = e.touches[0]; swipeRef.current = { x: p.clientX, y: p.clientY }; swipedRef.current = false; setHeld(true); }} onTouchEnd={(e) => { setHeld(false); const p = e.changedTouches[0]; endSwipe(p.clientX, p.clientY); }} onTouchCancel={() => { swipeRef.current = null; setHeld(false); }} onMouseDown={(e) => { swipeRef.current = { x: e.clientX, y: e.clientY }; swipedRef.current = false; }} onMouseUp={(e) => endSwipe(e.clientX, e.clientY)} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPaused(false); }}>
+          <div key={tutorial.id} ref={cardRef} tabIndex={-1} className={cn('explainer-card mt-32 w-full max-w-[360px] touch-pan-y outline-none', drag !== 0 && 'select-none')} onTouchStart={(e) => { const p = e.touches[0]; startSwipe(p.clientX, p.clientY); setHeld(true); }} onTouchMove={(e) => { const p = e.touches[0]; moveSwipe(p.clientX, p.clientY); }} onTouchEnd={(e) => { setHeld(false); endSwipe(e.changedTouches[0].clientX); }} onTouchCancel={() => { swipeRef.current = null; setDrag(0); setAnimate(true); setHeld(false); }} onPointerDown={(e) => { if (e.pointerType === 'mouse' && e.button === 0) startSwipe(e.clientX, e.clientY); }} onPointerMove={(e) => { if (e.pointerType !== 'mouse' || !swipeRef.current) return; if (moveSwipe(e.clientX, e.clientY) && !e.currentTarget.hasPointerCapture(e.pointerId)) { e.currentTarget.setPointerCapture(e.pointerId); window.getSelection()?.removeAllRanges(); } }} onPointerUp={(e) => { if (e.pointerType === 'mouse') endSwipe(e.clientX); }} onPointerCancel={(e) => { if (e.pointerType === 'mouse') { swipeRef.current = null; setDrag(0); setAnimate(true); } }} onPointerEnter={(e) => { if (e.pointerType === 'mouse') setPaused(true); }} onPointerLeave={(e) => { if (e.pointerType === 'mouse') setPaused(false); }}>
             <ExplainerMedallion key={current} pose={medallion} step={current} />
             <div className="explainer-card-inner">
               <DialogPrimitive.Close className="explainer-x" aria-label="סגירה"><X className="h-4 w-4" /></DialogPrimitive.Close>
               <DialogPrimitive.Title className="sr-only">{tutorial.title}</DialogPrimitive.Title>
-              <div className="explainer-viewport" dir="ltr" style={{ height }}>
-                <div className="explainer-track" data-animate={animate ? '' : undefined} style={{ transform: `translateX(${pos * 100}%)` }} onTransitionEnd={(e) => { if (e.target === e.currentTarget) onSettled(); }}>
+              <div className="explainer-viewport touch-pan-y" dir="ltr" style={{ height }}>
+                <div className="explainer-track" data-animate={animate ? '' : undefined} style={{ transform: drag ? `translateX(calc(${pos * 100}% + ${drag}px))` : `translateX(${pos * 100}%)` }} onTransitionEnd={(e) => { if (e.target === e.currentTarget) onSettled(); }}>
                   {track.map((s, k) => (
                     <section key={k} ref={(el) => { slideRefs.current[k] = el; }} className="explainer-slide" dir="rtl" aria-hidden={k !== pos} {...(k !== pos ? { inert: '' as unknown as boolean } : {})}>
                       <div className="max-h-[56dvh] space-y-3 overflow-y-auto overscroll-contain px-1">
@@ -231,8 +264,9 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
               {total > 1 && (
                 <div className="explainer-nav" dir="rtl">
                   <button type="button" className="explainer-arrow" onClick={() => go(pos - 1)} aria-label={EXPLAINER_BUTTONS.prev}><ChevronRight className="h-4 w-4" /></button>
-                  <div className="explainer-lines" role="tablist" aria-label="שלבים">
-                    {tutorial.slides.map((_, k) => <button key={k} type="button" role="tab" aria-selected={k === current} aria-label={`שלב ${k + 1}`} data-on={k === current ? '' : undefined} onClick={() => go(k)}><span /></button>)}
+                  {/* The lines fill from left to right: step one on the left, passed steps full, the current one filling until the next step. */}
+                  <div className="explainer-lines" dir="ltr" role="tablist" aria-label="שלבים">
+                    {tutorial.slides.map((_, k) => <button key={k} type="button" role="tab" aria-selected={k === current} aria-label={`שלב ${k + 1}`} data-on={k === current ? '' : undefined} data-done={k < current ? '' : undefined} data-run={k === current && !paused && !held && !reduced ? '' : undefined} onClick={() => go(k)}><span key={k === current ? `${pos}-${paused}-${held}` : k} /></button>)}
                   </div>
                   <button type="button" className="explainer-arrow" onClick={() => go(pos + 1)} aria-label={EXPLAINER_BUTTONS.next}><ChevronLeft className="h-4 w-4" /></button>
                 </div>

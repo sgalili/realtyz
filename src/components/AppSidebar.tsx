@@ -5,7 +5,7 @@ import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { BROKER_NAV_PATHS } from '@/lib/brokerNavigation';
 import { allClientsCount } from '@/lib/clientTypePresentation';
 import { Button } from '@/components/ui/button';
-import { APP_TOUR_EVENT } from '@/lib/appWalkthrough';
+import { APP_TOUR_EVENT, appTourSeenKey } from '@/lib/appWalkthrough';
 import { HelpHint } from "@/components/tutorial/TutorialHost";
 import { useMemo } from 'react';
 import {
@@ -214,6 +214,9 @@ const PARTNER_NAV_ITEMS: NavItem[] = [
   },
 ];
 
+/** Users who already got the automatic tour since the app was opened (a fresh entry shows it again until "הבנתי"). */
+const appTourShownThisEntry = new Set<string>();
+
 export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: string | null }) {
   const { state, isMobile, setOpen, setOpenMobile } = useSidebar();
 
@@ -301,13 +304,15 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     if (tasksAt > 0) rest.unshift(...rest.splice(tasksAt, 1));
     return rest;
   }, [allNavItems, brokersOnly, brokerMenu, demo]);
-  // A new account (first 14 days) sees the general tour once, on its first login, whether it came by invitation or by signing up.
+  // A new account (first 14 days) sees the general tour on every entry, whether it came by invitation or by signing up, until it presses "הבנתי".
+  // Closing it with the X or a tap outside only hides it until the next entry.
   useEffect(() => {
     if (!user?.id || roleLoading || roleError || !navItems.length) return;
     const created = Date.parse(user.created_at ?? '');
-    const key = `toraff:app-tour-auto:${user.id}`;
-    try { if (!Number.isFinite(created) || Date.now() - created > 14 * 86400_000 || window.localStorage.getItem(key)) return; window.localStorage.setItem(key, '1'); } catch { return; }
-    const timer = window.setTimeout(() => window.dispatchEvent(new CustomEvent(APP_TOUR_EVENT, { detail: { menus: navItems.map(item => ({ path: item.url, title: item.title })), landing: navItems.some(item => item.url === '/clients/all') ? '/clients/all?view=properties' : undefined } })), 1500);
+    if (appTourShownThisEntry.has(user.id)) return;
+    try { if (!Number.isFinite(created) || Date.now() - created > 14 * 86400_000 || window.localStorage.getItem(appTourSeenKey(user.id))) return; } catch { return; }
+    const userId = user.id;
+    const timer = window.setTimeout(() => { appTourShownThisEntry.add(userId); window.dispatchEvent(new CustomEvent(APP_TOUR_EVENT, { detail: { menus: navItems.map(item => ({ path: item.url, title: item.title })), landing: navItems.some(item => item.url === '/clients/all') ? '/clients/all?view=properties' : undefined } })); }, 1500);
     return () => window.clearTimeout(timer);
   }, [user?.id, roleLoading, roleError, navItems.length]); // eslint-disable-line react-hooks/exhaustive-deps
 

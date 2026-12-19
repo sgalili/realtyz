@@ -74,8 +74,12 @@
 .explainer-arrow:hover { background: rgba(212,175,55,.12); border-color: var(--ex-gold-hi); }
 .explainer-lines { display: flex; align-items: center; gap: 6px; }
 .explainer-lines button { padding: 8px 0; }
-.explainer-lines span { display: block; height: 2px; width: 14px; border-radius: 2px; background: rgba(255,255,255,.22); transition: width .4s, background .4s; }
-.explainer-lines button[data-on] span { width: 28px; background: var(--ex-gold); }
+.explainer-lines span { position: relative; overflow: hidden; display: block; height: 2px; width: 14px; border-radius: 2px; background: rgba(255,255,255,.22); transition: width .4s; }
+.explainer-lines span::after { content: ''; position: absolute; inset: 0; background: var(--ex-gold); transform: scaleX(0); transform-origin: left center; }
+.explainer-lines button[data-on] span { width: 28px; }
+.explainer-lines button:is([data-on], [data-done]) span::after { transform: scaleX(1); }
+.explainer-lines button[data-run] span::after { animation: explainer-line-fill 8s linear both; }
+@keyframes explainer-line-fill { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 .explainer-x { position: absolute; left: .75rem; top: .75rem; z-index: 30; display: flex; height: 30px; width: 30px; align-items: center; justify-content: center; border-radius: 999px; color: rgba(255,255,255,.7); transition: color .2s, background .2s; }
 .explainer-x:hover, .explainer-root .explainer-x:focus-visible { color: #f6e27a; }
 .explainer-root .explainer-x, .explainer-root .explainer-x:focus, .explainer-root .explainer-x:focus-visible { outline: none !important; border: 0; background: transparent; box-shadow: none; }
