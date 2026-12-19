@@ -14,6 +14,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { leadModePatch, resolveRitaMode, workspaceRitaMode, type RitaMode } from '@/lib/ritaMode';
+import { ritaIdentityFor, ritaIdentityPatch } from '@/lib/ritaIdentity';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { OfficialBrokerInvitationPanel } from '@/components/admin/OfficialBrokerInvitationDialog';
@@ -155,21 +156,34 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const [sending, setSending] = useState(false);
   const account = target?.account ?? null;
   // How a reply in this same chat is carried on after the message: notify only, semi or full auto, in my name or Rita's.
-  const { settings } = usePlatformSettings();
+  const { settings, update: updateSettings } = usePlatformSettings();
   const queryClient = useQueryClient();
   const [createdLead, setCreatedLead] = useState<string | null>(null);
   const [modeNow, setModeNow] = useState<RitaMode | null>(null);
-  useEffect(() => { setCreatedLead(null); setModeNow(null); }, [target]);
+  // One pending card creation shared by the identity save and the mode save of the same approval (no duplicate cards).
+  const creatingLead = useRef<Promise<string> | null>(null);
+  useEffect(() => { setCreatedLead(null); setModeNow(null); creatingLead.current = null; }, [target]);
   const leadId = lead?.id ?? createdLead;
   const leadScope = leadId ? [`lead:${leadId}`] : [];
   const replyMode = modeNow ?? resolveRitaMode(lead?.rita_mode, lead?.ai_autopilot, workspaceRitaMode(settings));
   const getLeadId = async () => {
     if (leadId) return leadId;
     if (!ensureLead) throw new Error('no_lead');
-    const id = await ensureLead();
-    setCreatedLead(id);
-    return id;
+    creatingLead.current ??= ensureLead().then(id => { setCreatedLead(id); return id; });
+    return creatingLead.current;
   };
+  /**
+   * The follow-up shown under the message is what answers the reply on my personal line, so it must be saved where the
+   * reply engine reads it: with no client card yet, the card is created silently and the shown mode and identity are saved on it.
+   */
+  async function saveShownFollowup() {
+    if (leadId || replyMode === 'off' || !ensureLead) return;
+    const identity = ritaIdentityFor(settings.extra as Record<string, unknown> | undefined, leadScope);
+    const id = await getLeadId();
+    await supabase.from('leads').update(leadModePatch(replyMode) as never).eq('id', id);
+    await updateSettings(ritaIdentityPatch(settings.extra as Record<string, unknown> | undefined, `lead:${id}`, identity));
+    setModeNow(replyMode);
+  }
   async function changeReplyMode(next: RitaMode) {
     try {
       const id = await getLeadId();
@@ -260,6 +274,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
     try {
       if (channel === 'personal') {
         window.open(waMeLink(phone, outgoing), '_blank', 'noopener,noreferrer');
+        void saveShownFollowup().catch(() => undefined);
         onSent(account, outgoing, who === 'rita' ? 'הוואטסאפ שלי, בשם ריטה' : 'הוואטסאפ שלי', true);
       } else {
         if (free) {
