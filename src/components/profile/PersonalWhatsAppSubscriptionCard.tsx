@@ -1,5 +1,5 @@
 import { OTP_LENGTH, OTP_SLOTS } from '@/lib/otpPolicy';
-import { formatPhoneAsTyped } from '@/lib/formatPhone';
+import { formatPhoneAsTyped, formatPhoneDisplay } from '@/lib/formatPhone';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { usePersonalWaTrialDays } from '@/hooks/usePersonalWaTrialDays';
@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { CheckCircle2, TriangleAlert, Hourglass, Loader2, LockKeyhole, KeyRound, RefreshCw, ShieldCheck, Unplug } from 'lucide-react';
 import { getPersonalWaSetup, beginPersonalWaLink, pollPersonalWaLink, disconnectPersonalWa, recordPersonalWaOtpSent, resetPersonalWaLinkFn, restartPersonalWaPairingFn, diagnosePersonalWaFn } from '@/lib/personalWhatsAppSetup.functions';
-import { classifyPersonalWaFailure, PERSONAL_WA_CONFIRM_TIMEOUT_MS, isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
+import { classifyPersonalWaFailure, PERSONAL_WA_CONFIRM_TIMEOUT_MS, PERSONAL_WA_POLL_MAX_FAILURES, PERSONAL_WA_START_RETRY_DELAYS, PERSONAL_WA_STILL_PREPARING_TEXT, isPersonalWaRetryableLinkError, personalWaNextCode, personalWaPollDelay, personalWaResumeResult, type PersonalWaLinkResult } from '@/lib/personalWhatsAppLinkPolicy';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -199,6 +199,8 @@ function friendlyError(e: unknown, fallback: string) {
   if (!m || /timeout|timed out|abort|fetch|network|failed to|[a-z]{4,}/i.test(m)) return fallback;
   return m;
 }
+/** The instance is still preparing after the quiet retries: shown as a calm note with a green retry, never as a failure. */
+class PreparingError extends Error { constructor() { super(PERSONAL_WA_STILL_PREPARING_TEXT); } }
 function withTimeout<T>(p: Promise<T>, ms = 30000): Promise<T> {
   return new Promise((resolve, reject) => { const t = window.setTimeout(() => reject(new Error('timeout')), ms); p.then(v => { window.clearTimeout(t); resolve(v); }, e => { window.clearTimeout(t); reject(e); }); });
 }
@@ -257,6 +259,8 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
   const [linkState, setLinkState] = useState<string | null>(null);
   const [confirmStartedAt, setConfirmStartedAt] = useState<number | null>(null);
   const startRef = useRef<() => void>(() => {});
+  const mountedRef = useRef(true);
+  useEffect(() => { mountedRef.current = true; return () => { mountedRef.current = false; }; }, []);
   const resetRef = useRef<() => void>(() => {});
   const ts = (v: string | null | undefined) => (v ? Date.parse(v) : NaN);
   const [phone, setPhone] = useState(() => { const d = digits(progress?.phone ?? initialPhone ?? ''); return d.startsWith('972') ? `0${d.slice(3)}` : d; });
@@ -267,6 +271,19 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
   const [formOpen, setFormOpen] = useState(true);
   const [result, setResult] = useState<PersonalWaLinkResult | null>(personalWaResumeResult(progress));
   const validPhone = /^05\d{8}$/.test(phone) || /^9725\d{8}$/.test(phone);
+  // A number we already know (saved progress, the account, the profile or the login) is shown as text; tapping it opens the field.
+  const [phoneKnown, setPhoneKnown] = useState(validPhone);
+  const [editingPhone, setEditingPhone] = useState(false);
+  const knownProfilePhone = useQuery({ queryKey: ['personal-wa-known-phone', user?.id], enabled: !!user && !accountId && !phoneKnown && !phone, staleTime: 300000, queryFn: async () => {
+    const { data } = await supabase.from('profiles').select('phone').eq('id', user?.id ?? '').maybeSingle();
+    return data?.phone ?? user?.phone ?? null;
+  } });
+  useEffect(() => {
+    if (phone || phoneKnown || editingPhone) return;
+    const d = digits(knownProfilePhone.data ?? '');
+    const local = d.startsWith('972') ? `0${d.slice(3)}` : d;
+    if (/^05\d{8}$/.test(local)) { setPhone(local); setPhoneKnown(true); }
+  }, [knownProfilePhone.data, phone, phoneKnown, editingPhone]);
   const [failCount, setFailCount] = useState(0);
   const [autoStarted, setAutoStarted] = useState(false);
   const [error, setError] = useState<{ text: string; retry: () => void; temporary?: boolean } | null>(null);
@@ -285,7 +302,11 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
   async function run(label: string, fallback: string, task: () => Promise<void>, retry: () => void) {
     setBusy(true); setError(null); setWaitStart(Date.now());
     try { await task(); if (label === 'reset' || label === 'verify' || label === 'start') setFailCount(0); }
-    catch (e) { console.error('[personal-wa] step failed', label, e instanceof Error ? e.message : e); setFailCount(n => n + 1); setError({ text: friendlyError(e, fallback), retry }); }
+    catch (e) {
+      console.error('[personal-wa] step failed', label, e instanceof Error ? e.message : e);
+      if (e instanceof PreparingError) { setError({ text: PERSONAL_WA_STILL_PREPARING_TEXT, retry: () => startRef.current(), temporary: true }); return; }
+      setFailCount(n => n + 1); setError({ text: friendlyError(e, fallback), retry });
+    }
     finally { setBusy(false); setWaitStart(null); }
     void label;
   }
@@ -322,7 +343,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
 
   function changeNumber() {
     triedOtp.current = '';
-    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setError(null); setSentAt(null);
+    setOtpSent(false); setOtp(''); setResult(null); setVerified(false); setError(null); setSentAt(null); setEditingPhone(true);
     if (workspace) void recordOtp({ data: { workspace, phone: null, accountId } }).catch(() => null);
   }
 
@@ -379,17 +400,18 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
       } catch (e) {
         failures += 1;
         console.error('[personal-wa] link check failed', e instanceof Error ? e.message : e);
-        const temporary = isPersonalWaTemporaryStateError(e);
+        // Slowness and a rejected (400) state check right after the instance is created mean it is still preparing: retry quietly.
+        const temporary = isPersonalWaRetryableLinkError(e);
         if (!stopped && temporary) {
           setChecking(true);
           setCheckingSlow(true);
           // Only exhausted retries pause polling. Neither a code nor completed steps are cleared.
-          if (failures >= 3) {
+          if (failures >= PERSONAL_WA_POLL_MAX_FAILURES) {
             window.clearInterval(pollTimer); setChecking(false); setCheckingSlow(false); setCheckStartedAt(null);
             const cause = classifyPersonalWaFailure(e instanceof Error ? e.message : String(e));
             console.error('[personal-wa] diagnostic', { reason: cause.reason, failures, message: e instanceof Error ? e.message : e });
             setError({
-              text: cause.text,
+              text: cause.reason === 'network' ? cause.text : PERSONAL_WA_STILL_PREPARING_TEXT,
               temporary: true,
               retry: () => { setError(null); setPollRound(n => n + 1); },
             });
@@ -440,9 +462,33 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
     window.setTimeout(() => startRef.current(), 0);
   }, () => void newCode());
 
+  // A new instance answers 400 or a temporary error for a while: retry quietly with backoff, showing only the waiting line.
+  async function beginWithRetry() {
+    if (!workspace) throw new Error(PERSONAL_WA_STILL_PREPARING_TEXT);
+    for (let attempt = 0; ; attempt += 1) {
+      try {
+        const next = await withTimeout(begin({ data: { workspace, phone, accountId } }), 45000);
+        if (next.kind !== 'unavailable') return next;
+        if (attempt >= PERSONAL_WA_START_RETRY_DELAYS.length) return next;
+      } catch (e) {
+        if (!isPersonalWaRetryableLinkError(e)) throw e;
+        console.info('[personal-wa] start retry', attempt + 1, e instanceof Error ? e.message : e);
+        if (attempt >= PERSONAL_WA_START_RETRY_DELAYS.length) throw new Error(PERSONAL_WA_STILL_PREPARING_TEXT);
+      }
+      if (!mountedRef.current) throw new Error(PERSONAL_WA_STILL_PREPARING_TEXT);
+      await new Promise(resolve => window.setTimeout(resolve, PERSONAL_WA_START_RETRY_DELAYS[attempt]));
+    }
+  }
+
   const start = () => run('start', 'לא ניתן להתחיל את החיבור כרגע', async () => {
     if (!workspace) return;
-    const next = await withTimeout(begin({ data: { workspace, phone, accountId } }), 45000);
+    let next: Awaited<ReturnType<typeof begin>>;
+    try { next = await beginWithRetry(); }
+    catch (e) {
+      // Exhausted quiet retries: a short calm note with a green retry of this same step, never a raw provider error.
+      if (isPersonalWaRetryableLinkError(e) || (e instanceof Error && e.message === PERSONAL_WA_STILL_PREPARING_TEXT)) { setResult({ kind: 'unavailable', value: '' }); throw new PreparingError(); }
+      throw e;
+    }
     if (next.kind === 'payment_required') { setResult({ kind: 'unavailable', value: '' }); onRequirePayment(); return; }
     if (next.kind === 'verify') {
       // Expired verification: send a fresh 4-digit code and open the code boxes, without an error on step 3.
@@ -451,7 +497,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
       toast.info('אימות המספר פג תוקף. שלחנו קוד חדש');
       return;
     }
-    if (next.kind === 'unavailable') { setResult({ kind: 'unavailable', value: '' }); throw new Error('הכנת החיבור לא הושלמה. ההתקדמות נשמרה, נסו שוב בעוד רגע'); }
+    if (next.kind === 'unavailable') { setResult({ kind: 'unavailable', value: '' }); throw new PreparingError(); }
     setResult(next);
     await queryClient.invalidateQueries({ queryKey: personalWaSetupKey(workspace, accountId) });
   }, () => void resetFlow());
@@ -474,29 +520,17 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
   const done = result?.kind === 'linked' && result.value === 'done';
   const step = done ? 4 : result && result.kind !== 'verify' && result.kind !== 'unavailable' && result.kind !== 'duplicate' ? 3 : verified ? 3 : otpSent ? 2 : 1;
   const steps = ['טלפון', 'אימות', 'קישור', 'סיום'];
-  const greenBtn = 'mx-auto flex min-h-12 w-full max-w-sm gap-2 bg-emerald-600 text-base text-white hover:bg-emerald-700';
-  // Steps 2 to 4 scroll the page so only the four circles stay pinned under the hero; step 1 shows the tabs above them.
-  const stepsRef = useRef<HTMLOListElement>(null);
-  const shownStep = useRef<number | null>(null);
-  useEffect(() => {
-    const previous = shownStep.current; shownStep.current = step;
-    if (previous === step) return;
-    const el = stepsRef.current; const main = el?.closest('main');
-    if (!el || !main) return;
-    if (step === 1) { if (previous !== null) main.scrollTo({ top: 0, behavior: 'smooth' }); return; }
-    window.requestAnimationFrame(() => {
-      const top = el.getBoundingClientRect().top - main.getBoundingClientRect().top + main.scrollTop;
-      main.scrollTo({ top: Math.max(0, top), behavior: 'smooth' });
-    });
-  }, [step]);
+  // Primary actions use the shared green (variant success, white text); a disabled one turns pale with muted text.
+  const greenBtn = 'mx-auto flex min-h-12 w-full max-w-sm gap-2 text-base';
+  // The page never scrolls on its own between steps: the channel tabs and the four circles stay in place under the hero.
 
   return (
-    <div className={`space-y-4 text-base ${step > 1 && !done ? 'min-h-[100dvh]' : ''}`}>
+    <div className="space-y-4 text-base">
       {showIdentity && <PersonalWhatsAppIdentityCard phone={/^05\d{8}$/.test(phone) ? phone : null} />}
       {!verified && !formOpen && !result ? (
-        <Button data-mode="solid" className={greenBtn} onClick={() => setFormOpen(true)}><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</Button>
+        <Button variant="success" data-mode="solid" className={greenBtn} onClick={() => setFormOpen(true)}><WhatsAppIcon className="h-5 w-5" />התחבר לוואטסאפ</Button>
       ) : <>
-        <ol ref={stepsRef} className="sticky top-0 z-30 -mx-1 grid grid-cols-4 gap-1 bg-background px-1 py-2 text-center text-sm" aria-label="שלבי החיבור">
+        <ol className="-mx-1 grid grid-cols-4 gap-1 bg-background px-1 pb-2 pt-1 text-center text-sm" aria-label="שלבי החיבור">
           {steps.map((label, i) => { const complete = step > i + 1 || (done && i === 3); return <li key={label} aria-current={step === i + 1 ? 'step' : undefined} className="flex flex-col items-center gap-1">
             <span className={`flex h-8 w-8 items-center justify-center rounded-full text-base font-bold ${complete ? 'bg-social-whatsapp text-social-foreground' : step === i + 1 ? 'border-2 border-social-whatsapp bg-background text-foreground' : 'border border-border bg-background text-muted-foreground'}`}>{complete ? '✓' : i + 1}</span>
             <span className={step === i + 1 ? 'font-semibold text-foreground' : 'text-muted-foreground'}>{label}</span>
@@ -507,7 +541,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
         {error && !busy && <div role="alert" className={`space-y-3 rounded-xl border p-3 text-center ${error.temporary ? 'border-border bg-muted/50' : 'border-destructive/30 bg-destructive/5'}`}>
           <p className={`text-base ${error.temporary ? 'text-foreground' : 'text-destructive'}`}>{error.text}</p>
           {/* Temporary provider delays recheck in place; only genuine linking failures offer a full reset. */}
-          <Button type="button" data-mode="solid" className={greenBtn} onClick={!error.temporary && failCount >= 2 && (verified || otpSent) ? () => void resetFlow() : error.retry}><RefreshCw className="h-5 w-5" />{error.temporary ? 'בדיקה חוזרת' : 'נסו שוב'}</Button>
+          <Button type="button" variant="success" data-mode="solid" className={greenBtn} onClick={!error.temporary && failCount >= 2 && (verified || otpSent) ? () => void resetFlow() : error.retry}><RefreshCw className="h-5 w-5" />נסו שוב</Button>
         </div>}
         {result?.kind === 'duplicate' ? (
           <div role="alert" className="space-y-2 rounded-xl border border-destructive/30 bg-destructive/5 p-4 text-center">
@@ -516,25 +550,27 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
             <Button type="button" variant="outline" className="mx-auto flex" onClick={changeNumber}>חיבור מספר אחר</Button>
           </div>
         ) : done ? (
-          <><p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>{!paid && <TrialValueCard />}<SafeUsageRules workspace={workspace} phone={phone} /><Button type="button" data-mode="solid" className={greenBtn} onClick={() => onConnected?.()}>המשך לשליחת קמפיין</Button></>
+          <><p role="status" className="flex items-center justify-center gap-2 rounded-xl bg-social-whatsapp/10 p-4 text-lg font-semibold text-foreground"><CheckCircle2 className="h-6 w-6 text-social-whatsapp" />מעולה! הוואטסאפ האישי שלך מחובר</p>{!paid && <TrialValueCard />}<SafeUsageRules workspace={workspace} phone={phone} /><Button type="button" variant="success" data-mode="solid" className={greenBtn} onClick={() => onConnected?.()}>המשך לשליחת קמפיין</Button></>
         ) : verified && (!result || result.kind === 'unavailable') && !(error && provisioningReady) ? (
           <div className="space-y-3 rounded-xl border border-social-whatsapp/25 bg-social-whatsapp/5 p-4">
             {provisioningReady ? <>
               {autoStarted && !error && failCount === 0 ? <p role="status" className="flex items-center justify-center gap-2 text-center font-semibold text-foreground"><Loader2 className="h-5 w-5 animate-spin" />ממתינים לקוד הקישור… {secs(waitStart ?? phaseStart)} שניות</p> : <p role="status" className="text-center font-semibold text-foreground">המספר אומת. לחצו לקבלת קוד קישור</p>}
-              {!error && !(autoStarted && failCount === 0 && (busy || secs(waitStart ?? phaseStart) < 45)) && <Button type="button" data-mode="solid" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>}
+              {!error && !busy && !(autoStarted && failCount === 0 && secs(waitStart ?? phaseStart) < 45) && <Button type="button" variant="success" data-mode="solid" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>}
             </> : <>
               <p role="status" className="font-semibold text-foreground">הבקשה התקבלה</p>
               <p className="text-muted-foreground">החיבור ייפתח בקרוב. לא נשלחה הודעה.</p>
-              <Button type="button" data-mode="solid" className={greenBtn} onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><WhatsAppIcon className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
+              <Button type="button" variant="success" data-mode="solid" className={greenBtn} onClick={() => { void openOfficialWhatsApp(personalWaSetupRequest(phone)); }}><WhatsAppIcon className="h-5 w-5" />פתיחת שיחה עם ריטה</Button>
             </>}
           </div>
         ) : result?.kind === 'expired' ? (
-          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button data-mode="solid" className={greenBtn} disabled={busy} onClick={() => void newCode()}><RefreshCw className="h-5 w-5" />נסה שוב / הפק קוד חדש</Button>}</div>
+          <div className="space-y-3 text-center"><p role="status" className="rounded-lg bg-muted p-3">תוקף הקוד פג.</p>{!error && <Button variant="success" data-mode="solid" className={greenBtn} disabled={busy} onClick={() => void newCode()}><RefreshCw className="h-5 w-5" />נסה שוב / הפק קוד חדש</Button>}</div>
         ) : !result || result.kind === 'verify' ? (
           !otpSent ? <div className="space-y-3">
-            <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
-            <Input id="pwa-phone" dir="ltr" inputMode="tel" className="h-12 text-lg" value={formatPhoneAsTyped(phone)} onChange={e => { const d = digits(e.target.value); setPhone(d.startsWith('9725') ? `0${d.slice(3)}` : d); }} />
-            {!error && <Button data-mode="solid" className={`${greenBtn} ${validPhone ? '!bg-emerald-600 !text-white !opacity-100 hover:!bg-emerald-700' : '!bg-muted !text-muted-foreground'}`} style={validPhone ? { backgroundColor: '#059669', color: '#ffffff', opacity: 1 } : undefined} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
+            {phoneKnown && !editingPhone && validPhone ? <p className="text-center text-base">נשלח לך קוד אימות למספר הוואטסאפ <button type="button" dir="ltr" title="שינוי המספר" aria-label="שינוי המספר" className="rounded-md bg-social-whatsapp/10 px-2 py-0.5 font-bold text-foreground underline decoration-social-whatsapp underline-offset-4" onClick={() => setEditingPhone(true)}>{formatPhoneDisplay(phone)}</button></p> : <>
+              <Label htmlFor="pwa-phone" className="block text-center text-base">מספר הוואטסאפ האישי שלך</Label>
+              <Input id="pwa-phone" dir="ltr" inputMode="tel" autoFocus={editingPhone} className="h-12 text-lg" value={formatPhoneAsTyped(phone)} onChange={e => { const d = digits(e.target.value); setPhone(d.startsWith('9725') ? `0${d.slice(3)}` : d); }} />
+            </>}
+            {!error && <Button variant="success" data-mode="solid" className={greenBtn} disabled={busy || !validPhone} onClick={() => void sendOtp()}><WhatsAppIcon className="h-5 w-5" />שליחת קוד אימות</Button>}
           </div> : <div className="space-y-4">
             <p className="text-center text-base">שלחנו לך קוד ב{otpChannel} למספר <button type="button" dir="ltr" title="עריכת המספר" className="font-semibold text-primary underline" onClick={changeNumber}>{phone}</button>. אנא הזן אותו כאן: </p>
             <OtpBoxes value={otp} onChange={setOtp} disabled={busy} />
@@ -554,7 +590,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
                 <p className="text-sm text-muted-foreground"><span dir="ltr" className="tabular-nums">{secs(confirmStartedAt)}</span> מתוך {PERSONAL_WA_CONFIRM_TIMEOUT_MS / 1000} שניות · מצב נוכחי: {linkState === 'notAuthorized' ? 'המכשיר טרם אושר' : linkState === 'starting' ? 'המופע עולה' : linkState === 'authorized' ? 'אושר, מאמתים מספר' : linkState ? linkState : 'בודקים'}</p>
               </div>}
             </>}
-            {result.kind === 'provisioning' && !waitStart && secs(phaseStart) > 60 && !error && <div role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm"><p>הקישור טרם הושלם במכשיר והשרת עדיין לא החזיר קוד. ההתקדמות נשמרה.</p><Button type="button" size="sm" onClick={() => { setPhaseStart(Date.now()); setPollRound(n => n + 1); }}>בדיקה חוזרת</Button></div>}
+            {result.kind === 'provisioning' && !waitStart && secs(phaseStart) > 60 && !error && <div role="status" className="space-y-2 rounded-lg bg-muted p-3 text-sm"><p>הקישור טרם הושלם במכשיר והשרת עדיין לא החזיר קוד. ההתקדמות נשמרה.</p><Button type="button" size="sm" variant="success" onClick={() => { setPhaseStart(Date.now()); setPollRound(n => n + 1); }}>בדיקה חוזרת</Button></div>}
             {result.kind === 'provisioning' && !waitStart && secs(phaseStart) <= 60 && <p role="status" className="flex items-center justify-center gap-2 rounded-lg bg-muted p-3"><Loader2 className="h-5 w-5 animate-spin" />{result.value === 'awaiting_code' ? 'ממתינים לקוד הקישור…' : 'מכינים את החיבור…'} {secs(phaseStart)} שניות</p>}
             {checking && !error && result?.kind !== 'provisioning' && <div role="status" className="flex items-start justify-center gap-2 rounded-lg bg-muted/50 p-3 text-sm text-muted-foreground">
               <Loader2 className="mt-0.5 h-4 w-4 shrink-0 animate-spin" />

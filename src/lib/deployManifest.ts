@@ -86,6 +86,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
   { name: 'rita-engage', rev: '2026-12-19d' },
+  { name: 'license-status-notify', rev: '2026-12-20a' },
   { name: 'grow-payments', rev: '2026-12-19a' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18c' },
   { name: 'green-instances-watch', rev: '2026-12-18a' },

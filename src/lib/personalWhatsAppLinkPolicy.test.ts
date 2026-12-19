@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GREEN_PROVISION_TIMEOUT_MS, isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaProvisioningExpired, personalWaResumeResult } from './personalWhatsAppLinkPolicy';
+import { GREEN_PROVISION_TIMEOUT_MS, isPersonalWaRetryableLinkError, isPersonalWaTemporaryStateError, personalWaNextCode, personalWaPollDelay, personalWaProvisioningExpired, personalWaResumeResult } from './personalWhatsAppLinkPolicy';
 
 describe('Green API partner pairing cadence', () => {
   it('polls provisioning every five seconds and QR every two seconds', () => {
@@ -22,6 +22,12 @@ describe('temporary Green API state failures', () => {
     expect(isPersonalWaTemporaryStateError(new Error('בדיקת מצב המופע נכשל: שרת Green API לא זמין (קוד 502)'))).toBe(true);
     expect(isPersonalWaTemporaryStateError(Object.assign(new Error('request timeout'), { name: 'TimeoutError' }))).toBe(true);
     expect(isPersonalWaTemporaryStateError(new Error('green_http_503'))).toBe(true);
+  });
+
+  it('treats a 400 state check right after creating the instance as still preparing', () => {
+    expect(isPersonalWaRetryableLinkError(new Error('בדיקת מצב המופע נכשל: הבקשה נדחתה (קוד 400)'))).toBe(true);
+    expect(isPersonalWaRetryableLinkError(new Error('green_http_400'))).toBe(true);
+    expect(isPersonalWaRetryableLinkError(new Error('יש לחבר רק את המספר שנרשם לניסיון'))).toBe(false);
   });
 
   it('does not hide a genuinely missing instance as a temporary delay', () => {

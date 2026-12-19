@@ -11,6 +11,22 @@ export function personalWaPollDelay(kind: PersonalWaLinkResult['kind']) {
   return kind === 'code' || kind === 'expired' ? 10000 : GREEN_PROVISION_POLL_MS;
 }
 
+/** Background retry delays (ms) for starting the link: about 90 seconds in all before a calm manual retry is offered. */
+export const PERSONAL_WA_START_RETRY_DELAYS = [3000, 5000, 8000, 12000, 15000, 20000, 25000];
+/** Failed background checks in a row before the calm manual retry appears (about two minutes of quiet retries). */
+export const PERSONAL_WA_POLL_MAX_FAILURES = 12;
+export const PERSONAL_WA_STILL_PREPARING_TEXT = 'החיבור עדיין בהכנה. אפשר לנסות שוב בעוד רגע';
+
+/**
+ * Errors the link step retries quietly in the background: temporary slowness, plus a rejected (400) or rate limited (429)
+ * state check, which is expected right after a new instance is created and only means it is still preparing.
+ */
+export function isPersonalWaRetryableLinkError(error: unknown) {
+  if (isPersonalWaTemporaryStateError(error)) return true;
+  const m = error instanceof Error ? error.message : String(error);
+  return /green_http_(400|429)|קוד (400|429)|הבקשה נדחתה|יותר מדי בקשות|הכנת החיבור לא הושלמה/.test(m);
+}
+
 /** Temporary provider slowness or overload must keep the saved pairing flow alive and retry quietly. */
 export function isPersonalWaTemporaryStateError(error: unknown) {
   if (!(error instanceof Error)) return true;

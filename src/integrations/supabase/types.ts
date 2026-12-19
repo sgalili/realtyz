@@ -7776,7 +7776,7 @@ export type Database = {
       invite_dual_rewards: {
         Row: {
           created_at: string
-          deal_id: string
+          deal_id: string | null
           friend_amount: number
           id: string
           referral_id: string
@@ -7787,17 +7787,17 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
-          deal_id: string
-          friend_amount?: number
+          deal_id?: string | null
+          friend_amount: number
           id?: string
           referral_id: string
           referred_user_id: string
-          referrer_amount?: number
+          referrer_amount: number
           referrer_id: string
         }
         Update: {
           created_at?: string
-          deal_id?: string
+          deal_id?: string | null
           friend_amount?: number
           id?: string
           referral_id?: string
@@ -8646,6 +8646,48 @@ export type Database = {
             isOneToOne: false
             referencedRelation: "profiles"
             referencedColumns: ["id"]
+          },
+        ]
+      }
+      link_clicks: {
+        Row: {
+          clicked_at: string
+          code: string | null
+          id: string
+          signed_in_at: string | null
+          signed_in_user_id: string | null
+          source: string | null
+          user_agent: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          clicked_at?: string
+          code?: string | null
+          id?: string
+          signed_in_at?: string | null
+          signed_in_user_id?: string | null
+          source?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          clicked_at?: string
+          code?: string | null
+          id?: string
+          signed_in_at?: string | null
+          signed_in_user_id?: string | null
+          source?: string | null
+          user_agent?: string | null
+          user_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "link_clicks_code_fkey"
+            columns: ["code"]
+            isOneToOne: false
+            referencedRelation: "short_links"
+            referencedColumns: ["code"]
           },
         ]
       }
@@ -12767,6 +12809,37 @@ export type Database = {
         }
         Relationships: []
       }
+      short_links: {
+        Row: {
+          code: string
+          created_at: string
+          created_by: string | null
+          lead_id: string | null
+          source: string
+          target: string
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          created_by?: string | null
+          lead_id?: string | null
+          source: string
+          target: string
+          user_id?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          created_by?: string | null
+          lead_id?: string | null
+          source?: string
+          target?: string
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       short_urls: {
         Row: {
           clicks: number
@@ -14798,6 +14871,10 @@ export type Database = {
         Args: { _broker: string }
         Returns: Json
       }
+      activate_invited_broker: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
+      }
       activate_partner_mode: { Args: Record<PropertyKey, never>; Returns: Json }
       add_business_days: {
         Args: { _days: number; _from: string }
@@ -15482,6 +15559,7 @@ export type Database = {
         Args: { _user: string }
         Returns: Json
       }
+      claim_link_click: { Args: { _click: string }; Returns: undefined }
       claim_market_scrape_slot: { Args: { _source?: string }; Returns: Json }
       claim_monthly_free_credits: {
         Args: Record<PropertyKey, never>
@@ -15870,6 +15948,15 @@ export type Database = {
       }
       create_community_chat_group: {
         Args: { _members: string[]; _name: string }
+        Returns: string
+      }
+      create_short_link: {
+        Args: {
+          _lead_id?: string
+          _source: string
+          _target: string
+          _user_id?: string
+        }
         Returns: string
       }
       credits_to_ils: { Args: { _credits: number }; Returns: number }
@@ -17194,6 +17281,10 @@ export type Database = {
         Returns: string
       }
       partner_can_view_closing: { Args: { _user_id: string }; Returns: boolean }
+      pay_invite_join_bonus: {
+        Args: { _deal?: string; _referral: string }
+        Returns: string
+      }
       pending_broker_scanner_continuations: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -17375,6 +17466,10 @@ export type Database = {
       record_lead_type_click: {
         Args: { _lead_type: string; _listing_id: string }
         Returns: undefined
+      }
+      record_link_click: {
+        Args: { _code: string; _ua?: string }
+        Returns: Json
       }
       record_property_referral_inquiry: {
         Args: { _code: string; _lead_id: string; _listing_id: string }
@@ -17962,6 +18057,15 @@ export type Database = {
           activity_count: number
           last_at: string
           last_kind: string
+          user_id: string
+        }[]
+      }
+      super_admin_users_last_rita_message: {
+        Args: { _ids: string[] }
+        Returns: {
+          content: string
+          created_at: string
+          role: string
           user_id: string
         }[]
       }
