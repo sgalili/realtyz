@@ -110,6 +110,7 @@ export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive:
     {scannerActive && sCount.waiting > 0 && <p className="text-xs text-muted-foreground">יש דגימה שעוד ממתינה ל{sCount.waiting} תשובות. דגימה חדשה תיפתח כשהיא תסתיים.</p>}
     {s.length > 0 && <div className="space-y-1">
       <p className="text-xs"><span className="text-lead-whatsapp">תואם {sCount.match}</span> · <span className="text-destructive">לא תואם {sCount.mismatch}</span> · בלי מספר בתשובה {sCount.none} · ממתינים {sCount.waiting}</p>
+      <BulkFixNumbers rows={s.filter(r => r.result === 'mismatch' && !!r.found_phone).map(r => ({ brokerId: r.broker_id, phone: r.found_phone! }))} />
       <ul className="max-h-72 space-y-1 overflow-y-auto">
         {s.filter(r => r.result === 'mismatch').concat(s.filter(r => r.result !== 'mismatch')).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
           <b>{r.full_name || 'מתווך ללא שם'}</b>
@@ -135,6 +136,38 @@ export function FixNumber({ brokerId, phone }: { brokerId: string; phone: string
   if (done) return <span className="text-xs text-lead-whatsapp">עודכן</span>;
   return !confirming ? <Button size="sm" variant="outline" className="h-7 px-2 text-xs" onClick={() => setConfirming(true)}>עדכון המספר בכרטיס</Button>
     : <span className="flex items-center gap-1"><Button size="sm" className="btn-green-3d h-7 px-2 text-xs" disabled={save.isPending} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : 'עדכון של מספר 1'}</Button><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setConfirming(false)}>ביטול</Button></span>;
+}
+
+/** Every number Yad2 gave differently in the sample, saved to the cards at once after one green confirmation. */
+function BulkFixNumbers({ rows }: { rows: { brokerId: string; phone: string }[] }) {
+  const qc = useQueryClient();
+  const [confirming, setConfirming] = useState(false);
+  const [progress, setProgress] = useState<{ done: number; failed: number } | null>(null);
+  const [finished, setFinished] = useState<Set<string>>(new Set());
+  const left = rows.filter(r => !finished.has(r.brokerId));
+  const run = async () => {
+    setConfirming(false);
+    let done = 0; let failed = 0;
+    setProgress({ done, failed });
+    for (const row of left) {
+      try {
+        const data = await brokerWhatsAppRequest<{ ok?: boolean; error?: string }>('broker-whatsapp-worker', { action: 'save_contact', broker_id: row.brokerId, phone: row.phone });
+        if (data.error) failed += 1; else { done += 1; setFinished(prev => new Set(prev).add(row.brokerId)); }
+      } catch { failed += 1; }
+      setProgress({ done, failed });
+    }
+    setProgress(null);
+    if (done) toast.success(done === 1 ? 'מספר אחד עודכן בכרטיס' : `עודכנו ${done} מספרים בכרטיסים`);
+    if (failed) toast.error(failed === 1 ? 'מספר אחד לא עודכן' : `${failed} מספרים לא עודכנו`);
+    void qc.invalidateQueries({ queryKey: ['broker-wa-audit'] });
+    void qc.invalidateQueries({ queryKey: ['admin-invite-delivery'] });
+  };
+  if (!left.length && !progress) return null;
+  return <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
+    {progress ? <span className="flex items-center gap-2 text-xs"><Loader2 className="h-3.5 w-3.5 animate-spin" />מעדכנת {progress.done + progress.failed} מתוך {left.length + progress.done}</span>
+      : !confirming ? <Button size="sm" variant="outline" className="h-8" onClick={() => setConfirming(true)}>עדכון כל המספרים לפי יד2 ({left.length})</Button>
+      : <><span className="text-xs">המספר בכל כרטיס יוחלף במספר שיד2 נתנה עכשיו.</span><Button size="sm" className="btn-green-3d h-8" onClick={() => void run()}>עדכון {left.length === 1 ? 'מספר אחד' : `${left.length} מספרים`}</Button><Button size="sm" variant="ghost" className="h-8" onClick={() => setConfirming(false)}>ביטול</Button></>}
+  </div>;
 }
 
 function isWaiting(status: string) { return ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(status); }
