@@ -8,7 +8,8 @@ import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-reportDeployed('rita-engage', '2026-12-19c');
+import { LOGIN_CTA_LABEL, LOGIN_CUE, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
+reportDeployed('rita-engage', '2026-12-19d');
 
 const OFFICIAL = '972537983832';
 // A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
@@ -328,11 +329,18 @@ Deno.serve(async req => {
     if (wa === 'free' || wa === 'template' || wa === 'personal') {
       try {
         const phone = intlPhone(p.phone)!;
+        // A line that asks to sign in gets a tracked login link: a button under a free message, otherwise its own last line.
+        const login = line.includes(LOGIN_CUE) ? await createTrackedLink(admin, { path: '/auth', source: `rita_engage_${wa}`, userId: p.id }) : null;
+        const asButton = !!login && wa === 'free' && full.length <= 1024;
+        const tplLine = login && wa === 'template' ? `${oneLine(line)} ${LOGIN_CTA_LABEL} 👈 ${login}` : oneLine(line);
         // Meta refuses line breaks inside a template value: the template version is one paragraph.
-        const params = (asTeam ? [name || 'שלום', sender, oneLine(line)] : [name || 'שלום', oneLine(line)]).slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
+        const params = (asTeam ? [name || 'שלום', sender, tplLine] : [name || 'שלום', tplLine]).slice(0, tpl?.vars ?? 0).map(text => ({ type: 'text', text }));
+        const textBody = login && !asButton ? `${full}\n\n${loginLinkLines(login)}` : full;
         if (wa === 'personal' && personalSent++ > 0) await pause(8000, 18000);
-        const externalId = wa === 'personal' ? await sendPersonal(creds!, phone, full) : (await call(`${cfg!.phone_number_id}/messages`, wa === 'free'
-          ? { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: full } }
+        const externalId = wa === 'personal' ? await sendPersonal(creds!, phone, textBody) : (await call(`${cfg!.phone_number_id}/messages`, wa === 'free'
+          ? (asButton
+            ? { messaging_product: 'whatsapp', to: phone, type: 'interactive', interactive: { type: 'cta_url', body: { text: full }, action: { name: 'cta_url', parameters: { display_text: LOGIN_CTA_LABEL, url: login } } } }
+            : { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: textBody } })
           : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: tpl!.name, language: { code: 'he' }, ...(params.length ? { components: [{ type: 'body', parameters: params }] } : {}) } })).messages?.[0]?.id ?? null;
         // So Rita sees what she sent when the user answers on the official WhatsApp.
         const session = sessionOf.get(p.id);

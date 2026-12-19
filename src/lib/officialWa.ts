@@ -120,8 +120,11 @@ export async function sendViaOfficialWaba(params: {
   lead_id?: string | null;
   message: string;
   template?: { name: string; language: string; components: unknown[] } | null;
+  /** A link button under a free text message (https only, label up to 20 characters). */
+  cta?: { url: string; label: string } | null;
 }): Promise<{ ok: boolean; error?: string }> {
   const body: Record<string, unknown> = { message: params.message };
+  if (params.cta?.url && !params.template?.name) { body.cta_url = params.cta.url; body.cta_label = params.cta.label; }
   if (params.lead_id) body.lead_id = params.lead_id;
   if (params.phone_number) body.phone_number = params.phone_number;
   if (params.template?.name) {

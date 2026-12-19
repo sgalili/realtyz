@@ -9,7 +9,9 @@ import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, welcomeText } from '../_shared/welcomeWhatsApp.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-19a');
+import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
+
+reportDeployed('welcome-whatsapp', '2026-12-19b');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -134,7 +136,7 @@ Deno.serve(async req => {
       const { error: claimed } = await admin.from('welcome_whatsapp_sends').insert({ user_id: p.id, status: 'sending', via: 'personal' });
       if (claimed) continue;
       try {
-        const res = await fetch(`${safeGreenBase(green.api_url)}/waInstance${green.instance_id}/sendMessage/${green.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: `${phone}@c.us`, message: welcomeText(name) }), signal: AbortSignal.timeout(20000) });
+        const res = await fetch(`${safeGreenBase(green.api_url)}/waInstance${green.instance_id}/sendMessage/${green.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: `${phone}@c.us`, message: `${welcomeText(name)}\n\n${loginLinkLines(await createTrackedLink(admin, { path: '/auth', source: 'welcome_personal', userId: p.id }))}` }), signal: AbortSignal.timeout(20000) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.idMessage) throw new Error(`[${res.status}] שליחה מהוואטסאפ האישי נכשלה`);
         await admin.from('welcome_whatsapp_sends').update({ status: 'sent', message_id: String(data.idMessage) }).eq('user_id', p.id);
@@ -156,8 +158,10 @@ Deno.serve(async req => {
     const { error: claim } = await admin.from('welcome_whatsapp_sends').insert({ user_id: p.id, status: 'sending', via: open ? 'free_text' : 'template' });
     if (claim) continue; // another run already took it
     try {
+      // Inside the open 24 hours: the welcome with a tracked login button under it.
+      const login = open ? await createTrackedLink(admin, { path: '/auth', source: 'welcome_free', userId: p.id }) : '';
       const res = await call(`${cfg!.phone_number_id}/messages`, open
-        ? { messaging_product: 'whatsapp', to: phone, type: 'text', text: { body: welcomeText(name) } }
+        ? { messaging_product: 'whatsapp', to: phone, type: 'interactive', interactive: { type: 'cta_url', body: { text: welcomeText(name) }, action: { name: 'cta_url', parameters: { display_text: LOGIN_CTA_LABEL, url: login } } } }
         : template === 'APPROVED'
           ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: WELCOME_TEMPLATE_NAME, language: { code: WELCOME_TEMPLATE_LANGUAGE }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }] }] } }
           : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: CHECKIN_TEMPLATE, language: { code: 'he' }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }, { type: 'text', text: CHECKIN_LINE }] }] } });
