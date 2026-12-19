@@ -61,6 +61,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219160000_merge_shay_accounts', what: 'איחוד שני החשבונות של שי גלילי לחשבון אחד' },
   { name: '20261219170000_remove_shay_from_miri_crm', what: 'הסרת הכרטיס של שי מאנשי הקשר של מירי אורון' },
   { name: '20261219180000_activate_invited_broker', what: 'מתווך מוזמן נכנס ישר אחרי הקוד, בלי שלב פרטי משרד ורישיון' },
+  { name: '20261219235000_users_last_rita_message', what: 'כרטיס משתמש מציג את ההודעה האחרונה בצ׳אט עם ריטה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

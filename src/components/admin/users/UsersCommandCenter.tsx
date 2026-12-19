@@ -191,6 +191,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   useEffect(() => { if (user?.id) markSignupsSeen(user.id); }, [user?.id]);
   const allIds = useMemo(() => rawAccounts.map(a => a.id), [rawAccounts]);
   const pulse = useUsersPulse(allIds);
+  // The last message in each user's chat with Rita (either side), shown as the card's status line with its date and time.
+  const lastChat = useQuery({ queryKey: ['super-admin-users-last-rita-message', allIds.length], enabled: allIds.length > 0, staleTime: 60000, queryFn: async () => {
+    const out = new Map<string, { role: string; content: string; created_at: string }>();
+    for (let i = 0; i < allIds.length; i += 400) {
+      const { data, error } = await (supabase.rpc as any)('super_admin_users_last_rita_message', { _ids: allIds.slice(i, i + 400) });
+      if (error) return out; // Before the migration runs the line keeps the action summary.
+      for (const r of (data ?? []) as { user_id: string; role: string; content: string; created_at: string }[]) out.set(r.user_id, r);
+    }
+    return out;
+  } });
   const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
   /** Anything the user did on their own: a listing they added (not one we imported), a message to Rita, or a real action. A user who acted never waits, even when no sign in was recorded. */
   const actedOnOwn = (id: string) => {
@@ -300,6 +310,15 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const read = () => setBarH(bar.offsetHeight);
     read();
     const ro = new ResizeObserver(read); ro.observe(bar);
+    return () => ro.disconnect();
+  }, []);
+  // The pinned tabs' full height (the search row folds inside them), for pinning an open card flush under them.
+  const [tabsH, setTabsH] = useState(0);
+  useLayoutEffect(() => {
+    const tabs = tabsRef.current; if (!tabs) return;
+    const read = () => setTabsH(tabs.offsetHeight);
+    read();
+    const ro = new ResizeObserver(read); ro.observe(tabs);
     return () => ro.disconnect();
   }, []);
   useEffect(() => {
@@ -885,9 +904,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const lastNudge = lastEvent?.kind === 'nudge' ? lastEvent : undefined;
         const openNudge = lastEvent?.kind === 'nudge_open' ? lastEvent : undefined;
         const isNew = Date.parse(a.created_at) > since.current;
+        const chat = lastChat.data?.get(a.id);
+        const chatLine = chat ? `${chat.role === 'user' ? (a.full_name?.trim().split(/\s+/)[0] || name) : 'ריטה'}: ${chat.content.replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim()}` : '';
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none rounded-2xl border border-s-4 bg-card shadow-sm ${open ? '' : 'overflow-hidden'} [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
-          {/* An open card keeps its whole top (face, name, counters, tip and actions) pinned under the tabs; only the details below scroll. */}
-          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card shadow-[0_1px_0_hsl(var(--border))]' : undefined} style={open ? { top: Math.max(0, fit.top - 12) } : undefined}>
+          {/* An open card keeps its whole top (face, name, counters, tip and actions) pinned flush under the tabs' visible edge
+              (the tabs pin with their search row tucked above the screen); only the details below scroll under it. */}
+          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card shadow-[0_1px_0_hsl(var(--border))]' : undefined} style={open ? { top: Math.max(0, (tabsH || fit.top) - 8 - (barHidden ? 0 : barH)) } : undefined}>
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
@@ -914,11 +936,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
-                <span className={`mt-1 block text-right text-xs leading-6 text-foreground/80 ${open ? "" : "line-clamp-2"}`} title={stage}>
+                <span className={`mt-1 block text-right text-xs leading-6 text-foreground/80 ${open ? "" : "line-clamp-2"}`} title={chatLine || stage}>
                   <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
-                  {invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
-                  {stageShort && <span className="me-1.5">{stageShort}</span>}
-                  {(delivery?.at ?? when) && <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{statusWhen(delivery?.at ?? when!)}</span>}
+                  {!chatLine && invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
+                  {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}
+                  {(chatLine || stageShort) && <span className="me-1.5">{chatLine || stageShort}</span>}
+                  {(chat?.created_at ?? delivery?.at ?? when) && <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{statusWhen(chat?.created_at ?? delivery?.at ?? when!)}</span>}
                 </span>
                 </>; })()}
               </span>
