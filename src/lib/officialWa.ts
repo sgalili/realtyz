@@ -123,7 +123,9 @@ export async function sendViaOfficialWaba(params: {
   /** A link button under a free text message (https only, label up to 20 characters). */
   cta?: { url: string; label: string } | null;
 }): Promise<{ ok: boolean; error?: string }> {
-  const body: Record<string, unknown> = { message: params.message };
+  // Official means official: a workspace that chose the personal number for its own sends must never turn
+  // an explicit official send (the user picked "מהרשמי") into a message from the personal WhatsApp.
+  const body: Record<string, unknown> = { message: params.message, force_official: true };
   if (params.cta?.url && !params.template?.name) { body.cta_url = params.cta.url; body.cta_label = params.cta.label; }
   if (params.lead_id) body.lead_id = params.lead_id;
   if (params.phone_number) body.phone_number = params.phone_number;

@@ -7,10 +7,10 @@ BEGIN
  SELECT count(*) INTO n FROM public.profiles WHERE btrim(full_name) = 'שי גלילי';
  IF n <> 2 THEN RAISE NOTICE 'merge_shay: % accounts, nothing changed', n; RETURN; END IF;
 
- SELECT p.id, (SELECT count(*) FROM public.listings l WHERE l.user_id = p.id) INTO keep, keep_listings
+ SELECT p.id, (SELECT count(*) FROM public.listings l WHERE coalesce(l.workspace_owner_id, l.user_id) = p.id) INTO keep, keep_listings
   FROM public.profiles p WHERE btrim(p.full_name) = 'שי גלילי'
-  ORDER BY (SELECT count(*) FROM public.listings l WHERE l.user_id = p.id) DESC, p.created_at LIMIT 1;
- SELECT p.id, (SELECT count(*) FROM public.listings l WHERE l.user_id = p.id) INTO dup, dup_listings
+  ORDER BY (SELECT count(*) FROM public.listings l WHERE coalesce(l.workspace_owner_id, l.user_id) = p.id) DESC, p.created_at LIMIT 1;
+ SELECT p.id, (SELECT count(*) FROM public.listings l WHERE coalesce(l.workspace_owner_id, l.user_id) = p.id) INTO dup, dup_listings
   FROM public.profiles p WHERE btrim(p.full_name) = 'שי גלילי' AND p.id <> keep;
 
  IF keep_listings = 0 OR dup_listings > 0 OR EXISTS(SELECT 1 FROM public.user_roles WHERE user_id = dup AND role = 'super_admin') THEN
@@ -18,7 +18,7 @@ BEGIN
  END IF;
 
  -- Clients saved in the empty account move to the kept one, unless the same number is already there.
- UPDATE public.leads d SET workspace_owner_id = keep, user_id = keep
+ UPDATE public.leads d SET workspace_owner_id = keep
   WHERE d.workspace_owner_id = dup
     AND NOT EXISTS(SELECT 1 FROM public.leads k WHERE k.workspace_owner_id = keep
       AND right(regexp_replace(coalesce(k.phone_number,''),'\D','','g'),9) = right(regexp_replace(coalesce(d.phone_number,''),'\D','','g'),9));
