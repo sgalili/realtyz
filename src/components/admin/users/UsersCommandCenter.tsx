@@ -913,12 +913,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 {(() => { const queued = s === 'waiting' ? scheduledInvites.data?.get(a.id) : undefined; const invited = s === 'waiting' && (lastNudge || !notInvited(a.id)); const delivery = invited && !queued ? inviteDelivery.data?.get(a.id) : undefined;
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
                   return <>
-                <span className="mt-1 flex items-center gap-1.5">
-                  <span className={`shrink-0 rounded-full px-2 py-0.5 text-[11px] font-bold ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
-                  {invited && !queued && !a.is_suspended && delivery && <span className="shrink-0 text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
-                  {stageShort && <span className="min-w-0 truncate text-xs text-foreground/80" title={stage}>{stageShort}</span>}
-                  {(delivery?.at ?? when) && <span className="shrink-0 text-[11px] tabular-nums text-muted-foreground">{statusWhen(delivery?.at ?? when!)}</span>}
-                  <span className="flex-1" />
+                {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
+                <span className={`mt-1 block text-right text-xs leading-6 text-foreground/80 ${open ? "" : "line-clamp-2"}`} title={stage}>
+                  <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
+                  {invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
+                  {stageShort && <span className="me-1.5">{stageShort}</span>}
+                  {(delivery?.at ?? when) && <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{statusWhen(delivery?.at ?? when!)}</span>}
                 </span>
                 </>; })()}
               </span>
