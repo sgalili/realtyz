@@ -40,7 +40,7 @@ import { ScrollArea } from '@/components/ui/scroll-area';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { CheckCheck, FolderInput } from 'lucide-react';
-import { Search, X, SlidersHorizontal, Send, Bot, MessageSquare, MessageCircle, Instagram, AtSign, MoreVertical, Paperclip, Mic, Facebook, Clock, Star, Trash2, Mail, Plug, Inbox as InboxIcon, RefreshCw, Smile } from 'lucide-react';
+import { Search, X, SlidersHorizontal, Send, Bot, MessageSquare, MessageCircle, Instagram, AtSign, MoreVertical, Paperclip, Mic, Facebook, Clock, Star, Trash2, Mail, Plug, Inbox as InboxIcon, RefreshCw, Smile, Loader2, Check } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -184,6 +184,14 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
     ? { leadId: embeddedLeadId, name: embeddedName || 'ללא שם', returnTo: routeLocation.pathname }
     : readClientChatNavigation(routeLocation.state, searchParams.get('lead'));
   const [clientHeroActionsTarget, setClientHeroActionsTarget] = useState<HTMLElement | null>(null);
+  // An open lead chat shows its photo, name and actions menu in the blue hero band.
+  const [heroTitleTarget, setHeroTitleTarget] = useState<HTMLElement | null>(null);
+  const [heroActionsTarget, setHeroActionsTarget] = useState<HTMLElement | null>(null);
+  // Deleting single messages: pick them in the chat, then one confirmation with the count.
+  const [pickMessages, setPickMessages] = useState(false);
+  const [pickedMessages, setPickedMessages] = useState<Set<string>>(new Set());
+  const [confirmPicked, setConfirmPicked] = useState(false);
+  const [deletingPicked, setDeletingPicked] = useState(false);
   const [expandedFailureId, setExpandedFailureId] = useState<string | null>(null);
   const [whatsappSendConfirmation, setWhatsappSendConfirmation] = useState<{ content: string; file: File | null; original: string; target: string | null; phone: string; name: string } | null>(null);
   const brokersOnly = useBrokersOnly();
@@ -278,6 +286,18 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   const activeWorkspaceOwnerId = useActiveWorkspaceOwnerId();
   const workspaceScope = activeWorkspaceOwnerId ?? user?.id ?? null;
   const navigate = useNavigate();
+  useEffect(() => { setPickMessages(false); setPickedMessages(new Set()); setConfirmPicked(false); }, [selectedVoterId]);
+  useEffect(() => {
+    if (clientChat || embedded || !selectedVoterId || communityChatOpen || searchParams.has('waChat')) { setHeroTitleTarget(null); setHeroActionsTarget(null); return; }
+    let frame = 0; let tries = 0;
+    const find = () => {
+      const title = document.getElementById('inbox-chat-hero-title'); const actions = document.getElementById('inbox-chat-hero-actions');
+      if ((title && actions) || tries++ > 30) { setHeroTitleTarget(title); setHeroActionsTarget(actions); return; }
+      frame = requestAnimationFrame(find);
+    };
+    find();
+    return () => cancelAnimationFrame(frame);
+  }, [selectedVoterId, clientChat?.leadId, embedded, communityChatOpen, searchParams]);
   useEffect(() => {
     setClientHeroActionsTarget(clientChat ? document.getElementById('client-chat-hero-actions') : null);
     setExpandedFailureId(null);
@@ -846,6 +866,20 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   const { drafts: ritaDrafts } = useRitaDrafts();
   const chatDraft = selectedVoterId ? ritaDrafts.find(d => d.target_lead_id === selectedVoterId) : undefined;
   const [usingDraftId, setUsingDraftId] = useState<string | null>(null);
+  const deletePickedMessages = async () => {
+    const ids = [...pickedMessages];
+    if (!ids.length) return;
+    setDeletingPicked(true);
+    try {
+      const { error } = await supabase.from('messages').delete().in('id', ids);
+      if (error) throw error;
+      toast.success(ids.length === 1 ? 'ההודעה נמחקה' : `נמחקו ${ids.length} הודעות`);
+      setPickMessages(false); setPickedMessages(new Set()); setConfirmPicked(false);
+      await queryClient.invalidateQueries({ queryKey: ['chat-messages'] });
+      void refreshInbox();
+    } catch { toast.error('מחיקת ההודעות נכשלה'); }
+    finally { setDeletingPicked(false); }
+  };
   const leadActions = (id: string) => {
     const lead = voters?.find(v => v.id === id);
     const enabled = lead ? activeChatAutopilot(lead, aiAutopilot) : false;
@@ -857,6 +891,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
       <Button variant="ghost" disabled={!realId} onClick={() => { setSelectedVoterId(id); if (realId) void updateCardAutopilot(realId, false); }}><UserRoundCheck className="h-5 w-5" />העברה לנציג</Button>
       {realId && <RitaChatModeButton leadId={realId} mode={resolveRitaMode((lead as any)?.rita_mode, (lead as any)?.ai_autopilot, aiAutopilot ? 'autopilot' : 'off')} />}
       <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><Flag className="h-5 w-5" />מעקב ותזכורות</Button>
+      {id === selectedVoterId && <Button variant="ghost" className="text-destructive" onClick={() => { setPickMessages(true); setPickedMessages(new Set()); setConfirmPicked(false); }}><Trash2 className="h-4 w-4" />מחיקת הודעות</Button>}
       <Button variant="ghost" className="text-destructive" onClick={() => setDeleteTargetId(id)}><Trash2 className="h-4 w-4" />מחיקת שיחה</Button>
     </>;
   };
@@ -1258,7 +1293,10 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   return (
     <><Dialog open={!!whatsappSendConfirmation} onOpenChange={open => { if (!open) setWhatsappSendConfirmation(null); }}><DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()}><DialogHeader><DialogTitle>אישור שליחת וואטסאפ</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {whatsappSendConfirmation?.name} {whatsappSendConfirmation?.phone}?</DialogDescription></DialogHeader><p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{whatsappSendConfirmation?.content}</p>{whatsappSendConfirmation?.file && <p>{whatsappSendConfirmation.file.name}</p>}<DialogFooter className="flex-row justify-between"><Button variant="outline" onClick={() => setWhatsappSendConfirmation(null)}>ביטול</Button><Button variant="destructive" onClick={() => { const approved = whatsappSendConfirmation; if (!approved || approved.target !== selectedVoterId || approved.phone !== selectedVoter?.phone_number || sendChannel !== 'whatsapp') return; setWhatsappSendConfirmation(null); sendMessage.mutate(approved); }}>כן, לשלוח את ההודעה הזו</Button></DialogFooter></DialogContent></Dialog>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
     <ChatTypography><Tabs dir="rtl" value={inboxSection} onValueChange={value => { setInboxSection(value); setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); return next; }, { replace: true }); }} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
-      <NewLeadDialog open={addClientOpen} onOpenChange={setAddClientOpen} onCreated={lead => {
+      {contactDetailsId && <InboxLeadDetails leadId={contactDetailsId} onClose={() => setContactDetailsId(null)} />}
+      <TabsContent value="leads" forceMount className="m-0 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden data-[state=inactive]:hidden">
+      {favoritesOpen && <InboxFavoritesDialog open onOpenChange={setFavoritesOpen} renderLeadActions={leadActions} />}
+      <NewLeadDialog inline open={addClientOpen} onOpenChange={setAddClientOpen} onCreated={lead => {
         setSelectedVoterId(lead.id);
         setSendChannel('whatsapp');
         setFavoritesOpen(false);
@@ -1274,20 +1312,9 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
           }
         }).catch(() => toast.error('הליד נשמר, אך לא ניתן לאשר את שליחת הודעת הפתיחה'));
       }} />
-      {contactDetailsId && <InboxLeadDetails leadId={contactDetailsId} onClose={() => setContactDetailsId(null)} />}
-      <TabsContent value="leads" forceMount className="m-0 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden data-[state=inactive]:hidden">
-      {favoritesOpen && <InboxFavoritesDialog open onOpenChange={setFavoritesOpen} renderLeadActions={leadActions} />}
-      <div className={`${favoritesOpen ? "hidden" : "grid"} min-h-0 flex-1 w-full grid-cols-1 overflow-hidden bg-card ${embedded ? '' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'}`}>
+      <div className={`${favoritesOpen || addClientOpen ? "hidden" : "grid"} min-h-0 flex-1 w-full grid-cols-1 overflow-hidden bg-card ${embedded ? '' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'}`}>
         {/* Right panel - Contact List */}
         <div className={`${embedded ? 'hidden' : anyChatOpen ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-card`}>
-          <div className="shrink-0 border-b">
-            <div className="grid grid-cols-[2.75rem_minmax(0,1fr)_2.75rem] items-center gap-1" data-chat-list-toolbar dir="rtl">
-              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label={searchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={searchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => setSearchOpen(v => !v)}>{searchOpen ? <X className="h-5 w-5" /> : <Search className="h-5 w-5" />}</Button>
-              <span />
-              <Button variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="מועדפי שיחות" title="מועדפים" onClick={() => setFavoritesOpen(true)}><Star className="h-5 w-5" /></Button>
-
-            </div>
-          </div>
           <AnimatePresence initial={false}>{searchOpen && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="shrink-0 overflow-hidden border-b">
             <div dir="rtl" className="max-h-[50dvh] space-y-3 overflow-y-auto p-3">
               <ClearFilterButton active={hasSearchFilter} onClear={clearSearch} />
@@ -1414,7 +1441,9 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
             <>
               {/* Chat Header */}
               {(!clientChat || new Set(selectedThread.ids.flatMap(id => [...(leadChannelCounts.get(id)?.keys() ?? [])])).size > 1) && <div data-chat-header className={`${clientChat ? 'min-h-0 py-1' : 'min-h-16 py-2'} border-b border-border bg-card text-foreground flex flex-wrap items-center gap-x-2 gap-y-1 px-3 sm:px-4 shrink-0`}>
-                {!clientChat && <div className="flex min-w-0 flex-1 items-center gap-2">
+                {!clientChat && heroTitleTarget && createPortal(<button type="button" onClick={() => openLeadCrmPage(selectedVoterId)} className="flex min-w-0 max-w-[60vw] items-center gap-2 rounded-md text-primary-foreground focus:outline-hidden focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`פתיחת כרטיס הלקוח ${contactName ?? ''}`} title="פתיחת כרטיס הלקוח"><VoterAvatar fullName={selectedVoter?.full_name} profilePictureUrl={(selectedVoter as any)?.profile_picture_url} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><span className="truncate text-lg font-bold">{contactName}</span></button>, heroTitleTarget)}
+                {!clientChat && heroActionsTarget && createPortal(<ChatHeaderActions triggerClassName="h-10 w-10 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(selectedVoterId)}</ChatHeaderActions>, heroActionsTarget)}
+                {!clientChat && !heroTitleTarget && <div className="flex min-w-0 flex-1 items-center gap-2">
                   <button
                     type="button"
                     onClick={() => openLeadCrmPage(selectedVoterId)}
@@ -1435,7 +1464,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                   if (channels.length <= 1) return null;
                   return <div className="flex min-w-0 max-w-[48%] flex-wrap items-center justify-end gap-1" aria-label="ערוצי שיחה">{channels.map(([channel, count]) => <Button key={channel} variant="ghost" className={`h-8 gap-1 border-0 px-1 text-muted-foreground ${channelVisible(channel, disabledChannels[selectedVoterId] ?? new Set()) ? '' : 'grayscale opacity-50'}`} aria-label={`${channel} (${count})`} aria-pressed={channelVisible(channel, disabledChannels[selectedVoterId] ?? new Set())} onClick={() => toggleCardChannel(selectedVoterId, channel)}><ChannelIcon channel={channel} /><span data-chat-preview-text>({count})</span></Button>)}</div>;
                 })()}
-                {!clientChat && <ChatHeaderActions>{leadActions(selectedVoterId)}</ChatHeaderActions>}
+                {!clientChat && !heroActionsTarget && <ChatHeaderActions>{leadActions(selectedVoterId)}</ChatHeaderActions>}
 
               </div>}
 
@@ -1541,8 +1570,12 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                       <div
                         key={msg.id}
                         data-message-id={msg.id}
+                        onClickCapture={pickMessages && !msg._crmImport ? (e) => { e.preventDefault(); e.stopPropagation(); setConfirmPicked(false); setPickedMessages(prev => { const next = new Set(prev); const k = String(msg.id); if (next.has(k)) next.delete(k); else next.add(k); return next; }); } : undefined}
+                        aria-selected={pickMessages && !msg._crmImport ? pickedMessages.has(String(msg.id)) : undefined}
                         className={
-                          msg.id === highlightMessageId
+                          pickMessages && !msg._crmImport
+                            ? `cursor-pointer rounded-lg transition-colors ${pickedMessages.has(String(msg.id)) ? 'bg-destructive/10 ring-2 ring-destructive/50' : 'hover:bg-muted/50'}`
+                            : msg.id === highlightMessageId
                             ? 'rounded-lg ring-2 ring-primary/60 bg-primary/5 transition-colors'
                             : undefined
                         }
@@ -1567,6 +1600,21 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
 
               {/* Input Area */}
               <div data-chat-composer className="shrink-0 border-t border-border/50 bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
+                {pickMessages && <div className="mb-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-sm" role="region" aria-label="מחיקת הודעות">
+                  {!confirmPicked ? <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{pickedMessages.size ? `נבחרו ${pickedMessages.size} הודעות` : 'יש לסמן את ההודעות למחיקה'}</span>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" onClick={() => { setPickMessages(false); setPickedMessages(new Set()); }}>ביטול</Button>
+                      <Button size="sm" variant="destructive" disabled={!pickedMessages.size} onClick={() => setConfirmPicked(true)}><Trash2 className="h-4 w-4" />מחיקה ({pickedMessages.size})</Button>
+                    </div>
+                  </div> : <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-medium">{pickedMessages.size === 1 ? 'למחוק הודעה אחת? לא ניתן לשחזר' : `למחוק ${pickedMessages.size} הודעות? לא ניתן לשחזר`}</span>
+                    <div className="flex gap-2">
+                      <Button size="sm" variant="outline" disabled={deletingPicked} onClick={() => setConfirmPicked(false)}>חזרה</Button>
+                      <Button size="sm" className="bg-green-600 text-white hover:bg-green-700" disabled={deletingPicked} onClick={() => void deletePickedMessages()}>{deletingPicked ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}מחיקה ({pickedMessages.size})</Button>
+                    </div>
+                  </div>}
+                </div>}
                 {chatDraft && usingDraftId !== chatDraft.id && <div className="mb-2 rounded-lg border border-primary/30 bg-primary/5 p-2 text-sm" role="status">
                   <div className="mb-1 font-semibold text-primary">ריטה הכינה תשובה שממתינה לאישורך</div>
                   <p className="line-clamp-3 whitespace-pre-wrap text-foreground/80">{chatDraft.edited_content || chatDraft.proposed_content}</p>

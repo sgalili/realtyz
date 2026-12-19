@@ -27,7 +27,6 @@ import { formatPhoneAsTyped } from '@/lib/formatPhone';
 import {
   Dialog,
   DialogContent,
-  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
@@ -35,7 +34,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
-import { UserPlus, User, Phone, Mail, MapPin, Home, Wallet, BedDouble, Ruler, Calendar, Percent, Hash, Radio, StickyNote, Landmark, Users } from 'lucide-react';
+import { UserPlus, User, Phone, Mail, MapPin, Home, Wallet, BedDouble, Ruler, Calendar, Percent, Hash, Radio, StickyNote, Landmark, Users, X } from 'lucide-react';
 
 const PROPERTY_TYPES = propertyTypeOptions.map(t => ({v:t.value,l:t.label}));
 const num = (v: string) => { const d = v.replace(/[^\d.]/g, ''); return d === '' ? undefined : Number(d); };
@@ -92,6 +91,8 @@ function normalizeIsraeliPhone(raw: string): string | null {
 
 interface Props {
   open: boolean;
+  /** Renders inside the page instead of a popup window. */
+  inline?: boolean;
   onOpenChange: (v: boolean) => void;
   /** Optional: pre-select the pipeline (used when launched from a Sale/Rent context). */
   defaultDealType?: 'sale' | 'rent';
@@ -105,7 +106,7 @@ interface Props {
   onCreated?: (lead: { id: string; full_name: string; phone_number: string; email: string | null }) => void;
 }
 
-export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 'sale', lockedKind, onCreated }: Props) {
+export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 'sale', lockedKind, onCreated, inline = false }: Props) {
   const brokersOnly = useBrokersOnly();
   const { connected: homelyConnected } = useHomelyConnection();
   const queryClient = useQueryClient();
@@ -417,25 +418,24 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
     <Input id={id} type="text" inputMode="text" dir="ltr" className={`${inp} text-right`} value={formattedNumber(value)} placeholder="7,000-8,000" onChange={(e) => set(e.target.value)} />
   );
 
-  return (
-    <Dialog
-      open={open}
-      onOpenChange={(o) => {
-        if (!o) reset();
-        onOpenChange(o);
-      }}
-    >
-      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto pt-0 pb-0 gap-0" dir="rtl">
-        <DialogHeader className="sticky top-0 z-40 -mx-6 px-6 pt-4 pb-3 bg-background border-b border-border">
-          <DialogTitle className="flex min-h-11 items-center gap-2 pe-10">
-            <UserPlus className="h-5 w-5 text-primary shrink-0" />
-            <span className="truncate">{lockedKind ? typeCopy.dialogTitle : `ליד חדש${kindLabel ? ` · ${kindLabel}` : ''}`}</span>
-          </DialogTitle>
-        </DialogHeader>
+  const close = () => { reset(); onOpenChange(false); };
+  const titleNode = <>
+    <UserPlus className="h-5 w-5 text-primary shrink-0" />
+    <span className="truncate">{lockedKind ? typeCopy.dialogTitle : `איש קשר חדש${kindLabel ? ` · ${kindLabel}` : ''}`}</span>
+  </>;
+  const content = (
+      <>
+        {inline
+          ? <div className="sticky top-0 z-40 -mx-4 flex items-center justify-between gap-2 border-b border-border bg-background px-4 pt-3 pb-2">
+              <h2 className="flex min-h-11 min-w-0 items-center gap-2 text-lg font-semibold">{titleNode}</h2>
+              <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="סגירה" title="סגירה" onClick={close} disabled={saving}><X className="h-5 w-5" /></Button>
+            </div>
+          : <DialogHeader className="sticky top-0 z-40 -mx-6 px-6 pt-4 pb-3 bg-background border-b border-border">
+              <DialogTitle className="flex min-h-11 items-center gap-2 pe-10">{titleNode}</DialogTitle>
+            </DialogHeader>}
 
         <div className="space-y-5 py-4">
-          {!lockedKind && <section className="space-y-2" aria-label="סוג ליד">
-            <p className="text-sm font-semibold">סוג ליד</p>
+          {!lockedKind && <section className="space-y-2" aria-label="סוג איש הקשר">
             <div className="grid grid-cols-4 gap-2" role="radiogroup" aria-label="סוג ליד">
               {KIND_OPTIONS.filter(k => !brokersOnly || k.v !== 'affiliate').map((k) => (
                 <button
@@ -453,7 +453,6 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
           </section>}
 
           <section className="space-y-2" aria-label="פרטי קשר">
-            <p className="text-sm font-semibold">פרטי קשר</p>
             <div className="grid grid-cols-2 gap-3">
               <Field id="nl-name" icon={<User className={ic} />} label="שם מלא *" wide>
                 <Input id="nl-name" className={inp} value={fullName} onChange={(e) => setFullName(e.target.value)} autoFocus />
@@ -466,7 +465,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
               </Field>
               <Field icon={<Users className={ic} />} label="מגדר">
                 <Select value={gender} onValueChange={(v) => setGender(v as 'male' | 'female' | 'auto')}>
-                  <SelectTrigger className={inp} aria-label="מגדר"><SelectValue /></SelectTrigger>
+                  <SelectTrigger className={inp} aria-label="מגדר"><SelectValue>{gender === 'male' ? 'גבר' : gender === 'female' ? 'אישה' : <span className="text-muted-foreground">מגדר</span>}</SelectValue></SelectTrigger>
                   <SelectContent>
                     <SelectItem value="auto">לא צוין</SelectItem>
                     <SelectItem value="male">גבר</SelectItem>
@@ -474,7 +473,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   </SelectContent>
                 </Select>
               </Field>
-              <Field id="nl-email" icon={<Mail className={ic} />} label="אימייל" wide>
+              <Field id="nl-email" icon={<Mail className={ic} />} label="אימייל">
                 <Input id="nl-email" type="email" dir="ltr" className={`${inp} text-right`} value={email} onChange={(e) => setEmail(e.target.value)} />
               </Field>
             </div>
@@ -581,12 +580,25 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
           )}
         </div>
 
-        <DialogFooter className="sticky bottom-0 z-30 -mx-6 px-6 py-3 bg-background border-t border-border flex-row items-center justify-between gap-2 sm:justify-between">
-          <Button variant="outline" onClick={() => onOpenChange(false)} disabled={saving}>ביטול</Button>
+        <div className={`sticky bottom-0 z-30 ${inline ? '-mx-4 px-4' : '-mx-6 px-6'} py-3 bg-background border-t border-border flex flex-row items-center justify-between gap-2`}>
+          <Button variant="outline" onClick={close} disabled={saving}>ביטול</Button>
           <Button onClick={() => handleSave()} disabled={saving || pendingOutOfArea || !leadKind}>
-            {saving ? 'שמירה…' : kindLabel ? `הוספת ${kindLabel}` : 'הוספת ליד'}
+            {saving ? 'שמירה…' : kindLabel ? `הוספת ${kindLabel}` : 'הוספת איש קשר'}
           </Button>
-        </DialogFooter>
+        </div>
+      </>
+  );
+  if (inline) return open ? <section dir="rtl" aria-label="איש קשר חדש" className="min-h-0 flex-1 overflow-y-auto bg-card px-4">{content}</section> : null;
+  return (
+    <Dialog
+      open={open}
+      onOpenChange={(o) => {
+        if (!o) reset();
+        onOpenChange(o);
+      }}
+    >
+      <DialogContent className="sm:max-w-lg max-h-[90vh] overflow-y-auto pt-0 pb-0 gap-0" dir="rtl">
+        {content}
       </DialogContent>
     </Dialog>
   );
