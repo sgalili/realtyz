@@ -6,7 +6,7 @@ import { formatPhoneDisplay, normalizePhoneForStorage } from '@/lib/formatPhone'
 import { useAuth } from '@/hooks/useAuth';
 import ritaAvatar from '@/assets/rita-avatar.jpg';
 
-export function WhatsAppAccountIdentity({ workspace, phone, accountId, official = false, hideName = false }: { workspace: string; phone?: string | null; accountId?: string | undefined; official?: boolean; hideName?: boolean }) {
+export function WhatsAppAccountIdentity({ workspace, phone, accountId, official = false, hideName = false, label }: { workspace: string; phone?: string | null; accountId?: string | undefined; official?: boolean; hideName?: boolean; label?: string }) {
   const { user } = useAuth();
   const read = useServerFn(getPersonalWaProfile);
   const readOfficialAvatar = useServerFn(getOfficialWaCampaignAvatar);
@@ -15,7 +15,7 @@ export function WhatsAppAccountIdentity({ workspace, phone, accountId, official 
   const local = /^9725\d{8}$/.test(normalized) ? `0${normalized.slice(3)}` : undefined;
   const profile = useQuery({ queryKey: ['personal-wa-identity', workspace, user?.id, accountId ?? 'primary'], enabled: !official && !!user && !!workspace, staleTime: 300000, retry: false, refetchInterval: false, refetchOnWindowFocus: false, queryFn: () => read({ data: { workspace, ...(accountId ? { accountId } : {}), ...(local ? { phone: local } : {}) } }) });
   const number = useQuery({ queryKey: ['official-wa-number'], enabled: official, staleTime: 300000, queryFn: getOfficialWaNumber });
-  const name = official ? 'ריטה' : profile.data?.fullName || 'הפרופיל שלי';
+  const name = label ?? (official ? 'ריטה' : profile.data?.fullName || 'הפרופיל שלי');
   const image = official ? officialAvatar.data?.avatarUrl || ritaAvatar : profile.data?.avatarUrl;
   const shownPhone = official ? number.data ?? OFFICIAL_WABA_PHONE : phone;
   return <span className="flex w-full min-w-0 items-center justify-start gap-2 text-right">
