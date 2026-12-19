@@ -1,4 +1,7 @@
-import { RitaChatModeButton } from '@/components/inbox/RitaChatModeButton';
+import { RitaModeMenuSection } from '@/components/inbox/RitaModeMenuSection';
+import { ChatSearchBar } from '@/components/inbox/ChatSearchBar';
+import { ChatMediaGallery } from '@/components/inbox/ChatMediaGallery';
+import { RitaConversationPanel } from '@/components/inbox/RitaConversationPanel';
 import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
 import { ChatAudioButton } from '@/components/chat/ChatAudioButton';
 import { chatPreviewTime } from '@/lib/chatPreviewTime';
@@ -25,13 +28,13 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
 import { useInboxLiveUpdates } from '@/hooks/useInboxLiveUpdates';
 import { CommunityInbox } from '@/components/inbox/CommunityInbox';
-import { RitaChatButton } from '@/components/inbox/RitaChatButton';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import { ClearFilterButton } from '@/components/ui/clear-filter-button';
 import { useInboxFavorites } from '@/hooks/useInboxFavorites';
 import { InboxFavoritesDialog } from '@/components/inbox/InboxFavoritesDialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
-import { useState, useRef, useEffect, useMemo, cloneElement, type ReactElement } from 'react';
+import { useState, useRef, useEffect, useMemo, useCallback, cloneElement, type ReactElement } from 'react';
+import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { useLocation, useSearchParams } from '@/lib/router-compat';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -56,7 +59,7 @@ import { ChatTypography } from '@/components/inbox/ChatTypography';
 import { InboxLeadDetails } from '@/pages/LeadCRM';
 import { ChatFavoriteButton } from '@/components/inbox/ChatFavoriteButton';
 import { channelVisible } from '@/lib/chatChannelVisibility';
-import { UserRound, UserRoundCheck, Flag, Power } from 'lucide-react';
+import { UserRound, Power, Images, Phone } from 'lucide-react';
 import { ChatHeaderActions } from '@/components/inbox/ChatHeaderActions';
 import {
   CRM_IMPORT_ACTIVITY,
@@ -286,7 +289,13 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   const activeWorkspaceOwnerId = useActiveWorkspaceOwnerId();
   const workspaceScope = activeWorkspaceOwnerId ?? user?.id ?? null;
   const navigate = useNavigate();
-  useEffect(() => { setPickMessages(false); setPickedMessages(new Set()); setConfirmPicked(false); }, [selectedVoterId]);
+  // In-chat tools opened from the menu, shown inside the chat pane (no popups).
+  const [chatSearchOpen, setChatSearchOpen] = useState(false);
+  const [chatMediaOpen, setChatMediaOpen] = useState(false);
+  const [ritaPanelOpen, setRitaPanelOpen] = useState(false);
+  const chatScrollRef = useRef<HTMLDivElement>(null);
+  const chatSearchScope = useCallback(() => chatScrollRef.current, []);
+  useEffect(() => { setPickMessages(false); setPickedMessages(new Set()); setConfirmPicked(false); setChatSearchOpen(false); setChatMediaOpen(false); setRitaPanelOpen(false); }, [selectedVoterId]);
   useEffect(() => {
     if (clientChat || embedded || !selectedVoterId || communityChatOpen || searchParams.has('waChat')) { setHeroTitleTarget(null); setHeroActionsTarget(null); return; }
     let frame = 0; let tries = 0;
@@ -884,15 +893,19 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
     const lead = voters?.find(v => v.id === id);
     const enabled = lead ? activeChatAutopilot(lead, aiAutopilot) : false;
     const realId = id.startsWith('phone:') ? threadGroups.get(id)?.ids[0] : id;
+    const phone = String((lead as any)?.phone_number || (id.startsWith('phone:') ? id.slice('phone:'.length) : '')).replace(/[^\d+]/g, '');
     return <>
+      {id === selectedVoterId && <Button variant="ghost" onClick={() => { setChatMediaOpen(false); setChatSearchOpen(true); }}><Search className="h-5 w-5" />חיפוש בשיחה</Button>}
+      {id === selectedVoterId && <Button variant="ghost" onClick={() => { setChatSearchOpen(false); setChatMediaOpen(true); }}><Images className="h-5 w-5" />מדיה</Button>}
       <ChatFavoriteButton label kind={id.startsWith('phone:') ? 'message' : 'lead'} id={id.startsWith('phone:') ? lastMessages.get(id)?.id ?? '' : id} />
-      {realId && <RitaChatButton kind="lead" target={realId} label />}
-      <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><UserRound className="h-5 w-5" />פרטי ליד ועריכה</Button>
-      <Button variant="ghost" disabled={!realId} onClick={() => { setSelectedVoterId(id); if (realId) void updateCardAutopilot(realId, false); }}><UserRoundCheck className="h-5 w-5" />העברה לנציג</Button>
-      {realId && <RitaChatModeButton leadId={realId} mode={resolveRitaMode((lead as any)?.rita_mode, (lead as any)?.ai_autopilot, aiAutopilot ? 'autopilot' : 'off')} />}
-      <Button variant="ghost" disabled={!realId} onClick={() => { if (realId) openCrmContact(realId); }}><Flag className="h-5 w-5" />מעקב ותזכורות</Button>
-      {id === selectedVoterId && <Button variant="ghost" className="text-destructive" onClick={() => { setPickMessages(true); setPickedMessages(new Set()); setConfirmPicked(false); }}><Trash2 className="h-4 w-4" />מחיקת הודעות</Button>}
-      <Button variant="ghost" className="text-destructive" onClick={() => setDeleteTargetId(id)}><Trash2 className="h-4 w-4" />מחיקת שיחה</Button>
+      <Button variant="ghost" disabled={!realId || realId.startsWith('demo-')} onClick={() => openLeadCrmPage(id)}><UserRound className="h-5 w-5" />כרטיס הלקוח</Button>
+      {phone && <a href={`tel:${phone}`} className="text-foreground"><Phone className="h-5 w-5" />חיוג ללקוח</a>}
+      <Button variant="ghost" disabled={!realId || realId.startsWith('demo-')} onClick={() => { if (realId) navigate(`/lead-crm/${realId}`, { state: { crmReturnTo: window.location.pathname + window.location.search, openCardPanel: 'task' } }); }}><TaskBellIcon className="h-5 w-5 text-purple-600" />מטלה חדשה</Button>
+      {realId && id === selectedVoterId && <Button variant="ghost" onClick={() => setRitaPanelOpen(true)}><RitaAvatar className="h-[22px] w-[22px]" />זימון ריטה לשיחה</Button>}
+      {realId && !realId.startsWith('demo-') && <RitaModeMenuSection key={realId} leadId={realId} mode={resolveRitaMode((lead as any)?.rita_mode, (lead as any)?.ai_autopilot, aiAutopilot ? 'autopilot' : 'off')} />}
+      <div className="my-1 h-px bg-border" role="separator" />
+      {id === selectedVoterId && <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => { setPickMessages(true); setPickedMessages(new Set()); setConfirmPicked(false); }}><Trash2 className="h-5 w-5" />מחיקת הודעות</Button>}
+      <Button variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setDeleteTargetId(id)}><Trash2 className="h-5 w-5" />מחיקת שיחה</Button>
     </>;
   };
 
@@ -1468,9 +1481,11 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
 
               </div>}
 
+              {chatSearchOpen && <ChatSearchBar scope={chatSearchScope} version={chatMessages?.length} onClose={() => setChatSearchOpen(false)} />}
+              {chatMediaOpen && <ChatMediaGallery onClose={() => setChatMediaOpen(false)} onJump={id => { setChatMediaOpen(false); requestAnimationFrame(() => document.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView({ block: 'center' })); }} items={(chatMessages ?? []).flatMap((msg: any) => { const media = msg._crmImport ? null : extractChatMedia(msg); return media ? [{ id: String(msg.id), media, time: String(msg.created_at), outgoing: msg.direction === 'outbound' }] : []; })} />}
               {/* Messages */}
-              <ScrollArea className="min-h-0 min-w-0 flex-1 overflow-x-hidden p-2 sm:p-4">
-                <div className="mx-auto w-full min-w-0 max-w-3xl space-y-2 overflow-x-hidden px-1 pb-3 sm:px-2">
+              <ScrollArea className={`${chatMediaOpen ? 'hidden' : ''} min-h-0 min-w-0 flex-1 overflow-x-hidden p-2 sm:p-4`}>
+                <div ref={chatScrollRef} className="mx-auto w-full min-w-0 max-w-3xl space-y-2 overflow-x-hidden px-1 pb-3 sm:px-2">
                   {chatMessages?.length === 0 && (
                     <p className="rounded-lg bg-whatsapp-bubble-in/80 px-3 py-2 text-center text-sm text-muted-foreground shadow-xs">אין הודעות עדיין</p>
                   )}
@@ -1598,6 +1613,10 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                 </div>
               </ScrollArea>
 
+              {ritaPanelOpen && selectedVoterId && !selectedVoterId.startsWith('phone:') && <section dir="rtl" aria-label="ריטה בשיחה" className="flex h-[min(26rem,55dvh)] shrink-0 flex-col overflow-hidden border-t border-border bg-card">
+                <div className="flex shrink-0 items-center justify-between gap-2 px-3 py-1.5"><span className="flex items-center gap-2 text-sm font-semibold"><RitaAvatar className="h-6 w-6" />ריטה בשיחה</span><Button type="button" variant="ghost" size="icon" className="h-9 w-9" aria-label="סגירת ריטה" title="סגירה" onClick={() => setRitaPanelOpen(false)}><X className="h-[18px] w-[18px]" /></Button></div>
+                <RitaConversationPanel key={`lead:${selectedVoterId}`} kind="lead" target={selectedVoterId} />
+              </section>}
               {/* Input Area */}
               <div data-chat-composer className="shrink-0 border-t border-border/50 bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3">
                 {pickMessages && <div className="mb-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2 text-sm" role="region" aria-label="מחיקת הודעות">
