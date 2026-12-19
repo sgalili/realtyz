@@ -24,6 +24,7 @@ import { toast } from 'sonner';
 import { logAuditEvent } from '@/lib/auditLog';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import VoterAvatar from '@/components/VoterAvatar';
+import { phoneOrFilters } from '@/lib/searchMatch';
 
 type Lead = {
   id: string;
@@ -59,9 +60,7 @@ export default function PrivacyDashboard() {
         .limit(50);
       const term = search.trim();
       if (term) {
-        q = q.or(
-          `full_name.ilike.%${term}%,phone_number.ilike.%${term}%,email.ilike.%${term}%`,
-        );
+        q = q.or(phoneOrFilters(term, ['full_name', 'phone_number', 'email'], ['phone_number']));
       }
       const { data, error } = await q;
       if (error) throw error;

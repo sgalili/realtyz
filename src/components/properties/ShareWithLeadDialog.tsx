@@ -18,6 +18,7 @@ import { toast } from 'sonner';
 import { ListingOutreachDialog } from '@/components/dealroom/ListingOutreachDialog';
 import type { HomelyProperty } from '@/lib/homelyMockProperties';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { matchesSearch } from '@/lib/searchMatch';
 
 type Lead = {
   id: string;
@@ -59,11 +60,7 @@ export function ShareWithLeadDialog({ property, open, onOpenChange }: Props) {
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
     if (!q) return leads ?? [];
-    return (leads ?? []).filter((p) =>
-      (p.full_name || '').toLowerCase().includes(q) ||
-      p.phone_number.includes(q) ||
-      (p.city || '').toLowerCase().includes(q),
-    );
+    return (leads ?? []).filter((p) => matchesSearch(q, [p.full_name, p.city, p.phone_number], [p.phone_number]));
   }, [leads, search]);
 
   function handlePick(lead: Lead) {

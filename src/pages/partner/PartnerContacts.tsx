@@ -16,6 +16,7 @@ import { SUBMISSION_STATUS_LABELS } from '@/hooks/useAffiliate';
 import { useAffiliateLicense } from '@/hooks/useAffiliateLicense';
 import { usePartnerContacts, type PartnerContact } from '@/hooks/usePartnerSurfaces';
 import LeadDirectionTabs from '@/components/leads/LeadDirectionTabs';
+import { matchesSearch } from '@/lib/searchMatch';
 
 const TABS = [
   { value: 'all', label: 'הכל' },
@@ -117,7 +118,7 @@ function PartnerContacts() {
       if (tab === 'closed' && !['deal_signed', 'closed', 'lost', 'rejected'].includes(s)) return false;
       if (tab === 'active' && ['deal_signed', 'closed', 'lost', 'rejected'].includes(s)) return false;
       if (!q) return true;
-      return `${c.full_name ?? ''} ${c.phone_number ?? ''} ${c.city ?? ''}`.toLowerCase().includes(q);
+      return matchesSearch(q, [c.full_name, c.phone_number, c.city], [c.phone_number]);
     });
   }, [contacts, search, tab]);
 

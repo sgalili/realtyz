@@ -38,24 +38,37 @@ export function GlobalSearchResults({ query, isInternal, onPickOwner }: {
       return (data ?? []) as Hit[];
     },
   });
-  const rows = hits.data ?? [];
+  const rows = groupByPerson(hits.data ?? []);
   // Only a real find shows: no loading, error or "not found" line.
   if (q.length < 2 || !rows.length) return null;
   return <div className="mt-2 rounded-xl border bg-card p-2" aria-live="polite" aria-label="תוצאות חיפוש נוספות">
-    {<ul className="mt-1 max-h-64 divide-y overflow-y-auto">
-      {rows.map(h => {
-        const internal = !!h.owner_id && isInternal(h.owner_id);
-        return <li key={`${h.source}:${h.id}`} className="flex flex-wrap items-center gap-x-2 gap-y-0.5 px-1 py-1.5 text-sm">
-          <VoterAvatar fullName={h.name} profilePictureUrl={h.photo ?? null} className="h-8 w-8 shrink-0" textClassName="text-[11px]" />
+    <ul className="mt-1 max-h-64 divide-y overflow-y-auto">
+      {rows.map(g => {
+        const h = g.main;
+        const kinds = [...new Set(g.hits.map(kindOf))];
+        const owners = [...new Map(g.hits.filter(x => x.owner_id).map(x => [x.owner_id!, x])).values()];
+        return <li key={g.key} className="flex flex-wrap items-center gap-x-2 gap-y-1 px-1 py-1.5 text-sm">
+          <VoterAvatar fullName={h.name} profilePictureUrl={g.photo} className="h-8 w-8 shrink-0" textClassName="text-[11px]" />
           <span className="font-semibold">{h.name || 'ללא שם'}</span>
-          <span className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{kindOf(h)}</span>
+          {kinds.map(k => <span key={k} className="rounded-full bg-muted px-2 py-0.5 text-[11px]">{k}</span>)}
           {h.phone && <span dir="ltr" className="text-xs tabular-nums text-muted-foreground">{formatPhoneDisplay(h.phone)}</span>}
           {h.extra && h.extra !== h.name && !KIND[h.extra.toLowerCase()] && <span className="text-xs text-muted-foreground">{h.extra}</span>}
-          {h.owner_id && (internal
-            ? <span className="ms-auto rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary" title="איש קשר ששמור במערכת של TORAFF עצמה, לא אצל אחד המשתמשים">אנשי הקשר של TORAFF</span>
-            : <button type="button" className="ms-auto rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-700 hover:underline dark:text-sky-300" onClick={() => h.owner_name && onPickOwner(h.owner_name)}>לקוח של {h.owner_name || 'משתמש'}</button>)}
+          {owners.length > 0 && <span className="ms-auto flex flex-wrap gap-1">{owners.map(o => isInternal(o.owner_id!)
+            ? <span key={o.owner_id} className="rounded-full bg-primary/10 px-2 py-0.5 text-[11px] text-primary" title="איש קשר ששמור במערכת של TORAFF עצמה, לא אצל אחד המשתמשים">אנשי הקשר של TORAFF</span>
+            : <button key={o.owner_id} type="button" className="rounded-full bg-sky-500/10 px-2 py-0.5 text-[11px] text-sky-700 hover:underline dark:text-sky-300" onClick={() => o.owner_name && onPickOwner(o.owner_name)}>לקוח של {o.owner_name || 'משתמש'}</button>)}</span>}
         </li>;
       })}
-    </ul>}
+    </ul>
   </div>;
+}
+
+/** One row per person: every find with the same phone (or, without a phone, the same name) is shown together. */
+function groupByPerson(hits: Hit[]) {
+  const groups = new Map<string, Hit[]>();
+  for (const h of hits) {
+    const digits = String(h.phone ?? '').replace(/\D/g, '').slice(-9);
+    const key = digits.length === 9 ? `p:${digits}` : `n:${(h.name ?? '').trim()}:${h.source}:${digits || h.id}`;
+    groups.set(key, [...(groups.get(key) ?? []), h]);
+  }
+  return [...groups].map(([key, list]) => ({ key, hits: list, main: list.find(h => h.photo) ?? list[0], photo: list.find(h => h.photo)?.photo ?? null }));
 }

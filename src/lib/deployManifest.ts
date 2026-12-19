@@ -57,6 +57,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219120000_broker_wa_audit_targeted_unblock', what: 'בדיקה חוזרת ביד 2 רצה גם כשדגימה קודמת עוד פתוחה' },
   { name: '20261219130000_super_admin_global_search_partial', what: 'חיפוש כללי מוצא גם חלק ממספר טלפון, עם סוג הלקוח ותמונה' },
   { name: '20261219140000_broker_invite_precheck', what: 'בדיקה מקדימה ביד2 לפני מחסנית הזמנות וואטסאפ' },
+  { name: '20261219150000_remove_shay_from_broker_crms', what: 'הסרת הכרטיס של שי מאנשי הקשר של מירי אורן ושל רומנו מזרחי' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
