@@ -3872,6 +3872,13 @@
       "when": 1797720000002,
       "tag": "0551_broker_invite_precheck",
       "breakpoints": true
+    },
+    {
+      "idx": 552,
+      "version": "7",
+      "when": 1797720000003,
+      "tag": "0552_remove_shay_from_broker_crms",
+      "breakpoints": true
     }
   ]
 }

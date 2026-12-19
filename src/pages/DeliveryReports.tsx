@@ -20,6 +20,7 @@ import { RealtyzLoader } from '@/components/RealtyzLoader';
 import { MessageSquare, Mail, Smartphone, Info, RefreshCw, CheckCircle2, XCircle, Clock, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { getCampaignWorkspaceUserIds } from '@/lib/campaignWorkspace';
+import { matchesSearch } from '@/lib/searchMatch';
 
 type Channel = 'sms' | 'whatsapp' | 'email' | 'voice';
 type StatusFilter = 'all' | 'queued' | 'sent' | 'delivered' | 'failed';
@@ -154,7 +155,7 @@ const DeliveryReports = () => {
     const s = search.trim().toLowerCase();
     return rows.filter(r =>
       (r.recipient_name ?? '').toLowerCase().includes(s) ||
-      (r.recipient_phone ?? '').toLowerCase().includes(s) ||
+      matchesSearch(s, [r.recipient_phone], [r.recipient_phone]) ||
       (r.recipient_email ?? '').toLowerCase().includes(s) ||
       (r.campaign_name ?? '').toLowerCase().includes(s) ||
       (r.source_account ?? '').toLowerCase().includes(s),

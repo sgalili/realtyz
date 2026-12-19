@@ -19,6 +19,7 @@ import { Loader2, Search } from 'lucide-react';
 import VoterAvatar from '@/components/VoterAvatar';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+import { phoneOrFilters } from '@/lib/searchMatch';
 
 type LeadOption = {
   id: string;
@@ -56,7 +57,7 @@ export function NewDemoDialog({ open, onOpenChange }: { open: boolean; onOpenCha
         .from('leads')
         .select('id, full_name, phone_number, profile_picture_url')
         .eq('workspace_owner_id', ownerId!)
-        .or(`full_name.ilike.%${q}%,phone_number.ilike.%${q}%`)
+        .or(phoneOrFilters(q, ['full_name', 'phone_number'], ['phone_number']))
         .limit(8);
       return (data ?? []) as LeadOption[];
     },

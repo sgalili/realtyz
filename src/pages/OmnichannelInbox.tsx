@@ -100,6 +100,7 @@ import UndoLastAiMessage from '@/components/inbox/UndoLastAiMessage';
 import { MediaMessage, extractChatMedia } from '@/components/inbox/MediaMessage';
 import { ChatMessageText } from '@/components/inbox/ChatMessageText';
 import { sanitizeChatText } from '@/lib/chatTextSanitizer';
+import { matchesSearch } from '@/lib/searchMatch';
 
 
 
@@ -1175,7 +1176,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
       v?.x_handle, v?.youtube_url, prefs.facebook_url, prefs.linkedin_url,
       ...(Array.isArray(prefs.socials) ? prefs.socials.map((s: any) => `${s?.platform} ${s?.handle} ${s?.url}`) : []),
     ].filter(Boolean).join(' ').toLowerCase();
-    return hay.includes(needle) || (v?.phone_number || '').includes(q);
+    return hay.includes(needle) || matchesSearch(q, [], [v?.phone_number]);
   };
 
   const filteredVoters = (() => {

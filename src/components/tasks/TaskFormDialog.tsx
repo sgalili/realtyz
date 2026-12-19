@@ -20,6 +20,7 @@ import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { TASK_WHATSAPP_RECIPIENT_OPTIONS, type TaskWhatsappRecipient } from '@/lib/taskWhatsappReminder';
+import { phoneSearchDigits } from '@/lib/searchMatch';
 
 export type TaskLeadLite = {
   profile_picture_url?: string | null;
@@ -168,9 +169,9 @@ export default function TaskFormDialog({
     let cancelled = false;
     setSearching(true);
     const t = setTimeout(async () => {
-      const digits = q.replace(/\D/g, '');
+      const digits = phoneSearchDigits(q);
       const filters = [`full_name.ilike.%${q}%`];
-      if (digits.length >= 3) filters.push(`phone_number.ilike.%${digits}%`);
+      if (digits) filters.push(`phone_number.ilike.%${digits}%`);
       const { data } = await (supabase as any)
         .from('leads')
         .select('id, full_name, phone_number, city, profile_picture_url')

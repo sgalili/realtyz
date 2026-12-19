@@ -19,6 +19,7 @@ import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { genderedAccountRole } from '@/lib/accountMode';
 import { profileGender, type PersonalGender } from '@/i18n/personalLanguage';
+import { matchesSearch } from '@/lib/searchMatch';
 
 /**
  * Sidebar workspace switcher. The left circle shows the signed-in user's
@@ -78,7 +79,7 @@ export function WorkspaceSwitcher({ className, showSettings = false }: { classNa
     const q = query.trim().toLowerCase();
     if (!q) return workspaces;
     return workspaces.filter((w) =>
-      [w.workspace_name, w.owner_full_name, w.owner_email, w.owner_phone].some((v) => (v ?? '').toLowerCase().includes(q)),
+      matchesSearch(q, [w.workspace_name, w.owner_full_name, w.owner_email, w.owner_phone], [w.owner_phone]),
     );
   }, [workspaces, query]);
 

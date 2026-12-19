@@ -18,6 +18,7 @@ import {
   usePartnerSendMessage,
   type PartnerChat,
 } from '@/hooks/usePartnerSurfaces';
+import { matchesSearch } from '@/lib/searchMatch';
 
 function fmtTime(value: string | null): string {
   if (!value) return '';
@@ -121,7 +122,7 @@ export default function PartnerChats() {
     const q = search.trim().toLowerCase();
     if (!q) return chats;
     return chats.filter((c) =>
-      `${c.full_name ?? ''} ${c.phone_number ?? ''} ${c.last_message ?? ''}`.toLowerCase().includes(q));
+      matchesSearch(q, [c.full_name, c.phone_number, c.last_message], [c.phone_number]));
   }, [chats, search]);
 
   const active = chats.find((c) => c.lead_id === activeId) || null;

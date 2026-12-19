@@ -27,6 +27,7 @@ import { publicUrl } from '@/lib/publicUrl';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import { israelDateAndTime, israelDateTimeToISO } from '@/lib/tourDateTime';
+import { phoneOrFilters } from '@/lib/searchMatch';
 
 type LeadOption = {
   id: string;
@@ -137,7 +138,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
         .from('leads')
         .select('id, full_name, phone_number, email, profile_picture_url')
         .eq('workspace_owner_id', ownerId)
-        .or(`full_name.ilike.%${q}%,phone_number.ilike.%${q}%`)
+        .or(phoneOrFilters(q, ['full_name', 'phone_number'], ['phone_number']))
         .limit(8);
       return (data ?? []) as LeadOption[];
     },

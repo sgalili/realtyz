@@ -14,6 +14,7 @@ import { toast } from 'sonner';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
 import VoterAvatar from '@/components/VoterAvatar';
+import { phoneSearchDigits } from '@/lib/searchMatch';
 
 /**
  * Quick actions are TWO standalone dialogs — a task ("משימה") and a call
@@ -103,9 +104,9 @@ export default function QuickActionDrawer() {
     let cancelled = false;
     setSearching(true);
     const t = setTimeout(async () => {
-      const digits = q.replace(/\D/g, '');
+      const digits = phoneSearchDigits(q);
       const filters = [`full_name.ilike.%${q}%`];
-      if (digits.length >= 3) filters.push(`phone_number.ilike.%${digits}%`);
+      if (digits) filters.push(`phone_number.ilike.%${digits}%`);
       const { data } = await (supabase as any)
         .from('leads')
         .select('id, full_name, phone_number, city, deal_type, profile_picture_url')

@@ -13,6 +13,7 @@ import PropertyContactActions from '@/components/public/PropertyContactActions';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
 import type { PublicCard } from '@/pages/PublicListingsBoard';
+import { matchesSearch } from '@/lib/searchMatch';
 
 type Deal = 'sale' | 'rent';
 type Row = { id: string; slug?: string | null; neighborhood?: string | null; sqm?: number | null; floor?: number | null; description?: string | null; deal_type?: string | null; features?: Record<string, unknown> | null; contact_options?: unknown; property_title: string | null; address: string | null; city: string | null; rooms: number | null; asking_price: number | null; source: string | null; status: string | null; image_url: string | null; media_photos: unknown; source_metadata: Record<string, unknown> | null; extracted_from_lead_id: string | null };
@@ -74,7 +75,7 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { de
   const rows = useMemo(() => {
     const t = q.trim().toLowerCase();
     if (!t) return data;
-    return data.filter(r => [r.property_title, r.address, r.city, r.owner?.full_name, r.owner?.phone].some(v => String(v ?? '').toLowerCase().includes(t)));
+    return data.filter(r => matchesSearch(t, [r.property_title, r.address, r.city, r.owner?.full_name, r.owner?.phone], [r.owner?.phone]));
   }, [data, q]);
   const label = deal === 'sale' ? 'נכסים למכירה' : 'נכסים להשכרה';
   return (
