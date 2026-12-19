@@ -3893,6 +3893,13 @@
       "when": 1797720292464,
       "tag": "0554_merge_shay_accounts",
       "breakpoints": true
+    },
+    {
+      "idx": 555,
+      "version": "7",
+      "when": 1797720292465,
+      "tag": "0555_remove_shay_from_miri_crm",
+      "breakpoints": true
     }
   ]
 }
