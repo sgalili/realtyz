@@ -1,4 +1,5 @@
 import { Link2, Pencil, Phone, Trash2 } from 'lucide-react';
+import { useInboxFavorites } from '@/hooks/useInboxFavorites';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import { fmtCompactCredits, ilsToCredits } from '@/lib/credits';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
@@ -595,6 +596,9 @@ export function PageHero() {
     return () => window.removeEventListener('realtyz:inbox-chat-state', update);
   }, [location.pathname, searchParams]);
 
+  const inboxFavorites = useInboxFavorites();
+  const inboxLeadChatSlots = location.pathname.startsWith('/inbox') && inboxChatOpen && !clientChat && !searchParams.get('waChat') && !searchParams.get('community') && !searchParams.get('group') && inboxSection === 'leads';
+
   // On /campaigns with a lead context, CampaignCenter renders its own
   // avatar+name hero — skip the default hero to avoid a stacked duplicate.
   // The shared board has no blue title banner; the header carries its actions.
@@ -669,6 +673,7 @@ export function PageHero() {
           {/* Calling the client lives in the band, white, on the right, opposite the back arrow: one tap dials. */}
           {clientCardOpen && clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}
           {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
+          {inboxLeadChatSlots && <div id="inbox-chat-hero-actions" className="flex items-center text-primary-foreground" />}
           {/* Yad2 scraping balance — owners / super admins, and ONLY on /properties. */}
           {isPublicBoard && user && canSeeMyAds && (
             <Button
@@ -699,7 +704,7 @@ export function PageHero() {
           </div>
         ) : location.pathname.startsWith('/inbox') ? (
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
-            {clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : <h1 className="whitespace-nowrap text-xl font-bold text-primary-foreground sm:text-2xl">{displayTitleWithCount}</h1>}
+            {inboxLeadChatSlots ? <div id="inbox-chat-hero-title" className="flex max-w-[60vw] items-center gap-2" /> : clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : <h1 className="whitespace-nowrap text-xl font-bold text-primary-foreground sm:text-2xl">{displayTitleWithCount}</h1>}
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
@@ -775,6 +780,8 @@ export function PageHero() {
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}
           {isAdminUsers && <Button size="icon" variant="ghost" aria-label="הוסף משתמש" title="הוסף משתמש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:add'))}><UserPlus className="h-5 w-5" /></Button>}
           {isAdminImport && <Button size="icon" variant="ghost" aria-label="איתור וייבוא" title="איתור וייבוא" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-broker-import:new'))}><ScanSearch className="h-5 w-5" /></Button>}
+          {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
+          {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label="מועדפי שיחות" title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><Star className="!h-6 !w-6" /></Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label="הוסף צ׳אט" title="הוסף צ׳אט" onClick={() => window.dispatchEvent(new Event('inbox:add-user'))}><UserPlus className="!h-[26px] !w-[26px]" /></Button>}
           {/* Wallet top up: a green button at the top of the page itself. */}
           {isPublicBoard && !user && (
