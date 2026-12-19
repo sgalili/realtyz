@@ -3886,6 +3886,13 @@
       "when": 1797720292463,
       "tag": "0553_run_pending_remove_shay_from_broker_crms",
       "breakpoints": true
+    },
+    {
+      "idx": 554,
+      "version": "7",
+      "when": 1797720292464,
+      "tag": "0554_merge_shay_accounts",
+      "breakpoints": true
     }
   ]
 }
