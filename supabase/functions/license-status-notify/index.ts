@@ -3,7 +3,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { sendWhatsApp } from '../_shared/engagementJobs.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('license-status-notify', '2026-12-20a');
+reportDeployed('license-status-notify', '2026-12-20b');
 
 // Broker-license status messages go only from Rita's official WhatsApp Business number,
 // and only after Meta has approved the purpose-specific template.
@@ -82,6 +82,11 @@ Deno.serve(async (req) => {
     // Once per person and status: a second approval (a new request row, a repeated tap) never sends the same message again.
     const { count: sentBefore } = await admin.from('broker_upgrade_requests').select('id', { count: 'exact', head: true }).eq('user_id', userId).eq('whatsapp_notified_status', kind);
     if ((sentBefore ?? 0) > 0) { await admin.from('broker_upgrade_requests').update({ whatsapp_notified_status: kind }).eq('id', reqRow.id); return json({ ok: true, sent: false, reason: 'already_sent' }); }
+    // The approval template says the properties were published: never send it to someone with no properties (a manual test office, for example).
+    if (kind === 'approved') {
+      const { count: listings } = await admin.from('listings').select('id', { count: 'exact', head: true }).or(`user_id.eq.${userId},workspace_owner_id.eq.${userId}`);
+      if (!listings) return json({ ok: true, sent: false, reason: 'no_listings' });
+    }
     if ((await liveStatus(admin, TEMPLATES[kind].name)) !== 'APPROVED') return json({ ok: true, sent: false, reason: 'template_not_approved' });
     const { data: p } = await admin.from('profiles').select('phone,full_name').eq('id', userId).maybeSingle();
     let phone = String(p?.phone ?? '').replace(/\D/g, '');
