@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Search, Trash2, Users, X } from 'lucide-react';
+import { Loader2, Search, Send, Trash2, Users, X } from 'lucide-react';
+import { useServerFn } from '@tanstack/react-start';
+import { getPersonalWaGroupDetails, getPersonalWaGroups } from '@/lib/personalWhatsAppCampaign.functions';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { Checkbox } from '@/components/ui/checkbox';
@@ -10,7 +12,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type Suggestion = { id: string; invite_code: string; source_title: string | null; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
+type Suggestion = { id: string; invite_code: string; opened_at: string | null; source_title: string | null; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
 
 /** Scores from Rita: 60 and up fits the request clearly; 30 to 59 may fit. */
 const BEST = 60;
@@ -37,6 +39,15 @@ function useTypingExample(active: boolean) {
   }, [active]);
   return text;
 }
+
+/** Older saved names may still hold HTML character codes; they are shown as the letters themselves. */
+function decodeName(value: string | null) {
+  if (!value) return value;
+  return value.replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;|&apos;/g, "'");
+}
+const sameName = (a: string, b: string) => { const n = (v: string) => v.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase(); return !!n(a) && n(a) === n(b); };
+/** How long to look for the group in the user's WhatsApp before asking. */
+const JOIN_CHECK_MS = 3 * 60_000;
 
 /** A phone number from the place the group was found (usually its manager's), shown under the name. */
 function phoneOf(...values: (string | null)[]) {
@@ -78,7 +89,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   const press = useRef<number | null>(null);
   const key = ['wa-group-discoveries', workspace];
   const list = useQuery({ queryKey: key, queryFn: async () => {
-    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,source_title,title,reason,description,member_count,photo_url,score,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
+    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,opened_at,source_title,title,reason,description,member_count,photo_url,score,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
     if (error) throw error;
     return (data ?? []) as Suggestion[];
   } });
@@ -89,6 +100,30 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     if (r.updated) void qc.invalidateQueries({ queryKey: key });
     return r;
   } });
+  // After an invitation opens, the user's own groups are checked every few seconds; once the group shows up it is marked joined.
+  const readGroups = useServerFn(getPersonalWaGroups);
+  const readDetails = useServerFn(getPersonalWaGroupDetails);
+  const [now, setNow] = useState(() => Date.now());
+  // Every opened invitation is checked once on arrival; recent ones keep being checked every 10 seconds.
+  const checking = (list.data ?? []).filter(s => s.status === 'opened');
+  const recent = checking.some(s => s.opened_at && now - Date.parse(s.opened_at) < JOIN_CHECK_MS);
+  useQuery({ queryKey: ['wa-group-discoveries-joined', workspace, checking.map(s => s.id).join(',')], enabled: checking.length > 0, refetchInterval: recent ? 10_000 : false, retry: false, queryFn: async () => {
+    setNow(Date.now());
+    const groups = await readGroups({ data: { workspace } }).catch(() => []);
+    for (const s of checking) {
+      const name = decodeName(s.title) ?? '';
+      const match = groups.find(g => sameName(g.name, name));
+      if (!match) continue;
+      const details = await readDetails({ data: { workspace, ids: [match.id] } }).catch(() => []);
+      const members = details[0]?.members ?? undefined;
+      await call({ action: 'mark', workspace, id: s.id, status: 'joined', ...(members ? { member_count: members } : {}) }).catch(() => null);
+      toast.success(`הצטרפת לקבוצה ${name}`);
+      onJoined?.();
+    }
+    void qc.invalidateQueries({ queryKey: key });
+    return groups.length;
+  } });
+  useEffect(() => { if (!(list.data ?? []).some(s => s.status === 'opened')) return; const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(t); }, [list.data]);
   const [focused, setFocused] = useState(false);
   const example = useTypingExample(!query && !focused);
   const find = useMutation({
@@ -123,13 +158,13 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   const open = rows.filter(s => s.status !== 'joined');
   const best = open.filter(s => s.score >= BEST);
   const maybe = open.filter(s => s.score < BEST);
-  const joined = rows.filter(s => s.status === 'joined').length;
   const holdStart = (id: string) => { press.current = window.setTimeout(() => { setSelecting(true); setPicked(values => values.includes(id) ? values : [...values, id]); press.current = null; }, 500); };
   const holdEnd = () => { if (press.current) { window.clearTimeout(press.current); press.current = null; } };
 
   const card = (s: Suggestion) => {
     // Older suggestions may carry a phone number as their name, which says nothing about the group.
-    const name = s.title && !/^[\d\s+()-]+$/.test(s.title) ? s.title : 'קבוצת וואטסאפ';
+    const title = decodeName(s.title);
+    const name = title && !/^[\d\s+()-]+$/.test(title) ? title : 'קבוצת וואטסאפ';
     const chosen = picked.includes(s.id);
     const phone = phoneOf(s.title, s.source_title);
     return <li key={s.id}
@@ -143,7 +178,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{name}</p>
           {phone && <p dir="ltr" className="text-end text-xs tabular-nums text-muted-foreground">{phone}</p>}
-          {s.description && <p className="text-xs text-foreground/80">{s.description}</p>}
+          {s.description && <p className="text-xs text-foreground/80">{decodeName(s.description)}</p>}
           {s.score < BEST && s.reason && !s.reason.startsWith('נמצא קישור') && <p className="text-xs text-muted-foreground">{s.reason}</p>}
         </div>
         {!selecting && <div className="flex shrink-0 items-center gap-1">
@@ -153,8 +188,10 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
         </div>}
       </div>
       {!selecting && <div className="mt-2 flex items-center justify-end gap-2">
-        {s.status === 'opened'
-          ? <><span className="min-w-0 flex-1 text-xs">הקבוצה נפתחה בוואטסאפ. הצטרפת?</span>
+        {s.status === 'opened' && s.opened_at && now - Date.parse(s.opened_at) < JOIN_CHECK_MS
+          ? <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />בודקת אם ההצטרפות הושלמה…</span>
+          : s.status === 'opened'
+          ? <><span className="min-w-0 flex-1 text-xs">לא מצאתי את הקבוצה בוואטסאפ שלך. הצטרפת?</span>
               <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => mark.mutate({ id: s.id, status: 'suggested' })}>עוד לא</Button>
               <Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => mark.mutate({ id: s.id, status: 'joined' })}>הצטרפתי</Button></>
           : <Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => void join(s)}>הצטרפות לקבוצה</Button>}
@@ -170,11 +207,11 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
       <div className="min-w-0 flex-1">
         <Input value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending) find.mutate(); }} placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים" className="h-12 text-base placeholder:text-muted-foreground/50" />
       </div>
-      <Button className="h-12 shrink-0 bg-success text-success-foreground hover:bg-success/90" disabled={query.trim().length < 2 || find.isPending} onClick={() => find.mutate()}>
-        {find.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}{find.isPending ? 'מחפשת…' : 'חיפוש'}
-      </Button>
+      <button type="button" aria-label={find.isPending ? 'מחפשת' : 'חיפוש קבוצות'} title="חיפוש" disabled={query.trim().length < 2 || find.isPending} onClick={() => find.mutate()}
+        className={cn('inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white transition', query.trim().length >= 2 ? 'bg-[#25D366] hover:bg-[#1ebe5b]' : 'bg-[#25D366]/40')}>
+        {find.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Send className="h-5 w-5 -scale-x-100" aria-hidden />}
+      </button>
     </div>
-    {joined > 0 && <p className="text-xs text-muted-foreground">{inline ? `הצטרפת ל${joined} קבוצות מכאן. הן מופיעות ברשימה אחרי רענון.` : `הצטרפת ל${joined} קבוצות מכאן. הן נכנסות לניטור אחרי רענון רשימת הקבוצות.`}</p>}
     {next && <div className="flex items-center gap-2 rounded-xl border border-success/40 bg-background p-2 text-sm">
       <span className="min-w-0 flex-1 truncate">הצטרפות {joinQueue.length > 1 ? `(נותרו ${joinQueue.length})` : ''}: {next.title || 'קבוצת וואטסאפ'}</span>
       <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setJoinQueue([])}>הפסקה</Button>

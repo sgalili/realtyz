@@ -129,7 +129,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'admin-broker-invitation', rev: '2026-12-20b' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20a' },
   { name: 'scheduled-post-dispatcher', rev: '2026-12-20b' },
-  { name: 'wa-group-discovery', rev: '2026-12-20c' },
+  { name: 'wa-group-discovery', rev: '2026-12-20d' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
