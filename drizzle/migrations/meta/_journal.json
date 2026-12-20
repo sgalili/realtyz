@@ -4271,6 +4271,13 @@
       "when": 1797770872475,
       "tag": "0608_blocked_contacts_tab",
       "breakpoints": true
+    },
+    {
+      "idx": 609,
+      "version": "7",
+      "when": 1797771406998,
+      "tag": "0609_run_pending_blocked_contacts_tab",
+      "breakpoints": true
     }
   ]
 }

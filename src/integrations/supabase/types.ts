@@ -4341,6 +4341,7 @@ export type Database = {
         Row: {
           created_at: string
           created_by: string | null
+          full_name: string | null
           lift_confirmation: string | null
           lifted_at: string | null
           lifted_by: string | null
@@ -4355,6 +4356,7 @@ export type Database = {
         Insert: {
           created_at?: string
           created_by?: string | null
+          full_name?: string | null
           lift_confirmation?: string | null
           lifted_at?: string | null
           lifted_by?: string | null
@@ -4368,6 +4370,7 @@ export type Database = {
         Update: {
           created_at?: string
           created_by?: string | null
+          full_name?: string | null
           lift_confirmation?: string | null
           lifted_at?: string | null
           lifted_by?: string | null
@@ -17784,6 +17787,10 @@ export type Database = {
         Args: { _immediate?: boolean; _kind: string; _reason: string }
         Returns: undefined
       }
+      record_deleted_contact: {
+        Args: { _name: string; _phones: string[]; _user: string }
+        Returns: number
+      }
       record_interaction_message: {
         Args: {
           _content: string
@@ -18340,6 +18347,19 @@ export type Database = {
           user_id: string
         }[]
       }
+      super_admin_blocked_contacts: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          account_exists: boolean
+          created_at: string
+          full_name: string
+          item_key: string
+          phone: string
+          reason: string
+          source_text: string
+          user_id: string
+        }[]
+      }
       super_admin_broker_reply_signals: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -18408,6 +18428,10 @@ export type Database = {
       super_admin_mark_functions_deployed: {
         Args: { _names: string[]; _rev: string }
         Returns: number
+      }
+      super_admin_restore_blocked: {
+        Args: { _confirmation: string; _item: string }
+        Returns: boolean
       }
       super_admin_rita_transcript: {
         Args: { _limit?: number; _user_id: string }
