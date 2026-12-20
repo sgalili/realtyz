@@ -1,6 +1,7 @@
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useWhiteLabel } from '@/hooks/useWhiteLabel';
 import { LegalPageLayout, LegalSection } from '@/components/public/LegalPageLayout';
+import { PersonalWhatsAppPrivacySection } from '@/components/legal/PersonalWhatsAppLegal';
 
 export default function PrivacyPolicy() {
   const { masterBrand } = useWhiteLabel();
@@ -27,7 +28,7 @@ export default function PrivacyPolicy() {
       <p>הקלטות ותמלולים מעובדים רק לצורך השירות וההרשאות הרלוונטיים. אין להשתמש בכלי להקלטה או לעיבוד מידע ללא בסיס חוקי או ללא הודעה והסכמה כשנדרשות.</p>
     </LegalSection>
     <LegalSection title="6. ספקים וחיבורים חיצוניים">
-      <p>אנו נעזרים בספקי ענן, אחסון, אבטחה, סליקה, מסרים, טלפוניה ובינה מלאכותית. חיבור פייסבוק או אינסטגרם עשוי לאפשר סנכרון תוכן, הודעות ומידע על חשבון בהתאם להרשאות שניתנו בפועל. חיבור ווטסאפ, דואר ויומן פועל באופן דומה לפי השירות שאושר.</p>
+      <p>אנו נעזרים בספקי ענן, אחסון, אבטחה, סליקה, מסרים, טלפוניה ובינה מלאכותית. חיבור פייסבוק או אינסטגרם עשוי לאפשר סנכרון תוכן, הודעות ומידע על חשבון בהתאם להרשאות שניתנו בפועל. חיבור דואר ויומן פועל באופן דומה לפי השירות שאושר; חיבור הוואטסאפ האישי מפורט בסעיף 6ב.</p>
       <p>העברה לספק נעשית לצורך השירות ובהיקף הנדרש. ניתן לנתק חיבור, אך פעולה זו אינה מוחקת בהכרח מידע שכבר נשמר אצל הספק או תיעוד הנדרש בדין. ייתכן גילוי לפי חובה חוקית, צו מוסמך או העברת פעילות בכפוף להגנות מתאימות.</p>
     </LegalSection>
     <LegalSection title="6א. נתוני חשבון Google">
@@ -35,6 +36,7 @@ export default function PrivacyPolicy() {
       <p>איננו קוראים את תיבת הדואר שלכם, איננו מוכרים נתוני Google, איננו משתמשים בהם לפרסום, ואיננו משתמשים בהם לאימון מודלים של בינה מלאכותית. גישה של אדם לנתונים אלה מתאפשרת רק בהסכמתכם, לצורך אבטחה או לפי דין.</p>
       <p>השימוש של TORAFF במידע שמתקבל מממשקי Google ובהעברתו לכל אפליקציה אחרת יעמוד ב<a className="text-primary underline" href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener noreferrer">מדיניות נתוני המשתמש של Google API Services</a>, כולל דרישות השימוש המוגבל (Limited Use). ניתן לנתק את החיבור בכל עת מהגדרות החשבון ב TORAFF או מעמוד ההרשאות בחשבון Google שלכם.</p>
     </LegalSection>
+    <PersonalWhatsAppPrivacySection />
     <LegalSection title="7. אבטחה והעברה מחוץ לישראל">
       <p>ננקטים אמצעים כגון הצפנה בתעבורה, בקרת גישה, בידוד סביבת עבודה ותיעוד אירועים. ספקים עשויים לעבד מידע מחוץ לישראל; העברות נעשות בכפוף לדין ולהסדרי הגנה מתאימים. במקרה של אירוע המחייב הודעה נפעל בהתאם לדין.</p>
     </LegalSection>

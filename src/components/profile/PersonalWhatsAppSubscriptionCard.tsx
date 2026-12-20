@@ -26,6 +26,7 @@ import { PersonalWaTrialNotice } from './PersonalWaTrialNotice';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
+import { PersonalWhatsAppTermsNote } from '@/components/legal/PersonalWhatsAppLegal';
 import type { GrowCustomerField } from '../../../supabase/functions/_shared/growPayment';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 
@@ -180,7 +181,7 @@ function PersonalWhatsAppPaymentStep({ pending, link, onLink, onRefresh, account
       ) : (
         <>
           {fields.map(f => <div key={f} className="space-y-1.5"><Label htmlFor={`pwa-${f}`}>{fieldLabels[f]}</Label><Input id={`pwa-${f}`} dir={f === 'full_name' ? 'rtl' : 'ltr'} type={f === 'email' ? 'email' : 'text'} inputMode={f === 'phone' ? 'tel' : f === 'national_id' ? 'numeric' : undefined} value={values[f]} onChange={e => setValues(v => ({ ...v, [f]: f === 'phone' ? digits(e.target.value) : e.target.value }))} /></div>)}
-          <Label className="flex items-start gap-2 text-sm"><Checkbox checked={consent} onCheckedChange={v => setConsent(v === true)} />{accountId ? 'אני מאשר חיוב חודשי מתחדש בכרטיס האשראי, עד לביטול.' : 'אני מאשר/ת חיוב חודשי מתחדש של 59 ₪ בכרטיס האשראי, עד לביטול.'}</Label>
+          <Label className="flex items-start gap-2 text-sm"><Checkbox checked={consent} onCheckedChange={v => setConsent(v === true)} /><span>{accountId ? 'אני מאשר חיוב חודשי מתחדש בכרטיס האשראי, עד לביטול.' : 'אני מאשר/ת חיוב חודשי מתחדש של 59 ₪ בכרטיס האשראי, עד לביטול.'} בהתאם ל<a href="/terms#personal-whatsapp" target="_blank" rel="noopener" className="text-primary underline underline-offset-2" onClick={e => e.stopPropagation()}>תנאי המנוי</a>.</span></Label>
           <Button variant="destructive" className="min-h-11 w-full" disabled={busy || !consent || !valid} onClick={pay}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <LockKeyhole className="h-4 w-4" />}{accountId ? 'לתשלום של 59 ש"ח לחודש' : 'תשלום מאובטח'}</Button>
         </>
       )}
@@ -556,6 +557,7 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
             {provisioningReady ? <>
               {autoStarted && !error && failCount === 0 ? <p role="status" className="flex items-center justify-center gap-2 text-center font-semibold text-foreground"><Loader2 className="h-5 w-5 animate-spin" />ממתינים לקוד הקישור… {secs(waitStart ?? phaseStart)} שניות</p> : <p role="status" className="text-center font-semibold text-foreground">המספר אומת. לחצו לקבלת קוד קישור</p>}
               {!error && !busy && !(autoStarted && failCount === 0 && secs(waitStart ?? phaseStart) < 45) && <Button type="button" variant="success" data-mode="solid" className={greenBtn} disabled={busy || !validPhone} onClick={() => void start()}><KeyRound className="h-5 w-5" />קבלת קוד קישור</Button>}
+              <PersonalWhatsAppTermsNote className="mx-auto max-w-sm text-center" />
             </> : <>
               <p role="status" className="font-semibold text-foreground">הבקשה התקבלה</p>
               <p className="text-muted-foreground">החיבור ייפתח בקרוב. לא נשלחה הודעה.</p>
