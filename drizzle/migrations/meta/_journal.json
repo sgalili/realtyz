@@ -4292,6 +4292,13 @@
       "when": 1797772540331,
       "tag": "0611_run_pending_user_chat_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 612,
+      "version": "7",
+      "when": 1797772541331,
+      "tag": "0612_invite_bonus_after_license_otp",
+      "breakpoints": true
     }
   ]
 }

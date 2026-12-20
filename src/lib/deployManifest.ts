@@ -93,6 +93,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220380000_broker_reply_signals', what: 'סינון ממתינים לפי תגובה: ענו בחיוב, ענו בשלילה או ביקשו הסרה, ושיחה של 4 הודעות ומעלה' },
   { name: '20261220390000_blocked_contacts_tab', what: 'לשונית חסומים בארכיון: מי שביקש הסרה, מי שנמחק ומי שענה בשלילה, עם שחזור' },
   { name: '20261220400000_user_chat_totals', what: 'מונה הצ\'אט בכרטיס סופר את כל ההודעות שנשלחו והתקבלו, בלי הודעות שנכשלו, וגם מסנן 4 ההודעות' },
+  { name: '20261220410000_invite_bonus_after_license_otp', what: 'קרדיטי הזמנת חבר נכנסים רק אחרי אימות רישיון התיווך של החבר וכניסה עם קוד, ונבדקים שוב אוטומטית כשאחד התנאים מתקיים.' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
