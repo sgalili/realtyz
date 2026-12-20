@@ -32,8 +32,8 @@ export function signupDetailsValid(type: SmsSignupType, details: Record<string, 
     && (type !== 'developer' || !details.main_project?.trim() || /^https:\/\/(www\.)?yad2\.co\.il\/yad1\/developers\/\d+\/?(?:\?.*)?$/.test(details.main_project));
 }
 export async function signupRpc(name: 'complete_sms_signup' | 'complete_sms_signup_details', args: Record<string, unknown>) {
-  const rpc = supabase.rpc.bind(supabase) as unknown as (name: string, args: Record<string, unknown>) => Promise<{ data: { ok?: boolean } | null; error: { message: string } | null }>;
-  const { data, error } = await rpc(name, args);
+  const client = supabase as unknown as { rpc: (name: string, args: Record<string, unknown>) => Promise<{ data: { ok?: boolean } | null; error: { message: string } | null }> };
+  const { data, error } = await client.rpc(name, args);
   if (error || !data?.ok) throw new Error(error?.message ?? 'לא ניתן לשמור את פרטי ההרשמה');
   if (name === 'complete_sms_signup') void supabase.functions.invoke('sync-owner-wa-avatar', { body: {} }).catch(() => undefined);
 }/** Fire-and-forget: ask the server to alert the Super Admin once about this new signup. */
