@@ -54,6 +54,9 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
     refetchInterval: q => ((q.state.data ?? []) as { result: string | null; job_status: string }[]).some(r => !r.result && LIVE_JOB.has(r.job_status)) ? 8000 : 60000 });
   const { user } = useAuth();
   const batchRun = useQuery({ queryKey: ['broker-whatsapp-batch', user?.id], enabled: gate.enabled, retry: false, staleTime: 30000, gcTime: 1800000, queryFn: () => brokerWhatsAppRequest<{ batch?: { status: string; done?: number; total?: number } | null }>('broker-whatsapp-worker', { action: 'batch_status' }), refetchInterval: q => (q.state.data as { batch?: { status: string } | null } | undefined)?.batch?.status === 'running' ? 4000 : 15000 });
+  // Keep the query mounted during loading and unavailable states too.
+  const runId = batchRun.data?.batch?.status === 'running' ? (batchRun.data.batch as { id?: string }).id ?? null : null;
+  const runPersistent = useQuery({ queryKey: ['broker-whatsapp-batch-persistent', runId], enabled: !!runId, staleTime: Infinity, queryFn: async () => { const { data } = await (supabase as any).from('broker_whatsapp_batches').select('persistent').eq('id', runId).maybeSingle(); return data?.persistent === true; } });
   const recheckRows = recheck.data ?? [];
   const recheckLeft = recheckRows.filter(r => !r.result && LIVE_JOB.has(r.job_status)).length;
   const scanning = ((status.data?.overview?.rows ?? []) as { scanner_status?: string | null; source_status?: string | null }[]).filter(r => LIVE_JOB.has(r.scanner_status ?? '') || ['pending', 'running', 'retry'].includes(r.source_status ?? '')).length;
@@ -99,9 +102,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const canReconnect = !(active && ready) && s.pause_reason !== 'scanner_phone_is_broker_contact' && !!status.data?.credentials_ready;
   // Only the numbers of what runs now: the Yad2 check, else the discovery run, else brokers in the scan right now.
   // The run started from "הוספת מתווכים לסריקה": the worker's batch, shared with that row's own status query.
-  const runId = batchRun.data?.batch?.status === 'running' ? (batchRun.data.batch as { id?: string }).id ?? null : null;
   // The persistent discovery batch keeps scanning every imported broker in the background (like the import): it is not a run started now.
-  const runPersistent = useQuery({ queryKey: ['broker-whatsapp-batch-persistent', runId], enabled: !!runId, staleTime: Infinity, queryFn: async () => { const { data } = await (supabase as any).from('broker_whatsapp_batches').select('persistent').eq('id', runId).maybeSingle(); return data?.persistent === true; } });
   const run = runId && runPersistent.data === false ? batchRun.data!.batch! : null;
   const bp = run ? { done: run.done ?? 0, total: run.total ?? 0 } : status.data?.batch_progress;
   const batchLive = !!bp && bp.total > 0 && bp.done < bp.total;
