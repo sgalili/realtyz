@@ -68,6 +68,8 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220060000_broker_wa_reply_name', what: 'השם שיד2 נותנת בוואטסאפ נשמר ליד שם המתווך, משמש להתאמת תשובות, ושם שונה מסומן לבדיקה בכרטיס' },
   { name: '20261220080010_user_unified_conversation', what: 'שיחה אחת לכל משתמש בניהול משתמשים: וואטסאפ רשמי, אישי וצ׳אט ריטה לפי סדר הזמן, עם מצב המענה של כל הודעה' },
   { name: '20261220100000_user_client_counts_renters', what: 'מונה הלקוחות בכרטיס משתמש סופר גם שוכרים ולא רק קונים' },
+  { name: '20261220120000_super_admin_user_actions', what: 'מעקב פעילות בכרטיס משתמש: רשימת הפעולות שהמשתמש עשה במערכת, בלי פרטי לקוחות' },
+  { name: '20261220130000_broker_wa_rechecked', what: 'מחסנית הזמנות: כמה מהממתינים כבר אומתו בבדיקה חוזרת ביד2' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

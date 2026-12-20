@@ -107,13 +107,12 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
       {s.pause_reason === 'scanner_phone_is_broker_contact' && !conflict && !status.isFetching && <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-2 text-sm"><span>המספר של הקו כבר לא רשום אצל אף מתווך. אפשר לחבר את הקו מחדש.</span><Button size="sm" className="btn-green-3d" disabled={act.isPending} onClick={() => act.mutate({ action: 'resume' })}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'חיבור הקו מחדש'}</Button></div>}
       {conflict && <ScannerNumberConflict conflict={conflict} phone={s.scanner_phone ?? ''} onCleared={() => { void qc.invalidateQueries({ queryKey: ['broker-wa-scanner'] }); act.mutate({ action: 'resume' }); }} />}
       {status.error && <p className="text-xs text-muted-foreground">רענון המצב נכשל זמנית. מוצג המצב האחרון שנקרא; התור לא השתנה.</p>}
-      <div className="flex flex-wrap items-center justify-between gap-2 text-sm"><span role="status">טופלו {status.data?.overview?.done ?? 0} מתוך {status.data?.overview?.total ?? 0} מתווכים{filterCounts ? ` · אותר וואטסאפ: ${filterCounts.found}` : ''}</span><span>מספר הקו: <span dir="ltr" className="inline-block tabular-nums">{s.scanner_phone ? formatPhoneDisplay(s.scanner_phone) : 'לא זוהה'}</span></span></div>
       <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(v => !v)} className="flex w-full items-center gap-1.5 rounded-md py-1 text-start text-sm font-semibold"><Settings2 className="h-4 w-4 text-muted-foreground" />הגדרות שליחה<span className="text-xs font-normal text-muted-foreground">({s.daily_cap} ביום)</span><ChevronDown className={`ms-auto h-4 w-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} /></button>
       {settingsOpen && <div className="flex flex-wrap items-center gap-2">
         {field('daily_cap','מכסה יומית',1,500)}{field('max_outstanding','פניות במקביל',1,5)}{field('jitter_min_seconds','השהיה מ',45,600)}{field('jitter_max_seconds','עד',45,600)}{field('error_threshold','עצירה אחרי שגיאות',1,5)}
         <Button size="sm" variant="outline" disabled={act.isPending || !settingsValid} onClick={() => setConfirm('configure')}>שמירה</Button>
       </div>}
-      <BrokerWaAudit scannerActive={!!active && !!ready} blockedReason={active && ready ? null : s.pause_reason === 'scanner_phone_is_broker_contact' ? 'הקו מושהה כי המספר שלו נשמר אצל מתווך. מסירים את המספר מהכרטיס או מחברים מחדש למעלה, והדגימה תיפתח.' : 'הדגימה נפתחת רק כשקו הסריקה מחובר ופעיל.'} />
+      <BrokerWaAudit scannerPhone={s.scanner_phone ? formatPhoneDisplay(s.scanner_phone) : null} scannerActive={!!active && !!ready} blockedReason={active && ready ? null : s.pause_reason === 'scanner_phone_is_broker_contact' ? 'הקו מושהה כי המספר שלו נשמר אצל מתווך. מסירים את המספר מהכרטיס או מחברים מחדש למעלה, והדגימה תיפתח.' : 'הדגימה נפתחת רק כשקו הסריקה מחובר ופעיל.'} />
     </div>}
   </section>;
 }

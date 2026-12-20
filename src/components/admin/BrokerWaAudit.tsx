@@ -65,7 +65,7 @@ function useBrokerWaAuditQueries() {
 export function BrokerWaAuditWatcher() { useBrokerWaAuditQueries(); return null; }
 
 /** Step 1 audits saved numbers against their Yad2 reply; step 2 re-asks Yad2, through the dedicated scanner line only, about the next brokers in the WhatsApp invitation stack. */
-export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive: boolean; blockedReason?: string | null }) {
+export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { scannerActive: boolean; blockedReason?: string | null; scannerPhone?: string | null }) {
   const qc = useQueryClient();
   const { auditOn, audit, sample } = useBrokerWaAuditQueries();
   const [show, setShow] = useState<Verdict | null>(null);
@@ -113,6 +113,8 @@ export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive:
       <b>בדיקת התאמת מספרים</b>
       <Button size="sm" variant="outline" disabled={audit.isFetching} onClick={() => { if (!auditOn) setAuditOnStored(true); else void audit.refetch(); }}>{audit.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : auditOn ? 'רענון הבדיקה' : 'הרצת בדיקה'}</Button>
       {auditOn && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setAuditOnStored(false); void qc.cancelQueries({ queryKey: ['broker-wa-audit'] }); }}>עצירת הבדיקה</Button>}
+      {/* The scanner line at the end of the row: every recheck goes out from it. */}
+      <span className="ms-auto text-xs text-muted-foreground">קו לסריקה <span dir="ltr" className="inline-block font-semibold tabular-nums text-foreground">{scannerPhone || 'לא זוהה'}</span></span>
     </div>
     {auditOn && <p className="text-xs text-muted-foreground">הבדיקה פועלת ברקע ומתעדכנת כל 2 דקות, גם אחרי סגירה או רענון. עוצרים רק בכפתור.</p>}
     {audit.error && <p className="text-xs text-destructive">הבדיקה נכשלה: {(audit.error as { message?: string }).message ?? "שגיאה לא ידועה"}</p>}

@@ -3,6 +3,7 @@ import { messageFailureReason } from '@/lib/chatReceipts';
 import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
 import { SearchReveal } from '@/components/ui/search-reveal';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
+import { UserActivityFeed } from './UserActivityFeed';
 import { flushSync } from 'react-dom';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
 import { useSessionState } from '@/hooks/useSessionState';
@@ -449,6 +450,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return () => clearTimeout(t);
   }, [openId, view]);
   const [limit, setLimit] = useState(30);
+  const [activityFor, setActivityFor] = useState<string | null>(null);
   const [addFor, setAddFor] = useState<{ account: CommandAccount; kind: 'task' | 'note'; text: string; when: string } | null>(null);
   const [licenseOpenId, setLicenseOpenId] = useState<string | null>(null);
   const [nudge, setNudge] = useState<{ account: CommandAccount; status: NudgeStatus; credits: number; step?: NextStep } | null>(null);
@@ -544,7 +546,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
             <button type="button" className={`${iconBtn} bg-[#7c3aed]/10 text-[#7c3aed] ${addFor?.account.id === a.id ? 'ring-2 ring-[#7c3aed]/40' : ''}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() })}><TaskBellIcon className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות" aria-label={`מעקב פעילות של ${name}`} onClick={() => onActivity(a)}><Activity className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות: הפעולות האחרונות של המשתמש" aria-label={`מעקב פעילות של ${name}`} aria-expanded={activityFor === a.id} onClick={() => { setActivityFor(f => f === a.id ? null : a.id); setOpenId(a.id); }}><Activity className="h-4 w-4" /></button>
             {/* No edit here in the open card: full editing is in the user's personal CRM card. */}
             {compact && <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>}
             <DropdownMenu>
@@ -578,6 +580,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const myNotes = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'note');
     const sent = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'nudge');
     return <div className="border-t border-border/60">
+            {/* The user's own actions in the system, by date, inline (no popup; the chats stay in the chats screen). */}
+            {activityFor === a.id && <div className="mx-3 mt-3 rounded-xl border bg-background p-2.5">
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><Activity className="h-3.5 w-3.5 text-violet-600" aria-hidden />מעקב פעילות</div>
+              <UserActivityFeed userId={a.id} gender={a.gender} />
+            </div>}
             <div className="flex flex-wrap items-center gap-2 px-3 pt-3">{renderControls(a)}</div>
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}

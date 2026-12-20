@@ -62,6 +62,11 @@ export function BrokerInviteBatchMenu() {
   const [confirmed, setConfirmed] = useState(false);
   const items = queue.data?.items ?? [];
   const eligible = channel ? batchCandidates(pending.data?.brokers ?? [], channel, items) : [];
+  // Waiting brokers whose WhatsApp number a second Yad2 chat check already confirmed: the surest numbers in the stack.
+  const rechecked = useQuery({ queryKey: ['broker-wa-rechecked'], staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_broker_wa_rechecked'); if (error) throw error; return new Set(((data ?? []) as { broker_id: string }[]).map(r => r.broker_id)); } });
+  const waEligible = batchCandidates(pending.data?.brokers ?? [], 'whatsapp', items);
+  const verifiedOf = (list: { user_id: string }[]) => rechecked.data ? list.filter(b => rechecked.data!.has(b.user_id)).length : null;
+  const waVerified = verifiedOf(waEligible);
   const active = items.filter(i => i.status === 'queued' || i.status === 'sending').length;
   const countValue = Number(count);
   const countValid = count.trim() !== '' && Number.isInteger(countValue) && countValue >= 1 && countValue <= Math.min(200, Math.max(1, eligible.length));
@@ -75,7 +80,7 @@ export function BrokerInviteBatchMenu() {
     <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild>
       <Button size="icon" variant="ghost" className="relative h-8 w-7 shrink-0" aria-label="בחירה מרוכזת לשליחת הזמנות" title="בחירה מרוכזת לשליחת הזמנות"><Layers className="h-4 w-4" />{active > 0 && <span className="absolute -top-0.5 end-0 h-2 w-2 rounded-full bg-lead-whatsapp" aria-label={`${active} בתור`} />}</Button>
     </DropdownMenuTrigger><DropdownMenuContent align="start" className="max-w-[calc(100vw-1rem)]">
-      <DropdownMenuItem onSelect={() => open('whatsapp')}><MessageCircle className="me-2 h-4 w-4 text-lead-whatsapp" />מחסנית WhatsApp אוטומטית</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => open('whatsapp')}><MessageCircle className="me-2 h-4 w-4 text-lead-whatsapp" />מחסנית WhatsApp אוטומטית{waVerified != null && <span className="ms-1 text-muted-foreground">({waVerified} אומתו ביד2)</span>}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => open('email')}><Mail className="me-2 h-4 w-4" />מחסנית מייל הבאה</DropdownMenuItem>
       <DropdownMenuSeparator />
       <DropdownMenuItem onSelect={() => setTracking(true)}><ListChecks className="me-2 h-4 w-4" />מעקב שליחות ({items.filter(i => i.status !== 'returned').length})</DropdownMenuItem>
@@ -83,7 +88,7 @@ export function BrokerInviteBatchMenu() {
     <Dialog open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
-      <p className="text-base">זמינים כעת: <b>{eligible.length}</b></p>
+      <p className="text-base">זמינים כעת: <b>{eligible.length}</b>{channel === 'whatsapp' && waVerified != null && <span className="text-muted-foreground"> (מהם <b className="text-success">{verifiedOf(eligible)}</b> אומתו בבדיקה חוזרת ביד2)</span>}</p>
       <label className="flex items-center gap-2 text-base">{channel === 'whatsapp' ? 'כמה לבדוק ולכלול (עד 100)' : 'כמה לכלול במחסנית'}<Input type="number" inputMode="numeric" min={1} max={Math.max(1, channel === 'whatsapp' ? Math.min(100, eligible.length) : eligible.length)} className="h-10 w-24" value={count} onChange={e => setCount(e.target.value)} /></label>
       <label className="flex items-start gap-2 text-base"><Checkbox checked={confirmed} onCheckedChange={v => setConfirmed(v === true)} className="mt-1" />אני מאשר/ת שליחת הזמנה ראשונה {channel === 'whatsapp' ? 'מהמספר הרשמי בתבנית המאושרת' : 'במייל'} לנמענים שייבחרו</label>
       {channel === 'whatsapp' ? <>
