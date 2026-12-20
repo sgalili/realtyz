@@ -32,12 +32,15 @@ vi.mock('@/components/RitaAvatar', () => ({
   RitaAvatar: ({ className }: { className?: string }) => <span data-testid="rita-avatar" className={className} />,
 }));
 
+vi.mock('@/components/profile/PersonalWhatsAppSubscriptionCard', () => ({ usePersonalWhatsAppSetup: () => ({ data: undefined }) }));
+
 describe('Rita automation settings', () => {
   beforeEach(() => {
     mocks.update.mockReset();
     mocks.update.mockResolvedValue(undefined);
     mocks.settings.enable_ai_autopilot = true;
     mocks.settings.enable_voice_calls = true;
+    (mocks.settings as Record<string, unknown>).rita_mode = 'autopilot';
   });
 
   it('opens the full-screen screening guide and returns to the settings dialog', async () => {
@@ -55,7 +58,9 @@ describe('Rita automation settings', () => {
     render(<AiResponseToggle module="leads" clientKind="buyer" scopeLabel="קונים" />);
     fireEvent.click(screen.getByRole('button', { name: 'הגדרות ריטה' }));
     expect(await screen.findByText('ההגדרה חלה על כל הפעילות מול רשימת קונים')).toBeVisible();
-    fireEvent.click(screen.getByRole('radio', { name: 'חצי אוטומט' }));
+    fireEvent.click(screen.getByRole('radio', { name: /^חצי אוטומט/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'אישור השינוי (1)' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled());
     expect(mocks.update).toHaveBeenCalledWith({ extra: { rita_client_kind_modes: { buyer: 'semi' } } });
     expect(mocks.update).not.toHaveBeenCalledWith(expect.objectContaining({ rita_mode: expect.anything() }));
   });
@@ -63,8 +68,20 @@ describe('Rita automation settings', () => {
   it('updates only the handling mode when the broker selects semi automatic', async () => {
     render(<AiResponseToggle module="leads" />);
     fireEvent.click(screen.getByRole('button', { name: 'הגדרות ריטה' }));
-    fireEvent.click(await screen.findByRole('radio', { name: 'חצי אוטומט' }));
+    fireEvent.click(await screen.findByRole('radio', { name: /^חצי אוטומט/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'אישור השינוי (1)' }));
+    await waitFor(() => expect(mocks.update).toHaveBeenCalled());
     expect(mocks.update).toHaveBeenCalledWith({ rita_mode: 'semi', enable_ai_autopilot: false });
     expect(mocks.update).not.toHaveBeenCalledWith(expect.objectContaining({ enable_voice_calls: expect.anything() }));
+  });
+
+  it('shows the trigger as a square in the automation frame: 2px white gap and a 2px border in the mode color', () => {
+    (mocks.settings as Record<string, unknown>).rita_mode = 'semi';
+    render(<AiResponseToggle module="chats" />);
+    const frame = screen.getByRole('button', { name: 'הגדרות ריטה' }).querySelector('[data-automation-avatar]') as HTMLElement;
+    expect(frame).toHaveAttribute('data-automation-avatar', 'semi');
+    expect(frame).toHaveClass('rounded-md', 'border-2', 'bg-white', 'p-[2px]');
+    expect(frame).not.toHaveClass('rounded-full');
+    expect(frame.style.borderColor).toBe('#f97316');
   });
 });

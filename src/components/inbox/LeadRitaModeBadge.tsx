@@ -15,7 +15,7 @@ import { leadModePatch, resolveRitaMode, workspaceRitaMode, type RitaMode } from
  * Who handles this client, next to the card's actions: a grey robot for notify only, otherwise the broker's
  * photo ("בשמי") or Rita's photo ("בשם ריטה") with an orange (semi) or green (auto) robot. A tap opens the mode window.
  */
-export function LeadRitaModeBadge({ leadId: givenLeadId, leadName, leadMode, leadAutopilot, className, ensureLead }: { leadId?: string | null; leadName?: string | null; leadMode?: string | null; leadAutopilot?: boolean | null; className?: string; /** No client card yet: shows the workspace mode, and the first change creates the card through this. */ ensureLead?: () => Promise<string> }) {
+export function LeadRitaModeBadge({ leadId: givenLeadId, leadName, leadMode, leadAutopilot, className, iconSize, ensureLead }: { leadId?: string | null; /** The automation frame size in px (default 32). */ iconSize?: number; leadName?: string | null; leadMode?: string | null; leadAutopilot?: boolean | null; className?: string; /** No client card yet: shows the workspace mode, and the first change creates the card through this. */ ensureLead?: () => Promise<string> }) {
   const [createdId, setCreatedId] = useState<string | null>(null);
   const leadId = givenLeadId ?? createdId;
   const scopes = leadId ? [`lead:${leadId}`] : [];
@@ -49,12 +49,12 @@ export function LeadRitaModeBadge({ leadId: givenLeadId, leadName, leadMode, lea
     finally { setBusy(false); }
   }
   return <>
-    {/* Inline, no background or frame. Notify only: a grey robot. Semi or full auto: the chosen face (mine or Rita's) with a robot on its corner, orange for semi and green for auto. */}
+    {/* Inline, no background or frame. Notify only: a grey robot. Semi or full auto: the chosen face (mine or Rita's) as a square in the automation frame, with a robot on its corner, orange for semi and green for auto. */}
     <button type="button" onClick={(event) => { event.stopPropagation(); setOpen(true); }} aria-label="אופן הפעילות של ריטה מול הלקוח" title="מי מטפל בלקוח"
       className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-muted ${className ?? ''}`}>
       {shown === 'off'
         ? <Bot className="h-6 w-6 text-muted-foreground" strokeWidth={1.8} aria-hidden />
-        : <RitaAutomationIcon mode={shown} scopes={scopes} showPlus />}
+        : <RitaAutomationIcon mode={shown} scopes={scopes} showPlus size={iconSize} />}
     </button>
     <Dialog open={open} onOpenChange={setOpen}>
       <DialogContent dir="rtl" className="max-w-md" onClick={(event) => event.stopPropagation()}>

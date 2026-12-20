@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
+import { AutomationAvatar } from '@/components/AutomationAvatar';
 import { sendViaOfficialWaba, waMeLink, cleanIntlPhone, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { ChevronDown, LogIn, MessageCircle } from 'lucide-react';
@@ -346,7 +347,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
         <h3 className="text-sm font-bold">בשם מי נשלחת ההודעה</h3>
         <div role="radiogroup" aria-label="בשם מי נשלחת ההודעה" className="grid grid-cols-2 gap-2">
           {(['self', 'rita'] as const).map(w => <button key={w} type="button" role="radio" aria-checked={who === w} className={tile(who === w)} onClick={() => setIdentity(w)}>
-            <IdentityAvatar who={w} className="h-8 w-8 shrink-0 rounded-full object-cover" />{w === 'self' ? 'בשמי' : 'בשם ריטה'}
+            <AutomationAvatar mode={who === w ? replyMode : 'off'} who={w} size={36} />{w === 'self' ? 'בשמי' : 'בשם ריטה'}
           </button>)}
         </div>
       </section>}
