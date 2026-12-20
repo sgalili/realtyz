@@ -4,6 +4,7 @@ import { FullPageLoading } from '@/components/ui/full-page-loading';
 import { PublicIdentityLink } from '@/components/community/PublicIdentityLink';
 import { Navigate, useNavigate, useSearchParams } from '@/lib/router-compat';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useReportHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { Building2, ChevronDown, ExternalLink, FileDown, Layers, Loader2, Pencil, Trash2, Megaphone, Globe, Settings2, LayoutGrid, List } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -243,6 +244,9 @@ function DeveloperDashboardContent() {
     onError: () => { refresh(); toast.error('עדכון סדר התמונות לא הושלם'); },
   });
   const busy = !ws || isLoading || companiesLoading;
+  // No projects at all yet: the hero magnifier and the search row are hidden.
+  const projectsEmpty = !busy && !projectError && !companyError && projects.length === 0;
+  useReportHeroSearchEmpty('developer-projects', projectsEmpty);
   const publish = useMutation({
     mutationFn: async ({ project, key }: { project: DeveloperProject; key?: string }) => {
       if (!ws || project.workspace_owner_id !== ws) throw new Error('יש לבחור סביבת עבודה');
@@ -269,10 +273,10 @@ function DeveloperDashboardContent() {
   const meta = (p: DeveloperProject) => { const h = savedProjectHierarchy(p); return [h.buildings.length ? `${h.buildings.length} בניינים` : '', h.apartments.length ? `${h.apartments.length} סוגי יחידות` : '', p.available_units ? `${p.available_units} זמינות` : ''].filter(Boolean); };
   return (
     <div dir="rtl" className={grid ? 'w-full min-w-0 space-y-5 py-4 [&>*:not(.grid)]:px-4 [&>.grid]:px-2' : 'listing-table-page flex h-full min-h-0 w-full min-w-0 flex-col gap-5 overflow-hidden py-4 [&>*:not(.board-full)]:px-4'}>
-      {params.get('search') === '1' && <BoardSearchControls id="developer-project-search" hideViewToggle query={query} onQueryChange={setQuery} grid={grid} onViewToggle={toggleGrid} filter={<LeadTypeFilterButton hideLeadFilters state={leadFilter} onChange={setLeadFilter} propertyState={propFilter} onPropertyChange={setPropFilter} cities={cities} neighborhoods={neighborhoods} propertyTypes={propertyTypes} />} />}
+      {params.get('search') === '1' && !projectsEmpty && <BoardSearchControls id="developer-project-search" hideViewToggle query={query} onQueryChange={setQuery} grid={grid} onViewToggle={toggleGrid} filter={<LeadTypeFilterButton hideLeadFilters state={leadFilter} onChange={setLeadFilter} propertyState={propFilter} onPropertyChange={setPropFilter} cities={cities} neighborhoods={neighborhoods} propertyTypes={propertyTypes} />} />}
       {busy ? <div role="status" className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /><span className="sr-only">טוען פרויקטים</span></div>
       : projectError || companyError ? <div role="alert" className="space-y-3 py-8 text-center"><p className="text-lg text-destructive">לא ניתן לטעון את הפרויקטים</p><Button variant="outline" onClick={refresh}>ניסיון נוסף</Button></div>
-      : projects.length === 0 ? <section className="flex flex-col items-center gap-3 py-16 text-center"><Building2 className="h-12 w-12 text-muted-foreground/50" /><h2 className="text-xl font-semibold">עדיין אין פרויקטים</h2><div className="flex gap-2"><Button onClick={() => setMode('import')}><FileDown className="h-4 w-4" />ייבוא מיד2</Button><Button variant="outline" onClick={() => { setEditing(undefined); setMode('manual'); }}><Pencil className="h-4 w-4" />יצירה ידנית</Button></div></section>
+      : projects.length === 0 ? <section className="flex flex-col items-center gap-3 py-16 text-center"><Building2 className="h-12 w-12 text-muted-foreground/50" /><h2 className="text-xl font-semibold">עדיין אין פרויקטים</h2><div className="flex gap-2"><Button className="bg-success text-white hover:bg-success/90" onClick={() => setMode('import')}><FileDown className="h-4 w-4" />ייבוא מיד2</Button><Button className="bg-success text-white hover:bg-success/90" onClick={() => { setEditing(undefined); setMode('manual'); }}><Pencil className="h-4 w-4" />יצירה ידנית</Button></div></section>
       : <>
         <div data-developer-toolbar className="flex w-full min-w-0 flex-nowrap items-center gap-1 sm:gap-3">
           {companies[0] && <PublicIdentityLink className="shrink-0" userId={companies[0].owner_user_id} label={`פתיחת הפרופיל של ${companies[0].company_name}`}><DeveloperLogo name={companies[0].company_name} logoUrl={companies[0].logo_url} className="h-16 w-16 sm:h-20 sm:w-20" /></PublicIdentityLink>}

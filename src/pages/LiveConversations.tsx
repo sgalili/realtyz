@@ -285,6 +285,8 @@ const LiveConversations = () => {
     ? DEMO_VOTERS.find((v) => v.id === selectedVoterId)
     : voterProfile;
 
+  // No conversations at all yet (loaded, not filtered): no search field.
+  const listEmpty = (isDemoMode || voterList !== undefined) && activeVoterList.length === 0;
   const filtered = activeVoterList.filter((v) => {
     if (!search) return true;
     const q = search.toLowerCase();
@@ -333,7 +335,7 @@ const LiveConversations = () => {
 
       <div className="mt-5 overflow-hidden rounded-xl border border-primary/15 bg-card shadow-xs">
         {/* Search */}
-        <div className="p-3 border-b border-primary/10 bg-card/80">
+        {!listEmpty && <div className="p-3 border-b border-primary/10 bg-card/80">
           <div className="relative">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
             <Input
@@ -343,12 +345,12 @@ const LiveConversations = () => {
               className="pr-9 bg-background border-primary/15 text-sm h-9"
             />
           </div>
-        </div>
+        </div>}
 
         {/* Lead cards (accordion) */}
         <ScrollArea className="h-[calc(100svh-280px)]">
           {(!filtered || filtered.length === 0) && (
-            <p className="text-sm text-muted-foreground text-center py-8">אין שיחות עדיין</p>
+            <p className="text-sm text-muted-foreground text-center py-8">{voterList === undefined && !isDemoMode ? 'טוען...' : listEmpty ? 'אין שיחות עדיין' : 'לא נמצאו שיחות'}</p>
           )}
           <AnimatePresence initial={false}>
             {filtered?.map((voter) => {

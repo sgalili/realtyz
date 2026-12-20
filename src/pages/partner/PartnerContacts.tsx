@@ -137,6 +137,8 @@ function PartnerContacts() {
         </div>
       </div>
 
+      {/* No leads at all yet: no search or tabs, only the empty state. */}
+      {(isLoading || contacts.length > 0) && <>
       <div className="relative">
         <Search className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <Input
@@ -154,6 +156,7 @@ function PartnerContacts() {
           ))}
         </TabsList>
       </Tabs>
+      </>}
 
       {isLoading ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-24 w-full" />)}</div>
@@ -161,7 +164,7 @@ function PartnerContacts() {
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center gap-2 p-8 text-center">
             <Users className="h-6 w-6 text-slate-400" />
-            <p className="text-[14px] text-slate-600">אין לידים להצגה כרגע.</p>
+            <p className="text-[14px] text-slate-600">{contacts.length > 0 ? 'לא נמצאו לידים' : 'אין לידים עדיין'}</p>
           </CardContent>
         </Card>
       ) : (

@@ -156,7 +156,8 @@ export default function SharedDeals() {
           </TabsTrigger>
         </TabsList>
 
-        <div className="flex flex-wrap items-center gap-2 mt-3">
+        {/* Nothing in this tab yet: no search or status filter, only the empty state below. */}
+        {(isLoading || rows.length > 0) && <div className="flex flex-wrap items-center gap-2 mt-3">
           <div className="relative flex-1 min-w-[180px]">
             <Search className="h-4 w-4 absolute right-2 top-1/2 -translate-y-1/2 text-muted-foreground" />
             <Input
@@ -179,14 +180,14 @@ export default function SharedDeals() {
               ))}
             </SelectContent>
           </Select>
-        </div>
+        </div>}
 
         <TabsContent value={tab} className="mt-3">
           {isLoading ? (
             <Card className="p-6 text-center text-sm text-muted-foreground">טוען...</Card>
           ) : filtered.length === 0 ? (
             <Card className="p-8 text-center text-sm text-muted-foreground">
-              {tab === "sent"
+              {rows.length > 0 ? "לא נמצאו הפניות" : tab === "sent"
                 ? "עדיין לא שלחת הפניות. השתמש בכפתור 'הפניה' שמופיע על כל מתעניין או נכס."
                 : "אין הפניות נכנסות. כאשר מתווך אחר מהרשת ישלח אליך הפניה היא תופיע כאן."}
             </Card>
