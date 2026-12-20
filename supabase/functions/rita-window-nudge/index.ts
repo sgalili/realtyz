@@ -12,7 +12,7 @@ import { reportDeployed } from '../_shared/deployMark.ts';
 import { RITA_APP_SCREENS, ritaAppUrl } from '../_shared/ritaAppMap.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { consentQuestion, inSendingHours, officialSendFrom, type PushWindow } from '../_shared/ritaPushPrefs.ts';
-reportDeployed('rita-window-nudge', '2026-12-20b');
+reportDeployed('rita-window-nudge', '2026-12-20c');
 
 const schema = z.object({
   action: z.enum(['run', 'status', 'settings']),

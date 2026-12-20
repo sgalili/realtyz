@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { toast } from 'sonner';
 import { Upload, CheckCircle2, AlertCircle, Copy } from 'lucide-react';
+import { requestPersonalWaNudge } from '@/components/whatsapp/PersonalWaNudge';
 
 interface Props {
   open: boolean;
@@ -377,6 +378,7 @@ export function ImportPropertiesDialog({ open, onOpenChange, onImported }: Props
       const { error } = await supabase.from('listings').insert(pendingInserts);
       if (error) throw error;
       toast.success(`יובאו ${pendingInserts.length} נכסים בהצלחה`);
+      requestPersonalWaNudge('import');
       setSummary({ imported: pendingInserts.length, skipped: stats?.emptySkipped ?? 0 });
       setPendingInserts(null);
       setStats(null);

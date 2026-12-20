@@ -65,6 +65,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219220000_invite_join_credits', what: 'הזמן חברים: 50 קרדיטים למזמין, 25 לחבר מיד בהצטרפות, ומתנת הצטרפות 25' },
   { name: '20261219210000_tracked_short_links', what: 'קישורים קצרים במעקב: מי לחץ ומאיפה הגיע כל משתמש' },
   { name: '20261220040000_broker_wa_audit_next', what: 'בדיקה חוזרת ביד2 של המתווכים הבאים במחסנית (עד 200 ביום), והתאמה מדויקת של כל תשובה לפנייה שלה' },
+  { name: '20261220060000_broker_wa_reply_name', what: 'השם שיד2 נותנת בוואטסאפ נשמר ליד שם המתווך, משמש להתאמת תשובות, ושם שונה מסומן לבדיקה בכרטיס' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -75,15 +76,15 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-19b' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
-  { name: 'rita-window-nudge', rev: '2026-12-20b' },
-  { name: 'ai-agent', rev: '2026-12-20b' },
+  { name: 'rita-window-nudge', rev: '2026-12-20c' },
+  { name: 'ai-agent', rev: '2026-12-20c' },
   { name: 'rita-conversation', rev: '2026-12-20b' },
-  { name: 'visitor-rita', rev: '2026-12-20b' },
-  { name: 'meta-wa-webhook', rev: '2026-12-20b' },
+  { name: 'visitor-rita', rev: '2026-12-20c' },
+  { name: 'meta-wa-webhook', rev: '2026-12-20c' },
   { name: 'public-listing-view', rev: '2026-12-19b' },
   { name: 'public-listings-board', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
-  { name: 'whatsapp-webhook', rev: '2026-12-20b' },
+  { name: 'whatsapp-webhook', rev: '2026-12-20c' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
   { name: 'rita-engage', rev: '2026-12-20b' },

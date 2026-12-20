@@ -30,6 +30,7 @@ import { invitationHistoryKey, threadInvitationHistory } from '@/lib/invitationH
 import { readSuperAdminViewState, saveSuperAdminViewState } from '@/lib/superAdminViewState';
 import { DeveloperLogo } from '@/components/developers/DeveloperLogo';
 import { BrokerWhatsAppContact } from './BrokerWhatsAppContact';
+import { BrokerWaReplyName } from './BrokerWaReplyName';
 import { BrokerNumberEditor } from './BrokerNumberEditor';
 import { AdminAccountNotes, AdminAccountNotePreview } from './AdminAccountNotes';
 import { useAdminAccountNotes } from '@/hooks/useAdminAccountNotes';
@@ -273,6 +274,7 @@ function BrokerRow({ b, marketing, extra, collapse }: { b: ContactBroker; market
             {!b.is_developer && <div className="min-w-0 flex-1"><BrokerWhatsAppContact brokerId={b.user_id} name={b.full_name} phone={b.whatsapp_phone} profilePhone={b.phone} statusSlot={statusSlot} sendLocked={inviteLocked} /></div>}
             <EmailSendDialog b={b} contactPhone={marketing?.contact_phone} contactName={marketing?.contact_name} sendLocked={inviteLocked} />
           </div>
+          {!b.is_developer && <BrokerWaReplyName brokerId={b.user_id} className="-mt-1" />}
           {!b.is_developer && <BrokerImportGate b={b} override={inviteOverride} onOverride={() => setInviteOverride(true)} />}
           {!b.is_developer && <div ref={setStatusSlot} data-broker-row="status" className="-mt-1 empty:hidden" />}
           <RitaProfileCall key={`rita:${b.user_id}`} userId={b.user_id} />

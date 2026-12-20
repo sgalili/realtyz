@@ -43,6 +43,7 @@ async function applyRule(listingId: string, workspaceId: string, rule: ImportCom
 
 
 import { savePendingYad2Import, readPendingYad2Import, clearPendingYad2Import } from '@/lib/pendingYad2Import';
+import { requestPersonalWaNudge } from '@/components/whatsapp/PersonalWaNudge';
 
 export default function Yad2AgencyImport({ publisherType = 'broker', open = true, onToggle }: { publisherType?: string; open?: boolean; onToggle?: () => void }) {
 
@@ -153,6 +154,7 @@ export default function Yad2AgencyImport({ publisherType = 'broker', open = true
     setYad2ImportJob({ phase: 'done', etaAt: null });
     const final = getYad2ImportJob();
     toast.success(`היבוא מיד 2 הסתיים: ${final.done} נכסים נכנסו למערכת`);
+    requestPersonalWaNudge('import');
   };
 
   const applyGlobal = async (accepted: boolean) => {

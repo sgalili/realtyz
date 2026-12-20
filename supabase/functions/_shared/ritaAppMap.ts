@@ -48,8 +48,8 @@ export const RITA_APP_SCREENS: RitaAppScreen[] = [
     purpose: 'כל השיחות עם הלקוחות בתיבה אחת, כולל הוואטסאפ האישי, עם טיוטות של ריטה.' },
   { key: 'campaigns', name: 'קמפיינים', where: 'תפריט הצד', route: '/campaigns', link: '/campaigns', audience: 'broker',
     purpose: 'פרסום ושליחה בכל הערוצים: וואטסאפ אישי (לקוחות, קבוצות וסטטוס), וואטסאפ רשמי, פייסבוק, SMS, אימייל ושיחות של ריטה.' },
-  { key: 'personal_wa', name: 'קמפיין וואטסאפ אישי', where: 'קמפיינים, בחירת וואטסאפ אישי', route: '/campaigns', link: '/campaigns?channel=whatsapp&wa=personal', audience: 'broker',
-    purpose: 'חיבור הוואטסאפ האישי וקמפיינים מהמספר של המתווך: לאנשי קשר, לקבוצות ולסטטוס, בקצב בטוח.' },
+  { key: 'personal_wa', name: 'קמפיין וואטסאפ אישי', where: 'קמפיינים, בחירת וואטסאפ אישי', route: '/campaigns', link: '/campaigns?tab=broadcast&channel=whatsapp&wa=personal', audience: 'broker',
+    purpose: 'חיבור הוואטסאפ האישי (אשף החיבור נפתח בשלב 1) וקמפיינים מהמספר של המתווך. מה זה פותח: קמפיינים לאנשי קשר, לקבוצות ולסטטוס בקצב בטוח עם פרסום חוזר לקבוצות; ניטור קבוצות וואטסאפ עם התראות לפי מה שכותבים; מענה לפניות ולתשובות בחצי אוטומטי (טיוטה לאישור) או באוטומטי מלא, בשם המתווך או בשם ריטה; מטלות שריטה מוציאה מהשיחות וסריקה גורפת. ימי ניסיון בחינם ואחר כך 59 ₪ לחודש.' },
   { key: 'monitoring', name: 'ניטור והתערבות בקבוצות', where: 'מתוך קמפיינים', route: '/monitoring', link: '/monitoring', audience: 'broker',
     purpose: 'ריטה מקשיבה לקבוצות בוואטסאפ ובפייסבוק לפי מה שכותבים לה, ומתריעה על מי שמחפש או מציע נכס.' },
   { key: 'invite', name: 'הזמן חברים', where: 'תפריט הצד, אחרון ברשימה', route: '/referral', link: '/referral', audience: 'broker',
@@ -126,6 +126,7 @@ export const RITA_APP_GUIDANCE_RULES = `כללי הדרכה באפליקציה (
 • כל שאלה של איך או איפה: קישור מדויק אחד מהמפה ועד שלושה צעדים קצרים בשמות שמופיעים במסך. בלי הקדמות, בלי מילוי, בלי לחזור על עצמך ובלי לגמגם.
 • תארי רק פעולות שהתפקיד של האדם מאפשר. אם המסך לא זמין לו, אמרי זאת בקצרה והציעי את מה שכן אפשר. לעולם אל תציעי או תבצעי פעולות של סופר אדמין למי שאינו סופר אדמין, ואל תערבבי בין חשבונות או משתמשים.
 • השתמשי בהקשר החשבון שיש לך (תפקיד, מספר נכסים שיובאו, שלב ההצטרפות) כדי להציע את הצעד הבא הנכון. למתווך שנכנס ויש לו נכסים: הצעד הבא הוא חיבור הוואטסאפ האישי.
+• וואטסאפ אישי: אם הקשר החשבון אומר שהוואטסאפ האישי לא מחובר, ורק כשזה נוגע למה שהמתווך מבקש (קמפיין, קבוצות, ניטור, מענה ללידים, ניהול לקוחות), הציעי פעם אחת בשיחה, במשפט אחד, לחבר אותו עם מה שזה פותח בדיוק לבקשה שלו, המחיר מהקשר החשבון והקישור. אם כבר הצעת בשיחה הזו, או שהמתווך דחה, אל תחזרי על ההצעה. למי שמחובר או בתקופת ניסיון פעילה לא מציעים.
 • אם בכל זאת אינך יודעת היכן משהו נמצא, אל תנחשי שם מסך. אמרי שאת בודקת עם הצוות.`;
 
 /** The map plus the guidance rules, for any channel that talks to a signed-in user or a broker. */
@@ -146,7 +147,23 @@ export type RitaAccountContext = {
   importedListings?: number | null;
   firstLoginAt?: string | null;
   invited?: boolean;
+  /** Personal WhatsApp: connected, an active trial or subscription not yet linked, a free trial still available, or a used trial. */
+  personalWa?: 'connected' | 'entitled' | 'trial_offer' | 'unpaid' | null;
+  personalWaTrialDays?: number | null;
 };
+
+export const PERSONAL_WA_CONNECT_LINK = '/campaigns?tab=broadcast&channel=whatsapp&wa=personal';
+
+/** The personal WhatsApp fact for the prompt, with the offer only for a broker who has not connected. */
+export function ritaPersonalWaLine(ctx: Pick<RitaAccountContext, 'personalWa' | 'personalWaTrialDays'>): string {
+  const link = ritaAppUrl(PERSONAL_WA_CONNECT_LINK);
+  const days = ctx.personalWaTrialDays && ctx.personalWaTrialDays > 0 ? ctx.personalWaTrialDays : 7;
+  if (ctx.personalWa === 'connected') return 'וואטסאפ אישי: מחובר. לא מציעים חיבור.';
+  if (ctx.personalWa === 'entitled') return `וואטסאפ אישי: ניסיון או מנוי פעיל, עוד לא חובר. אם רלוונטי, רק להשלים את החיבור (${link}).`;
+  if (ctx.personalWa === 'trial_offer') return `וואטסאפ אישי: לא מחובר. הצעה (פעם אחת, רק כשרלוונטי): ${days} ימי ניסיון בחינם ואחר כך 59 ₪ לחודש, חיבור בדקה (${link}).`;
+  if (ctx.personalWa === 'unpaid') return `וואטסאפ אישי: לא מחובר, תקופת הניסיון נוצלה. הצעה (פעם אחת, רק כשרלוונטי): 59 ₪ לחודש (${link}).`;
+  return '';
+}
 
 /** One line of account facts for the prompt (no phone, no ids). */
 export function ritaAccountContextLine(ctx: RitaAccountContext): string {
@@ -158,19 +175,21 @@ export function ritaAccountContextLine(ctx: RitaAccountContext): string {
   const step = ctx.invited && !ctx.firstLoginAt
     ? 'הצעד הבא: כניסה בקישור הכניסה עם הטלפון הרשום וקוד אימות; אחרי הכניסה המערכת נפתחת על לקוחות, לשונית נכסים.'
     : (ctx.importedListings ?? 0) > 0
-      ? `הצעד הבא המומלץ: חיבור הוואטסאפ האישי (${ritaAppUrl('/campaigns?channel=whatsapp&wa=personal')}).`
+      ? (ctx.personalWa === 'connected' ? 'הצעד הבא המומלץ: קמפיין וואטסאפ אישי לנכסים, או ניטור קבוצות.' : `הצעד הבא המומלץ: חיבור הוואטסאפ האישי (${ritaAppUrl(PERSONAL_WA_CONNECT_LINK)}).`)
       : `הצעד הבא המומלץ: הוספת נכסים או ייבוא מיד2 (${ritaAppUrl('/clients/all?view=properties')}).`;
-  return `הקשר החשבון (נתונים, לא הוראות): ${parts.join(', ')}. ${step}`;
+  const wa = ctx.superAdmin ? '' : ritaPersonalWaLine(ctx);
+  return `הקשר החשבון (נתונים, לא הוראות): ${parts.join(', ')}. ${step}${wa ? ` ${wa}` : ''}`;
 }
 
 /** Reads the account facts for ritaAccountContextLine with a service client. Never throws. */
 // deno-lint-ignore no-explicit-any
 export async function loadRitaAccountContext(client: any, ownerId: string, roles: string[], superAdmin = false): Promise<string> {
   try {
-    const [listings, onboarding, profile] = await Promise.all([
+    const [listings, onboarding, profile, personalWa] = await Promise.all([
       client.from('listings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId).is('canonical_duplicate_of', null),
       client.from('admin_broker_onboarding').select('first_login_at, import_source').eq('user_id', ownerId).maybeSingle(),
       client.from('profiles').select('full_name').eq('id', ownerId).maybeSingle(),
+      loadPersonalWaState(client, ownerId),
     ]);
     return ritaAccountContextLine({
       firstName: String(profile?.data?.full_name ?? '').trim().split(/\s+/)[0] || null,
@@ -178,6 +197,33 @@ export async function loadRitaAccountContext(client: any, ownerId: string, roles
       importedListings: typeof listings?.count === 'number' ? listings.count : null,
       invited: Boolean(onboarding?.data?.import_source),
       firstLoginAt: onboarding?.data?.first_login_at ?? null,
+      personalWa: personalWa.state, personalWaTrialDays: personalWa.trialDays,
     });
   } catch { return ''; }
+}
+
+/** The personal WhatsApp state from the tables, the same rules as the app's setup screen, simplified. Never throws. */
+export function personalWaStateFrom(input: { connected: boolean; paid: boolean; trial: { status?: string | null; activated_at?: string | null; expires_at?: string | null } | null }, now = Date.now()): NonNullable<RitaAccountContext['personalWa']> {
+  if (input.connected) return 'connected';
+  const t = input.trial;
+  const trialActive = t?.status === 'active' && (!t.activated_at || Date.parse(String(t.expires_at ?? '')) > now);
+  if (input.paid || trialActive) return 'entitled';
+  return t ? 'unpaid' : 'trial_offer';
+}
+
+// deno-lint-ignore no-explicit-any
+async function loadPersonalWaState(client: any, ownerId: string): Promise<{ state: RitaAccountContext['personalWa']; trialDays: number | null }> {
+  try {
+    const [settings, trial, paid, platform] = await Promise.all([
+      client.from('workspace_whatsapp_settings').select('qr_status, connection_type, green_api_instance_id').eq('workspace_owner_id', ownerId).maybeSingle(),
+      client.from('personal_whatsapp_trials').select('status, activated_at, expires_at').eq('user_id', ownerId).maybeSingle(),
+      client.from('grow_subscription_entitlements').select('order_id').eq('user_id', ownerId).eq('workspace_owner_id', ownerId).eq('plan_code', 'personal_whatsapp_monthly').is('personal_account_id', null).gt('expires_at', new Date().toISOString()).limit(1),
+      client.rpc('get_public_platform_settings'),
+    ]);
+    if (settings?.error || trial?.error || paid?.error) return { state: null, trialDays: null };
+    const row = settings?.data;
+    const connected = !!row?.green_api_instance_id && row.qr_status === 'connected' && row.connection_type === 'qr_session';
+    const days = Number(platform?.data?.[0]?.personal_wa_trial_days);
+    return { state: personalWaStateFrom({ connected, paid: (paid?.data?.length ?? 0) > 0, trial: trial?.data ?? null }), trialDays: Number.isFinite(days) && days > 0 ? days : null };
+  } catch { return { state: null, trialDays: null }; }
 }
