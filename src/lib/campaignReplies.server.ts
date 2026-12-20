@@ -41,6 +41,9 @@ export async function sendCampaignReply(admin: Client, reply: Reply, text: strin
   }
 }
 
+/** On the Super Admin's own line: a human representative. What Rita can do or explain goes to Rita. */
+const PERSONAL_SUPPORT_RULES = 'זו חלונית של נציג אנושי בTORAFF, שמטפל בבעיות כלליות שריטה לא מצליחה לפתור. כששואלים על המערכת, על פעולה בה או על הצעד הבא, ענה בקצרה והפנה להמשך השיחה עם ריטה: בתפריט הצדדי באפליקציה או במספר הוואטסאפ הרשמי של TORAFF, והסבר בעדינות שכאן נציג אנושי לבעיות שריטה לא פותרת. בעיה שריטה לא פתרה, תקלה או בקשה מיוחדת: הבטח בדיקה אישית והמשך כאן.';
+
 async function writeReply(admin: Client, reply: Reply, incoming: string): Promise<{ reply: string; closed: boolean }> {
   const since = new Date(Date.now() - CAMPAIGN_REPLY_WINDOW_DAYS * 86_400_000).toISOString();
   // A reply that follows the client card (no campaign) has no campaign message; the chat history carries the context.
@@ -53,12 +56,13 @@ async function writeReply(admin: Client, reply: Reply, incoming: string): Promis
       : admin.from('leads').select('full_name,preferences').eq('workspace_owner_id', reply.workspace_owner_id).in('phone_number', [reply.chat_id.split('@')[0]!, `0${reply.chat_id.slice(3).split('@')[0]}`]).limit(1).maybeSingle(),
     admin.from('profiles').select('full_name').eq('id', reply.workspace_owner_id).maybeSingle(),
   ]);
+  const superAdmin = await admin.from('user_roles').select('user_id').eq('user_id', reply.workspace_owner_id).eq('role', 'super_admin').maybeSingle();
   const payload = job.data?.payload && typeof job.data.payload === 'object' && !Array.isArray(job.data.payload) ? job.data.payload : {};
   const preferences = lead.data?.preferences;
   const female = !!preferences && typeof preferences === 'object' && !Array.isArray(preferences) && preferences['gender'] === 'female';
   const { streamChatCompletion } = await import('@lovable.dev/ai-gateway');
   const stream = await streamChatCompletion({ model: 'google/gemini-3.8-flash', messages: [
-    { role: 'system', content: campaignReplyPrompt({ identity: reply.identity === 'rita' ? 'rita' : 'self', female, brokerName: owner.data?.full_name ?? null }) },
+    { role: 'system', content: campaignReplyPrompt({ identity: reply.identity === 'rita' ? 'rita' : 'self', female, brokerName: owner.data?.full_name ?? null }) + (superAdmin.data ? `\n\n${PERSONAL_SUPPORT_RULES}` : '') },
     { role: 'user', content: JSON.stringify({ campaignMessage: typeof payload['body'] === 'string' ? payload['body'] : '', contactName: lead.data?.full_name ?? null, history: (history.data ?? []).reverse().map(row => ({ from: row.direction === 'in' ? 'contact' : 'me', text: row.body ?? '' })), incoming }) },
   ] });
   let output = '';
@@ -105,10 +109,10 @@ async function processCampaignReply(admin: Client, input: IncomingReply): Promis
   if (!workspace) return { ok: true, managed: false };
   const [lead, settings] = await Promise.all([findReplyLead(admin, workspace, input.sender), admin.from('platform_settings').select('rita_mode,enable_ai_autopilot,ai_paused,extra').eq('user_id', workspace).maybeSingle()]);
   if (lead === 'failed' || settings.error) return { ok: false, error: 'choice_read_failed' };
-  const decision = decidePersonalReply({ campaign: batch && followup.data ? { batch, ...followup.data } : null, lead, settings: settings.data });
+  const decision = decidePersonalReply({ campaign: batch && followup.data ? { batch, ...followup.data } : null, lead, settings: settings.data, chatKey: input.sender.split('@')[0] });
   if (!decision.act) return { ok: true, managed: false, reason: decision.reason };
   // Without a campaign the line must still be inside the trial or subscription before Rita writes anything.
-  if (decision.source === 'lead') {
+  if (decision.source === 'lead' || decision.source === 'inbox') {
     const { personalWaAccess } = await import('../../supabase/functions/_shared/personalWaTrialRuntime');
     if (!(await personalWaAccess(admin, workspace, input.instance).catch(() => false))) return { ok: true, managed: false, reason: 'no_access' };
   }
@@ -118,7 +122,7 @@ async function processCampaignReply(admin: Client, input: IncomingReply): Promis
     const typed = await admin.from('personal_whatsapp_message_log').select('id').eq('instance_id', input.instance).eq('chat_id', input.sender).eq('event_type', 'outgoingMessageReceived').gt('created_at', job.data.completed_at).limit(1);
     if (typed.error || typed.data?.length) mode = 'semi';
   }
-  if (mode === 'autopilot' && decision.source === 'lead') {
+  if (mode === 'autopilot' && (decision.source === 'lead' || decision.source === 'inbox')) {
     const incomingAt = new Date(input.timestamp * 1000).toISOString();
     const recent = await admin.from('personal_whatsapp_message_log').select('direction,event_type,created_at').eq('instance_id', input.instance).eq('chat_id', input.sender).in('direction', ['in', 'out']).gte('created_at', new Date(input.timestamp * 1000 - 12 * 3_600_000).toISOString()).neq('external_id', input.externalId).order('created_at', { ascending: false }).limit(50);
     if (recent.error || userIsChatting(recent.data ?? [], incomingAt)) mode = 'semi';

@@ -21,6 +21,9 @@ async function call(body: Record<string, unknown>) {
   return data;
 }
 
+/** The welcome's status, shared with the automation button in the hero so its robot shows the real state. */
+export const useWelcomeWhatsAppStatus = () => useQuery({ queryKey: ['welcome-whatsapp-status'], queryFn: () => call({ action: 'status' }) as Promise<Status>, staleTime: 60_000 });
+
 /**
  * Rita's automatic WhatsApp welcome to every new self registered user, inside the users automation menu:
  * in Rita's name from TORAFF's official number by default, or in my name from my personal WhatsApp.
@@ -34,7 +37,7 @@ export function WelcomeWhatsAppSettings() {
   const [error, setError] = useState<string | null>(null);
   const [viaDraft, setViaDraft] = useState<'personal' | 'official' | null>(null);
   const [pendingOpen, setPendingOpen] = useState(false);
-  const status = useQuery({ queryKey: ['welcome-whatsapp-status'], queryFn: () => call({ action: 'status' }) as Promise<Status>, staleTime: 60_000 });
+  const status = useWelcomeWhatsAppStatus();
   const s = status.data;
   const run = async (body: Record<string, unknown>) => {
     setBusy(true); setError(null);

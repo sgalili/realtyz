@@ -1077,7 +1077,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   {suppressions.data?.has(a.id) && !a.is_suspended ? <span className="me-1.5 inline-block rounded-full bg-destructive/10 px-2 py-0.5 align-middle text-[11px] font-bold leading-4 text-destructive">הוסר מהתפוצה</span>
                     : (a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
                   {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}
-                  {(chatLine || stageShort) && <span className="me-1.5">{chatLine || stageShort}</span>}
+                  {(chatLine || stageShort) && <span className={`me-1.5 ${chatLine && chat?.role === 'user' ? 'text-blue-600 dark:text-blue-400' : ''}`}>{chatLine || stageShort}</span>}
                 </span>
                 </span>
                 </>; })()}

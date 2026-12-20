@@ -17,17 +17,19 @@ export type PersonalReplySettings = { rita_mode?: string | null; enable_ai_autop
 export type PersonalReplyCampaign = { batch: string; mode: string; identity: string };
 export type PersonalReplyDecision =
   | { act: false; reason: 'paused' | 'opted_out' | 'lead_off' | 'campaign_off' | 'workspace_off' | 'no_choice' }
-  | { act: true; mode: 'semi' | 'autopilot'; identity: RitaIdentity; batch: string; source: 'campaign' | 'lead' };
+  | { act: true; mode: 'semi' | 'autopilot'; identity: RitaIdentity; batch: string; source: 'campaign' | 'lead' | 'inbox' };
 
 export const LEAD_REPLY_BATCH_PREFIX = 'lead:';
+/** A private message from someone who is not a client, when the owner chose to answer everyone on the personal line. */
+export const INBOX_REPLY_BATCH_PREFIX = 'inbox:';
 
 function extraOf(settings: PersonalReplySettings | null): Record<string, unknown> | undefined {
   const extra = settings?.extra;
   return extra && typeof extra === 'object' && !Array.isArray(extra) ? extra as Record<string, unknown> : undefined;
 }
 
-export function decidePersonalReply(input: { campaign: PersonalReplyCampaign | null; lead: PersonalReplyLead | null; settings: PersonalReplySettings | null }): PersonalReplyDecision {
-  const { campaign, lead, settings } = input;
+export function decidePersonalReply(input: { campaign: PersonalReplyCampaign | null; lead: PersonalReplyLead | null; settings: PersonalReplySettings | null; chatKey?: string }): PersonalReplyDecision {
+  const { campaign, lead, settings, chatKey } = input;
   if (settings?.ai_paused) return { act: false, reason: 'paused' };
   if (lead?.wa_opt_out) return { act: false, reason: 'opted_out' };
   // An explicit notify only on the card is the strictest choice and wins over any older send-time choice.
@@ -36,7 +38,13 @@ export function decidePersonalReply(input: { campaign: PersonalReplyCampaign | n
     if (campaign.mode !== 'semi' && campaign.mode !== 'autopilot') return { act: false, reason: 'campaign_off' };
     return { act: true, mode: campaign.mode, identity: campaign.identity === 'rita' ? 'rita' : 'self', batch: campaign.batch, source: 'campaign' };
   }
-  if (!lead) return { act: false, reason: 'no_choice' };
+  if (!lead) {
+    // Off by default; once the owner turns it on, everyone who writes to the personal line is answered by the workspace mode.
+    if (extraOf(settings)?.['personal_inbox_all'] !== true) return { act: false, reason: 'no_choice' };
+    const inboxMode = workspaceRitaMode(settings ?? {});
+    if (inboxMode === 'off') return { act: false, reason: 'workspace_off' };
+    return { act: true, mode: inboxMode, identity: 'self', batch: `${INBOX_REPLY_BATCH_PREFIX}${chatKey ?? ''}`, source: 'inbox' };
+  }
   const mode = resolveRitaMode(lead.rita_mode, lead.ai_autopilot, workspaceRitaMode(settings ?? {}));
   if (mode === 'off') return { act: false, reason: 'workspace_off' };
   return { act: true, mode, identity: ritaIdentityFor(extraOf(settings), [`lead:${lead.id}`]), batch: `${LEAD_REPLY_BATCH_PREFIX}${lead.id}`, source: 'lead' };

@@ -337,7 +337,7 @@ export function RitaChatsManager() {
           <Identity profile={profile} guest={guest} />
           <div className="min-w-0 flex-1">
             <span className="block break-words text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}</span>
-            <p className="line-clamp-2 break-words [overflow-wrap:anywhere] text-sm text-muted-foreground">{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{shownText(s.last_message ?? '')}</p>
+            <p className={`line-clamp-2 break-words [overflow-wrap:anywhere] text-sm ${s.last_role === 'user' ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground'}`}>{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{shownText(s.last_message ?? '')}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2 self-stretch">
             <span className="text-xs text-muted-foreground">{when(s.last_message_at)}</span>
