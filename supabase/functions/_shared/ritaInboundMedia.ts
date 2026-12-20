@@ -55,7 +55,7 @@ export async function transcribeAudioBytes(bytes: Uint8Array, mime: string, key:
   const ext = ({ 'audio/mpeg': 'mp3', 'audio/mp3': 'mp3', 'audio/mp4': 'm4a', 'audio/m4a': 'm4a', 'audio/x-m4a': 'm4a', 'audio/amr': 'amr', 'audio/wav': 'wav', 'audio/webm': 'webm' } as Record<string, string>)[type] ?? 'ogg';
   const form = new FormData();
   form.append('model', STT_MODEL);
-  form.append('file', new Blob([bytes], { type }), `voice.${ext}`);
+  form.append('file', new Blob([new Uint8Array(bytes).buffer], { type }), `voice.${ext}`);
   form.append('language', language);
   const res = await fetch(`${GATEWAY}/audio/transcriptions`, { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(30000) });
   if (!res.ok) { console.warn('[rita-media] stt failed', res.status); return null; }
