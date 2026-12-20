@@ -1,6 +1,7 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-19a");
+reportDeployed("ai-agent", "2026-12-20a");
+import { transcribeAudioBytes } from "../_shared/ritaInboundMedia.ts";
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -2231,6 +2232,11 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         const attachmentParts: any[] = [];
         for (const a of attachments.slice(0, 6)) {
           const mime = String(a.mime ?? "").toLowerCase();
+          if (mime.startsWith("video/")) {
+            // Videos are not watched (and not uploaded): Rita says so honestly.
+            textPart.text += `\n\n[סרטון מצורף: ${a.name || "סרטון"}. אין לך אפשרות לצפות בסרטונים: אמרי זאת בקצרה ובקשי צילום מסך או תיאור במילים]`;
+            continue;
+          }
           const dataUrl = a.data_url || a.url || "";
           if (!dataUrl) continue;
           if (isTextLikeAttachment(a)) {
@@ -2241,10 +2247,29 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
               : `\n\n[קובץ מצורף: ${a.name || "קובץ"}, לא ניתן היה לקרוא אותו]`;
             continue;
           }
+          if (mime.startsWith("audio/")) {
+            // A voice note is read as its transcript.
+            const b64 = /^data:[^;]+;base64,(.*)$/s.exec(String(a.data_url ?? ""))?.[1];
+            const key = Deno.env.get("LOVABLE_API_KEY");
+            let heard: string | null = null;
+            if (b64 && key) {
+              try {
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                heard = await transcribeAudioBytes(bytes, mime, key);
+              } catch (e) { console.warn("[ai-agent] audio transcript failed:", (e as Error).message); }
+            }
+            textPart.text += heard ? `\n\n[הודעה קולית מצורפת, תמלול:]\n${heard}` : `\n\n[הודעה קולית מצורפת: ${a.name || "קובץ שמע"}, לא ניתן היה לתמלל אותה. אמרי זאת בכנות ובקשי לכתוב במילים]`;
+            continue;
+          }
           if (mime.startsWith("image/")) {
             attachmentParts.push({ type: "image_url", image_url: { url: dataUrl } });
           } else if (mime === "application/pdf" || /\.pdf(\?|$)/i.test(dataUrl) || /\.pdf$/i.test(a.name ?? "")) {
             attachmentParts.push({ type: "file", file: { filename: a.name || "doc.pdf", file_data: dataUrl } });
+          } else {
+            // Never dropped silently: Rita knows a file came and that she could not open this type.
+            textPart.text += `\n\n[קובץ מצורף: ${a.name || "קובץ"}, סוג קובץ שאין לך אפשרות לפתוח. אמרי זאת בכנות ובקשי PDF, תמונה או טקסט]`;
           }
         }
         // Photos are stored so Rita can attach them to the property she creates or updates.
