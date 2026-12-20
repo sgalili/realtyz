@@ -1,6 +1,5 @@
 import { fetchInviteDelivery } from '@/lib/inviteDelivery';
 import { messageFailureReason } from '@/lib/chatReceipts';
-import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
 import { SearchReveal } from '@/components/ui/search-reveal';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
@@ -29,6 +28,7 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
 import { Face, SignupDetails } from './RecentSignupsSummary';
+import { UserTimeline, useUserConversation, shownText } from './UserConversation';
 import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, joinReminderText, joinReminderLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
 import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
@@ -255,6 +255,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const setView = (v: 'cards' | 'list') => { setViewState(v); try { localStorage.setItem('admin-users-view', v); } catch { /* noop */ } };
   // Kept for the session, so back from a user's CRM card returns to the same open card.
   const [openId, setOpenId] = useSessionState<string | null>('admin-users:open', null, (v): v is string | null => v === null || typeof v === 'string');
+  const openConv = useUserConversation(openId);
   const tabsRef = useRef<HTMLDivElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const rowRefs = useRef(new Map<string, HTMLTableRowElement>());
@@ -487,7 +488,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40`;
     return (
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="הודעת וואטסאפ" aria-label={`וואטסאפ אל ${name}`} onClick={() => setNudge({ account: a, status: nudgeOf(s), credits })}><WhatsAppIcon className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
             <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
             <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
@@ -504,20 +505,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             </DropdownMenu>
           </div>
     );
-  };
-  // The next thing this user should do, from what they already did.
-  const nextStepOf = (a: CommandAccount): NextStep => {
-    if (!signedInOf(a)) return 'login';
-    if (pulse.messagesOf(a.id) === 0) return 'rita';
-    if (ownListings(a.id) === 0) return 'listing';
-    // The tools below are known once the summary function is deployed; until then they are skipped.
-    const t = pulse.toolsOf(a.id);
-    if (t && !t.personal_wa) return 'whatsapp';
-    if (buyersOf(a.id) === 0) return 'buyers';
-    if (t && t.docs === 0) return 'signing';
-    if (t && t.campaigns === 0) return 'campaign';
-    if (t && t.monitors === 0) return 'monitor';
-    return 'automation';
   };
   /** Every step the user has not done yet, in order. */
   const openStepsOf = (a: CommandAccount): NextStep[] => {
@@ -537,18 +524,15 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const details = (a: CommandAccount) => {
     const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
     const signedIn = signedInOf(a);
-    const myNotes = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'note' || n.kind === 'nudge');
+    const myNotes = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'note');
+    const sent = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'nudge');
     return <div className="border-t border-border/60">
             <div className="flex flex-wrap items-center gap-2 px-3 pt-3">{renderControls(a)}</div>
-            {/* Instead of invitations: the one next step for this user, and a nudge from Rita to take it. */}
-            {(() => { const step = nextStepOf(a); return <div className="mx-3 mt-2 flex items-center gap-2 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
-              <span className="min-w-0 flex-1"><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></span>
-              {intlPhone(a.phone) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(statusOf(a)), credits: balanceOf(a.id) ?? 0, step })}>לדחוף לצעד הבא</Button>}
-            </div>; })()}
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
             </ul>}
-            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: ownListings(a.id), imported_count: importedListings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => openCrm(a)} />
+            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: ownListings(a.id), imported_count: importedListings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => openCrm(a)}
+              timeline={<UserTimeline userId={a.id} contact={{ name, avatar: a.avatar_url ?? null }} notes={sent} className="max-h-[28rem]" />} />
           </div>;
   };
   const listView = () => <Table>
@@ -788,6 +772,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     await userLeads.refetch();
     return (data as { id: string }).id;
   };
+  /** The whole conversation with this user (official and personal WhatsApp, Rita's chats) on the chats page; back returns here. */
+  function openConversation(a: CommandAccount) {
+    setOpenId(a.id);
+    navigate(`/super-admin?section=rita-chats&user=${encodeURIComponent(a.id)}`, { state: { returnTo: window.location.pathname + window.location.search } });
+  }
   /** The user's client card in my CRM (never their own profile). The card stays open here, so the back arrow returns to it. */
   function openCrm(a: CommandAccount) {
     setOpenId(a.id);
@@ -905,7 +894,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const openNudge = lastEvent?.kind === 'nudge_open' ? lastEvent : undefined;
         const isNew = Date.parse(a.created_at) > since.current;
         const chat = lastChat.data?.get(a.id);
-        const chatLine = chat ? `${chat.role === 'user' ? (a.full_name?.trim().split(/\s+/)[0] || name) : 'ריטה'}: ${chat.content.replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim()}` : '';
+        // The list keeps 300 characters; an open card reads the same message in full from the conversation.
+        const fullChat = open && chat ? openConv.data?.find(r => /^[rd]:/.test(r.id) && Math.abs(Date.parse(r.at) - Date.parse(chat.created_at)) < 1000)?.content : undefined;
+        const chatLine = chat ? `${chat.role === 'user' ? (a.full_name?.trim().split(/\s+/)[0] || name) : 'ריטה'}: ${shownText(fullChat ?? chat.content).replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim()}` : '';
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none rounded-2xl border border-s-4 bg-card shadow-sm ${open ? '' : 'overflow-hidden'} [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
           {/* An open card keeps its whole top (face, name, counters, tip and actions) pinned flush under the tabs' visible edge
               (the tabs pin with their search row tucked above the screen); only the details below scroll under it. */}
@@ -936,12 +927,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
-                <span className={`mt-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block" : "line-clamp-3"}`} title={chatLine || stage}>
+                <span className="mt-1 flex items-end gap-2">
+                <span className={`min-w-0 flex-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block break-words" : "line-clamp-3"}`} title={chatLine || stage}>
                   <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
                   {!chatLine && invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
                   {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}
                   {(chatLine || stageShort) && <span className="me-1.5">{chatLine || stageShort}</span>}
-                  {(chat?.created_at ?? delivery?.at ?? when) && <span className="whitespace-nowrap text-[11px] tabular-nums text-muted-foreground">{statusWhen(chat?.created_at ?? delivery?.at ?? when!)}</span>}
+                </span>
+                {(chat?.created_at ?? delivery?.at ?? when) && <span className="shrink-0 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">{statusWhen(chat?.created_at ?? delivery?.at ?? when!)}</span>}
                 </span>
                 </>; })()}
               </span>
@@ -971,7 +964,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <div className="flex items-center gap-2">
                 <MessageCircle className={`h-3.5 w-3.5 shrink-0 ${r ? 'text-success' : 'text-amber-600'}`} aria-hidden />
                 <span className="line-clamp-2 min-w-0 flex-1">{r ? <><b>{a.gender === 'female' ? 'ענתה' : 'ענה'} {ago(r.created_at)}{r.count > 1 ? ` (${r.count} הודעות)` : ''}:</b> "{r.content.slice(0, 140)}"</> : <>{a.gender === 'female' ? 'עוד לא ענתה' : 'עוד לא ענה'} לתזכורת ששלחת {ago(lastNudge.created_at)}</>}</span>
-                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); const id = leadOf(a.phone)?.id; if (id) navigate(`/inbox?lead=${encodeURIComponent(id)}&channel=whatsapp`, { state: buildClientChatNavigation({ leadId: id, name: a.full_name?.trim() || 'ללא שם', avatarUrl: a.avatar_url ?? null, returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY }) }); else openCrm(a); }}>לשיחה</Button>}
+                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); openConversation(a); }}>לשיחה</Button>}
                 <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="מטלת המשך" title="מטלת המשך" onClick={() => setFollowFor(f => f === a.id ? null : a.id)}><TaskBellIcon className="h-3.5 w-3.5 text-[#7c3aed]" /></Button>
               </div>
               {followFor === a.id && <div className="flex items-center gap-2 border-t border-border/60 pt-1.5">
@@ -991,15 +984,25 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 ? <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">תזכורת הצטרפות מהוואטסאפ הרשמי של TORAFF</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={resend.isPending} onClick={() => setResendFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={resend.isPending} onClick={() => resend.mutate(a)}>{resend.isPending ? 'שולחת…' : 'שליחה עכשיו (1)'}</Button></div>
                 : <div className="flex justify-end"><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setResendFor(a.id)}>שליחה חוזרת</Button></div>)}
             </div>; })()}
-          {!openNudge && !a.is_suspended && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-xs">
-            {/* The opening of the message Rita is about to send, instead of a generic tip. */}
-            {/* Always the next message waiting to go out, to move the user on to steady daily use. */}
-            {(() => { const queuedAt = scheduledInvites.data?.get(a.id); const sentInvite = s === 'waiting' && lastNudge && /^הזמנה/.test(lastNudge.content) ? lastNudge : undefined;
-              if (queuedAt) return <span className="min-w-0 flex-1 font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</span>;
-              return <>{sentInvite && <span className="shrink-0 font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור:</span>}</>; })()}
-            {!scheduledInvites.data?.get(a.id) && <span className="line-clamp-2 min-w-0 flex-1">"{s === 'waiting' && notInvited(a.id) && !lastNudge ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,') : s === 'waiting' ? joinReminderText({ ...a, gender: genderOf(a) }, 'self', 'personal', adminFirst) : stepLine(pushStepOf(a, lastNudge?.content), a, false, nudgeOf(s), credits)}"</span>}
-            {phone && !scheduledInvites.data?.get(a.id) && <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step: pushStepOf(a, lastNudge?.content) })}>{s === 'waiting' && notInvited(a.id) && !lastNudge ? 'הזמנה' : 'תזכורת'}{autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
-          </div>}
+          {/* The next step: its name, exactly the message that would go out, and one button. One step decides all three. */}
+          {!openNudge && !a.is_suspended && (() => {
+            const queuedAt = scheduledInvites.data?.get(a.id);
+            const waitingUser = s === 'waiting';
+            const firstInvite = waitingUser && notInvited(a.id) && !lastNudge;
+            const step = pushStepOf(a, lastNudge?.content);
+            const sentInvite = waitingUser && lastNudge && /^הזמנה/.test(lastNudge.content) ? lastNudge : undefined;
+            const preview = firstInvite ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,')
+              : waitingUser ? joinReminderText({ ...a, gender: genderOf(a) }, 'self', 'personal', adminFirst)
+              : stepLine(step, a, false, nudgeOf(s), credits);
+            return <div className="mx-2.5 mt-2 space-y-1 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
+              <div className="flex items-center gap-2">
+                <span className="min-w-0 flex-1"><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></span>
+                {phone && !queuedAt && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{waitingUser && autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
+              </div>
+              {queuedAt ? <p className="font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</p>
+                : <p className="line-clamp-2 text-foreground/80">{sentInvite && <span className="font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור: </span>}"{preview}"</p>}
+            </div>;
+          })()}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
           </div>

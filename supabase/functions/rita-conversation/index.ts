@@ -14,7 +14,8 @@ import { conversationTools } from './tools.ts';
 import { claimAndExecute } from './actions.ts';
 import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("rita-conversation", "2026-12-20b");
+import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
+reportDeployed("rita-conversation", "2026-12-20d");
 import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
 
 const bodySchema = z.object({
@@ -169,7 +170,11 @@ Deno.serve(async req => {
         try {
           while (!first.done) {
             const part = first.value;
-            if (part.type === 'text-delta') { text += part.text; emit({ type: 'text', text: part.text }); }
+            if (part.type === 'text-delta') {
+              // Nothing shown yet: a bare status circle at the very start is dropped (Rita copied it from her benefit list).
+              const piece = text.trim() ? part.text : part.text.replace(/^\s*(?:[🟢🔴🟡🟠🔵🟣🟤⚫⚪]\uFE0F?\s*)+/u, '');
+              if (piece) { text += piece; emit({ type: 'text', text: piece }); }
+            }
             if (part.type === 'reasoning-delta') emit({ type: 'reasoning', text: part.text });
             if (part.type === 'error') throw part.error;
             first = await iterator.next();
@@ -187,7 +192,7 @@ Deno.serve(async req => {
             if (kind === 'group') { const { data: group } = await admin.from('community_chat_groups').select('id').eq('id', target).eq('owner_id', actor).maybeSingle(); if (!group) throw new Error('owner_revoked'); }
             else { const checks = await Promise.all([admin.rpc('community_is_blocked', { _recipient: actor, _sender: target }), admin.rpc('community_is_blocked', { _recipient: target, _sender: actor })]); if (checks.some(check => check.error || check.data)) throw new Error('blocked'); }
           }
-          const { error } = await admin.from('rita_chat_interactions').update({ status: 'completed', response: text, delivered: automatic, run_id: gateway.getRunId() }).eq('id', log.id);
+          const { error } = await admin.from('rita_chat_interactions').update({ status: 'completed', response: stripStrayReplyPrefix(text), delivered: automatic, run_id: gateway.getRunId() }).eq('id', log.id);
           if (error) throw error;
           emit({ type: 'done', id: log.id });
         } catch (error) { const failed = await failure(error); emit({ type: 'error', message: failed.message, status: failed.status }); }

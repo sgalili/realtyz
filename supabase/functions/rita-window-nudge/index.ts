@@ -9,10 +9,11 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 import { RITA_APP_SCREENS, ritaAppUrl } from '../_shared/ritaAppMap.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { consentQuestion, inSendingHours, officialSendFrom, type PushWindow } from '../_shared/ritaPushPrefs.ts';
-reportDeployed('rita-window-nudge', '2026-12-20c');
+reportDeployed('rita-window-nudge', '2026-12-20d');
 
 const schema = z.object({
   action: z.enum(['run', 'status', 'settings']),
@@ -62,7 +63,7 @@ ${topics.includes('tips') ? `אם אין משהו פתוח: המטרה היא ל
     if (!res.ok) return { nudge: false, text: '', reason: `ai_${res.status}` };
     const raw = String((await res.json())?.choices?.[0]?.message?.content ?? '').replace(/^```(json)?|```$/g, '').trim();
     const out = JSON.parse(raw);
-    const text = String(out.text ?? '').replace(/[\u2013\u2014\u05BE]/g, ',').trim().slice(0, 500);
+    const text = stripStrayReplyPrefix(String(out.text ?? '')).replace(/[\u2013\u2014\u05BE]/g, ',').trim().slice(0, 500);
     return { nudge: out.nudge === true && !!text, text, reason: String(out.reason ?? '').slice(0, 200) };
   } catch (e) { return { nudge: false, text: '', reason: `ai_error ${e instanceof Error ? e.message : ''}`.slice(0, 200) }; }
 }
