@@ -23,7 +23,7 @@ import { isDemoAccount } from '@/lib/demoAccounts';
 import { useNavigate } from '@/lib/router-compat';
 import { openUserCrm } from '@/lib/openUserCrm';
 import { UserActivityDialog } from './users/UserActivityDialog';
-import { UsersCommandCenter, type LicenseState } from './users/UsersCommandCenter';
+import { UsersLoading, UsersCommandCenter, type LicenseState } from './users/UsersCommandCenter';
 import { LicenseReviewPanel, type LicenseRequest } from './users/LicenseReviewPanel';
 import { BulkRitaModePanel } from './users/BulkRitaModePanel';
 import { GlobalSearchResults } from './users/GlobalSearchResults';
@@ -330,7 +330,7 @@ export function SuperAdminUsersTable() {
     {createOpen && <div id="admin-create-user-pane" className="space-y-3"><SuperAdminCreateUserCard /><SuperAdminRecordingSeedCard /></div>}
     {balances.isError && <p role="alert" className="text-destructive">לא ניתן לטעון יתרות קרדיטים</p>}
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
-    {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
+    {profiles.isLoading ? <UsersLoading /> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
       ready={!clientCounts.isLoading && !importedListings.isLoading && !onboarding.isLoading}
       searching={!!search.trim()}
