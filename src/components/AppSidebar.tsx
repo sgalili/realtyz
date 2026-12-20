@@ -3,7 +3,7 @@ import { cn } from "@/lib/utils";
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { BROKER_NAV_PATHS } from '@/lib/brokerNavigation';
-import { allClientsCount } from '@/lib/clientTypePresentation';
+import { CLIENT_TYPE_NAVIGATION, clientTypeCountLabel } from '@/lib/clientTypePresentation';
 import { Button } from '@/components/ui/button';
 import { APP_TOUR_EVENT, appTourSeenKey } from '@/lib/appWalkthrough';
 import { HelpHint } from "@/components/tutorial/TutorialHost";
@@ -63,7 +63,7 @@ import { AffiliateFlowchartIcon } from '@/components/icons/AffiliateFlowchartIco
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
 import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu';
-import { Accessibility, ArrowLeft, FileSignature } from 'lucide-react';
+import { Accessibility, ArrowLeft, ChevronDown, FileSignature } from 'lucide-react';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { Megaphone as MyAdsIcon, Building2 as ClientsIcon } from 'lucide-react';
 import { ContactMenu } from '@/components/sidebar/ContactMenu';
@@ -228,6 +228,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
   const collapsed = state === 'collapsed';
   const location = useLocation();
   const navigate = useNavigate();
+  const [clientsOpen, setClientsOpen] = useState<boolean | null>(null);
   const { user } = useAuth();
   const { roles, isSuperAdmin, isAffiliateOnly, isPropertyOwnerOnly, isPropertySeekerOnly, isDeveloper, loading: roleLoading, error: roleError } = useUserRole();
   const { settings } = useWhiteLabel();
@@ -321,7 +322,6 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     if (!counts || audience !== 'professional') return undefined;
     switch (url) {
       case '/command-center': return tasksTotal;
-      case '/clients/all': return allClientsCount(counts);
       case '/properties': return counts.listings;
       case '/developer-dashboard': return counts.projects;
       case '/inbox': return counts.chats;
@@ -472,6 +472,33 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
               )}
               {(brokersOnly && !user ? [] : navItems).map((item) => {
                 const active = isActive(item);
+                // Clients open a list: all clients and properties, then each client type, each with its count (clients/properties for owners).
+                if (item.url === '/clients/all') {
+                  const shown = audience === 'professional' && !!counts;
+                  const label = (kind: Parameters<typeof clientTypeCountLabel>[0]) => shown ? `(${clientTypeCountLabel(kind, counts!).replace('/', ' / ')})` : null;
+                  const subs = [{ path: '/clients/all', title: 'כל הלקוחות והנכסים', kind: 'all' as const }, ...CLIENT_TYPE_NAVIGATION.map(t => ({ path: t.path, title: t.label, kind: t.kind }))];
+                  const open = clientsOpen ?? active;
+                  return (
+                    <SidebarMenuItem key={item.title}>
+                      <SidebarMenuButton asChild isActive={active && collapsed}>
+                        <button type="button" aria-expanded={open} data-walkthrough-path={item.url} data-walkthrough-title={item.title.trim()} onClick={() => collapsed ? navigate(item.url, { state: { sidebarDirect: true } }) : setClientsOpen(!open)} className={`group flex w-full items-center gap-3 px-3 pl-8 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all ${tutorialHighlightPath === item.url || item.aliases?.includes(tutorialHighlightPath ?? '') ? 'realtyz-tutorial-nav-glow' : ''}`}>
+                          <item.icon className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
+                          {!collapsed && <span className="text-sm font-medium">{item.title}</span>}
+                          {!collapsed && shown && <span className="ms-auto text-xs font-semibold leading-none text-muted-foreground">({formatCount(counts!.clients ?? 0)})</span>}
+                          {!collapsed && <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${shown ? '' : 'ms-auto'} ${open ? 'rotate-180' : ''}`} aria-hidden />}
+                        </button>
+                      </SidebarMenuButton>
+                      {!collapsed && open && <ul className="mt-0.5 space-y-0.5 border-s border-slate-200 ms-5 ps-2">
+                        {subs.map(sub => <li key={sub.path}>
+                          <NavLink to={sub.path} state={{ sidebarDirect: true }} end onClick={handleNavClick} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50" activeClassName="!bg-slate-100 !text-slate-900 font-semibold">
+                            <span>{sub.title}</span>
+                            {label(sub.kind) && <span className="ms-auto text-xs font-semibold leading-none tabular-nums text-muted-foreground" dir="ltr">{label(sub.kind)}</span>}
+                          </NavLink>
+                        </li>)}
+                      </ul>}
+                    </SidebarMenuItem>
+                  );
+                }
                 const tutorialActive =
                   tutorialHighlightPath === item.url ||
                   item.aliases?.includes(tutorialHighlightPath ?? '');

@@ -1069,7 +1069,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
                 <span className="mt-1 block">
-                <span className={`block break-words text-right text-xs leading-6 text-foreground/80 ${open ? '' : 'max-h-12 overflow-hidden'}`} title={chatLine || stage}>
+                <span className={`block break-words text-right text-xs leading-6 text-foreground/80 ${open ? '' : 'line-clamp-2'}`} title={chatLine || stage}>
                 {shownAt && <span className="float-left ms-2 mt-2.5 inline-flex items-center gap-1 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">
                   {/* Whenever our message is the last one, WhatsApp's ticks before the time: one V sent, two delivered, two blue read. */}
                   {(() => { const ours = nudgeLatest || (chat ? chat.role !== 'user' : !!delivery); const ref = nudgeLatest ? lastNudge!.created_at : chat?.created_at; const d = inviteDelivery.data?.get(a.id); const fresh = d && (!ref || Date.parse(d.at) >= Date.parse(ref) - 60_000) ? d.status : null; const tick = !ours ? null : (fresh ?? (chat || nudgeLatest ? 'sent' : null)); return tick ? <span className="inline-flex [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={tick} /></span> : null; })()}
