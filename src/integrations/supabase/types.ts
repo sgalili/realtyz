@@ -14136,6 +14136,7 @@ export type Database = {
           id: string
           invite_code: string
           joined_at: string | null
+          keyword_fit: NonNullable<Json>
           keywords: string[]
           member_count: number | null
           opened_at: string | null
@@ -14158,6 +14159,7 @@ export type Database = {
           id?: string
           invite_code: string
           joined_at?: string | null
+          keyword_fit?: NonNullable<Json>
           keywords?: string[]
           member_count?: number | null
           opened_at?: string | null
@@ -14179,6 +14181,7 @@ export type Database = {
           id?: string
           invite_code?: string
           joined_at?: string | null
+          keyword_fit?: NonNullable<Json>
           keywords?: string[]
           member_count?: number | null
           opened_at?: string | null
@@ -16868,6 +16871,18 @@ export type Database = {
           saved_phone: string
         }[]
       }
+      get_broker_wa_recheck_status: {
+        Args: { _ids: string[] }
+        Returns: {
+          auto_outcome: string
+          auto_resend_status: string
+          broker_id: string
+          created_at: string
+          found_phone: string
+          job_status: string
+          result: string
+        }[]
+      }
       get_broker_wa_reply_names: {
         Args: { _ids: string[] }
         Returns: {
@@ -18167,6 +18182,10 @@ export type Database = {
         Returns: Json
       }
       start_broker_wa_audit_sample: { Args: { _count?: number }; Returns: Json }
+      start_broker_wa_auto_recheck_for: {
+        Args: { _ids: string[] }
+        Returns: Json
+      }
       start_broker_wa_recheck_invited: {
         Args: { _count?: number }
         Returns: Json
