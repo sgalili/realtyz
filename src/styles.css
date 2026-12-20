@@ -729,7 +729,10 @@ button.publication-limit-link:focus-visible {
   }
   /* The lower strip of the source video carries an old baked-in tagline, so it is cropped away. */
   .toraff-loader-media { display: block; width: 100%; aspect-ratio: 768 / 186; overflow: hidden; }
-  .toraff-loader-media :is(video, img) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; }
+  /* The source video's background is light grey (about #f4f4f4), which showed as a grey frame on top and both sides
+     against the white surface. Lifting it 5.5% turns that background pure white without cropping the logo or its motion,
+     which reaches within a few pixels of the frame edges. */
+  .toraff-loader-media :is(video, img) { display: block; width: 100%; height: 100%; object-fit: cover; object-position: top center; filter: brightness(1.055); }
   .toraff-loader-subtitle { display: block; max-width: 100%; font-size: 15.6px; font-weight: 700; line-height: 1.25; text-align: center; color: hsl(var(--loader-ink)); padding: 0 1.5px 1.5px; }
   .toraff-page-loading-overlay { position: fixed; inset: 0; z-index: 20; display: flex; align-items: center; justify-content: center; background: hsl(var(--loader-surface)); pointer-events: none; opacity: 1; transition: opacity 1500ms ease-in-out; }
   .toraff-page-loading-overlay-exiting { opacity: 0; }
