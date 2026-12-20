@@ -56,7 +56,8 @@ import {
   ritaRecruitmentFallback,
 } from "../_shared/brokerRecruitment.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("whatsapp-webhook", "2026-12-19a");
+import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
+reportDeployed("whatsapp-webhook", "2026-12-20b");
 import { splitRitaChoices, splitRitaLink, whatsappChoicesFallbackText, whatsappCtaFallbackText, type WhatsAppCta } from "../_shared/whatsappCta.ts";
 
 const corsHeaders = {
@@ -703,7 +704,7 @@ function extractAiText(raw: unknown, depth = 0): string {
 
 function sanitizeAiReply(raw: string): string {
 
-  let s = String(raw ?? "").trim();
+  let s = stripStrayReplyPrefix(String(raw ?? "")).trim();
   if (!s) return "";
   // Drop leading wrappers like:  תגובה:  / תשובה:  / Response:  / Reply:
   s = s.replace(/^\s*(תגובה|תשובה|מענה|response|reply)\s*[:：-]\s*/i, "");
@@ -1240,7 +1241,7 @@ async function handleLeadInboxInbound(
       .map((m: any) => {
         const role = m.direction === "outbound" || m.sender_type === "ai" || m.sender_type === "agent" ? "assistant" : "user";
         const channel = String(m.channel || m.platform || "whatsapp");
-        return { role, content: `[${channel}] ${String(m.content ?? "")}`.trim() };
+        return { role, content: `[${channel}] ${role === "assistant" ? stripStrayReplyPrefix(String(m.content ?? "")) : String(m.content ?? "")}`.trim() };
       })
       .filter((m: any) => m.content.trim());
     if (built.length) aiMessages = built;
@@ -1273,20 +1274,20 @@ async function handleLeadInboxInbound(
   // shared WhatsApp number never signs a reply with another office's name.
   let ownerIdentity: { name?: string | null; agency?: string | null } = {};
   let ownerDomain: "real_estate" | "software" | "generic" = "real_estate";
-  try {
-    ownerDomain = (await fetchWorkspacePersona(admin as any, aiOwnerId)).domain;
-  } catch (_) { /* keep default */ }
-  try {
-    const { data: ownerProfile } = await admin
-      .from("profiles")
-      .select("full_name, broker_byline")
-      .eq("id", aiOwnerId)
-      .maybeSingle();
+  // Latency: the persona and the owner's name are independent lookups.
+  const [personaRes, ownerRes] = await Promise.allSettled([
+    fetchWorkspacePersona(admin as any, aiOwnerId),
+    admin.from("profiles").select("full_name, broker_byline").eq("id", aiOwnerId).maybeSingle(),
+  ]);
+  if (personaRes.status === "fulfilled") ownerDomain = personaRes.value.domain;
+  if (ownerRes.status === "fulfilled") {
+    const ownerProfile = (ownerRes.value as any)?.data;
+    // A failed lookup keeps the generic office wording.
     ownerIdentity = {
-      name: (ownerProfile as any)?.full_name ?? null,
-      agency: (ownerProfile as any)?.broker_byline ?? null,
+      name: ownerProfile?.full_name ?? null,
+      agency: ownerProfile?.broker_byline ?? null,
     };
-  } catch (_) { /* generic office wording is an acceptable fallback */ }
+  }
 
   // The raw inbound text carries internal markers (affiliate [ref:CODE] tags).
   // They must never reach the model prompt or be echoed back to a human.

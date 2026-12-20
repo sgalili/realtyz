@@ -9,7 +9,7 @@ import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { LOGIN_CTA_LABEL, LOGIN_CUE, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
-reportDeployed('rita-engage', '2026-12-19d');
+reportDeployed('rita-engage', '2026-12-20b');
 
 const OFFICIAL = '972537983832';
 // A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
@@ -84,7 +84,7 @@ async function personalLine(p: { full_name: string | null; gender: string | null
 חובה להבהיר את מודל התשלום בקצרה: המערכת ללא מנוי חודשי וללא התחייבות, משלמים רק על פעולות שמבצעים בפועל, ומחכים לו ${WELCOME_CREDITS} קרדיטים מתנה לתחילת העבודה ועוד ${DAILY_CREDITS} קרדיטים בונוס בכל יום. אל תציייני מספר קרדיטים אחר.
 אפשר להזכיר שהוואטסאפ הרשמי כבר מחובר ועומד לרשותו לקמפיינים המוניים ולאוטומציות שחוסכות המון עבודה, ושאני מוכנה לנהל לו את המשרד בשמו או בשמי, באוטומציה מלאה או חצי אוטומטית שבה הוא מאשר כל הודעה לפני שהיא יוצאת, כך שיש לו שליטה מלאה.
 אם הוואטסאפ האישי שלו לא מחובר, אפשר לעודד אותו לחבר ולספר בקצרה מה זה פותח: ניטור מילות מפתח בקבוצות ומענה אוטומטי, כתיבת הודעות להפצה בקבוצות ומענה ללקוחות בשמו או בשמי. אל תזכירי ימי ניסיון, מחיר או מנוי של הוואטסאפ האישי.
-עיצוב להודעת וואטסאפ מקצועית ונעימה לקריאה: שתיים או שלוש פסקאות קצרות, עם שורה ריקה בין פסקה לפסקה. אפשר להדגיש 2 עד 3 מילות מפתח חשובות בכוכביות בסגנון וואטסאפ, למשל *20 קרדיטים מתנה*. אפשר אימוג'י אחד בתחילת פסקה רק כשהוא באמת מדגיש משהו חשוב (למשל 🎁 למתנה), לא יותר משניים בכל ההודעה.
+עיצוב להודעת וואטסאפ מקצועית ונעימה לקריאה: שתיים או שלוש פסקאות קצרות, עם שורה ריקה בין פסקה לפסקה. אפשר להדגיש 2 עד 3 מילות מפתח חשובות בכוכביות בסגנון וואטסאפ, למשל *25 קרדיטים מתנה*. אפשר אימוג'י אחד בתחילת פסקה רק כשהוא באמת מדגיש משהו חשוב (למשל 🎁 למתנה), לא יותר משניים בכל ההודעה.
 בלי פתיח ובלי שם (הם כבר בהודעה), בלי מקפים, בלי להמציא מספרים. החזירי רק את גוף ההודעה.`;
   try {
     const res = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {

@@ -47,18 +47,31 @@ export async function markWhatsAppRead(cfg: OfficialWa, messageId: string, typin
   if (res && !res.ok) console.warn('[rita-read] mark read rejected', res.status);
 }
 
-/** Downloads a received WhatsApp attachment into the private bucket. */
-// deno-lint-ignore no-explicit-any
-export async function storeInboundMedia(admin: any, cfg: OfficialWa, mediaId: string, messageId: string, fallbackMime: string, fileName: string): Promise<RitaMedia | null> {
+/** Downloads a received WhatsApp attachment (Meta hosts only, at most 25MB). */
+export async function fetchWaMedia(cfg: OfficialWa, mediaId: string, fallbackMime = ''): Promise<{ bytes: Uint8Array; mime: string } | null> {
   const info = await fetch(`https://graph.facebook.com/${cfg.api_version}/${mediaId}`, { headers: { Authorization: `Bearer ${cfg.access_token}` }, signal: AbortSignal.timeout(15000) }).then(r => r.ok ? r.json() : null).catch(() => null);
   if (!info?.url || !/^https:\/\/[^/]*(fbsbx\.com|facebook\.com|whatsapp\.net)\//.test(String(info.url))) return null;
+  if (Number(info.file_size ?? 0) > 25 * 1024 * 1024) return null;
   const file = await fetch(String(info.url), { headers: { Authorization: `Bearer ${cfg.access_token}` }, signal: AbortSignal.timeout(30000) }).catch(() => null);
   if (!file?.ok) return null;
   const mime = String(info.mime_type || fallbackMime || 'application/octet-stream').split(';')[0]!;
   const bytes = new Uint8Array(await file.arrayBuffer());
   if (bytes.byteLength > 25 * 1024 * 1024) return null;
+  return { bytes, mime };
+}
+
+/** Keeps a received attachment in the private bucket so it can be shown in Rita's chats. */
+// deno-lint-ignore no-explicit-any
+export async function storeMediaBytes(admin: any, media: { bytes: Uint8Array; mime: string }, messageId: string, fileName: string): Promise<RitaMedia | null> {
   const path = `inbound/${messageId.replace(/[^A-Za-z0-9_-]/g, '')}`;
-  const { error } = await admin.storage.from(RITA_MEDIA_BUCKET).upload(path, bytes, { contentType: mime, upsert: true });
+  const { error } = await admin.storage.from(RITA_MEDIA_BUCKET).upload(path, media.bytes, { contentType: media.mime, upsert: true });
   if (error) { console.warn('[rita-media] store failed', error.message); return null; }
-  return { kind: ritaMediaKind(mime), path, mime, name: fileName || 'קובץ' };
+  return { kind: ritaMediaKind(media.mime), path, mime: media.mime, name: fileName || 'קובץ' };
+}
+
+/** Downloads a received WhatsApp attachment into the private bucket. */
+// deno-lint-ignore no-explicit-any
+export async function storeInboundMedia(admin: any, cfg: OfficialWa, mediaId: string, messageId: string, fallbackMime: string, fileName: string): Promise<RitaMedia | null> {
+  const media = await fetchWaMedia(cfg, mediaId, fallbackMime);
+  return media ? storeMediaBytes(admin, media, messageId, fileName) : null;
 }

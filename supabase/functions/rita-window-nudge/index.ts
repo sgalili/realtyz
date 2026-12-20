@@ -9,9 +9,10 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { RITA_APP_SCREENS, ritaAppUrl } from '../_shared/ritaAppMap.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { consentQuestion, inSendingHours, officialSendFrom, type PushWindow } from '../_shared/ritaPushPrefs.ts';
-reportDeployed('rita-window-nudge', '2026-12-19a');
+reportDeployed('rita-window-nudge', '2026-12-20b');
 
 const schema = z.object({
   action: z.enum(['run', 'status', 'settings']),
@@ -26,7 +27,8 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 const OFFICIAL = '972537983832';
 const HOUR = 3600000;
 const SITE = 'https://toraff.co.il';
-const PAGES = `${SITE}/inbox (צ'אטים וטיוטות של ריטה שממתינות לאישור), ${SITE}/tasks (מטלות), ${SITE}/properties (הנכסים שלי), ${SITE}/leads (לקוחות), ${SITE}/campaigns (קמפיינים והפצה), ${SITE}/whatsapp-scan (חיבור וואטסאפ אישי וניטור קבוצות), ${SITE}/wallet (קרדיטים)`;
+// Real screens and deep links, from the shared app map.
+const PAGES = RITA_APP_SCREENS.filter(p => p.audience === 'broker' && ['chats', 'tasks', 'properties', 'clients', 'campaigns', 'personal_wa', 'monitoring', 'wallet'].includes(p.key)).map(p => `${ritaAppUrl(p.link)} (${p.name})`).join(', ');
 
 type Msg = { role: string; content: string | null; created_at: string };
 

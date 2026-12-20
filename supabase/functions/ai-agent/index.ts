@@ -1,6 +1,7 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-19a");
+reportDeployed("ai-agent", "2026-12-20b");
+import { transcribeAudioBytes } from "../_shared/ritaInboundMedia.ts";
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -18,6 +19,8 @@ import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts'
 import { isClientCardWriteTurn } from '../_shared/clientWriteIntent.ts';
 import { extractActionEnvelopes, extractTeamQuestions, stripRawJson, summarizeCrmResults, tourFollowUpPrompt } from "../_shared/agentOutput.ts";
 import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
+import { ritaAppGuideBlock, loadRitaAccountContext } from "../_shared/ritaAppMap.ts";
+import { notifyRitaTeamQuestion, ritaConfusionQuestion } from "../_shared/ritaLearning.ts";
 import { crmResultLinks, leadCardLink, leadMessageLink, propertyLink, renderScheduleAnswer, type ScheduleRow } from "../_shared/ritaActionLinks.ts";
 import { CRM_TOOL_DEFS, PUBLIC_PROPERTY_TOOL_DEFS, NATIVE_TOOLS_CONTRACT, hasNativeToolCall, nativeToolArguments, toolCallsToActions } from "../_shared/crmTools.ts";
 
@@ -1194,6 +1197,16 @@ async function handleRita(req: Request): Promise<Response> {
     }
     const brokerMessaging = useBrokerMessaging(await readRitaPlatformMode(supabase),
       Boolean(lead_id && isBrokerLead) || presentationRoles.includes('broker'));
+    // App guidance for the signed-in user (app chat, WhatsApp to Rita, voice): the shared app map, the account facts and the
+    // confusion signal that sends a generic question to the Super Admin bell. Never for lead-facing replies.
+    const actorSuperAdmin = Boolean(identity.userId) && (identity.roles ?? []).includes('super_admin');
+    let appGuideBlock = '';
+    if (isInternalDashboard && currentOwnerId) {
+      appGuideBlock = ritaAppGuideBlock({ superAdmin: actorSuperAdmin }) + '\n' + await loadRitaAccountContext(supabase, currentOwnerId, presentationRoles, actorSuperAdmin);
+      const userTurns = (Array.isArray(messages) ? messages : []).filter((m: any) => m?.role === 'user' && typeof m.content === 'string').map((m: any) => String(m.content).replace(/^\[[a-z_]+\]\s*/i, ''));
+      const confusion = isDryRun ? null : ritaConfusionQuestion(userTurns);
+      if (confusion) void notifyRitaTeamQuestion(supabase, { question: confusion, channel: voiceTurn ? 'שיחה קולית' : owner_phone ? 'וואטסאפ' : 'צ׳אט באפליקציה' });
+    }
     // The mode preference only changes wording; verified roles and the server
     // license check remain the authority for sensitive closing information.
     let canViewClosing = false;
@@ -2049,7 +2062,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 והקישור יוצג ככפתור. אם כבר יש שורת בחירה, אל תוסיפי כפתור קישור.
 ` : '';
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + (ritaChatStyle ? ritaChatStyle + '\n\n' : '') + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + livePriceBlock + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
-      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
+      ? MASTER_AGENT_PROMPT + (appGuideBlock ? "\n\n" + appGuideBlock : "") + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
           .replace("{{CAMPAIGN_CONTEXT}}", campaignContext)
@@ -2231,6 +2244,11 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         const attachmentParts: any[] = [];
         for (const a of attachments.slice(0, 6)) {
           const mime = String(a.mime ?? "").toLowerCase();
+          if (mime.startsWith("video/")) {
+            // Videos are not watched (and not uploaded): Rita says so honestly.
+            textPart.text += `\n\n[סרטון מצורף: ${a.name || "סרטון"}. אין לך אפשרות לצפות בסרטונים: אמרי זאת בקצרה ובקשי צילום מסך או תיאור במילים]`;
+            continue;
+          }
           const dataUrl = a.data_url || a.url || "";
           if (!dataUrl) continue;
           if (isTextLikeAttachment(a)) {
@@ -2241,10 +2259,29 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
               : `\n\n[קובץ מצורף: ${a.name || "קובץ"}, לא ניתן היה לקרוא אותו]`;
             continue;
           }
+          if (mime.startsWith("audio/")) {
+            // A voice note is read as its transcript.
+            const b64 = /^data:[^;]+;base64,(.*)$/s.exec(String(a.data_url ?? ""))?.[1];
+            const key = Deno.env.get("LOVABLE_API_KEY");
+            let heard: string | null = null;
+            if (b64 && key) {
+              try {
+                const bin = atob(b64);
+                const bytes = new Uint8Array(bin.length);
+                for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+                heard = await transcribeAudioBytes(bytes, mime, key);
+              } catch (e) { console.warn("[ai-agent] audio transcript failed:", (e as Error).message); }
+            }
+            textPart.text += heard ? `\n\n[הודעה קולית מצורפת, תמלול:]\n${heard}` : `\n\n[הודעה קולית מצורפת: ${a.name || "קובץ שמע"}, לא ניתן היה לתמלל אותה. אמרי זאת בכנות ובקשי לכתוב במילים]`;
+            continue;
+          }
           if (mime.startsWith("image/")) {
             attachmentParts.push({ type: "image_url", image_url: { url: dataUrl } });
           } else if (mime === "application/pdf" || /\.pdf(\?|$)/i.test(dataUrl) || /\.pdf$/i.test(a.name ?? "")) {
             attachmentParts.push({ type: "file", file: { filename: a.name || "doc.pdf", file_data: dataUrl } });
+          } else {
+            // Never dropped silently: Rita knows a file came and that she could not open this type.
+            textPart.text += `\n\n[קובץ מצורף: ${a.name || "קובץ"}, סוג קובץ שאין לך אפשרות לפתוח. אמרי זאת בכנות ובקשי PDF, תמונה או טקסט]`;
           }
         }
         // Photos are stored so Rita can attach them to the property she creates or updates.

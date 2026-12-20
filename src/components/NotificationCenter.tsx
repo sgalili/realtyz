@@ -19,6 +19,7 @@ import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
 import VoterAvatar from '@/components/VoterAvatar';
 import { toast } from 'sonner';
+import { anonymizeLearnedText } from '../../supabase/functions/_shared/ritaLearning';
 
 const BRAND_KEY = 'brand-images';
 
@@ -711,7 +712,7 @@ function NotifRow({
 
 /** A question Rita escalated: the answer is saved for Rita to learn from, and she answers alone from then on. */
 function RitaTeamAnswer({ notification, onDone }: { notification: { id: string; title: string; body: string; deep_link: string | null; delivery_result?: unknown }; onDone: () => void }) {
-  const meta = (notification.delivery_result ?? {}) as { question?: string };
+  const meta = (notification.delivery_result ?? {}) as { question?: string; asker?: string };
   const question = meta.question || notification.body.replace(/^❓\s*[^:]*:\s*/, '');
   const [answer, setAnswer] = useState('');
   const [saving, setSaving] = useState(false);
@@ -720,7 +721,7 @@ function RitaTeamAnswer({ notification, onDone }: { notification: { id: string; 
   const save = async () => {
     if (!answer.trim()) return;
     setSaving(true);
-    const { error } = await (supabase.from as any)('rita_team_answers').insert({ question, answer: answer.trim(), notification_id: notification.id, created_by: user?.id ?? null });
+    const { error } = await (supabase.from as any)('rita_team_answers').insert({ question: anonymizeLearnedText(question, [meta.asker]), answer: anonymizeLearnedText(answer.trim(), [meta.asker]), notification_id: notification.id, created_by: user?.id ?? null });
     setSaving(false);
     if (error) { toast.error('השמירה נכשלה. נסו שוב.'); return; }
     setSaved(true); onDone(); toast.success('ריטה למדה את התשובה ותענה כך מעכשיו');
@@ -729,7 +730,7 @@ function RitaTeamAnswer({ notification, onDone }: { notification: { id: string; 
     <span className="block text-sm font-semibold">{notification.title}</span>
     <span className="block whitespace-pre-wrap break-words text-sm text-muted-foreground">{notification.body}</span>
     {saved ? <span className="block text-xs font-semibold text-success">התשובה נשמרה, ריטה תשתמש בה בפעם הבאה</span> : <>
-      <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={2} placeholder="התשובה הנכונה, ריטה תלמד אותה" aria-label="תשובה לריטה" className="w-full resize-none rounded-md border bg-background px-2 py-1.5 text-sm" />
+      <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={2} placeholder="תשובה כללית לכל משתמש, בלי שמות וטלפונים" aria-label="תשובה לריטה" className="w-full resize-none rounded-md border bg-background px-2 py-1.5 text-sm" />
       {answer.trim() && <Button size="sm" className="h-7 bg-success text-success-foreground hover:bg-success/90" disabled={saving} onClick={() => void save()}>{saving ? 'שומרת…' : 'שמירה ולמידה'}</Button>}
     </>}
   </div>;

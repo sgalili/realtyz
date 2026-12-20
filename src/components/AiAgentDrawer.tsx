@@ -38,6 +38,7 @@ import { Shimmer } from '@/components/ai-elements/shimmer';
 import { openOfficialWhatsApp, sendViaOfficialWaba } from '@/lib/officialWa';
 import { publicUrl } from '@/lib/publicUrl';
 import { ADMIN_REPLY_PREFIX, ritaLiveLog, ritaLivePoll } from '@/lib/ritaLive';
+import { mediaAckText, mediaKindOf } from '../../supabase/functions/_shared/ritaMediaAck';
 import {
   BarChart, Bar, XAxis, YAxis, ResponsiveContainer, Tooltip,
   PieChart, Pie, Cell, CartesianGrid,
@@ -553,6 +554,8 @@ ${shareUrl}
     // While a Super Admin handles this chat, Rita stays silent and the admin replies arrive by polling.
     if (await ritaLiveLog('user', userMsg.content, false) === 'human') return;
     setIsLoading(true);
+    // A file gets an instant "received, checking" line from Rita before her full answer.
+    if (hasFiles) setMessages(prev => [...prev, { role: 'assistant', created_at: new Date().toISOString(), content: mediaAckText(mediaKindOf(sentAttachments[0].mime), sentAttachments.length), type: 'text' }]);
 
     try {
       // JSON attachments are imported straight into the CRM (UPSERT/MERGE) before
@@ -602,7 +605,7 @@ ${shareUrl}
           ui_mode: isPartnerMode ? 'partner' : 'core',
           attachments: sentAttachments
             .filter((a) => !jsonFiles.includes(a))
-            .map((a) => ({ name: a.name, mime: a.mime, data_url: a.data_url })),
+            .map((a) => ({ name: a.name, mime: a.mime, data_url: a.mime.startsWith('video/') ? '' : a.data_url })),
           // Web research is always available: the agent searches by itself whenever the question needs it.
         },
       }));
@@ -1085,7 +1088,7 @@ ${shareUrl}
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/*,application/pdf,application/json,.json,.txt,.csv,.tsv,.md,.vcf,.xlsx,.xls,.ods,text/plain,text/csv"
+            accept="image/*,audio/*,video/*,application/pdf,application/json,.json,.txt,.csv,.tsv,.md,.vcf,.xlsx,.xls,.ods,text/plain,text/csv"
             className="hidden"
             onChange={(e) => onFilePick(e.target.files)}
           />
