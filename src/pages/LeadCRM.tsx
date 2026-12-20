@@ -1,4 +1,5 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
+import { useReportHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { ClientsAddButton } from '@/components/leads/ClientsAddButton';
 import { TypewriterBanner } from '@/components/public/TypewriterBanner';
 import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
@@ -1102,6 +1103,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     refetchInterval: 20_000,
   });
   const nothingToSearch = !isDemoMode && realTotalFetched && realTotalCount === 0;
+  // Nothing to search yet: the hero magnifier (emptyKey "leads") is hidden.
+  useReportHeroSearchEmpty('leads', realTotalFetched ? nothingToSearch : undefined);
   useEffect(() => {
     nothingToSearchRef.current = nothingToSearch;
     if (nothingToSearch) setSearchOpen(false);
