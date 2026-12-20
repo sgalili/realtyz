@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { copyText } from '@/lib/copyText';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CheckCircle2, Copy, Loader2, Rocket } from 'lucide-react';
 import { toast } from 'sonner';
@@ -54,6 +55,7 @@ export function DeployChecklist() {
   const staleFunctions = live ? pendingFunctions.filter(n => !!live.functions[n]) : [];
   const whatOf = (n: string) => MIGRATIONS.find(m => m.name === n)?.what;
   const prompt = lovablePrompt(pendingMigrations, pendingFunctions);
+  const [manual, setManual] = useState(false);
   // Done: forget the step. A different prompt (part ran, or something new arrived) starts again from copy.
   useEffect(() => {
     if (!saved) return;
@@ -63,7 +65,7 @@ export function DeployChecklist() {
 
   if (status.isLoading) return <p role="status">בודקת…</p>;
   if (status.isError) return <p role="alert" className="text-destructive">לא ניתן לבדוק כרגע. הדף ינסה שוב לבד.</p>;
-  const copy = async () => { try { await navigator.clipboard.writeText(prompt); keep({ prompt, step: 'copied', at: Date.now() }); toast.success('הועתק. מדביקים ב Lovable ושולחים.'); } catch { toast.error('ההעתקה נכשלה'); } };
+  const copy = async () => { if (await copyText(prompt)) { setManual(false); keep({ prompt, step: 'copied', at: Date.now() }); toast.success('הועתק. מדביקים ב Lovable ושולחים.'); } else { setManual(true); toast.error('ההעתקה האוטומטית נחסמה. מסמנים את הטקסט שנפתח ומעתיקים ידנית.'); } };
   const ran = () => { keep({ prompt, step: 'running', at: Date.now() }); void qc.invalidateQueries({ queryKey: ['super-admin-deploy-status'] }); };
   const step = saved?.step;
 
@@ -104,6 +106,9 @@ export function DeployChecklist() {
             <ul className="list-inside list-disc text-muted-foreground" dir="ltr">{[...pendingMigrations, ...pendingFunctions].map(n => <li key={n}>{n}</li>)}</ul>
             {saved && Date.now() - saved.at > 3 * 60_000 && <p className="font-semibold text-amber-700">עברו יותר מ 3 דקות. אם ההרצה ב Lovable הסתיימה, כנראה שהפריטים האלה לא רצו שם: להעתיק שוב ולהדביק ב Lovable.</p>}
           </div>}
+          {/* When the browser blocks copying: the text itself, selected, to copy by hand. */}
+          {manual && <textarea dir="ltr" readOnly value={prompt} rows={4} aria-label="הטקסט להדבקה ב Lovable" className="w-full rounded-md border bg-background p-2 text-xs" onFocus={e => e.currentTarget.select()} autoFocus />}
+          {manual && step !== 'copied' && step !== 'running' && <button type="button" onClick={() => keep({ prompt, step: 'copied', at: Date.now() })} className="text-xs text-primary hover:underline">העתקתי ידנית</button>}
           {step && <button type="button" onClick={() => void copy()} className="text-xs text-primary hover:underline">העתקה שוב</button>}
         </div>}
   </section>;
