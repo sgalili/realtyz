@@ -61,3 +61,14 @@ export function deliveryKey(status: string | null | undefined): DeliveryFilter |
   if (status === 'sent' || status === 'accepted') return 'delivery_sent';
   return null;
 }
+
+/** How the broker answered the invitation, and real conversations (4 messages or more; 3 is usually invitation, auto reply, follow up). */
+export const replySignalOptions = [
+  ['reply_positive', 'ענו בחיוב'],
+  ['reply_negative', 'ענו בשלילה או ביקשו הסרה'],
+  ['chat_4plus', 'שיחה של 4 הודעות ומעלה'],
+] as const;
+export type ReplySignalFilter = typeof replySignalOptions[number][0];
+export const isReplySignalFilter = (value: string): value is ReplySignalFilter => replySignalOptions.some(([key]) => key === value);
+export type ReplySignal = { positive: boolean; negative: boolean; messages: number };
+export const matchesReplySignal = (sig: ReplySignal | undefined, f: ReplySignalFilter) => !!sig && (f === 'reply_positive' ? sig.positive : f === 'reply_negative' ? sig.negative : sig.messages >= 4);
