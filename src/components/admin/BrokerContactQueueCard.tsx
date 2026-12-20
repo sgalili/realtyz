@@ -609,41 +609,42 @@ export function PendingBrokerToolbar({ onMatch, waitingIds }: { onMatch: (ids: s
   </>;
 }
 
-/** Undelivered invitations: re-ask Yad2 from the scanner line only, to confirm each broker's WhatsApp number. Saved numbers do not change by themselves. */
+/**
+ * Undelivered WhatsApp: one tap re-checks each broker's number in Yad2 from the scanner line.
+ * A new number replaces the saved one everywhere and the invitation goes out again; no new number moves the broker to the archive.
+ */
 function DeliveryRecheck({ ids }: { ids: string[] }) {
   const qc = useQueryClient();
-  const [confirming, setConfirming] = useState(false);
+  const [startedAt, setStartedAt] = useState<number | null>(null);
   const start = useMutation({
-    mutationFn: async () => { const { data, error } = await supabase.rpc('start_broker_wa_audit_for' as never, { _ids: ids } as never); if (error) throw error; return data as unknown as { ok: boolean; count?: number; asked?: number; error?: string }; },
+    mutationFn: async () => { const { data, error } = await supabase.rpc('start_broker_wa_auto_recheck_for' as never, { _ids: ids } as never); if (error) throw error; return data as unknown as { ok: boolean; started?: number; archived?: number; busy?: number; skipped?: number; error?: string }; },
     onSuccess: data => {
-      setConfirming(false);
-      if (!data.ok) { toast.error(data.error === 'sample_running' ? 'יש בדיקה קודמת שעוד פתוחה. יש להריץ בדף ההרצות את העדכון האחרון ולנסות שוב' : 'קו הסריקה לא פעיל כרגע. יש לחבר אותו מחדש בפאנל קו הסריקה'); return; }
-      if (!data.count) { toast.error('לא נמצאו מודעות נוספות ביד 2 לבדיקה של המתווכים האלה, או שהם כבר בבדיקה'); return; }
-      const skipped = (data.asked ?? ids.length) - data.count;
-      toast.success(`נכנסו לתור ${data.count} בדיקות חוזרות מקו הסריקה${skipped > 0 ? `. ${skipped} בלי מודעה נוספת לבדיקה` : ''}. התוצאות יופיעו בפאנל קו הסריקה`);
-      void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] });
+      if (!data.ok) { toast.error('קו הסריקה לא פעיל כרגע. יש לחבר אותו מחדש בפאנל קו הסריקה'); return; }
+      setStartedAt(Date.now());
+      const parts = [data.started ? `${data.started} בבדיקה ביד 2` : '', data.archived ? `${data.archived} בלי מודעה ביד 2 הועברו לארכיון` : '', data.busy ? `${data.busy} כבר נבדקו לאחרונה` : ''].filter(Boolean);
+      toast.success(parts.join(' · ') || 'אין מתווכים לבדיקה');
+      void qc.invalidateQueries({ queryKey: ['broker-wa-recheck-status'] });
+      void qc.invalidateQueries({ queryKey: ['admin-invite-delivery'] });
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  // The latest check's results, right here: how many matched, which differ (with a fix button) and how many still wait.
-  const results = useQuery({
-    queryKey: ['broker-wa-audit-sample'], refetchIntervalInBackground: true,
-    queryFn: async () => { const { data, error } = await supabase.rpc('get_broker_wa_audit_sample' as never); if (error) throw error; return (data ?? []) as unknown as { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: string | null; job_status: string }[]; },
-    refetchInterval: q => ((q.state.data as { result: string | null; job_status: string }[] | undefined)?.some(r => !r.result && ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(r.job_status)) ? 30_000 : false),
+  const status = useQuery({
+    queryKey: ['broker-wa-recheck-status', ids.join(',')],
+    queryFn: async () => { const { data, error } = await supabase.rpc('get_broker_wa_recheck_status' as never, { _ids: ids } as never); if (error) throw error; return (data ?? []) as unknown as { broker_id: string; job_status: string; result: string | null; auto_outcome: string | null; auto_resend_status: string | null }[]; },
+    refetchInterval: q => ((q.state.data as { job_status: string }[] | undefined)?.some(r => ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(r.job_status)) || (startedAt && Date.now() - startedAt < 120_000) ? 15_000 : false),
   });
-  const mine = (results.data ?? []).filter(r => ids.includes(r.broker_id));
-  const waiting = mine.filter(r => !r.result && ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(r.job_status)).length;
-  const match = mine.filter(r => r.result === 'match').length;
-  const differ = mine.filter(r => r.result === 'mismatch');
-  const none = mine.length - waiting - match - differ.length;
-  return <div className="mt-1.5 space-y-2 rounded-md bg-muted/60 p-2 text-sm"><div className="flex flex-wrap items-center gap-2">
-    {!confirming ? <><span className="min-w-0 flex-1">אפשר לבדוק מחדש מול הצ'אט של יד 2 שהמספר השמור הוא הנכון.</span><Button size="sm" variant="outline" onClick={() => setConfirming(true)}>בדיקה חוזרת ביד 2 ({ids.length})</Button></>
-      : <><span className="min-w-0 flex-1">הפניות יישלחו רק מקו הסריקה, למודעה אחרת של כל מתווך. המספרים בכרטיסים לא ישתנו מעצמם.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `בדיקה של ${ids.length} מתווכים`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></>}
-  </div>
-    {mine.length > 0 && <div className="space-y-1">
-      <p role="status" className="text-xs"><span className="text-lead-whatsapp">המספר נכון {match}</span> · <span className="text-destructive">מספר אחר ביד 2 {differ.length}</span> · בלי תשובה {none} · ממתינים לתשובה {waiting}</p>
-      {differ.map(r => <div key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5 text-xs"><b>{r.full_name || 'מתווך ללא שם'}</b><span>שמור <span dir="ltr" className="tabular-nums">{r.saved_phone}</span></span>{r.found_phone && <><span>ביד 2 <span dir="ltr" className="tabular-nums">{r.found_phone}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}</div>)}
-    </div>}
+  const rows = status.data ?? [];
+  const checking = rows.filter(r => ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(r.job_status)).length;
+  const replaced = rows.filter(r => r.auto_outcome === 'number_replaced').length;
+  const resent = rows.filter(r => r.auto_resend_status === 'sent').length;
+  const archived = rows.filter(r => r.auto_outcome === 'archived' || r.auto_outcome === 'archived_no_number').length;
+  return <div className="mt-1.5 space-y-1.5">
+    <Button size="sm" className="btn-green-3d w-full" disabled={start.isPending || checking > 0} onClick={() => start.mutate()}>
+      {start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : checking > 0 ? `בבדיקה ביד 2 (${checking})` : `בדיקה ועדכון של ${ids.length} מתווכים`}
+    </Button>
+    {rows.length > 0 && <p role="status" className="text-center text-xs text-muted-foreground">
+      {checking > 0 && <>בבדיקה {checking} · </>}<span className="text-lead-whatsapp">מספר חדש {replaced}{resent ? `, נשלחו שוב ${resent}` : ''}</span> · הועברו לארכיון {archived}
+    </p>}
   </div>;
 }
 
