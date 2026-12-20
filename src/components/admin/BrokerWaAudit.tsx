@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import type { ContactBroker } from './BrokerContactQueueCard';
 import { BrokerWaReplyName } from './BrokerWaReplyName';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
-type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null };
+type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null };
 type Verdict = 'ok' | 'review' | 'mismatch' | 'duplicate' | 'no_reply' | 'manual' | 'profile';
 
 const verdictLabels: Record<Verdict, string> = {
@@ -50,7 +50,7 @@ function useAuditOn() {
 function useBrokerWaAuditQueries() {
   const auditOn = useAuditOn();
   const audit = useQuery({
-    queryKey: ['broker-wa-audit'], enabled: auditOn, staleTime: 60_000, refetchInterval: auditOn ? 120_000 : false, refetchIntervalInBackground: true, retry: 2,
+    queryKey: ['broker-wa-audit'], enabled: false, staleTime: 60_000, refetchInterval: false, // the saved-replies audit is retired: only the Yad2 recheck counts refetchIntervalInBackground: true, retry: 2,
     queryFn: async () => { const all: AuditRow[] = []; for (let from = 0; ; from += 1000) { const { data, error } = await rpc('audit_broker_whatsapp_contacts').range(from, from + 999); if (error) throw error; all.push(...((data ?? []) as AuditRow[])); if (!data || data.length < 1000) return all; } },
   });
   const sample = useQuery({
@@ -105,55 +105,35 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
   const listed = show ? rows.filter(r => r.verdict === show) : [];
   const s = sample.data ?? [];
   const label = count === 1 ? 'מתווך אחד' : `${count} מתווכים`;
-  const sCount = { match: s.filter(r => r.result === 'match').length, mismatch: s.filter(r => r.result === 'mismatch').length, none: s.filter(r => r.result === 'no_phone' || (!r.result && !isWaiting(r.job_status))).length, waiting: s.filter(r => !r.result && isWaiting(r.job_status)).length };
+  const sCount = { match: s.filter(r => r.result === 'match').length, mismatch: s.filter(r => r.result === 'mismatch').length, fixed: s.filter(r => !!r.fixed_at).length, none: s.filter(r => r.result === 'no_phone' || (!r.result && !isWaiting(r.job_status))).length, waiting: s.filter(r => !r.result && isWaiting(r.job_status)).length };
 
+  const [open, setOpen] = useState(false);
+  // One collapsed row: Yad2 check, how many, start. Open: the scanner line, then every broker with a live status.
   return <div className="space-y-2 border-t pt-2 text-sm">
     <div className="flex flex-wrap items-center gap-2">
-      <ShieldCheck className="h-4 w-4 text-primary" />
-      <b>בדיקת התאמת מספרים</b>
-      <Button size="sm" variant="outline" disabled={audit.isFetching} onClick={() => { if (!auditOn) setAuditOnStored(true); else void audit.refetch(); }}>{audit.isFetching ? <Loader2 className="h-4 w-4 animate-spin" /> : auditOn ? 'רענון הבדיקה' : 'הרצת בדיקה'}</Button>
-      {auditOn && <Button size="sm" variant="ghost" className="text-destructive" onClick={() => { setAuditOnStored(false); void qc.cancelQueries({ queryKey: ['broker-wa-audit'] }); }}>עצירת הבדיקה</Button>}
-      {/* The scanner line at the end of the row: every recheck goes out from it. */}
-      <span className="ms-auto text-xs text-muted-foreground">קו לסריקה <span dir="ltr" className="inline-block font-semibold tabular-nums text-foreground">{scannerPhone || 'לא זוהה'}</span></span>
-    </div>
-    {auditOn && <p className="text-xs text-muted-foreground">הבדיקה פועלת ברקע ומתעדכנת כל 2 דקות, גם אחרי סגירה או רענון. עוצרים רק בכפתור.</p>}
-    {audit.error && <p className="text-xs text-destructive">הבדיקה נכשלה: {(audit.error as { message?: string }).message ?? "שגיאה לא ידועה"}</p>}
-    {audit.data && <div className="flex flex-wrap gap-1.5">
-      {counts.map(([v, n]) => <button key={v} type="button" title={verdictHelp[v]} onClick={() => setShow(show === v ? null : v)} className={`rounded-full border px-2 py-0.5 text-xs ${show === v ? 'border-primary bg-primary/10 text-primary' : ''} ${v === 'mismatch' || v === 'duplicate' ? 'text-destructive' : v === 'ok' ? 'text-lead-whatsapp' : ''}`}>{verdictLabels[v]} ({n})</button>)}
-      <span className="text-xs text-muted-foreground self-center">סך הכול {rows.length} מספרים שמורים</span>
-    </div>}
-    {show && <div className="space-y-1">
-      <p className="text-xs text-muted-foreground">{verdictHelp[show]}</p>
-      <ul className="max-h-72 space-y-1 overflow-y-auto">
-        {listed.map(r => <li key={r.broker_id} className="rounded-md bg-background/60 p-1.5">
-          <div className="flex flex-wrap items-center gap-2"><b>{r.full_name || 'מתווך ללא שם'}</b><span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.whatsapp_phone)}</span>{r.reply_phone && r.reply_phone !== r.whatsapp_phone && <span className="text-xs text-destructive">בתשובה: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.reply_phone)}</span></span>}{r.dup_count > 1 && <span className="text-xs text-destructive">רשום אצל {r.dup_count} מתווכים</span>}</div>
-          {r.reply_text && <p className="line-clamp-2 text-xs text-muted-foreground">{r.reply_text}</p>}
-        </li>)}
-      </ul>
-    </div>}
-
-    <div className="flex flex-wrap items-center gap-2 pt-1">
-      <b>בדיקה חוזרת ביד2</b>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="h-4 w-4 text-muted-foreground" />בדיקה ביד2{s.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">({s.length - sCount.waiting}/{s.length})</span>}</button>
       {!confirming ? <span className="flex items-center gap-1.5">
-          <Button size="sm" variant="outline" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : 'הבאים בתור במחסנית הזמנות הוואטסאפ'} onClick={() => setConfirming(true)}>בדיקה חוזרת ל {label}</Button>
           <Input type="number" inputMode="numeric" min={1} max={200} aria-label="כמה מתווכים לבדוק (עד 200)" title="כמה מתווכים לבדוק (עד 200)" className="h-8 w-16 px-1.5 text-center tabular-nums" value={countText} onChange={e => setCount(e.target.value)} onBlur={() => setCountText(String(count))} />
+          <Button size="sm" className="btn-green-3d h-8" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : sCount.waiting > 0 ? 'בדיקה פועלת. אפשר להתחיל חדשה כשהיא תסתיים' : 'הבאים בתור במחסנית הזמנות הוואטסאפ'} onClick={() => setConfirming(true)}>התחלה</Button>
         </span>
-        : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מתווך הבא' : `${count} הבאים`} במחסנית ההזמנות שלא נבדקו לאחרונה, אחד אחרי השני עוד היום. המספרים בכרטיסים לא ישתנו.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `התחלת בדיקה של ${label}`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
+        : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מתווך הבא' : `${count} הבאים`} במחסנית ההזמנות שלא נבדקו לאחרונה, אחד אחרי השני. מספר חדש ודאי יחליף את המספר בכרטיס.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `התחלת בדיקה של ${label}`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
+      <ChevronDown aria-hidden onClick={() => setOpen(v => !v)} className={`ms-auto h-4 w-4 cursor-pointer text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
     </div>
     {!scannerActive && blockedReason && <p className="text-xs text-destructive">{blockedReason}</p>}
-    {scannerActive && sCount.waiting > 0 && <p className="text-xs text-muted-foreground">נבדקים עכשיו מקו הסריקה, אחד אחרי השני. בדיקה חדשה תיפתח כשהנוכחית תסתיים.</p>}
-    {s.length > 0 && <div className="space-y-1">
-      <p role="status" className="text-xs"><b className="tabular-nums">נבדקו {s.length - sCount.waiting}/{s.length}</b> · <span className="text-lead-whatsapp">תואם {sCount.match}</span> · <span className="text-destructive">לא תואם {sCount.mismatch}</span> · בלי מספר בתשובה {sCount.none} · ממתינים {sCount.waiting}</p>
-      <BulkFixNumbers rows={s.filter(r => r.result === 'mismatch' && !!r.found_phone).map(r => ({ brokerId: r.broker_id, phone: r.found_phone! }))} />
-      <ul className="max-h-72 space-y-1 overflow-y-auto">
-        {s.filter(r => r.result === 'mismatch').concat(s.filter(r => r.result !== 'mismatch')).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
-          <b>{r.full_name || 'מתווך ללא שם'}</b>
-          <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span>
-          <span className={`text-xs ${r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{sampleLabel(r)}</span>
-          <BrokerWaReplyName brokerId={r.broker_id} />
-          {r.result === 'mismatch' && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
-        </li>)}
-      </ul>
+    {open && <div className="space-y-1">
+      <p className="text-xs text-muted-foreground">קו לסריקה <span dir="ltr" className="inline-block font-semibold tabular-nums text-foreground">{scannerPhone || 'לא זוהה'}</span></p>
+      {s.length > 0 ? <>
+        <p role="status" className="text-xs"><b className="tabular-nums">נבדקו {s.length - sCount.waiting}/{s.length}</b> · <span className="text-lead-whatsapp">תואם {sCount.match}</span> · <span className="text-sky-600">עודכן {sCount.fixed}</span> · <span className="text-destructive">לא תואם {sCount.mismatch - sCount.fixed}</span> · בלי מספר בתשובה {sCount.none} · ממתינים {sCount.waiting}</p>
+        <ul className="max-h-72 space-y-1 overflow-y-auto">
+          {s.filter(r => r.result === 'mismatch' && !r.fixed_at).concat(s.filter(r => !(r.result === 'mismatch' && !r.fixed_at))).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
+            <b>{r.full_name || 'מתווך ללא שם'}</b>
+            <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.fixed_at && r.found_phone ? r.found_phone : r.saved_phone)}</span>
+            <span className={`text-xs ${r.fixed_at ? 'text-sky-600' : r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.fixed_at ? <>עודכן ממספר <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span></> : sampleLabel(r)}</span>
+            <BrokerWaReplyName brokerId={r.broker_id} />
+            {r.result === 'mismatch' && !r.fixed_at && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
+          </li>)}
+        </ul>
+      </> : <p className="text-xs text-muted-foreground">עוד לא הופעלה בדיקה.</p>}
     </div>}
   </div>;
 }

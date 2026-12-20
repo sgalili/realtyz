@@ -47,6 +47,12 @@ export function DeployChecklist() {
   }, [pingKey, status.dataUpdatedAt, qc, running]);
 
   const allDone = !!status.data && !pendingMigrations.length && !pendingFunctions.length;
+  // Left over from an earlier run: a migration older than the newest one already applied, or a function that already
+  // reports a version, just an older one (it ran before the site was published, so the new code never took effect).
+  const newestApplied = live ? [...live.migrations].sort().pop() ?? '' : '';
+  const leftoverMigrations = pendingMigrations.filter(n => newestApplied && n < newestApplied);
+  const staleFunctions = live ? pendingFunctions.filter(n => !!live.functions[n]) : [];
+  const whatOf = (n: string) => MIGRATIONS.find(m => m.name === n)?.what;
   const prompt = lovablePrompt(pendingMigrations, pendingFunctions);
   // Done: forget the step. A different prompt (part ran, or something new arrived) starts again from copy.
   useEffect(() => {
@@ -72,6 +78,20 @@ export function DeployChecklist() {
           <h2 className="text-base font-bold">יש עדכון להריץ ב Lovable</h2>
           {/* Publish first, then run: the published site must already hold the code that uses the new run. */}
           {publishPending && <p role="status" className="rounded-md border px-3 py-2 text-sm font-semibold" style={{ borderColor: '#f97316', color: '#c2410c' }}>שלב 1: לפרסם את הפרויקט ב Lovable (Publish), ולפתוח פעם אחת את האתר. שלב 2: להריץ כאן.</p>}
+          {/* In short: what this run does, then exactly what it includes, and what is left over from earlier runs. */}
+          {!noTracker && <div className="space-y-1.5 rounded-md bg-background px-3 py-2 text-xs">
+            <p className="font-semibold">מה ההרצה הזאת עושה</p>
+            <ul className="list-inside list-disc space-y-0.5">
+              {pendingMigrations.map(n => whatOf(n)).filter(Boolean).map((w, i) => <li key={i}>{w}</li>)}
+              {pendingFunctions.length > 0 && <li>עדכון {pendingFunctions.length === 1 ? 'פונקציית שרת אחת' : `${pendingFunctions.length} פונקציות שרת`} לגרסה החדשה, כדי שהשינויים יפעלו גם מאחורי הקלעים</li>}
+            </ul>
+            <p className="pt-1 font-semibold">כלולים בהרצה ({pendingMigrations.length + pendingFunctions.length})</p>
+            {pendingMigrations.length > 0 && <p className="text-muted-foreground">מיגרציות ({pendingMigrations.length}): <span dir="ltr">{pendingMigrations.join(', ')}</span></p>}
+            {pendingFunctions.length > 0 && <p className="text-muted-foreground">פונקציות ({pendingFunctions.length}): <span dir="ltr">{pendingFunctions.join(', ')}</span></p>}
+            {(leftoverMigrations.length > 0 || staleFunctions.length > 0)
+              ? <p className="pt-1 font-semibold text-amber-700">מהרצות קודמות: {[leftoverMigrations.length ? `${leftoverMigrations.length === 1 ? 'מיגרציה אחת' : `${leftoverMigrations.length} מיגרציות`} שלא הושלמו` : '', staleFunctions.length ? `${staleFunctions.length === 1 ? 'פונקציה אחת שרצה' : `${staleFunctions.length} פונקציות שרצו`} לפני פרסום האתר ועוד לא בגרסה החדשה` : ''].filter(Boolean).join(', ')}. הן כלולות שוב בהרצה הזאת.</p>
+              : <p className="pt-1 text-muted-foreground">אין הרצות קודמות שנשארו פתוחות.</p>}
+          </div>}
           {step === 'running'
             ? <div role="status" className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-success/40 bg-background text-base font-semibold text-success"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />ממתינה לסיום ההרצה ב Lovable</div>
             : step === 'copied'

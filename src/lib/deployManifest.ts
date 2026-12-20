@@ -70,6 +70,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220100000_user_client_counts_renters', what: 'מונה הלקוחות בכרטיס משתמש סופר גם שוכרים ולא רק קונים' },
   { name: '20261220120000_super_admin_user_actions', what: 'מעקב פעילות בכרטיס משתמש: רשימת הפעולות שהמשתמש עשה במערכת, בלי פרטי לקוחות' },
   { name: '20261220130000_broker_wa_rechecked', what: 'מחסנית הזמנות: כמה מהממתינים כבר אומתו בבדיקה חוזרת ביד2' },
+  { name: '20261220140000_broker_wa_recheck_replaces', what: 'בדיקה ביד2: מספר חדש ודאי מחליף את המספר השמור בכרטיס המתווך' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
