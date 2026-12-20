@@ -4285,6 +4285,13 @@
       "when": 1797771407998,
       "tag": "0610_user_chat_totals",
       "breakpoints": true
+    },
+    {
+      "idx": 611,
+      "version": "7",
+      "when": 1797772540331,
+      "tag": "0611_run_pending_user_chat_totals",
+      "breakpoints": true
     }
   ]
 }

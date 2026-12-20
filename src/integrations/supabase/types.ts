@@ -18478,6 +18478,13 @@ export type Database = {
           title: string
         }[]
       }
+      super_admin_user_chat_totals: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          total: number
+          user_id: string
+        }[]
+      }
       super_admin_user_client_counts: {
         Args: Record<PropertyKey, never>
         Returns: {
