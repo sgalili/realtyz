@@ -10,7 +10,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, ChevronDown, CircleCheck, ScanSearch, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
+import { Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, Ghost, ChevronDown, CircleCheck, ScanSearch, Home, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -571,16 +571,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const actionBar = (a: CommandAccount, s: StatusKey, credits: number, compact: boolean) => {
     const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
     const phone = intlPhone(a.phone);
-    const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40`;
-    // Grey until pressed: only the button whose module is open below keeps its color.
-    const neutral = 'bg-muted text-foreground/70';
+    const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-110 disabled:opacity-40`;
+    // No grey circles: each icon in its own color; only an open module gets a light ring of its color.
+    const neutral = '';
     return (
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} ${neutral} active:bg-[#25D366]/15 active:text-[#128C7E]`} disabled={!phone} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
-            <a className={`${iconBtn} ${neutral} active:bg-sky-500/15 active:text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
-            <button type="button" className={`${iconBtn} ${addFor?.account.id === a.id ? 'bg-[#7c3aed]/15 text-[#7c3aed]' : neutral}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => { setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() }); setActivityFor(null); }}><TaskBellIcon className="h-4 w-4" count={openItemsOf(a).filter(i => i.kind !== 'note').length} /></button>
-            <button type="button" className={`${iconBtn} ${neutral} active:bg-primary/10 active:text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} ${activityFor === a.id ? 'bg-violet-500/15 text-violet-600' : neutral}`} title="מעקב פעילות: הפעולות האחרונות של המשתמש" aria-label={`מעקב פעילות של ${name}`} aria-expanded={activityFor === a.id} onClick={() => { setActivityFor(f => f === a.id ? null : a.id); setAddFor(null); setOpenId(a.id); }}><Activity className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} text-[#25D366] active:bg-[#25D366]/15`} disabled={!phone} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
+            <a className={`${iconBtn} text-sky-600 active:bg-sky-500/15 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
+            <button type="button" className={`${iconBtn} text-[#7c3aed] ${addFor?.account.id === a.id ? 'bg-[#7c3aed]/15' : ''}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => { setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() }); setActivityFor(null); }}><TaskBellIcon className="h-[18px] w-[18px]" plus={false} count={openItemsOf(a).filter(i => i.kind !== 'note').length} /></button>
+            <button type="button" className={`${iconBtn} text-slate-700 active:bg-slate-500/15 dark:text-slate-300`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><Ghost className="h-[18px] w-[18px]" /></button>
+            <button type="button" className={`${iconBtn} text-green-700 ${activityFor === a.id ? 'bg-green-700/15' : ''}`} title="מעקב פעילות: הפעולות האחרונות של המשתמש" aria-label={`מעקב פעילות של ${name}`} aria-expanded={activityFor === a.id} onClick={() => { setActivityFor(f => f === a.id ? null : a.id); setAddFor(null); setOpenId(a.id); }}><Activity className="h-4 w-4" /></button>
             {/* No edit here in the open card: full editing is in the user's personal CRM card. */}
             {compact && <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>}
             <DropdownMenu>
@@ -1017,22 +1017,22 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none rounded-2xl border border-s-4 bg-card shadow-sm ${open ? '' : 'overflow-hidden'} [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
           {/* An open card keeps its head (face, name, counters and the first two lines with the time) pinned under the tabs;
               everything below it scrolls. */}
-          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card pb-1.5 shadow-[0_1px_0_hsl(var(--border))]' : undefined} style={open ? { top: Math.max(0, (tabsH || fit.top) - 8 - (barHidden ? 0 : barH)) } : undefined}>
+          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card pb-1.5' : undefined} style={open ? { top: Math.max(0, (tabsH || fit.top) - 8 - (barHidden ? 0 : barH)) } : undefined}>
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
             <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} iconSize={30} className="h-10 w-10 [&_[data-rita-mode-dot]]:!h-[17px] [&_[data-rita-mode-dot]]:!w-[17px]" /></span>
             {selecting && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
-              <span className="flex shrink-0 flex-col items-center gap-[6px]"><span role="link" tabIndex={0} title={`כרטיס הלקוח של ${name}`} aria-label={`כרטיס הלקוח של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); void openLeadCard(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); void openLeadCard(a); } }} className="block shrink-0 cursor-pointer rounded-full"><Face account={a} /></span>
-              <ChevronDown aria-hidden className={`pointer-events-none block h-4 w-4 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></span>
+              <span className="flex shrink-0 flex-col items-center justify-between gap-[6px] self-stretch"><span role="link" tabIndex={0} title={`כרטיס הלקוח של ${name}`} aria-label={`כרטיס הלקוח של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); void openLeadCard(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); void openLeadCard(a); } }} className="block shrink-0 cursor-pointer rounded-full"><Face account={a} /></span>
+              <ChevronDown aria-hidden className={`pointer-events-none mb-1 block h-4 w-4 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
                   {/* The shield opens the account panel: license, user type and access. Without a license it shows on the open card only. */}
                   {(licenseOf?.(a.id) || open) && renderLicensePanel && <LicenseShield state={licenseOf?.(a.id) ?? null} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
                   {/* No role label and no status pill: the name gets the room, and its color is the status. */}
-                  <span role="link" tabIndex={0} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); void openLeadCard(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); void openLeadCard(a); } }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${st.name}`} title={st.label} aria-label={`${name}, ${st.label}`}>{name}</span>
+                  <span className={`min-w-0 cursor-pointer truncate text-sm font-bold ${st.name}`} title={st.label} aria-label={`${name}, ${st.label}`}>{name}</span>
                   {!genderSaved[a.id] && !a.gender && <span role="radiogroup" aria-label="מגדר" className="flex shrink-0" onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <span key={g} role="radio" aria-checked={false} tabIndex={0} aria-label={label} title={label} className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base hover:bg-accent ${g === 'male' ? 'text-gender-male' : 'text-gender-female'} ${saveGender.isPending ? 'pointer-events-none opacity-50' : ''}`} onClick={e => { e.stopPropagation(); saveGender.mutate({ a, g }); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); saveGender.mutate({ a, g }); } }}>{icon}</span>)}</span>}
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
@@ -1051,7 +1051,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
                 <span className="mt-1 block">
-                <span className="block max-h-12 overflow-hidden break-words text-right text-xs leading-6 text-foreground/80" title={chatLine || stage}>
+                <span className={`block break-words text-right text-xs leading-6 text-foreground/80 ${open ? '' : 'max-h-12 overflow-hidden'}`} title={chatLine || stage}>
                 {shownAt && <span className="float-left ms-2 mt-2.5 inline-flex items-center gap-1 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">
                   {/* Whenever our message is the last one, WhatsApp's ticks before the time: one V sent, two delivered, two blue read. */}
                   {(() => { const ours = nudgeLatest || (chat ? chat.role !== 'user' : !!delivery); const ref = nudgeLatest ? lastNudge!.created_at : chat?.created_at; const d = inviteDelivery.data?.get(a.id); const fresh = d && (!ref || Date.parse(d.at) >= Date.parse(ref) - 60_000) ? d.status : null; const tick = !ours ? null : (fresh ?? (chat || nudgeLatest ? 'sent' : null)); return tick ? <span className="inline-flex [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={tick} /></span> : null; })()}
@@ -1068,8 +1068,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             </button>
           </div>
           </div>
-          {/* The open card: the rest of a long last message, under the pinned two lines. */}
-          {open && (chatLine || stage).length > 90 && <p className="mx-2.5 mt-1 whitespace-pre-line break-words rounded-lg bg-muted/40 px-2 py-1.5 text-xs leading-6 text-foreground/80">{chatLine || stage}</p>}
+          {/* The open card: the message continues in place above; right under it, the quick actions. */}
+          {open && actionBar(a, s, credits, false)}
           {/* A license request waiting for my approval is the first thing to handle, also on a closed card. */}
           {licenseOf?.(a.id) === 'pending' && licenseOpenId !== a.id && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
@@ -1127,7 +1127,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             </div>;
           })()}
           {/* Quick actions show only on an open card. */}
-          {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
+          {!open && <div className="h-2.5" aria-hidden />}
           {open && addFor?.account.id === a.id && addCard(a, name)}
           {open && <SlideDown><p className="px-3 pt-2 text-xs text-muted-foreground">מאיפה {female ? 'הגיעה' : 'הגיע'}: <span className="font-medium text-foreground">{originOf(a)}</span></p>{details(a)}</SlideDown>}
         </li>;
