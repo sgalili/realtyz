@@ -114,15 +114,35 @@ export async function readPersonalCampaignCards(client: Client, workspace: strin
     const { data } = await client.from('personal_whatsapp_message_log').select('instance_id,chat_id,body,direction,provider_timestamp,created_at').eq('workspace_owner_id', workspace).in('direction', ['in', 'out']).in('chat_id', singleChats.slice(index, index + 100)).order('created_at', { ascending: false }).limit(1000);
     for (const row of data ?? []) { const key = `${row.instance_id}:${row.chat_id}`; if (!lastByChat.has(key) && row.body?.trim()) lastByChat.set(key, { body: row.body, at: row.provider_timestamp ?? row.created_at, incoming: row.direction === 'in' }); }
   }
+  // Rita's follow-up chosen for each campaign; a merged chat card follows its newest launch.
+  const followups = new Map<string, { mode: 'off' | 'semi' | 'autopilot'; identity: 'self' | 'rita' }>();
+  const batchIds = cards.map(card => card.batch);
+  for (let index = 0; index < batchIds.length; index += 200) {
+    const { data } = await client.from('personal_wa_campaign_followups').select('batch,mode,identity').eq('workspace_owner_id', workspace).in('batch', batchIds.slice(index, index + 200));
+    for (const row of data ?? []) followups.set(row.batch, { mode: row.mode as 'off' | 'semi' | 'autopilot', identity: row.identity as 'self' | 'rita' });
+  }
   return cards.map(card => {
+    const followup = followups.get(card.batch) ?? null;
     const recipients = card.recipients.map(recipient => ({ ...recipient, leadId: recipient.ref.endsWith('@c.us') ? leadByPhone.get(recipient.ref.split('@')[0]!) ?? null : null }));
     const only = card.kind === 'contact' && recipients.length === 1 ? recipients[0] : undefined;
     const logged = only ? lastByChat.get(`${card.instanceId}:${only.ref}`) : undefined;
     // The campaign message itself counts too, so a chat with no newer message shows what was sent.
     const own = card.lastSentAt && card.body ? { body: card.body, at: card.lastSentAt, incoming: false } : null;
     const lastMessage = only ? (logged && (!own || logged.at >= own.at) ? logged : own) : null;
-    return { ...card, recipients, lastMessage };
+    return { ...card, recipients, lastMessage, followup };
   });
+}
+/** Saves Rita's follow-up for launches of this workspace; each batch keeps its own sending line. */
+export async function setPersonalBatchFollowup(admin: Client, workspace: string, batches: string[], followup: { mode: 'off' | 'semi' | 'autopilot'; identity: 'self' | 'rita' }) {
+  const { data: rows, error } = await admin.from('campaign_activity_queue').select('wa_instance_id,payload').eq('workspace_owner_id', workspace).not('wa_instance_id', 'is', null).in('payload->>wa_batch', batches).limit(1000);
+  if (error) throw new Error('שמירת מצב ריטה נכשלה');
+  const instanceByBatch = new Map<string, string>();
+  for (const row of rows ?? []) { const payload = row.payload && typeof row.payload === 'object' && !Array.isArray(row.payload) ? row.payload as Record<string, unknown> : {}; const batch = typeof payload['wa_batch'] === 'string' ? payload['wa_batch'] : null; if (batch && row.wa_instance_id) instanceByBatch.set(batch, row.wa_instance_id); }
+  const upserts = [...instanceByBatch].map(([batch, instance]) => ({ batch, workspace_owner_id: workspace, instance_id: instance, mode: followup.mode, identity: followup.identity }));
+  if (!upserts.length) throw new Error('הקמפיין לא נמצא');
+  const { error: saveError } = await admin.from('personal_wa_campaign_followups').upsert(upserts, { onConflict: 'batch' });
+  if (saveError) throw new Error('שמירת מצב ריטה נכשלה');
+  return { saved: upserts.length };
 }
 /** Marks finished launches as hidden from the campaign cards; jobs still waiting or sending are never hidden. */
 export async function hidePersonalBatches(admin: Client, workspace: string, batches: string[]) {

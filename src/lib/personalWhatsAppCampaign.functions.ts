@@ -125,3 +125,11 @@ export const hidePersonalWaBatches = createServerFn({ method: 'POST' }).middlewa
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   return hidePersonalBatches(supabaseAdmin, data.workspace, data.batches);
 });
+
+/** Rita's follow-up for one campaign card (all its launches), changeable after sending, in the queue or scheduled. */
+export const setPersonalWaBatchFollowup = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => z.object({ workspace: z.string().uuid(), batches: z.array(z.string().uuid()).min(1).max(200), mode: z.enum(['off', 'semi', 'autopilot']), identity: z.enum(['self', 'rita']) }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa, setPersonalBatchFollowup } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  return setPersonalBatchFollowup(supabaseAdmin, data.workspace, data.batches, { mode: data.mode, identity: data.identity });
+});

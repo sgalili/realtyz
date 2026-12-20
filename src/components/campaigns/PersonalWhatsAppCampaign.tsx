@@ -5,10 +5,11 @@ import { CampaignFollowupControls } from './CampaignFollowupControls';
 import { RITA_ACTION_EVENT } from '@/lib/whatsappRitaActionEvents';
 import { WaRecipientList } from '@/components/whatsapp/WaRecipientList';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
+import { WaGroupDiscovery } from '@/components/social/WaGroupDiscovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus } from 'lucide-react';
+import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus, Globe } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { waCampaignStep, waCampaignRequiredReady, waCampaignSwipe, waCampaignCanOpenStep } from '@/lib/waCampaignNavigation';
@@ -20,6 +21,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { OPT_OUT_FOOTER } from '../../../supabase/functions/_shared/waOptOut';
 import { Checkbox } from '@/components/ui/checkbox';
+import { cn } from '@/lib/utils';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { readPersonalWaSnapshot, writePersonalWaSnapshot } from '@/lib/personalWaSnapshots';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
@@ -66,6 +68,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [settingsOpenRequest] = useState(checkoutSettings ? 1 : 0);
   // A personal connection belongs to this account, not an unrelated active office.
   const workspace = user?.id ?? selectedWorkspace;
+  const [discoverOpen, setDiscoverOpen] = useState(false);
   const [channel, setChannel] = useState('personal');
   const [showResult, setShowResult] = useState(false);
   const [resultError, setResultError] = useState<string | null>(null);
@@ -569,7 +572,10 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       {source === 'paste' && <div className="space-y-2"><Textarea aria-label="הדבקת מספרים" value={paste} onChange={event => setPaste(event.target.value)} placeholder="הדביקו מספרי וואטסאפ" /><Button variant="outline" onClick={() => { const list = extractWhatsAppNumbers(paste).map(phone => ({ id: `${phone}@c.us`, name: phone })); setExcelContacts(list); setSelected(list.slice(0, PERSONAL_WA_LIMITS.batch).map(row => row.id)); setBatch(null); }}>חילוץ מספרים</Button></div>}
         {source === 'system' ? <WaAudiencePanel key={selectedWorkspace} initialSelection={systemContacts.flatMap(target => target.leadId ? [target.leadId] : [])} onApply={targets => { setSystemContacts(targets); setSelected(targets.map(target => target.id)); setBatch(null); if (targets.length) setStep(2); }} /> : <>
         <WaRecipientHeader feature={kind === 'group' ? 'groups' : 'contacts'} title={<>בחירה מ <span className="tabular-nums">{listRows.length.toLocaleString('he-IL')}</span> {kind === 'group' ? 'קבוצות' : 'אנשי קשר'}</>}
-          leading={selected.length > 0 ? <Checkbox aria-label={kind === 'contact' ? 'בחירת כל אנשי הקשר' : 'בחירת כל הקבוצות'} checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} /> : undefined}
+          leading={(selected.length > 0 || kind === 'group') ? <div className="flex items-center gap-1">
+            {selected.length > 0 && <Checkbox aria-label={kind === 'contact' ? 'בחירת כל אנשי הקשר' : 'בחירת כל הקבוצות'} checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} />}
+            {kind === 'group' && <Button type="button" variant="ghost" size="icon" aria-label="איתור קבוצות ציבוריות" title="איתור קבוצות ציבוריות" aria-expanded={discoverOpen} className={cn('wa-bare-icon h-10 w-10', discoverOpen && 'text-success')} onClick={() => setDiscoverOpen(value => !value)}><Globe className="h-5 w-5" /></Button>}
+          </div> : undefined}
           search={filter} onSearch={setFilter} filterActive={selectionFilter !== 'all'} filterOpen={selectionFilterOpen} onFilter={() => setSelectionFilterOpen(value => !value)}>
           {selectionFilterOpen && <WaSelectionFilterChips value={selectionFilter} onChange={setSelectionFilter} />}
           {!filter.trim() && recentRows.length > 0 && <section aria-label={kind === 'group' ? 'קבוצות אחרונות' : 'אנשי קשר אחרונים'} className="rounded-md border border-border px-3 pt-2">
@@ -578,6 +584,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
             {!recentAll && recentRows.length > 5 && <Button type="button" variant="ghost" className="w-full" onClick={() => setRecentAll(true)}>הבא ({recentRows.length - 5} נוספים)</Button>}
           </section>}
         </WaRecipientHeader>
+        {kind === 'group' && discoverOpen && <WaGroupDiscovery inline workspace={workspace} onJoined={() => void groups.refetch()} />}
         {((kind === 'group' ? groups : waContacts).isFetching && source !== 'excel' && source !== 'paste') && <p role="status" className="text-sm text-muted-foreground">{kind === 'group' ? 'טעינת קבוצות' : 'טעינת אנשי קשר'}</p>}
         {kind === 'group' && archivedGroups.length > 0 && <div className="rounded-md border border-dashed border-border">
           <Button type="button" variant="ghost" aria-expanded={archivedOpen} className="flex h-12 w-full items-center justify-between gap-2 p-3 text-right font-semibold text-muted-foreground" onClick={() => { setArchivedOpen(value => !value); scrollToSteps(); }}><span>קבוצות בארכיון ({archivedGroups.length.toLocaleString('he-IL')})</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${archivedOpen ? 'rotate-180' : ''}`} /></Button>
