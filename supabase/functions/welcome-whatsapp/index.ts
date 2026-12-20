@@ -7,11 +7,11 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-import { PERSONAL_WELCOME_BODY, WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, personalWelcomeText, welcomeText } from '../_shared/welcomeWhatsApp.ts';
+import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, personalWelcomeText, welcomeText } from '../_shared/welcomeWhatsApp.ts';
 
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-20e');
+reportDeployed('welcome-whatsapp', '2026-12-20f');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -63,16 +63,24 @@ Deno.serve(async req => {
     if (!res.ok || data.error) throw new Error(data?.error?.message ?? `[${res.status}]`);
     return data;
   };
-  const templateStatus = async (): Promise<string> => {
+  const statusOf = async (name: string): Promise<string> => {
     try {
       if (!waReady) return 'UNKNOWN';
-      const live = await call(`${cfg!.waba_id}/message_templates?name=${WELCOME_TEMPLATE_NAME}&fields=name,status,language&limit=20`);
-      return live.data?.find((t: { name: string; language: string }) => t.name === WELCOME_TEMPLATE_NAME && t.language === WELCOME_TEMPLATE_LANGUAGE)?.status ?? 'NOT_REGISTERED';
+      const live = await call(`${cfg!.waba_id}/message_templates?name=${name}&fields=name,status,language&limit=20`);
+      return live.data?.find((t: { name: string; language: string }) => t.name === name && t.language === WELCOME_TEMPLATE_LANGUAGE)?.status ?? 'NOT_REGISTERED';
     } catch { return 'UNKNOWN'; }
+  };
+  // v2 (no green circle emoji) once Meta approves it; until then the approved v1 keeps going out.
+  let sendName = WELCOME_TEMPLATE_NAME;
+  const templateStatus = async (): Promise<string> => {
+    const next = await statusOf(WELCOME_TEMPLATE_NAME);
+    if (next === 'APPROVED') { sendName = WELCOME_TEMPLATE_NAME; return next; }
+    if (await statusOf(LEGACY_WELCOME_TEMPLATE_NAME) === 'APPROVED') { sendName = LEGACY_WELCOME_TEMPLATE_NAME; return 'APPROVED'; }
+    return next;
   };
 
   if (input.action === 'register') {
-    const current = await templateStatus();
+    const current = await statusOf(WELCOME_TEMPLATE_NAME);
     if (current !== 'NOT_REGISTERED') return json({ status: current });
     try {
       const t = await call(`${cfg!.waba_id}/message_templates`, { name: WELCOME_TEMPLATE_NAME, language: WELCOME_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'BODY', text: WELCOME_BODY, example: { body_text: [['ישראל']] } }] });
@@ -114,10 +122,10 @@ Deno.serve(async req => {
   if (input.action === 'status') {
     const { count } = await admin.from('welcome_whatsapp_sends').select('user_id', { count: 'exact', head: true }).eq('status', 'sent');
     const { data: recent } = await admin.from('welcome_whatsapp_sends').select('user_id,status,via,error,created_at').order('created_at', { ascending: false }).limit(20);
-    const [template, checkin, green] = await Promise.all([templateStatus(), checkinApproved(), personalCreds(caller.kind === 'user' ? caller.userId : null)]);
+    const [template, checkin, green, next] = await Promise.all([templateStatus(), checkinApproved(), personalCreds(caller.kind === 'user' ? caller.userId : null), statusOf(WELCOME_TEMPLATE_NAME)]);
     // What goes out on the official number now: only an approved template, never one still waiting for Meta.
     const official = template === 'APPROVED' ? { kind: 'welcome', body: WELCOME_BODY } : checkin ? { kind: 'checkin', body: `היי {{1}}, כאן ריטה מצוות TORAFF.\n\n${CHECKIN_LINE}\n\nאפשר לענות לי כאן בכל שאלה, אני זמינה בשבילך.` } : null;
-    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, body: PERSONAL_WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
+    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, next_template: next, body: PERSONAL_WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
   }
 
   // run
@@ -163,7 +171,7 @@ Deno.serve(async req => {
       const res = await call(`${cfg!.phone_number_id}/messages`, open
         ? { messaging_product: 'whatsapp', to: phone, type: 'interactive', interactive: { type: 'cta_url', body: { text: welcomeText(name) }, action: { name: 'cta_url', parameters: { display_text: LOGIN_CTA_LABEL, url: login } } } }
         : template === 'APPROVED'
-          ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: WELCOME_TEMPLATE_NAME, language: { code: WELCOME_TEMPLATE_LANGUAGE }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }] }] } }
+          ? { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: sendName, language: { code: WELCOME_TEMPLATE_LANGUAGE }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }] }] } }
           : { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: CHECKIN_TEMPLATE, language: { code: 'he' }, components: [{ type: 'body', parameters: [{ type: 'text', text: name }, { type: 'text', text: CHECKIN_LINE }] }] } });
       await admin.from('welcome_whatsapp_sends').update({ status: 'sent', message_id: res.messages?.[0]?.id ?? null }).eq('user_id', p.id);
       sent++;
