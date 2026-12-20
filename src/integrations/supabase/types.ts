@@ -2502,9 +2502,11 @@ export type Database = {
           fixed_at: string | null
           found_phone: string | null
           id: string
+          invite_reset_at: string | null
           job_id: string
           name_ok: boolean | null
           reply_text: string | null
+          reset_invite: boolean
           result: string | null
           run_id: string
           saved_phone: string
@@ -2518,9 +2520,11 @@ export type Database = {
           fixed_at?: string | null
           found_phone?: string | null
           id?: string
+          invite_reset_at?: string | null
           job_id: string
           name_ok?: boolean | null
           reply_text?: string | null
+          reset_invite?: boolean
           result?: string | null
           run_id: string
           saved_phone: string
@@ -2533,9 +2537,11 @@ export type Database = {
           fixed_at?: string | null
           found_phone?: string | null
           id?: string
+          invite_reset_at?: string | null
           job_id?: string
           name_ok?: boolean | null
           reply_text?: string | null
+          reset_invite?: boolean
           result?: string | null
           run_id?: string
           saved_phone?: string
@@ -16691,6 +16697,7 @@ export type Database = {
           fixed_at: string
           found_phone: string
           full_name: string
+          invite_reset_at: string
           job_status: string
           name_ok: boolean
           reply_text: string
@@ -17989,6 +17996,10 @@ export type Database = {
         Returns: Json
       }
       start_broker_wa_audit_sample: { Args: { _count?: number }; Returns: Json }
+      start_broker_wa_recheck_invited: {
+        Args: { _count?: number }
+        Returns: Json
+      }
       start_fresh_broker_import_job: {
         Args: {
           _actor: string
