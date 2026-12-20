@@ -18,7 +18,10 @@ export type PropertyNote = {
   listingId: string;
   content: string;
   createdAt: string | null;
-  kind: 'note' | 'interaction' | 'office';
+  kind: 'note' | 'interaction' | 'office' | 'user';
+  /** A note on a user card (Super Admin users page): the user it is about, opened from the tasks page. */
+  userId?: string;
+  metadata?: Record<string, unknown> | null;
   listingLabel: string | null;
   /** First allowed photo of the property — used as the card thumbnail. */
   listingThumb: string | null;
@@ -28,6 +31,7 @@ const NOTE_KIND_LABEL: Record<PropertyNote['kind'], string> = {
   note: 'הערה',
   interaction: 'סיכום שיחה',
   office: 'הערת משרד',
+  user: 'הערה על משתמש',
 };
 
 export function propertyNoteKindLabel(kind: PropertyNote['kind']) {
@@ -68,9 +72,18 @@ async function fetchPropertyNotes(): Promise<PropertyNote[]> {
 
   const out: PropertyNote[] = [];
 
+  const userIds = new Set<string>();
   for (const r of (Array.isArray(logRes?.data) ? logRes.data : [])) {
-    const listingId = (r.metadata ?? {})?.listing_id;
+    const meta = (r.metadata ?? {}) as Record<string, any>;
     const content = String(r.content ?? '').trim();
+    // A note written on a user card: open until marked done here (reminder sends are not notes).
+    if (meta.source === 'super_admin_user_note') {
+      if ((meta.kind ?? 'note') !== 'note' || meta.done || !meta.target_user_id || !content) continue;
+      userIds.add(meta.target_user_id);
+      out.push({ id: r.id, listingId: '', userId: meta.target_user_id, metadata: meta, content, createdAt: r.created_at ?? null, kind: 'user', listingLabel: null, listingThumb: null });
+      continue;
+    }
+    const listingId = meta.listing_id;
     if (!listingId || !content) continue;
     out.push({
       id: r.id,
@@ -97,9 +110,16 @@ async function fetchPropertyNotes(): Promise<PropertyNote[]> {
     });
   }
 
+  // User notes: the user's name and photo.
+  if (userIds.size) {
+    const { data } = await (supabase as any).from('profiles').select('id, full_name, avatar_url').in('id', [...userIds]);
+    const map = new Map<string, any>((data ?? []).map((p: any) => [p.id, p]));
+    for (const n of out) if (n.kind === 'user' && n.userId) { n.listingLabel = map.get(n.userId)?.full_name?.trim() || 'משתמש'; n.listingThumb = map.get(n.userId)?.avatar_url ?? null; }
+  }
+
   // Resolve labels for log-based notes.
   const missing = Array.from(
-    new Set(out.filter((n) => !n.listingLabel).map((n) => n.listingId)),
+    new Set(out.filter((n) => !n.listingLabel && n.listingId).map((n) => n.listingId)),
   );
   if (missing.length) {
     const { data } = await (supabase as any)
@@ -140,6 +160,7 @@ export function usePropertyNotesByListing() {
   const q = usePropertyNotes();
   const map = new Map<string, PropertyNote[]>();
   for (const n of q.data ?? []) {
+    if (!n.listingId) continue;
     const arr = map.get(n.listingId);
     if (arr) arr.push(n);
     else map.set(n.listingId, [n]);
@@ -160,6 +181,15 @@ export async function deletePropertyNote(note: PropertyNote) {
   const { error } = await (supabase as any)
     .from('interaction_activity_log')
     .delete()
+    .eq('id', note.id);
+  if (error) throw error;
+}
+
+/** Mark a user note done: it leaves the tasks page and the user's card. */
+export async function markUserNoteDone(note: PropertyNote) {
+  const { error } = await (supabase as any)
+    .from('interaction_activity_log')
+    .update({ metadata: { ...(note.metadata ?? {}), done: true, done_at: new Date().toISOString() } })
     .eq('id', note.id);
   if (error) throw error;
 }
