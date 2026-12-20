@@ -75,7 +75,7 @@ export async function personalGreenGroups(connection: PersonalGreenConnection, r
 }
 /** Photo and member count for a few groups; each failure simply leaves the field empty. */
 export async function personalGreenGroupDetails(connection: PersonalGreenConnection, ids: string[], request: typeof fetch = fetch) {
-  const out: { id: string; photo: string | null; members: number | null }[] = [];
+  const out: { id: string; photo: string | null; members: number | null; invite: string | null }[] = [];
   const queue = [...ids];
   const worker = async () => { for (let id = queue.shift(); id; id = queue.shift()) {
     const [data, avatar] = await Promise.all([
@@ -84,7 +84,9 @@ export async function personalGreenGroupDetails(connection: PersonalGreenConnect
     ]);
     const participants = record(data)['participants'];
     const url = record(avatar)['urlAvatar'];
-    out.push({ id, photo: personalWaAvatar(url) ?? personalWaAvatar(record(data)['avatar']), members: Array.isArray(participants) ? participants.length : null });
+    // WhatsApp gives the invite link only when this line is a group admin; it opens the group in the app.
+    const link = record(data)['groupInviteLink'];
+    out.push({ id, photo: personalWaAvatar(url) ?? personalWaAvatar(record(data)['avatar']), members: Array.isArray(participants) ? participants.length : null, invite: typeof link === 'string' && /^https:\/\/chat\.whatsapp\.com\/[A-Za-z0-9]+$/.test(link) ? link : null });
   } };
   await Promise.all([worker(), worker()]);
   return out;

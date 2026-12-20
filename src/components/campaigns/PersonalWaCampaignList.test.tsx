@@ -19,12 +19,14 @@ vi.mock("@/lib/personalWhatsAppCampaign.functions", () => ({
   getPersonalWaCampaignCards: "read",
   cancelPersonalWaBatch: "cancel",
   hidePersonalWaBatches: "hide",
+  setPersonalWaBatchFollowup: "followup",
   getPersonalWaContactDetails: undefined,
   getPersonalWaGroupDetails: undefined,
 }));
 vi.mock("@/lib/campaignReplies.functions", () => ({ listCampaignDrafts: undefined, syncMyCampaignReplies: undefined, listCampaignReplies: undefined, approveCampaignReply: undefined, dismissCampaignReply: undefined }));
 vi.mock("@/lib/personalWhatsAppAccounts.functions", () => ({ getPersonalWaAccounts: undefined }));
 vi.mock("@tanstack/react-router", () => ({ Link: () => null }));
+vi.mock("@/components/social/MonitorAutomationButton", () => ({ MonitorAutomationButton: () => null }));
 vi.mock("@/lib/router-compat", () => ({ useNavigate: () => vi.fn() }));
 
 import { PersonalWaCampaignList } from "./PersonalWaCampaignList";

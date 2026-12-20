@@ -20,7 +20,8 @@ const call = async <T,>(body: Record<string, unknown>): Promise<T> => {
 };
 
 /** Finding public WhatsApp groups by keywords. Rita suggests; the user joins with a tap, in their own WhatsApp. */
-export function WaGroupDiscovery({ workspace }: { workspace: string }) {
+/** inline: shown inside the group picker under its header, without its own title. onJoined refreshes the caller's group list. */
+export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { workspace: string; inline?: boolean; onJoined?: () => void }) {
   const qc = useQueryClient();
   const [keywords, setKeywords] = useState('');
   const [area, setArea] = useState('');
@@ -38,7 +39,7 @@ export function WaGroupDiscovery({ workspace }: { workspace: string }) {
   });
   const mark = useMutation({
     mutationFn: (v: { id: string; status: 'joined' | 'dismissed' | 'suggested' }) => call({ action: 'mark', workspace, ...v }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: key }),
+    onSuccess: (_r, v) => { void qc.invalidateQueries({ queryKey: key }); if (v.status === 'joined') onJoined?.(); },
     onError: (e: Error) => toast.error(e.message),
   });
   // The window opens on the tap itself (a later open is blocked on phones), then goes to the invitation.
@@ -53,8 +54,8 @@ export function WaGroupDiscovery({ workspace }: { workspace: string }) {
   const open = (list.data ?? []).filter(s => s.status !== 'joined');
   const joined = (list.data ?? []).filter(s => s.status === 'joined').length;
 
-  return <section dir="rtl" className="space-y-3 rounded-2xl border bg-card p-4 shadow-sm">
-    <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">מציאת קבוצות וואטסאפ חדשות</h2></div>
+  return <section dir="rtl" aria-label="איתור קבוצות ציבוריות" className={inline ? 'space-y-3 rounded-xl border border-border bg-muted/30 p-3' : 'space-y-3 rounded-2xl border bg-card p-4 shadow-sm'}>
+    {!inline && <div className="flex items-center gap-2"><Sparkles className="h-5 w-5 text-primary" aria-hidden /><h2 className="text-lg font-semibold">מציאת קבוצות וואטסאפ חדשות</h2></div>}
     <p className="text-sm text-muted-foreground">ריטה מחפשת קבוצות ציבוריות באינטרנט, בטלגרם ובאתרי קבוצות לפי המילים שלכם. ההצטרפות בלחיצה, מהוואטסאפ האישי שלכם.</p>
     <div className="grid gap-2 sm:grid-cols-[1fr_12rem_auto]">
       <Input value={keywords} onChange={e => setKeywords(e.target.value)} placeholder="מילות מפתח, מופרדות בפסיק (לדוגמה: דירות למכירה, נדל״ן)" aria-label="מילות מפתח" />
@@ -63,7 +64,7 @@ export function WaGroupDiscovery({ workspace }: { workspace: string }) {
         {find.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}{find.isPending ? 'מחפשת…' : 'חיפוש קבוצות'}
       </Button>
     </div>
-    {joined > 0 && <p className="text-xs text-muted-foreground">הצטרפת ל{joined} קבוצות מכאן. הן נכנסות לניטור אחרי רענון רשימת הקבוצות.</p>}
+    {joined > 0 && <p className="text-xs text-muted-foreground">{inline ? `הצטרפת ל${joined} קבוצות מכאן. הן מופיעות ברשימה אחרי רענון.` : `הצטרפת ל${joined} קבוצות מכאן. הן נכנסות לניטור אחרי רענון רשימת הקבוצות.`}</p>}
     {open.length > 0 && <ul className="space-y-2">
       {open.map(s => <li key={s.id} className="rounded-xl bg-muted/50 p-3 text-sm">
         <div className="flex items-start gap-2">

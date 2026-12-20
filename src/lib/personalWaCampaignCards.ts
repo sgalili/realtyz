@@ -64,6 +64,8 @@ export type PersonalWaCampaignCard = {
   messages?: PersonalWaContactMessage[];
   /** For a card of one contact: the latest message in that chat, ours or theirs. */
   lastMessage?: { body: string; at: string; incoming: boolean } | null;
+  /** Rita's follow-up saved for this campaign; null when none was chosen. */
+  followup?: { mode: "off" | "semi" | "autopilot"; identity: "self" | "rita" } | null;
 };
 
 export type PersonalWaContactMessage = {
