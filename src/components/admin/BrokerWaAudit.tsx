@@ -149,19 +149,31 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
     </div>
     {!scannerActive && blockedReason && <p className="text-xs text-destructive">{blockedReason}</p>}
     {open && <div className="space-y-1">
-      <p className="text-xs text-muted-foreground">קו לסריקה <span dir="ltr" className="inline-block font-semibold tabular-nums text-foreground">{scannerPhone || 'לא זוהה'}</span></p>
-      {s.length > 0 ? <>
-        <p role="status" className="text-xs"><b className="tabular-nums">נבדקו {s.length - sCount.waiting}/{s.length}</b> · <span className="text-lead-whatsapp">תואם {sCount.match}</span> · <span className="text-sky-600">עודכן {sCount.fixed}</span> · <span className="text-destructive">לא תואם {sCount.mismatch - sCount.fixed}</span> · בלי מספר בתשובה {sCount.none} · ממתינים {sCount.waiting}</p>
-        <ul className="max-h-72 space-y-1 overflow-y-auto">
-          {s.filter(r => r.result === 'mismatch' && !r.fixed_at).concat(s.filter(r => !(r.result === 'mismatch' && !r.fixed_at))).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
-            <b>{r.full_name || 'מתווך ללא שם'}</b>
-            <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.fixed_at && r.found_phone ? r.found_phone : r.saved_phone)}</span>
-            <span className={`text-xs ${r.fixed_at ? 'text-sky-600' : r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.fixed_at ? <>עודכן ממספר <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span>{r.invite_reset_at ? ', הוחזר לממתינים' : ''}</> : sampleLabel(r)}</span>
-            <BrokerWaReplyName brokerId={r.broker_id} />
-            {r.result === 'mismatch' && !r.fixed_at && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
-          </li>)}
-        </ul>
-      </> : <p className="text-xs text-muted-foreground">עוד לא הופעלה בדיקה.</p>}
+      {(() => {
+        // The broker being checked (or the first result) sits where the scanner line was; the scanner line moves to the far left of the same row.
+        const sorted = s.filter(r => r.result === 'mismatch' && !r.fixed_at).concat(s.filter(r => !(r.result === 'mismatch' && !r.fixed_at)));
+        const head = live ? [live, ...sorted.filter(r => r !== live)] : sorted;
+        const item = (r: typeof s[number]) => <>
+          <b>{r.full_name || 'מתווך ללא שם'}</b>
+          <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.fixed_at && r.found_phone ? r.found_phone : r.saved_phone)}</span>
+          <span className={`text-xs ${r.fixed_at ? 'text-sky-600' : r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.fixed_at ? <>עודכן ממספר <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span>{r.invite_reset_at ? ', הוחזר לממתינים' : ''}</> : sampleLabel(r)}</span>
+          <BrokerWaReplyName brokerId={r.broker_id} />
+          {r.result === 'mismatch' && !r.fixed_at && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
+        </>;
+        const stats = ([[sCount.match, 'תואם', 'text-lead-whatsapp'], [sCount.fixed, 'עודכן', 'text-sky-600'], [sCount.mismatch - sCount.fixed, 'לא תואם', 'text-destructive'], [sCount.none, 'בלי מספר בתשובה', ''], [sCount.waiting, 'ממתינים', '']] as const).filter(([n]) => n > 0);
+        return <>
+          <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
+            {head[0] ? item(head[0]) : null}
+            <span className="ms-auto text-xs text-muted-foreground">קו לסריקה <span dir="ltr" className="inline-block font-semibold tabular-nums text-foreground">{scannerPhone || 'לא זוהה'}</span></span>
+          </div>
+          {s.length > 0 ? <>
+            <p role="status" className="text-xs"><b className="tabular-nums">נבדקו {s.length - sCount.waiting}/{s.length}</b>{stats.map(([n, t, c]) => <span key={t}> · <span className={c}><span className="tabular-nums">{n}</span> {t}</span></span>)}</p>
+            {head.length > 1 && <ul className="max-h-72 space-y-1 overflow-y-auto">
+              {head.slice(1).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">{item(r)}</li>)}
+            </ul>}
+          </> : <p className="text-xs text-muted-foreground">עוד לא הופעלה בדיקה.</p>}
+        </>;
+      })()}
     </div>}
   </div>;
 }
