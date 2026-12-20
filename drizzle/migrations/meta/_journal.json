@@ -4299,6 +4299,13 @@
       "when": 1797772541331,
       "tag": "0612_invite_bonus_after_license_otp",
       "breakpoints": true
+    },
+    {
+      "idx": 613,
+      "version": "7",
+      "when": 1797774059182,
+      "tag": "0613_run_pending_invite_bonus_after_license_otp",
+      "breakpoints": true
     }
   ]
 }

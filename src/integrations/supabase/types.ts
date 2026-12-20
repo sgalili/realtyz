@@ -17357,6 +17357,7 @@ export type Database = {
       }
       inquiry_is_suspicious: { Args: { _phone: string }; Returns: boolean }
       internal_call_headers: { Args: Record<PropertyKey, never>; Returns: Json }
+      invite_friend_ready: { Args: { _user: string }; Returns: boolean }
       invited_broker_call_phone: { Args: { _broker: string }; Returns: string }
       is_admin_or_above: { Args: { _uid: string }; Returns: boolean }
       is_affiliate: { Args: { _user_id?: string }; Returns: boolean }
@@ -17987,6 +17988,7 @@ export type Database = {
         Returns: number
       }
       retry_import_repeat: { Args: { _id: string }; Returns: string }
+      retry_invite_join_bonus: { Args: { _user: string }; Returns: undefined }
       review_affiliate_license: {
         Args: { _approve: boolean; _reason?: string; _user_id: string }
         Returns: Json
