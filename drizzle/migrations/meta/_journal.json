@@ -4236,6 +4236,13 @@
       "when": 1797767225326,
       "tag": "0603_invite_funnel",
       "breakpoints": true
+    },
+    {
+      "idx": 604,
+      "version": "7",
+      "when": 1797767226326,
+      "tag": "0604_yad2_number_auto_apply",
+      "breakpoints": true
     }
   ]
 }
