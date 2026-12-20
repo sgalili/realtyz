@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminClient, requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, discoverySearchQuota, DISCOVERY_OPENS_PER_DAY } from '../_shared/waGroupDiscovery.ts';
-reportDeployed('wa-group-discovery', '2026-12-20e');
+reportDeployed('wa-group-discovery', '2026-12-20f');
 
 // Finds public WhatsApp groups by the user's keywords and suggests them. It never joins a group by itself:
 // the user taps to open each invitation in their own WhatsApp, a few a day, so their number is not put at risk.
@@ -14,7 +14,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('quota'), workspace: z.string().uuid() }),
-  z.object({ action: z.literal('search'), workspace: z.string().uuid(), query: z.string().trim().min(2).max(300) }),
+  z.object({ action: z.literal('search'), workspace: z.string().uuid(), query: z.string().trim().min(2).max(300), keywords: z.array(z.string().trim().min(2).max(60)).min(1).max(8).optional() }),
   z.object({ action: z.literal('enrich'), workspace: z.string().uuid() }),
   z.object({ action: z.literal('open'), workspace: z.string().uuid(), id: z.string().uuid() }),
   z.object({ action: z.literal('mark'), workspace: z.string().uuid(), id: z.string().uuid(), status: z.enum(['joined', 'dismissed', 'suggested']), member_count: z.number().int().positive().max(100000).optional() }),
@@ -38,7 +38,7 @@ async function search(query: string): Promise<Hit[]> {
 }
 
 type Candidate = { code: string; source_url: string; source_title: string; context: string; name: string | null; photo: string | null; about: string | null };
-type Judged = { code: string; title: string; reason: string; description: string; members: number | null; score: number };
+type Judged = { code: string; title: string; reason: string; description: string; members: number | null; score: number; fit: Record<string, number> };
 
 async function askJson(system: string, user: string, maxTokens: number): Promise<any | null> {
   if (!LOVABLE_API_KEY) return null;
@@ -73,16 +73,16 @@ async function invitePage(code: string): Promise<{ name: string | null; photo: s
 
 /** Rita judges each candidate from its name and the words around it: what the group is, its members if mentioned, and how well it fits. */
 async function judge(candidates: Candidate[], query: string, keywords: string[], area: string): Promise<Judged[]> {
-  const fallback = candidates.map(c => ({ code: c.code, title: (c.name || c.source_title).slice(0, 80) || 'קבוצת וואטסאפ', reason: '', description: (c.about ?? '').slice(0, 200), members: null, score: 40 }));
+  const fallback = candidates.map(c => ({ code: c.code, title: (c.name || c.source_title).slice(0, 80) || 'קבוצת וואטסאפ', reason: '', description: (c.about ?? '').slice(0, 200), members: null, score: 40, fit: {} as Record<string, number> }));
   if (!candidates.length) return fallback;
   const list = candidates.map((c, i) => `${i + 1}. code=${c.code}\nשם הקבוצה בדף ההזמנה: ${c.name ?? 'לא ידוע'}\nתיאור בדף ההזמנה: ${c.about ?? ''}\nמקור: ${c.source_title}\nהקשר: ${c.context}`).join('\n\n');
-  const parsed = await askJson('את ריטה. מתווך נדל"ן מחפש קבוצות וואטסאפ ציבוריות. לכל מועמד החזירי JSON בלבד: {"items":[{"code":"...","title":"שם הקבוצה (מדף ההזמנה אם יש, אחרת שם משוער), לעולם לא מספר טלפון","description":"משפט קצר על מה הקבוצה","members":מספר חברים אם מוזכר בהקשר אחרת null,"reason":"רק אם הציון מתחת ל60: משפט קצר למה בכל זאת כדאי לשקול","score":0-100}]}. ציון 60 ומעלה רק לקבוצה שמתאימה בבירור לבקשה. 30 עד 59 לקבוצה קרובה שאולי תתאים. קבוצות הימורים, הכנסה מהבית, תוכן למבוגרים או ספאם מקבלות 0. בלי מקפים בטקסט.', `הבקשה: ${query}\nמילות מפתח: ${keywords.join(', ')}\nאזור: ${area || 'לא צוין'}\n\nמועמדים:\n${list}`, 4000);
+  const parsed = await askJson('את ריטה. מתווך נדל"ן מחפש קבוצות וואטסאפ ציבוריות. לכל מועמד החזירי JSON בלבד: {"items":[{"code":"...","title":"שם הקבוצה (מדף ההזמנה אם יש, אחרת שם משוער), לעולם לא מספר טלפון","description":"משפט קצר על מה הקבוצה","members":מספר חברים אם מוזכר בהקשר אחרת null,"reason":"רק אם הציון מתחת ל60: משפט קצר למה בכל זאת כדאי לשקול","score":0-100,"fit":{"כל מילת מפתח בדיוק כפי שנמסרה":אחוז 0-100 כמה הקבוצה קשורה אליה}}]}. ציון 60 ומעלה רק לקבוצה שמתאימה בבירור לבקשה. 30 עד 59 לקבוצה קרובה שאולי תתאים. קבוצות הימורים, הכנסה מהבית, תוכן למבוגרים או ספאם מקבלות 0. בלי מקפים בטקסט.', `הבקשה: ${query}\nמילות מפתח: ${keywords.join(', ')}\nאזור: ${area || 'לא צוין'}\n\nמועמדים:\n${list}`, 4000);
   const items = Array.isArray(parsed?.items) ? parsed.items : [];
   const byCode = new Map<string, Judged>(items.filter((x: any) => typeof x?.code === 'string').map((x: any) => {
     const c = candidates.find(k => k.code === x.code);
     const members = Number(x.members);
     const title = String(c?.name || x.title || '').slice(0, 80);
-    return [x.code, { code: x.code, title: /^[\d\s+()-]+$/.test(title) ? 'קבוצת וואטסאפ' : title, description: String(x.description ?? c?.about ?? '').slice(0, 200), reason: String(x.reason ?? '').slice(0, 200), members: Number.isFinite(members) && members > 0 ? Math.round(members) : null, score: Math.max(0, Math.min(100, Math.round(Number(x.score) || 0))) }];
+    return [x.code, { code: x.code, title: /^[\d\s+()-]+$/.test(title) ? 'קבוצת וואטסאפ' : title, description: String(x.description ?? c?.about ?? '').slice(0, 200), reason: String(x.reason ?? '').slice(0, 200), members: Number.isFinite(members) && members > 0 ? Math.round(members) : null, score: Math.max(0, Math.min(100, Math.round(Number(x.score) || 0))), fit: Object.fromEntries(keywords.map(k => { const n = Number(x?.fit?.[k]); return [k, Number.isFinite(n) ? Math.max(0, Math.min(100, Math.round(n))) : 0]; })) }];
   }));
   return candidates.map(c => byCode.get(c.code) ?? fallback.find(f => f.code === c.code)!);
 }
@@ -125,8 +125,11 @@ Deno.serve(async req => {
   }
 
   if (input.action === 'search') {
-    const { keywords, area } = await plan(input.query);
-    const hits = (await Promise.all(discoveryQueries(keywords, area).map(search))).flat();
+    // Keywords the user edited are searched as they are; otherwise Rita turns the free text into keywords and an area.
+    const planned = input.keywords?.length ? { keywords: input.keywords, area: '' } : await plan(input.query);
+    const area = planned.area;
+    const keywords = [...new Set([...planned.keywords, ...(area ? [area] : [])])].slice(0, 8);
+    const hits = (await Promise.all(discoveryQueries(planned.keywords, area).map(search))).flat();
     const seen = new Set<string>();
     const candidates: Candidate[] = [];
     for (const h of hits) for (const code of extractInviteCodes(`${h.url}\n${h.text}`)) {
@@ -143,14 +146,14 @@ Deno.serve(async req => {
     const judged = await judge(fresh, input.query, keywords, area);
     const rows = judged.filter(j => j.score >= 30).map(j => { const c = fresh.find(x => x.code === j.code)!; return {
       workspace_owner_id: input.workspace, found_by: who.userId, invite_code: j.code, title: j.title || null, reason: j.reason || null, score: j.score,
-      description: j.description || null, member_count: j.members, photo_url: c.photo, search_query: input.query,
+      description: j.description || null, member_count: j.members, photo_url: c.photo, search_query: input.query, keyword_fit: j.fit,
       keywords, source_url: c.source_url || null, source_title: c.source_title || null, status: 'suggested', updated_at: new Date().toISOString(),
     }; });
     if (rows.length) {
       const { error } = await admin.from('wa_group_discoveries').upsert(rows, { onConflict: 'workspace_owner_id,invite_code' });
       if (error) return json({ error: 'שמירת ההצעות נכשלה' }, 500);
     }
-    return json({ found: candidates.length, suggested: rows.length });
+    return json({ found: candidates.length, suggested: rows.length, keywords });
   }
 
   if (input.action === 'enrich') {
