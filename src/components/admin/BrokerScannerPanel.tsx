@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownWideNarrow, Bot, ChevronDown, Loader2, RefreshCw, ScanSearch, Settings2, Unplug, Users } from 'lucide-react';
+import { ArrowDownWideNarrow, Bot, ChevronDown, Loader2, Plus, RefreshCw, ScanSearch, Settings2, Unplug, Users } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { readSuperAdminViewState, saveSuperAdminViewState } from '@/lib/superAdminViewState';
 import { BulkBrokerWhatsAppScan } from './BulkBrokerWhatsAppScan';
@@ -37,7 +37,7 @@ export async function scannerCall(body: Record<string, unknown>) {
 }
 const reasons: Record<string, string> = { not_configured: 'טרם הוגדר', configuration_changed: 'ההגדרות נשמרו · מתחבר מחדש', scanner_reconnect_pending: 'ממתין לחיבור מחדש', scanner_reconnect_superseded: 'מצב הקו השתנה במהלך החיבור', user_paused: 'הושהה ידנית', scanner_disconnected: 'הקו מנותק · ממתין לחיבור מחדש', scanner_webhook_not_configured: 'הוובהוק אינו מוגדר בקו', scanner_phone_not_dedicated: 'הקו אינו ייעודי', scanner_instance_in_use_by_workspace: 'הקו כבר משמש חשבון אחר', scanner_credentials_missing: 'חסרים פרטי קו', scanner_phone_is_broker_contact: 'הסריקה נעצרה: המספר של קו הסריקה רשום אצל מתווך כמספר הוואטסאפ שלו', save_settings_first: 'יש לשמור הגדרות תחילה', scanner_not_ready: 'הקו אינו מוכן', scanner_provider_unavailable: 'שירות Green API אינו זמין כרגע · ממתין לחיבור מחדש' };
 
-export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filter = 'all', onFilterChange, filterCounts, totalCount = 0, modeCounts, deliveryCounts }: { prioritySort?: DiscoverySortMode; onPrioritySort?: () => void; filter?: PendingBrokerFilter | ReplyModeFilter | DeliveryFilter; onFilterChange?: (filter: PendingBrokerFilter | ReplyModeFilter | DeliveryFilter) => void; modeCounts?: Record<ReplyModeFilter, number>; deliveryCounts?: Record<DeliveryFilter, number>; filterCounts?: Record<Exclude<PendingBrokerFilter, 'all'>, number>; totalCount?: number }) {
+export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filter = 'all', onFilterChange, filterCounts, totalCount = 0, modeCounts, deliveryCounts, leading }: { leading?: ReactNode; prioritySort?: DiscoverySortMode; onPrioritySort?: () => void; filter?: PendingBrokerFilter | ReplyModeFilter | DeliveryFilter; onFilterChange?: (filter: PendingBrokerFilter | ReplyModeFilter | DeliveryFilter) => void; modeCounts?: Record<ReplyModeFilter, number>; deliveryCounts?: Record<DeliveryFilter, number>; filterCounts?: Record<Exclude<PendingBrokerFilter, 'all'>, number>; totalCount?: number }) {
   const qc = useQueryClient();
   const navigate = useNavigate();
   const openImport = () => { saveSuperAdminViewState({ section: 'import', history: 'imports', importStatus: { jobId: '*', expanded: true } }); navigate('/super-admin?section=import&history=imports'); window.setTimeout(() => window.dispatchEvent(new Event('admin-import:expand-status')), 300); };
@@ -93,13 +93,29 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const reasonText = s.pause_reason ? reasons[s.pause_reason] ?? scannerFailureReason(s.pause_reason) ?? 'הקו הושהה בעקבות תקלה' : scannerDelayReason({ ...s, used_today: status.data?.used_today ?? 0, outstanding_until: status.data?.outstanding_until });
   const statusParts = [...new Set([active && ready ? 'הסריקה פעילה' : !status.data?.credentials_ready ? 'חסרים פרטי קו' : w !== 'connected' ? workerStateLabels[w] : stateText, reasonText].filter(Boolean) as string[])];
   const canReconnect = !(active && ready) && s.pause_reason !== 'scanner_phone_is_broker_contact' && !!status.data?.credentials_ready;
+  // Only the numbers of what runs now: the Yad2 check, else the discovery run, else brokers in the scan right now.
+  const bp = status.data?.batch_progress;
+  const batchLive = !!bp && bp.total > 0 && bp.done < bp.total;
+  const liveCount = recheckLeft > 0 ? `${recheckRows.length - recheckLeft}/${recheckRows.length}` : batchLive ? `${bp!.done}/${bp!.total}` : scanning > 0 ? String(scanning) : null;
+  const running = [
+    recheckLeft > 0 && { key: 'yad2', title: 'בדיקה ועדכון ביד 2', text: `נבדקו ${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` },
+    (batchLive || scanning > 0) && { key: 'scan', title: 'סריקת מספרי וואטסאפ', text: [batchLive ? `${bp!.done} מתוך ${bp!.total}` : '', scanning > 0 ? `${scanning} בסריקה עכשיו` : ''].filter(Boolean).join(' · ') },
+    importProgress && { key: 'import', title: 'ייבוא מתווכים ויזמים', text: `${importProgress.done} מתוך ${importProgress.total}` },
+  ].filter(Boolean) as { key: string; title: string; text: string }[];
+  const disconnected = !ready || !active;
   return <section dir="rtl" data-scanner-open={open || undefined} className="space-y-2 rounded-md bg-muted/40 px-2 pt-2 pb-1" aria-label="קו סריקת WhatsApp ייעודי">
     <div className="flex flex-nowrap items-center gap-1 overflow-x-auto text-sm">
+      {leading}
       <ManualPendingOffice />
       <BrokerInviteBatchMenu />
       <BrokerGenderSort confirmSlot={genderSlot} missing={filterCounts?.gender} onShowMissing={onFilterChange ? () => onFilterChange('gender') : undefined} />
       <div className="ms-auto flex shrink-0 items-center gap-1">
-        <span className="inline-flex items-center gap-1 [&>button:first-child]:h-8 [&>button:first-child]:w-7"><BulkBrokerWhatsAppScan scanActive={active} disconnected={!ready || !active} connectionPending={act.isPending} onReconnect={() => act.mutate({ action: 'resume' })} /><button type="button" className={`shrink-0 tabular-nums text-xs ${(active && ready) || recheckLeft > 0 || scanning > 0 ? 'font-semibold text-success' : 'text-muted-foreground hover:text-foreground'}`} dir="ltr" aria-expanded={open} aria-label={`מספרי וואטסאפ שאותרו מתוך התור, ${open ? 'כיווץ' : 'הרחבה'}`} title="מספרי וואטסאפ שאותרו ואומתו בלבד, מתוך כל התור. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{recheckLeft > 0 ? <span title="בדיקה ביד2 פועלת: נבדקו מתוך הבדיקה הנוכחית">{recheckRows.length - recheckLeft}/{recheckRows.length}</span> : <>{filterCounts?.found ?? status.data?.overview?.done ?? 0}/{status.data?.overview?.total ?? 0}{scanning > 0 && <span className="ms-1" title="מתווכים בסריקה עכשיו">({scanning})</span>}</>}</button></span>
+        {/* The plus opens the scanner menu below; stopped, it becomes the unplugged icon that reconnects. */}
+        <span className="inline-flex items-center gap-1">
+          {disconnected && !act.isPending ? <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="הקו מנותק. לחיצה מחברת מחדש וממשיכה מאותה נקודה" title="הקו מנותק. לחיצה מחברת מחדש וממשיכה מאותה נקודה" onClick={() => act.mutate({ action: 'resume' })}><Unplug className="h-4 w-4 text-destructive" /></Button>
+            : <Button size="icon" variant="ghost" className="h-8 w-7 bg-transparent text-lead-whatsapp shadow-none hover:bg-transparent hover:text-lead-whatsapp" aria-expanded={open} aria-label={open ? 'סגירת תפריט סריקת וואטסאפ' : 'פתיחת תפריט סריקת וואטסאפ'} title="סריקת וואטסאפ" disabled={act.isPending} onClick={() => setOpen(o => !o)}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className={`h-5 w-5 transition-transform ${open ? 'rotate-45' : ''}`} />}</Button>}
+          {liveCount && <button type="button" className="shrink-0 tabular-nums text-xs font-semibold text-success" dir="ltr" aria-expanded={open} title="הפעולה שרצה עכשיו. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{liveCount}</button>}
+        </span>
         {/* Hidden while nothing waits for license verification. */}
         {redCount !== 0 && <span className="inline-flex items-center gap-0 [&>button]:h-8 [&>button]:w-7"><BulkBrokerRegistryRecheck onProgress={() => undefined} /><span role="status" className="tabular-nums text-xs text-muted-foreground" dir="ltr" title="ממתינים לאימות רישיון, מגן אדום">{redCount ?? '…'}</span></span>}
         <span className="inline-flex items-center gap-0"><Button size="icon" variant="ghost" className="h-8 w-7" aria-label="פתיחת כרטיס הייבוא" title="איתור וייבוא מתווכים ויזמים" onClick={openImport}><ScanSearch className={`h-4 w-4 ${importProgress ? 'text-primary' : ''}`} /></Button>{importProgress && <span role="status" dir="ltr" className="text-xs font-semibold tabular-nums text-success" title="מתווכים ויזמים שעובדו מתוך תהליך הייבוא">{importProgress.done}/{importProgress.total}</span>}</span>
@@ -112,6 +128,12 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
     {result && (result.ok || !open) && <p role="status" aria-live="polite" className={`text-xs ${result.ok ? 'text-lead-whatsapp' : 'text-destructive'}`}>{result.text}</p>}
     <ScannerActionConfirm open={confirm !== null} onOpenChange={value => { if (!value) setConfirm(null); }} title={confirm === 'pause' ? 'השהיית קו הסריקה' : confirm === 'configure' ? 'שמירת הגדרות הקו' : 'חיבור והפעלת קו הסריקה'} description={confirm === 'pause' ? 'להשהות את הקו? המשימות יישמרו וימשיכו לאחר הפעלה מחדש.' : confirm === 'configure' ? 'לשמור את ההגדרות ולחדש אוטומטית את הסריקה?' : `להפעיל את הקו עם מכסה של ${s.daily_cap} פניות ביום? הפניות הממתינות ימשיכו ברקע.`} confirmLabel={confirm === 'pause' ? 'השהיית הסריקה' : confirm === 'configure' ? 'שמירת ההגדרות' : 'הפעלת הסריקה'} pending={act.isPending} onConfirm={() => { if (confirm) act.mutate(confirm === 'configure' ? { action: confirm, daily_cap: value('daily_cap'), jitter_min_seconds: value('jitter_min_seconds'), jitter_max_seconds: value('jitter_max_seconds'), error_threshold: value('error_threshold'), max_outstanding: value('max_outstanding') } : { action: confirm }); }} />
     {open && <div className="space-y-2 border-t pt-2">
+      <div role="status" aria-live="polite" className="space-y-1">
+        {running.length ? running.map(r => <p key={r.key} className="flex items-center gap-1.5 text-sm"><Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin text-lead-whatsapp" /><b>{r.title}</b><span className="text-muted-foreground">{r.text}</span></p>)
+          : <p className="text-sm text-muted-foreground">אין פעולות שרצות כרגע</p>}
+        <p className={`text-xs ${active && ready ? 'text-lead-whatsapp' : 'text-muted-foreground'}`}>{statusParts.join(' · ')}</p>
+      </div>
+      <BulkBrokerWhatsAppScan asRow scanActive={active} />
       {s.pause_reason === 'scanner_phone_is_broker_contact' && !conflict && !status.isFetching && <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-2 text-sm"><span>המספר של הקו כבר לא רשום אצל אף מתווך. אפשר לחבר את הקו מחדש.</span><Button size="sm" className="btn-green-3d" disabled={act.isPending} onClick={() => act.mutate({ action: 'resume' })}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'חיבור הקו מחדש'}</Button></div>}
       {conflict && <ScannerNumberConflict conflict={conflict} phone={s.scanner_phone ?? ''} onCleared={() => { void qc.invalidateQueries({ queryKey: ['broker-wa-scanner'] }); act.mutate({ action: 'resume' }); }} />}
       {status.error && <p className="text-xs text-muted-foreground">רענון המצב נכשל זמנית. מוצג המצב האחרון שנקרא; התור לא השתנה.</p>}

@@ -550,7 +550,7 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
 
 /** The special broker toolbar (scan line, invites, gender, registry, filters) for the users page waiting tab.
  * Reports the waiting accounts that match its filter, or null when nothing is filtered. */
-export function PendingBrokerToolbar({ onMatch, waitingIds }: { onMatch: (ids: string[] | null) => void; waitingIds?: string[] }) {
+export function PendingBrokerToolbar({ onMatch, waitingIds, leading }: { onMatch: (ids: string[] | null) => void; waitingIds?: string[]; leading?: ReactNode }) {
   const q = usePendingInvitations(true);
   const gate = useAdminGate();
   const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter | ReplyModeFilter | DeliveryFilter>(() => (readSuperAdminViewState().pendingFilter as PendingBrokerFilter | ReplyModeFilter | DeliveryFilter | undefined) ?? 'all');
@@ -600,7 +600,7 @@ export function PendingBrokerToolbar({ onMatch, waitingIds }: { onMatch: (ids: s
   const shown = key ? key.split(',').length : 0;
   // The chosen filter stays visible above the list, with how many it shows, so a selection never looks like nothing happened.
   return <>
-    <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { setPendingFilter(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} filterCounts={counts} totalCount={rows.length} modeCounts={leadModes.data ? modeCounts : undefined} deliveryCounts={delivery.data ? deliveryCounts : undefined} />
+    <BrokerScannerPanel leading={leading} filter={pendingFilter} onFilterChange={value => { setPendingFilter(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} filterCounts={counts} totalCount={rows.length} modeCounts={leadModes.data ? modeCounts : undefined} deliveryCounts={delivery.data ? deliveryCounts : undefined} />
     {pendingFilter !== 'all' && label && <div role="status" className="mt-1.5 flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm">
       <span className="min-w-0 flex-1 truncate">מוצגים רק: <b>{label}</b> ({shown})</span>
       <button type="button" className="shrink-0 rounded-full p-0.5 hover:bg-primary/15" aria-label="ביטול הסינון" title="ביטול הסינון" onClick={() => setPendingFilter('all')}><X className="h-4 w-4" /></button>

@@ -1,7 +1,7 @@
 import { brokerStatusErrorDelay } from '@/lib/brokerStatusPolling';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, Search, Unplug } from 'lucide-react';
+import { ChevronLeft, Loader2, Plus, Search, Unplug } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
@@ -17,8 +17,10 @@ async function call(body: Record<string, unknown>) {
   return brokerWhatsAppRequest<{ batch?: Batch | null }>('broker-whatsapp-worker', body);
 }
 
-export function BulkBrokerWhatsAppScan({ openSignal = 0, scanActive = false, disconnected = false, connectionPending = false, onReconnect }: {
+export function BulkBrokerWhatsAppScan({ openSignal = 0, scanActive = false, disconnected = false, connectionPending = false, onReconnect, asRow = false }: {
   openSignal?: number;
+  /** A full-width line inside the scanner menu instead of the bar's icon. */
+  asRow?: boolean;
   scanActive?: boolean;
   disconnected?: boolean;
   connectionPending?: boolean;
@@ -75,9 +77,11 @@ export function BulkBrokerWhatsAppScan({ openSignal = 0, scanActive = false, dis
   };
   const label = disconnected ? 'הקו מנותק. לחיצה מחברת מחדש וממשיכה מאותה נקודה' : running ? 'הוספת כרטיסים חדשים לגילוי הפעיל' : 'איתור וייבוא WhatsApp לכל המתווכים החסרים';
   return <>
-    <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 bg-transparent text-lead-whatsapp shadow-none hover:bg-transparent hover:text-lead-whatsapp active:bg-transparent focus-visible:bg-transparent" aria-label={label} title={label} disabled={connectionPending || (!disconnected && !scanActive && status.isLoading)} aria-busy={busy || connectionPending} onClick={() => { if (disconnected) onReconnect?.(); else setOpen(true); }}>
+    {asRow ? <button type="button" className="flex w-full items-center gap-1.5 rounded-md py-1 text-start text-sm font-semibold disabled:opacity-50" disabled={busy || (!scanActive && status.isLoading)} aria-busy={busy} onClick={() => setOpen(true)}>
+      {busy ? <Loader2 className="h-4 w-4 animate-spin text-lead-whatsapp" /> : <Plus className="h-4 w-4 text-lead-whatsapp" />}{running ? 'הוספת מתווכים שעוד לא נסרקו לסריקה הפעילה' : 'סריקת וואטסאפ למתווכים שעוד לא נסרקו'}<ChevronLeft className="ms-auto h-4 w-4 text-muted-foreground" />
+    </button> : <Button size="icon" variant="ghost" className="h-8 w-8 shrink-0 bg-transparent text-lead-whatsapp shadow-none hover:bg-transparent hover:text-lead-whatsapp active:bg-transparent focus-visible:bg-transparent" aria-label={label} title={label} disabled={connectionPending || (!disconnected && !scanActive && status.isLoading)} aria-busy={busy || connectionPending} onClick={() => { if (disconnected) onReconnect?.(); else setOpen(true); }}>
       {busy || connectionPending ? <Loader2 className="h-4 w-4 animate-spin" /> : disconnected ? <Unplug className="h-4 w-4 text-destructive" /> : running ? <Plus className="h-5 w-5" /> : <Search className="h-4 w-4" />}
-    </Button>
+    </Button>}
     <Dialog open={open} onOpenChange={setOpen}><DialogContent dir="rtl" className="max-h-[85dvh] max-w-lg overflow-y-auto text-right"><DialogHeader><DialogTitle>{running ? 'הוספת כרטיסים לגילוי הפעיל' : 'גילוי מספרי וואטסאפ'}</DialogTitle><DialogDescription>{running ? 'בחרו מתווכים חדשים להוספה לתור בלי לעצור את הגילוי הפעיל.' : 'להתחיל גילוי עבור המתווכים שנבחרו?'}</DialogDescription></DialogHeader>
       <p className="text-sm text-muted-foreground">המשימות ימשיכו ברקע גם לאחר יציאה מהאתר, בהתאם למכסה ולהשהיה של הקו.</p>
       {targets.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : targets.isError ? <p role="alert" className="text-destructive">{targets.error.message}</p> : <>
