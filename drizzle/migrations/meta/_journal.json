@@ -3984,6 +3984,13 @@
       "when": 1797735000000,
       "tag": "0567_user_client_counts_renters",
       "breakpoints": true
+    },
+    {
+      "idx": 568,
+      "version": "7",
+      "when": 1797735000001,
+      "tag": "0568_run_pending_user_client_counts_renters",
+      "breakpoints": true
     }
   ]
 }
