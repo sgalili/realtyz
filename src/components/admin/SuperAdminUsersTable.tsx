@@ -300,6 +300,25 @@ export function SuperAdminUsersTable() {
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  // One tap sets the gender of every chosen account: the learning save for imported brokers who never logged in, the profile otherwise.
+  const bulkGender = useMutation({
+    mutationFn: async ({ ids, g }: { ids: string[]; g: 'male' | 'female' }) => {
+      let failed = 0;
+      for (const id of ids) {
+        const pending = importedOf(id) ? await (supabase.rpc as any)('save_pending_broker_gender', { _broker: id, _gender: g }) : { error: true };
+        if (!pending.error) continue;
+        const { error } = await supabase.from('profiles').update({ gender: g }).eq('id', id);
+        if (error) failed += 1;
+      }
+      return { done: ids.length - failed, failed, g };
+    },
+    onSuccess: ({ done, failed, g }) => {
+      if (done) toast.success(`${done === 1 ? 'משתמש אחד הוגדר' : `${done} משתמשים הוגדרו`} ${g === 'male' ? 'כזכר' : 'כנקבה'}`);
+      if (failed) toast.error(failed === 1 ? 'משתמש אחד לא עודכן' : `${failed} משתמשים לא עודכנו`);
+      for (const k of ['admin-profiles', 'broker-contact-queue', 'broker-gender-remaining']) void qc.invalidateQueries({ queryKey: [k] });
+    },
+    onError: () => toast.error('עדכון המגדר נכשל'),
+  });
   const toggle = (id: string) => setSelected(current => current.includes(id) ? current.filter(v => v !== id) : [...current, id]);
   const openEdit = (p: any) => { const r = rolesOf(p.id); setDraft({ id: p.id, full_name: p.full_name ?? '', email: p.email ?? '', phone: p.phone ?? '', city: p.city ?? '', gender: p.gender ?? '', broker_license_number: p.broker_license_number ?? '', identityLocked: !!p.locked_broker_name || registryEvidence.isLoading || registryEvidence.isError || (registryEvidence.data ?? []).some(v => v.user_id === p.id && v.license_number === p.broker_license_number), manualApproved: (approvals.data ?? []).some(a => a.user_id === p.id && a.license_number === p.broker_license_number), roles: r, originalRoles: r }); };
   const selection: AdminSelection = {
@@ -325,6 +344,7 @@ export function SuperAdminUsersTable() {
           <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={deletion.isPending || !removable.length} onSelect={() => setPendingIds(removable)}><Trash2 className="me-2 h-4 w-4" />מחיקה לצמיתות</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
+      {([['male', 'הגדרת כל הנבחרים כזכר', '\u2642\uFE0E', 'text-gender-male'], ['female', 'הגדרת כל הנבחרים כנקבה', '\u2640\uFE0E', 'text-gender-female']] as const).map(([g, label, icon, color]) => <Button key={g} variant="ghost" size="icon" className={`h-8 w-8 text-lg ${color}`} disabled={!selected.length || bulkGender.isPending} aria-label={label} title={label} onClick={() => bulkGender.mutate({ ids: selected, g })}>{icon}</Button>)}
       <Button variant="ghost" size="icon" className="ms-auto" aria-label="יציאה מבחירה מרובה" title="יציאה מבחירה" onClick={() => { setSelecting(false); setSelected([]); }}><X className="h-4 w-4" /></Button>
     </SelectionBar>}
     {createOpen && <div id="admin-create-user-pane" className="space-y-3"><SuperAdminCreateUserCard /><SuperAdminRecordingSeedCard /></div>}
