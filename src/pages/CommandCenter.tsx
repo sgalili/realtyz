@@ -387,22 +387,22 @@ function ProfessionalCommandCenter() {
     const heading = (task.title ?? '').trim() || (callSummary ? `סיכום שיחה${task.leadName ? ` עם ${task.leadName}` : ''}` : 'משימה');
     const propertyLabel = task.listingMeta ?? task.listingLabel ?? task.relatedProperty;
     const canOpenProperty = !!task.listingId && listingsEnabled && access.properties;
+    // A tap on the card goes where the task is finished: the client's card, else the property; with neither it opens the full text.
+    const hasTarget = !!task.leadId || canOpenProperty;
+    const openTaskTarget = () => { if (task.leadId) openLeadCard(task.leadId); else if (canOpenProperty) openProperty(); else toggleCard(cardKey); };
     const openProperty = () => { if (canOpenProperty) navigate(`/properties/${task.listingId}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } }); };
     return (
-      <li key={cardKey} id={`task-${cardKey}`} className={`w-full scroll-mt-24 rounded-lg border-2 bg-card p-3 ${PRIORITY_BORDER[task.priority]}`}>
+      <li key={cardKey} id={`task-${cardKey}`} onClick={(e) => { if ((e.target as HTMLElement).closest('button, a, input, [role="button"]')) return; openTaskTarget(); }} className={`w-full scroll-mt-24 cursor-pointer rounded-lg border-2 bg-card p-3 ${PRIORITY_BORDER[task.priority]}`}>
         <div className="flex items-start gap-2.5">
           {task.listingThumb ? <button type="button" onClick={openProperty} disabled={!canOpenProperty} aria-label={`פתיחת הנכס ${propertyLabel ?? ''}`} className="shrink-0 disabled:cursor-default"><img src={task.listingThumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 rounded-md border object-cover" /></button> : null}
           <div className="min-w-0 flex-1">
-            <button type="button" onClick={() => toggleCard(cardKey)} aria-expanded={isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{heading}</button>
+            <button type="button" onClick={openTaskTarget} aria-expanded={hasTarget ? undefined : isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{heading}</button>
             {task.leadName && <span className="mt-1.5 flex items-center gap-2">
               <span className="relative shrink-0">
                 <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} aria-label={`פתיחת כרטיס של ${task.leadName}`}><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-8 w-8" /></button>
               </span>
               <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="min-w-0 truncate text-[15px] font-medium text-foreground/80 hover:underline">{task.leadName}</button>
-              {/* Contact and edit sit at the end of the client's row; the bottom row keeps only done and close. */}
-              <span className="ms-auto flex shrink-0 items-center gap-0.5">{contactActions(task)}</span>
             </span>}
-            {!task.leadName && <div className="mt-1 flex justify-end gap-0.5">{contactActions(task)}</div>}
             {propertyLabel && !callSummary && (canOpenProperty
               ? <button type="button" onClick={openProperty} className="mt-0.5 block max-w-full truncate text-right text-[15px] font-medium text-primary hover:underline">{propertyLabel}</button>
               : <span className="mt-0.5 block truncate text-[15px] text-muted-foreground">{propertyLabel}</span>)}
@@ -417,7 +417,9 @@ function ProfessionalCommandCenter() {
         </div>
         {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
         <div className="mt-1 flex items-center justify-between gap-2">
-          <span dir="rtl" className={`text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{[statusText, due.overdue ? 'באיחור' : '', due.text].filter(Boolean).join(' · ')}</span>
+          {/* Contact and edit open the bottom row on the right, right before the status and date. */}
+          <span className="flex min-w-0 items-center gap-1.5"><span className="-ms-1.5 flex shrink-0 items-center gap-0.5">{contactActions(task)}</span>
+          <span dir="rtl" className={`text-[15px] ${due.overdue ? 'font-semibold text-destructive' : due.today ? 'font-semibold text-primary' : 'text-muted-foreground'}`}>{[statusText, due.overdue ? 'באיחור' : '', due.text].filter(Boolean).join(' · ')}</span></span>
           {/* Who handles the client, in the bottom left corner. */}
           {task.leadId && <LeadRitaModeBadge leadId={task.leadId} leadName={task.leadName} leadMode={task.leadRitaMode} leadAutopilot={task.leadAutopilot} className="-my-1.5 -me-1.5" />}
         </div>
