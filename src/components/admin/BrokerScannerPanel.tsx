@@ -82,7 +82,8 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   }, onError: (e: Error) => report(false, e.message) });
   if (status.isLoading) return <div className="flex items-center gap-2"><Loader2 className="h-4 w-4 animate-spin" aria-label="טוען קו סריקה" /><BulkBrokerRegistryRecheck onProgress={() => undefined} /></div>;
   if (!s) return <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><span>מצב קו הסריקה אינו זמין זמנית. התור לא השתנה.</span><Button variant="ghost" size="icon" aria-label="רענון מצב קו הסריקה" title="רענון מצב קו הסריקה" disabled={status.isFetching} onClick={() => void status.refetch()}><RefreshCw className={`h-4 w-4 ${status.isFetching ? 'animate-spin' : ''}`} /></Button><BulkBrokerRegistryRecheck onProgress={() => undefined} /></div>;
-  const field = (key: keyof ScannerSettings, label: string, min: number, max: number) => <label className="flex items-center gap-1 text-sm">{label}<Input aria-label={label} type="number" inputMode="numeric" min={min} max={max} className="h-8 w-16" value={fieldValue(key)} onChange={e => setDraft(d => ({ ...d, [key]: e.target.value }))} /></label>;
+  // Title above its field; each field is only as wide as its largest value (chars), so all fit in one row with the save button.
+  const field = (key: keyof ScannerSettings, label: string, min: number, max: number, chars: number, hint?: string) => <label className="flex min-w-0 flex-col items-start gap-0.5 text-[11px] leading-tight text-muted-foreground" title={hint}><span className="whitespace-nowrap">{label}</span><Input aria-label={hint ?? label} type="number" inputMode="numeric" min={min} max={max} style={{ width: `calc(${chars}ch + 1.25rem)` }} className="h-8 px-2 text-center text-sm tabular-nums text-foreground [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" value={fieldValue(key)} onChange={e => setDraft(d => ({ ...d, [key]: e.target.value }))} /></label>;
   const active = s.enabled && !s.paused;
   const ready = !!(s.connected && s.webhook_ready && status.data?.credentials_ready);
   const w = scannerWorkerState(s);
@@ -137,11 +138,14 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
       {s.pause_reason === 'scanner_phone_is_broker_contact' && !conflict && !status.isFetching && <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-2 text-sm"><span>המספר של הקו כבר לא רשום אצל אף מתווך. אפשר לחבר את הקו מחדש.</span><Button size="sm" className="btn-green-3d" disabled={act.isPending} onClick={() => act.mutate({ action: 'resume' })}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'חיבור הקו מחדש'}</Button></div>}
       {conflict && <ScannerNumberConflict conflict={conflict} phone={s.scanner_phone ?? ''} onCleared={() => { void qc.invalidateQueries({ queryKey: ['broker-wa-scanner'] }); act.mutate({ action: 'resume' }); }} />}
       {status.error && <p className="text-xs text-muted-foreground">רענון המצב נכשל זמנית. מוצג המצב האחרון שנקרא; התור לא השתנה.</p>}
-      <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(v => !v)} className="flex w-full items-center gap-1.5 rounded-md py-1 text-start text-sm font-semibold"><Settings2 className="h-4 w-4 text-muted-foreground" />הגדרות שליחה<span className="text-xs font-normal text-muted-foreground">({s.daily_cap} ביום)</span><ChevronDown className={`ms-auto h-4 w-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} /></button>
-      {settingsOpen && <div className="flex flex-wrap items-center gap-2">
-        {field('daily_cap','מכסה יומית',1,500)}{field('max_outstanding','פניות במקביל',1,5)}{field('jitter_min_seconds','השהיה מ',45,600)}{field('jitter_max_seconds','עד',45,600)}{field('error_threshold','עצירה אחרי שגיאות',1,5)}
-        <Button size="sm" variant="outline" disabled={act.isPending || !settingsValid} onClick={() => setConfirm('configure')}>שמירה</Button>
-      </div>}
+      <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(v => !v)} className="flex w-full items-center gap-1.5 rounded-md py-1 text-start text-sm font-semibold"><Settings2 className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="min-w-0">הגדרות שליחה בקו הסריקה{s.scanner_phone ? <> <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(s.scanner_phone)}</span></> : null} <span className="text-xs font-normal text-muted-foreground">(וואטסאפ אישי דרך Green API, {s.daily_cap} ביום)</span></span><ChevronDown className={`ms-auto h-4 w-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} /></button>
+      {settingsOpen && <>
+        <p className="text-xs text-muted-foreground">חלות רק על קו הסריקה. הוואטסאפ הרשמי נשלח לפי המגבלות של Meta.</p>
+        <div className="flex flex-nowrap items-end gap-1.5">
+          {field('daily_cap','מכסה יומית',1,500,3)}{field('max_outstanding','במקביל',1,5,1,'פניות במקביל')}{field('jitter_min_seconds','השהיה מ',45,600,3,'השהיה מינימלית בשניות')}{field('jitter_max_seconds','עד (שנ׳)',45,600,3,'השהיה מקסימלית בשניות')}{field('error_threshold','שגיאות לעצירה',1,5,1,'עצירה אחרי מספר שגיאות')}
+          <Button size="sm" className="ms-auto h-8 shrink-0 bg-success px-3 text-success-foreground hover:bg-success/90" disabled={act.isPending || !settingsValid} onClick={() => setConfirm('configure')}>שמירה</Button>
+        </div>
+      </>}
       <BrokerWaAudit scannerPhone={s.scanner_phone ? formatPhoneDisplay(s.scanner_phone) : null} scannerActive={!!active && !!ready} blockedReason={active && ready ? null : s.pause_reason === 'scanner_phone_is_broker_contact' ? 'הקו מושהה כי המספר שלו נשמר אצל מתווך. מסירים את המספר מהכרטיס או מחברים מחדש למעלה, והדגימה תיפתח.' : 'הדגימה נפתחת רק כשקו הסריקה מחובר ופעיל.'} />
     </div>}
   </section>;
