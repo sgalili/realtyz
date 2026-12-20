@@ -18148,6 +18148,21 @@ export type Database = {
           user_id: string
         }[]
       }
+      super_admin_user_conversation: {
+        Args: { _limit?: number; _user_id: string }
+        Returns: {
+          at: string
+          content: string
+          delivery: string
+          direction: string
+          id: string
+          media: Json
+          meta: Json
+          mode: string
+          sender: string
+          source: string
+        }[]
+      }
       super_admin_users_last_activity: {
         Args: Record<PropertyKey, never>
         Returns: {
