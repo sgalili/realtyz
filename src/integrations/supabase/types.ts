@@ -16699,8 +16699,25 @@ export type Database = {
           full_name: string
           invite_reset_at: string
           job_status: string
+          job_updated_at: string
+          last_error: string
           name_ok: boolean
+          reply_deadline: string
           reply_text: string
+          result: string
+          saved_phone: string
+          send_reserved_at: string
+        }[]
+      }
+      get_broker_wa_recheck_one: {
+        Args: { _broker: string }
+        Returns: {
+          ahead: number
+          checked_at: string
+          created_at: string
+          fixed_at: string
+          found_phone: string
+          job_status: string
           result: string
           saved_phone: string
         }[]
@@ -18018,6 +18035,10 @@ export type Database = {
       start_selected_broker_whatsapp_batch: {
         Args: { _actor: string; _brokers: string[] }
         Returns: string
+      }
+      stop_broker_wa_recheck: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       submit_affiliate_license: {
         Args: { _holder_name?: string; _license_number: string }

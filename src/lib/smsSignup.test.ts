@@ -39,9 +39,10 @@ describe('SMS signup rules', () => {
   });
   it('calls signup with the client context rather than losing its rest property', async () => {
     let calledWithClient = false;
-    const spy = vi.spyOn(supabase, 'rpc').mockImplementation(function (this: unknown) {
+    const client = supabase as unknown as { rpc: (this: unknown, name: string, args: Record<string, unknown>) => Promise<{ data: { ok: boolean } | null; error: null }> };
+    const spy = vi.spyOn(client, 'rpc').mockImplementation(function (this: unknown) {
       calledWithClient = this === supabase;
-      return Promise.resolve({ data: { ok: true }, error: null }) as unknown as ReturnType<typeof supabase.rpc>;
+      return Promise.resolve({ data: { ok: true }, error: null });
     });
     try {
       await signupRpc('complete_sms_signup_details', { _type: 'property_owner', _details: { deal_type: 'sale', property_area: 'חיפה', property_type: 'דירה' } });
