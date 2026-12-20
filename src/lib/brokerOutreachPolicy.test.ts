@@ -115,8 +115,8 @@ describe('first reply to the opening',()=>{
   it('greets by name, explains briefly and ends with the link question',()=>{
     const text=brokerPostInviteText('יואב כהן',null,8,true,true);
     expect(text.startsWith('היי יואב, כאן ריטה מTORAFF')).toBe(true);
-    expect(text).toContain('8 נכסים');
-    expect(text.endsWith('האם תרצה שאשלח לך קישור להתחברות?')).toBe(true);
+    expect(text).toContain('8 הנכסים');
+    expect(text.endsWith('לשלוח לך עכשיו קישור כניסה?')).toBe(true);
     expect(text).not.toMatch(/[–—־]/);
   });
 });
@@ -125,6 +125,7 @@ describe('first reply with a link button',()=>{
     const {BROKER_LINK_BUTTON_TITLE}=await import('./brokerOutreachPolicy');
     const {brokerVoiceChoice}=await import('./brokerVoiceChoice');
     expect(brokerPostInviteText('יואב',null,8,true,true,true)).not.toContain('קישור להתחברות?');
+    expect(brokerPostInviteText('דנה','female',8,true,true,true)).toContain('כשאת בפגישה');
     expect(brokerPostInviteText('יואב',null,8,true,true,true)).toContain('איתור קונים ומוכרים');
     expect(BROKER_LINK_BUTTON_TITLE.length).toBeLessThanOrEqual(20);
     expect(brokerVoiceChoice(BROKER_LINK_BUTTON_TITLE)).toBe('accept');

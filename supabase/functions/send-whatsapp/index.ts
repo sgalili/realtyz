@@ -1,7 +1,7 @@
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { contactBlocked, SUPPRESSED_ERROR } from "../_shared/contactSuppression.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed("send-whatsapp", "2026-12-20e");
+reportDeployed("send-whatsapp", "2026-12-20f");
 import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
 import { missingTemplateValues } from "../_shared/templateComponentsCheck.ts";
 /**
