@@ -2,8 +2,8 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-import { extractInviteCodes, contextAround, discoveryQueries, DISCOVERY_SEARCHES_PER_DAY, DISCOVERY_OPENS_PER_DAY } from '../_shared/waGroupDiscovery.ts';
-reportDeployed('wa-group-discovery', '2026-12-20a');
+import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, DISCOVERY_SEARCHES_PER_DAY, DISCOVERY_OPENS_PER_DAY } from '../_shared/waGroupDiscovery.ts';
+reportDeployed('wa-group-discovery', '2026-12-20b');
 
 // Finds public WhatsApp groups by the user's keywords and suggests them. It never joins a group by itself:
 // the user taps to open each invitation in their own WhatsApp, a few a day, so their number is not put at risk.
@@ -12,7 +12,7 @@ const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 const schema = z.discriminatedUnion('action', [
-  z.object({ action: z.literal('search'), workspace: z.string().uuid(), keywords: z.array(z.string().trim().min(2).max(40)).min(1).max(6), area: z.string().trim().max(60).default('') }),
+  z.object({ action: z.literal('search'), workspace: z.string().uuid(), query: z.string().trim().min(2).max(300) }),
   z.object({ action: z.literal('open'), workspace: z.string().uuid(), id: z.string().uuid() }),
   z.object({ action: z.literal('mark'), workspace: z.string().uuid(), id: z.string().uuid(), status: z.enum(['joined', 'dismissed', 'suggested']) }),
 ]);
@@ -34,34 +34,54 @@ async function search(query: string): Promise<Hit[]> {
   } catch (e) { console.warn('[wa-group-discovery] search error', e instanceof Error ? e.message : e); return []; }
 }
 
-type Candidate = { code: string; source_url: string; source_title: string; context: string };
-type Judged = { code: string; title: string; reason: string; score: number };
+type Candidate = { code: string; source_url: string; source_title: string; context: string; name: string | null; photo: string | null; about: string | null };
+type Judged = { code: string; title: string; reason: string; description: string; members: number | null; score: number };
 
-/** Rita judges each candidate from the words around it: what the group is, and how well it fits the keywords and area. */
-async function judge(candidates: Candidate[], keywords: string[], area: string): Promise<Judged[]> {
-  const fallback = candidates.map(c => ({ code: c.code, title: c.source_title.slice(0, 80) || 'קבוצת וואטסאפ', reason: 'נמצא קישור הצטרפות ציבורי בחיפוש', score: 40 }));
-  if (!LOVABLE_API_KEY || !candidates.length) return fallback;
-  const list = candidates.map((c, i) => `${i + 1}. code=${c.code}\nמקור: ${c.source_title} (${c.source_url})\nהקשר: ${c.context}`).join('\n\n');
+async function askJson(system: string, user: string, maxTokens: number): Promise<any | null> {
+  if (!LOVABLE_API_KEY) return null;
   try {
     const r = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST', headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        model: 'google/gemini-2.5-flash', temperature: 0.2, max_tokens: 2500,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: 'את ריטה. מתווך נדל"ן מחפש קבוצות וואטסאפ ציבוריות לפי מילות מפתח ואזור. לכל מועמד החזירי JSON בלבד: {"items":[{"code":"...","title":"שם משוער לקבוצה בעברית","reason":"משפט קצר למה מתאימה או לא","score":0-100}]}. ציון גבוה רק לקבוצה שקשורה בבירור לנדל"ן ולמילות המפתח או לאזור. קבוצות הימורים, הכנסה מהבית, תוכן למבוגרים או ספאם מקבלות 0. בלי מקפים בטקסט.' },
-          { role: 'user', content: `מילות מפתח: ${keywords.join(', ')}\nאזור: ${area || 'לא צוין'}\n\nמועמדים:\n${list}` },
-        ],
-      }),
+      body: JSON.stringify({ model: 'google/gemini-2.5-flash', temperature: 0.2, max_tokens: maxTokens, response_format: { type: 'json_object' }, messages: [{ role: 'system', content: system }, { role: 'user', content: user }] }),
       signal: AbortSignal.timeout(45000),
     });
-    if (!r.ok) return fallback;
+    if (!r.ok) return null;
     const j = await r.json();
-    const parsed = JSON.parse(String(j?.choices?.[0]?.message?.content ?? '{}'));
-    const items = Array.isArray(parsed?.items) ? parsed.items : [];
-    const byCode = new Map<string, Judged>(items.filter((x: any) => typeof x?.code === 'string').map((x: any) => [x.code, { code: x.code, title: String(x.title ?? '').slice(0, 80), reason: String(x.reason ?? '').slice(0, 200), score: Math.max(0, Math.min(100, Math.round(Number(x.score) || 0))) }]));
-    return candidates.map(c => byCode.get(c.code) ?? fallback.find(f => f.code === c.code)!);
-  } catch { return fallback; }
+    return JSON.parse(String(j?.choices?.[0]?.message?.content ?? '{}'));
+  } catch { return null; }
+}
+
+/** Turns the user's free text into keywords, an area and a few search phrases. */
+async function plan(query: string): Promise<{ keywords: string[]; area: string }> {
+  const fallback = { keywords: query.split(/[,،\n]/).map(w => w.trim()).filter(w => w.length >= 2).slice(0, 6), area: '' };
+  const p = await askJson('מתווך נדל"ן מתאר בחופשיות אילו קבוצות וואטסאפ הוא מחפש. החזירי JSON בלבד: {"keywords":["עד 5 מילות מפתח קצרות בעברית"],"area":"עיר או אזור אם צוינו, אחרת ריק"}.', query, 300);
+  const keywords = Array.isArray(p?.keywords) ? p.keywords.map((w: unknown) => String(w).trim()).filter((w: string) => w.length >= 2 && w.length <= 40).slice(0, 5) : [];
+  return keywords.length ? { keywords, area: typeof p?.area === 'string' ? p.area.trim().slice(0, 60) : '' } : fallback.keywords.length ? fallback : { keywords: [query.slice(0, 40)], area: '' };
+}
+
+/** The public invitation page gives the group's name and photo; a revoked link gives neither. */
+async function invitePage(code: string): Promise<{ name: string | null; photo: string | null; about: string | null }> {
+  try {
+    const r = await fetch(`https://chat.whatsapp.com/${code}`, { headers: { 'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124 Safari/537.36', 'Accept-Language': 'he,en' }, signal: AbortSignal.timeout(8000) });
+    if (!r.ok) return { name: null, photo: null, about: null };
+    return parseInvitePage(await r.text());
+  } catch { return { name: null, photo: null, about: null }; }
+}
+
+/** Rita judges each candidate from its name and the words around it: what the group is, its members if mentioned, and how well it fits. */
+async function judge(candidates: Candidate[], query: string, keywords: string[], area: string): Promise<Judged[]> {
+  const fallback = candidates.map(c => ({ code: c.code, title: (c.name || c.source_title).slice(0, 80) || 'קבוצת וואטסאפ', reason: '', description: (c.about ?? '').slice(0, 200), members: null, score: 40 }));
+  if (!candidates.length) return fallback;
+  const list = candidates.map((c, i) => `${i + 1}. code=${c.code}\nשם הקבוצה בדף ההזמנה: ${c.name ?? 'לא ידוע'}\nתיאור בדף ההזמנה: ${c.about ?? ''}\nמקור: ${c.source_title}\nהקשר: ${c.context}`).join('\n\n');
+  const parsed = await askJson('את ריטה. מתווך נדל"ן מחפש קבוצות וואטסאפ ציבוריות. לכל מועמד החזירי JSON בלבד: {"items":[{"code":"...","title":"שם הקבוצה (מדף ההזמנה אם יש, אחרת שם משוער), לעולם לא מספר טלפון","description":"משפט קצר על מה הקבוצה","members":מספר חברים אם מוזכר בהקשר אחרת null,"reason":"רק אם הציון מתחת ל60: משפט קצר למה בכל זאת כדאי לשקול","score":0-100}]}. ציון 60 ומעלה רק לקבוצה שמתאימה בבירור לבקשה. 30 עד 59 לקבוצה קרובה שאולי תתאים. קבוצות הימורים, הכנסה מהבית, תוכן למבוגרים או ספאם מקבלות 0. בלי מקפים בטקסט.', `הבקשה: ${query}\nמילות מפתח: ${keywords.join(', ')}\nאזור: ${area || 'לא צוין'}\n\nמועמדים:\n${list}`, 4000);
+  const items = Array.isArray(parsed?.items) ? parsed.items : [];
+  const byCode = new Map<string, Judged>(items.filter((x: any) => typeof x?.code === 'string').map((x: any) => {
+    const c = candidates.find(k => k.code === x.code);
+    const members = Number(x.members);
+    const title = String(c?.name || x.title || '').slice(0, 80);
+    return [x.code, { code: x.code, title: /^[\d\s+()-]+$/.test(title) ? 'קבוצת וואטסאפ' : title, description: String(x.description ?? c?.about ?? '').slice(0, 200), reason: String(x.reason ?? '').slice(0, 200), members: Number.isFinite(members) && members > 0 ? Math.round(members) : null, score: Math.max(0, Math.min(100, Math.round(Number(x.score) || 0))) }];
+  }));
+  return candidates.map(c => byCode.get(c.code) ?? fallback.find(f => f.code === c.code)!);
 }
 
 Deno.serve(async req => {
@@ -84,22 +104,27 @@ Deno.serve(async req => {
   if (input.action === 'search') {
     if (!FIRECRAWL_API_KEY) return json({ error: 'החיפוש באינטרנט לא מוגדר כרגע' }, 503);
     if (await countToday('search') >= DISCOVERY_SEARCHES_PER_DAY) return json({ error: `אפשר עד ${DISCOVERY_SEARCHES_PER_DAY} חיפושים ביום. נסו שוב מחר.` }, 429);
-    await admin.from('wa_group_discovery_log').insert({ workspace_owner_id: input.workspace, user_id: who.userId, kind: 'search', detail: { keywords: input.keywords, area: input.area } });
-    const hits = (await Promise.all(discoveryQueries(input.keywords, input.area).map(search))).flat();
+    const { keywords, area } = await plan(input.query);
+    await admin.from('wa_group_discovery_log').insert({ workspace_owner_id: input.workspace, user_id: who.userId, kind: 'search', detail: { query: input.query, keywords, area } });
+    const hits = (await Promise.all(discoveryQueries(keywords, area).map(search))).flat();
     const seen = new Set<string>();
     const candidates: Candidate[] = [];
     for (const h of hits) for (const code of extractInviteCodes(`${h.url}\n${h.text}`)) {
       if (seen.has(code)) continue; seen.add(code);
-      candidates.push({ code, source_url: h.url.slice(0, 500), source_title: h.title.slice(0, 200), context: contextAround(h.text, code) || h.title });
+      candidates.push({ code, source_url: h.url.slice(0, 500), source_title: h.title.slice(0, 200), context: contextAround(h.text, code) || h.title, name: null, photo: null, about: null });
     }
     // Already decided ones (joined or dismissed) are not suggested again.
     const { data: known } = candidates.length ? await admin.from('wa_group_discoveries').select('invite_code,status').eq('workspace_owner_id', input.workspace).in('invite_code', candidates.map(c => c.code)) : { data: [] };
     const decided = new Set((known ?? []).filter(k => k.status !== 'suggested').map(k => k.invite_code));
-    const fresh = candidates.filter(c => !decided.has(c.code)).slice(0, 40);
-    const judged = await judge(fresh, input.keywords, input.area);
+    const pending = candidates.filter(c => !decided.has(c.code)).slice(0, 40);
+    // Each invitation page is read for the real name and photo; links that no longer work are dropped.
+    const pages = await Promise.all(pending.map(c => invitePage(c.code)));
+    const fresh = pending.map((c, i) => ({ ...c, ...pages[i] })).filter(c => c.name || c.photo || !pages.every(p => !p.name && !p.photo));
+    const judged = await judge(fresh, input.query, keywords, area);
     const rows = judged.filter(j => j.score >= 30).map(j => { const c = fresh.find(x => x.code === j.code)!; return {
       workspace_owner_id: input.workspace, found_by: who.userId, invite_code: j.code, title: j.title || null, reason: j.reason || null, score: j.score,
-      keywords: input.keywords, source_url: c.source_url || null, source_title: c.source_title || null, status: 'suggested', updated_at: new Date().toISOString(),
+      description: j.description || null, member_count: j.members, photo_url: c.photo, search_query: input.query,
+      keywords, source_url: c.source_url || null, source_title: c.source_title || null, status: 'suggested', updated_at: new Date().toISOString(),
     }; });
     if (rows.length) {
       const { error } = await admin.from('wa_group_discoveries').upsert(rows, { onConflict: 'workspace_owner_id,invite_code' });

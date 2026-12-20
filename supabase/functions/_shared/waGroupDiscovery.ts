@@ -27,5 +27,25 @@ export function discoveryQueries(keywords: string[], area: string): string[] {
   ];
 }
 
+const decode = (v: string) => v.replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+const meta = (html: string, prop: string) => {
+  const a = html.match(new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']*)["']`, 'i'))?.[1];
+  const b = html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+property=["']${prop}["']`, 'i'))?.[1];
+  return decode(a ?? b ?? '');
+};
+const GENERIC = /^(whatsapp( group invite)?|הזמנה לקבוצה ב?וואטסאפ|)$/i;
+
+/** Name, photo and description from a public invitation page (its Open Graph tags). Generic WhatsApp titles count as unknown. */
+export function parseInvitePage(html: string): { name: string | null; photo: string | null; about: string | null } {
+  const name = meta(html, 'og:title');
+  const photo = meta(html, 'og:image');
+  const about = meta(html, 'og:description');
+  return {
+    name: name && !GENERIC.test(name) ? name.slice(0, 100) : null,
+    photo: /^https:\/\/pps\.whatsapp\.net\//.test(photo) ? photo.slice(0, 1000) : null,
+    about: about && !/whatsapp group invite|^הזמנה/i.test(about) ? about.slice(0, 300) : null,
+  };
+}
+
 export const DISCOVERY_SEARCHES_PER_DAY = 5;
 export const DISCOVERY_OPENS_PER_DAY = 10;

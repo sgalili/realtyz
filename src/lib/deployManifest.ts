@@ -82,6 +82,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220270000_broker_decline_stops_reminders', what: 'מתווך שענה "לא" או ביקש הסרה: כל התזכורות האוטומטיות נעצרות, כולל מי שכבר ענה כך' },
   { name: '20261220280000_invite_queue_cloud_wa_only', what: 'מחסנית ההזמנות נשלחת מהענן גם כשהדף סגור; וואטסאפ רק ממספר שנמצא ביד2, לעולם לא מהטלפון בפרופיל' },
   { name: '20261220290000_wa_group_discovery', what: 'מציאת קבוצות וואטסאפ ציבוריות לפי מילות מפתח, הצעות של ריטה והצטרפות בלחיצה' },
+  { name: '20261220300000_wa_group_discovery_details', what: 'פרטי קבוצות שנמצאו: שם, תמונה, תיאור ומספר חברים, וחיפוש חופשי' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -128,7 +129,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'admin-broker-invitation', rev: '2026-12-20b' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20a' },
   { name: 'scheduled-post-dispatcher', rev: '2026-12-20b' },
-  { name: 'wa-group-discovery', rev: '2026-12-20a' },
+  { name: 'wa-group-discovery', rev: '2026-12-20b' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
