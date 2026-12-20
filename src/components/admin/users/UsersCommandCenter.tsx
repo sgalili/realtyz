@@ -9,7 +9,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, ChevronDown, CircleCheck, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
+import { Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, ChevronDown, CircleCheck, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -451,20 +451,20 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   }, [openId, view]);
   const [limit, setLimit] = useState(30);
   const [activityFor, setActivityFor] = useState<string | null>(null);
-  const [addFor, setAddFor] = useState<{ account: CommandAccount; kind: 'task' | 'note'; text: string; when: string } | null>(null);
+  const [addFor, setAddFor] = useState<{ account: CommandAccount; kind: 'task' | 'call' | 'note'; text: string; when: string } | null>(null);
   const [licenseOpenId, setLicenseOpenId] = useState<string | null>(null);
   const [nudge, setNudge] = useState<{ account: CommandAccount; status: NudgeStatus; credits: number; step?: NextStep } | null>(null);
   const adminFirst = firstName(accounts.find(a => a.id === user?.id)?.full_name);
 
   // The Super Admin's own notes and reminders about each account, newest first.
   const notes = useQuery({ queryKey: ['super-admin-user-notes', user?.id], enabled: !!user?.id, staleTime: 30000, queryFn: async () => {
-    const { data, error } = await (supabase as any).from('interaction_activity_log').select('content,created_at,metadata').eq('user_id', user!.id).eq('metadata->>source', 'super_admin_user_note').order('created_at', { ascending: false }).limit(1000);
+    const { data, error } = await (supabase as any).from('interaction_activity_log').select('id,content,created_at,metadata').eq('user_id', user!.id).eq('metadata->>source', 'super_admin_user_note').order('created_at', { ascending: false }).limit(1000);
     if (error) throw error;
-    const map: Record<string, { content: string; created_at: string; kind: string }[]> = {};
-    for (const r of (data ?? []) as { content: string; created_at: string; metadata: { target_user_id?: string; kind?: string } }[]) {
+    const map: Record<string, { id?: string; content: string; created_at: string; kind: string }[]> = {};
+    for (const r of (data ?? []) as { id: string; content: string; created_at: string; metadata: { target_user_id?: string; kind?: string } }[]) {
       const id = r.metadata?.target_user_id; if (!id) continue;
       if ((r.metadata as { done?: boolean })?.done) continue; // marked done on the tasks page
-      (map[id] ??= []).push({ content: r.content, created_at: r.created_at, kind: r.metadata?.kind ?? 'note' });
+      (map[id] ??= []).push({ id: r.id, content: r.content, created_at: r.created_at, kind: r.metadata?.kind ?? 'note' });
     }
     return map;
   } });
@@ -482,57 +482,73 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       metadata: { source: 'super_admin_user_note', kind, target_user_id: account.id, lead_id: leadId },
     });
     if (error) throw error;
-  }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind === 'note') { void qc.invalidateQueries({ queryKey: ['property-notes'] }); setAddFor(null); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
+  }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind === 'note') { void qc.invalidateQueries({ queryKey: ['property-notes'] }); setAddFor(f => f && { ...f, text: '' }); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
 
-  // Open tasks I set on each user (linked by user id, or by the user's lead card in my CRM).
+  // Open tasks I set on each user (linked by user id, or by the user's lead card in my CRM), soonest first.
+  type OpenItem = { id: string; kind: 'task' | 'call' | 'note'; text: string; at: string };
   const userTasks = useQuery({ queryKey: ['super-admin-user-tasks', user?.id], enabled: !!user?.id, staleTime: 30000, queryFn: async () => {
     const { data, error } = await (supabase as any).from('scheduled_items').select('id,title,content,scheduled_for,metadata').eq('user_id', user!.id).eq('status', 'pending').eq('item_type', 'task').not('metadata->>lead_id', 'is', null).order('scheduled_for', { ascending: true }).limit(1000);
     if (error) throw error;
-    const byLead = new Map<string, { text: string; at: string }>(), byUser = new Map<string, { text: string; at: string }>();
-    for (const r of (data ?? []) as { title: string | null; content: string | null; scheduled_for: string; metadata: { lead_id?: string; target_user_id?: string } | null }[]) {
-      const item = { text: (r.title || r.content || '').trim(), at: r.scheduled_for };
+    const byLead = new Map<string, OpenItem[]>(), byUser = new Map<string, OpenItem[]>();
+    for (const r of (data ?? []) as { id: string; title: string | null; content: string | null; scheduled_for: string; metadata: { lead_id?: string; target_user_id?: string; action_type?: string } | null }[]) {
+      const item: OpenItem = { id: r.id, kind: r.metadata?.action_type === 'call' ? 'call' : 'task', text: (r.title || r.content || '').trim(), at: r.scheduled_for };
       if (!item.text) continue;
-      if (r.metadata?.target_user_id && !byUser.has(r.metadata.target_user_id)) byUser.set(r.metadata.target_user_id, item);
-      if (r.metadata?.lead_id && !byLead.has(r.metadata.lead_id)) byLead.set(r.metadata.lead_id, item);
+      if (r.metadata?.target_user_id) (byUser.get(r.metadata.target_user_id) ?? byUser.set(r.metadata.target_user_id, []).get(r.metadata.target_user_id)!).push(item);
+      else if (r.metadata?.lead_id) (byLead.get(r.metadata.lead_id) ?? byLead.set(r.metadata.lead_id, []).get(r.metadata.lead_id)!).push(item);
     }
     return { byLead, byUser };
   } });
-  /** What a closed card pins: the next open task on this user, else my latest note. */
-  const pinnedOf = (a: CommandAccount): { kind: 'task' | 'note'; text: string; at: string } | null => {
+  /** Every open task, call and note on this user: tasks soonest first, then notes newest first. */
+  const openItemsOf = (a: CommandAccount): OpenItem[] => {
     const lead = leadOf(a.phone)?.id;
-    const task = userTasks.data?.byUser.get(a.id) ?? (lead ? userTasks.data?.byLead.get(lead) : undefined);
-    if (task) return { kind: 'task', ...task };
-    const n = (notes.data?.[a.id] ?? []).find(x => x.kind === 'note');
-    return n ? { kind: 'note', text: n.content, at: n.created_at } : null;
+    const tasks = [...(userTasks.data?.byUser.get(a.id) ?? []), ...(lead ? userTasks.data?.byLead.get(lead) ?? [] : [])].sort((x, y) => x.at.localeCompare(y.at));
+    const notesOf = (notes.data?.[a.id] ?? []).filter(x => x.kind === 'note' && x.id).map(x => ({ id: x.id!, kind: 'note' as const, text: x.content, at: x.created_at }));
+    return [...tasks, ...notesOf];
   };
+  /** What a closed card pins: the next open task on this user, else my latest note. */
+  const pinnedOf = (a: CommandAccount): OpenItem | null => openItemsOf(a)[0] ?? null;
+  /** The item on the tasks page, in its own tab, opened and scrolled to; the hero back arrow returns here. */
+  const openItem = (a: CommandAccount, item: OpenItem) => {
+    setOpenId(a.id);
+    const tab = item.kind === 'note' ? 'notes' : item.kind === 'call' ? 'calls' : 'tasks';
+    navigate(`/command-center?tab=${tab}&focus=${encodeURIComponent(item.kind === 'note' ? item.id : `task-${item.id}`)}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
+  };
+  const itemIcon = (kind: OpenItem['kind']) => kind === 'note' ? <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden /> : kind === 'call' ? <Phone className="mt-0.5 h-3.5 w-3.5 shrink-0 text-sky-600" aria-hidden /> : <Bell className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7c3aed]" aria-hidden />;
   const tomorrowAt10 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); const z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T10:00`; };
-  const addTask = useMutation({ mutationFn: async ({ a, name, text, when }: { a: CommandAccount; name: string; text: string; when: string }) => {
+  const addTask = useMutation({ mutationFn: async ({ a, name, text, when, call }: { a: CommandAccount; name: string; text: string; when: string; call?: boolean }) => {
     if (!user?.id) throw new Error('no_user');
     const lead = leadOf(a.phone) ?? (a.phone ? { id: await ensureUserLead(a, name), full_name: name } : null);
     const { error } = await (supabase as any).from('scheduled_items').insert({
       user_id: user.id, workspace_owner_id: user.id, title: text.slice(0, 120), content: text,
       item_type: 'task', channel: 'internal', status: 'pending', scheduled_for: new Date(when).toISOString(),
-      metadata: { lead_id: lead?.id ?? null, lead_name: lead?.full_name ?? name, target_user_id: a.id, action_type: 'follow_up', priority: 'medium', source: 'admin_user_task' },
+      metadata: { lead_id: lead?.id ?? null, lead_name: lead?.full_name ?? name, target_user_id: a.id, action_type: call ? 'call' : 'follow_up', priority: 'medium', source: 'admin_user_task' },
     });
     if (error) throw error;
-  }, onSuccess: () => { setAddFor(null); void qc.invalidateQueries({ queryKey: ['super-admin-user-tasks'] }); toast.success('המטלה נוספה'); }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
+  }, onSuccess: () => { setAddFor(f => f && { ...f, text: '', when: tomorrowAt10() }); void qc.invalidateQueries({ queryKey: ['super-admin-user-tasks'] }); void qc.invalidateQueries({ queryKey: ['command-center'] }); toast.success('המטלה נוספה'); }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
   /** Inline: a task (with its time) or a note on this user; both show on the closed card and on the tasks page. */
   const addCard = (a: CommandAccount, name: string) => {
     if (!addFor) return null;
     const busy = addTask.isPending || saveNote.isPending;
-    const save = () => { const text = addFor.text.trim(); if (!text) return; if (addFor.kind === 'task') addTask.mutate({ a, name, text, when: addFor.when }); else saveNote.mutate({ account: a, text, kind: 'note' }); };
+    const items = openItemsOf(a);
+    const save = () => { const text = addFor.text.trim(); if (!text) return; if (addFor.kind === 'note') saveNote.mutate({ account: a, text, kind: 'note' }); else addTask.mutate({ a, name, text, when: addFor.when, call: addFor.kind === 'call' }); };
+    const kinds = [['task', 'מטלה'], ['call', 'שיחה'], ['note', 'הערה']] as const;
+    const on = { task: 'border-[#7c3aed] bg-[#7c3aed]/10 text-[#7c3aed]', call: 'border-sky-600 bg-sky-500/10 text-sky-700', note: 'border-amber-500 bg-amber-500/10 text-amber-700' };
     return <div className="mx-2.5 mb-2.5 space-y-2 rounded-xl border bg-background p-2.5 text-xs">
+      {/* This user's open tasks, calls and notes, the same ones as on the tasks page; a tap opens it there. */}
+      {items.length > 0 && <ul className="space-y-1">{items.map(item => <li key={`${item.kind}-${item.id}`}><button type="button" onClick={() => openItem(a, item)} className="flex w-full items-start gap-2 rounded-lg bg-muted/50 px-2 py-1.5 text-right hover:bg-muted">
+        {itemIcon(item.kind)}<span className="min-w-0 flex-1 line-clamp-2 break-words">{item.text}</span><span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{item.kind === 'note' ? ago(item.at) : statusWhen(item.at)}</span>
+      </button></li>)}</ul>}
       <div role="radiogroup" aria-label="סוג" className="flex gap-1.5">
-        {([['task', 'מטלה'], ['note', 'הערה']] as const).map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={addFor.kind === k} onClick={() => setAddFor({ ...addFor, kind: k })}
-          className={`flex items-center gap-1 rounded-full border px-3 py-1 font-semibold ${addFor.kind === k ? (k === 'task' ? 'border-[#7c3aed] bg-[#7c3aed]/10 text-[#7c3aed]' : 'border-amber-500 bg-amber-500/10 text-amber-700') : 'text-muted-foreground'}`}>
-          {k === 'task' ? <TaskBellIcon className="h-3.5 w-3.5" /> : <StickyNote className="h-3.5 w-3.5" aria-hidden />}{label}</button>)}
+        {kinds.map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={addFor.kind === k} onClick={() => setAddFor({ ...addFor, kind: k })}
+          className={`flex items-center gap-1 rounded-full border px-3 py-1 font-semibold ${addFor.kind === k ? on[k] : 'text-muted-foreground'}`}>
+          {k === 'task' ? <Bell className="h-3.5 w-3.5" aria-hidden /> : k === 'call' ? <Phone className="h-3.5 w-3.5" aria-hidden /> : <StickyNote className="h-3.5 w-3.5" aria-hidden />}{label}</button>)}
       </div>
-      <Textarea autoFocus rows={3} value={addFor.text} placeholder={addFor.kind === 'task' ? `מה לעשות עם ${name}?` : `הערה על ${name}`} onChange={e => setAddFor({ ...addFor, text: e.target.value })} aria-label={addFor.kind === 'task' ? 'תוכן המטלה' : 'תוכן ההערה'} />
-      {addFor.kind === 'task' && <label className="flex items-center gap-2"><span className="text-muted-foreground">מתי</span><input type="datetime-local" dir="ltr" value={addFor.when} onChange={e => setAddFor({ ...addFor, when: e.target.value })} className="h-8 rounded-md border bg-background px-2 text-xs" /></label>}
-      <div className="flex justify-end gap-2">
-        <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={busy} onClick={() => setAddFor(null)}>ביטול</Button>
-        <Button size="sm" className="h-8 bg-success text-xs text-success-foreground hover:bg-success/90" disabled={!addFor.text.trim() || busy || (addFor.kind === 'task' && !addFor.when)} onClick={save}>{busy ? 'שומרת…' : addFor.kind === 'task' ? 'הוספת מטלה (1)' : 'שמירת הערה (1)'}</Button>
-      </div>
+      <Textarea rows={2} value={addFor.text} placeholder={addFor.kind === 'note' ? `הערה על ${name}` : addFor.kind === 'call' ? `על מה לדבר עם ${name}?` : `מה לעשות עם ${name}?`} onChange={e => setAddFor({ ...addFor, text: e.target.value })} aria-label="תוכן" />
+      {addFor.kind !== 'note' && <label className="flex items-center gap-2"><span className="text-muted-foreground">מתי</span><input type="datetime-local" dir="ltr" value={addFor.when} onChange={e => setAddFor({ ...addFor, when: e.target.value })} className="h-8 rounded-md border bg-background px-2 text-xs" /></label>}
+      {addFor.text.trim() && <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={busy} onClick={() => setAddFor({ ...addFor, text: '' })}>ביטול</Button>
+        <Button size="sm" className="h-8 bg-success text-xs text-success-foreground hover:bg-success/90" disabled={busy || (addFor.kind !== 'note' && !addFor.when)} onClick={save}>{busy ? 'שומרת…' : addFor.kind === 'note' ? 'שמירת הערה (1)' : addFor.kind === 'call' ? 'הוספת שיחה (1)' : 'הוספת מטלה (1)'}</Button>
+      </div>}
     </div>;
   };
 
@@ -540,13 +556,15 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
     const phone = intlPhone(a.phone);
     const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-105 disabled:opacity-40`;
+    // Grey until pressed: only the button whose module is open below keeps its color.
+    const neutral = 'bg-muted text-foreground/70';
     return (
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
-            <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
-            <button type="button" className={`${iconBtn} bg-[#7c3aed]/10 text-[#7c3aed] ${addFor?.account.id === a.id ? 'ring-2 ring-[#7c3aed]/40' : ''}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() })}><TaskBellIcon className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות: הפעולות האחרונות של המשתמש" aria-label={`מעקב פעילות של ${name}`} aria-expanded={activityFor === a.id} onClick={() => { setActivityFor(f => f === a.id ? null : a.id); setOpenId(a.id); }}><Activity className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} ${neutral} active:bg-[#25D366]/15 active:text-[#128C7E]`} disabled={!phone} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
+            <a className={`${iconBtn} ${neutral} active:bg-sky-500/15 active:text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
+            <button type="button" className={`${iconBtn} ${addFor?.account.id === a.id ? 'bg-[#7c3aed]/15 text-[#7c3aed]' : neutral}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => { setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() }); setActivityFor(null); }}><TaskBellIcon className="h-4 w-4" count={openItemsOf(a).filter(i => i.kind !== 'note').length} /></button>
+            <button type="button" className={`${iconBtn} ${neutral} active:bg-primary/10 active:text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} ${activityFor === a.id ? 'bg-violet-500/15 text-violet-600' : neutral}`} title="מעקב פעילות: הפעולות האחרונות של המשתמש" aria-label={`מעקב פעילות של ${name}`} aria-expanded={activityFor === a.id} onClick={() => { setActivityFor(f => f === a.id ? null : a.id); setAddFor(null); setOpenId(a.id); }}><Activity className="h-4 w-4" /></button>
             {/* No edit here in the open card: full editing is in the user's personal CRM card. */}
             {compact && <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>}
             <DropdownMenu>
@@ -576,21 +594,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return fresh ?? open[0];
   };
   const details = (a: CommandAccount) => {
-    const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
-    const myNotes = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'note');
-    const sent = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'nudge');
-    return <div className="border-t border-border/60">
-            {/* The user's own actions in the system, by date, inline (no popup; the chats stay in the chats screen). */}
+    return <div className="border-t border-border/60 pb-3">
+            {/* The user's own actions in the system, by date, inline (the chats stay in the chats screen). */}
             {activityFor === a.id && <div className="mx-3 mt-3 rounded-xl border bg-background p-2.5">
               <div className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold"><Activity className="h-3.5 w-3.5 text-violet-600" aria-hidden />מעקב פעילות</div>
               <UserActivityFeed userId={a.id} gender={a.gender} />
             </div>}
             <div className="flex flex-wrap items-center gap-2 px-3 pt-3">{renderControls(a)}</div>
-            {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
-              {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
-            </ul>}
-            {/* No personal details block here: the timeline follows the controls directly. */}
-            <div className="px-3 pb-3 pt-3"><UserTimeline userId={a.id} contact={{ name, avatar: a.avatar_url ?? null }} notes={sent} className="max-h-[28rem]" /></div>
           </div>;
   };
   const listView = () => <Table>
@@ -1016,13 +1026,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge_void' })}>לא</Button>
             <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge' })}>נשלחה</Button>
           </div>}
-          {/* The latest open note or task on this user, also on a closed card. */}
+          {/* The next open task (or my latest note) on this user, also on a closed card; a tap opens it on the tasks page. */}
           {(() => { const item = pinnedOf(a); if (!item) return null;
-            return <div className="mx-2.5 mt-2 flex items-start gap-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-xs">
-              {item.kind === 'task' ? <TaskBellIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7c3aed]" /> : <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />}
+            return <button type="button" onClick={() => openItem(a, item)} className="mx-2.5 mt-2 flex w-[calc(100%-1.25rem)] items-start gap-2 rounded-lg bg-muted/60 px-2 py-1.5 text-right text-xs hover:bg-muted">
+              {itemIcon(item.kind)}
               <span className={`min-w-0 flex-1 whitespace-pre-line break-words ${open ? '' : 'line-clamp-2'}`}>{item.text}</span>
-              <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{item.kind === 'task' && item.at ? statusWhen(item.at) : ago(item.at)}</span>
-            </div>; })()}
+              <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{item.kind === 'note' ? ago(item.at) : statusWhen(item.at)}</span>
+            </button>; })()}
           {/* An invitation that did not arrive: why, whether it will be tried again on its own, and a manual resend. */}
           {(() => { const d = open && s === 'waiting' && !a.is_suspended ? inviteDelivery.data?.get(a.id) : undefined; if (d?.status !== 'failed') return null; const autoAt = autoReminders.data?.get(a.id);
             return <div className="mx-2.5 mt-2 space-y-1.5 rounded-lg bg-destructive/10 px-2 py-1.5 text-xs">

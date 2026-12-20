@@ -4,7 +4,7 @@
  */
 import { ScheduleMonthGrid, type ScheduleView } from '@/components/dashboard/ScheduleViews';
 import { useEffect, useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -68,6 +68,15 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
   };
 
   const [openId, setOpenId] = useState<string | null>(null);
+  // A link from a user card (?focus=<note id>): that note opens and scrolls into view.
+  const [searchParams] = useSearchParams();
+  const focus = searchParams.get('focus');
+  useEffect(() => {
+    if (!focus || !notes.some(n => n.id === focus)) return;
+    setOpenId(focus);
+    const t = window.setTimeout(() => document.getElementById(`note-${focus}`)?.scrollIntoView({ behavior: 'smooth', block: 'center' }), 200);
+    return () => window.clearTimeout(t);
+  }, [focus, notes.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const markDone = async (note: PropertyNote) => {
     try { await markUserNoteDone(note); toast.success('ההערה סומנה כבוצעה'); refresh(); void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); }
     catch (e: any) { toast.error(e?.message ?? 'הסימון נכשל'); }
@@ -82,7 +91,7 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
   const renderNote = (n: PropertyNote) => {
     const isOpen = openId === n.id;
     return (
-      <li key={n.id} className="w-full rounded-lg border-2 border-border bg-card p-3">
+      <li key={n.id} id={`note-${n.id}`} className={`w-full scroll-mt-24 rounded-lg border-2 bg-card p-3 ${focus === n.id ? 'border-primary' : 'border-border'}`}>
         <div className="flex items-start gap-2.5">
           {n.kind === 'user' ? (
             <button type="button" onClick={() => openProperty(n)} aria-label={`פתיחת הכרטיס של ${n.listingLabel ?? 'המשתמש'}`} className="shrink-0">
