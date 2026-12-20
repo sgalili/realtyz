@@ -6,11 +6,11 @@ export function ToolCountBadge({ count }: { count: number }) {
 }
 
 /** Bell with a plus; when the client already has open tasks the plus becomes their count. */
-export function TaskBellIcon({ className, count = 0, ...props }: LucideProps & { count?: number }) {
+export function TaskBellIcon({ className, count = 0, plus = true, ...props }: LucideProps & { count?: number; plus?: boolean }) {
   return (
     <span className="relative inline-flex shrink-0">
       <Bell className={className} {...props} />
-      {count > 0 ? <ToolCountBadge count={count} /> : <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 text-current" strokeWidth={3} />}
+      {count > 0 ? <ToolCountBadge count={count} /> : plus ? <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 text-current" strokeWidth={3} /> : null}
     </span>
   );
 }
