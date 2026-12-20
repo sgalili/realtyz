@@ -148,9 +148,10 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const name = person.data?.name ?? '';
   const avatar = person.data?.avatar ?? null;
   const back = useRef<() => void>(() => {});
-  back.current = () => { const to = (location.state as { returnTo?: string } | null)?.returnTo; if (to) navigate(to); else navigate(-1); };
+  // The one back arrow in the hero: to the exact users card it came from, at the same scroll.
+  back.current = () => { const st = location.state as { returnTo?: string; returnScroll?: number } | null; if (st?.returnTo) navigate(st.returnTo, { state: { restoreScroll: st.returnScroll ?? 0 } }); else navigate(-1); };
   useEffect(() => {
-    setRitaChatHero({ name, avatarUrl: avatar, onBack: () => back.current() });
+    setRitaChatHero({ name, avatarUrl: avatar, onBack: () => back.current(), backLabel: 'חזרה לכרטיס המשתמש' });
     return () => setRitaChatHero(null);
   }, [name, avatar]);
   const boxRef = useRef<HTMLDivElement>(null);

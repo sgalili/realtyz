@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 /** Identity of the Rita chat open inside Super Admin, shown in the blue hero in place of the section switcher. */
-export type RitaChatHeroIdentity = { name: string; avatarUrl: string | null; onAvatar?: () => void; onBack: () => void };
+export type RitaChatHeroIdentity = { name: string; avatarUrl: string | null; onAvatar?: () => void; onBack: () => void; backLabel?: string };
 
 let current: RitaChatHeroIdentity | null = null;
 const listeners = new Set<() => void>();

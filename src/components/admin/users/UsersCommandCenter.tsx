@@ -8,8 +8,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useSessionHidden } from '@/hooks/useSessionHidden';
-import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, ChevronDown, CircleCheck, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -131,16 +130,15 @@ export function statusWhen(iso: string, now = new Date()) {
   return `${at.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${time}`;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
   belowTabs?: ReactNode;
-  /** The users search field: it opens between the eye and the view switch, in the row above the tabs. */
+  /** The users search field: it opens beside the view switch, in the row above the tabs. */
   searchSlot?: ReactNode;
   searchOpen?: boolean;
   /** The quiet lines under the tabs that hide together with the single X (welcome, window nudge, and later ones). */
-  quietLines?: ReactNode;
   /** Broker license check for a user: verified in the national registry, waiting for my approval, tried and failed, or never tried; null when not a broker. */
   licenseOf?: (id: string) => LicenseState | null;
   /** The inline approve or reject panel that opens from the license shield. */
@@ -710,10 +708,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return () => io.disconnect();
   }, [limit, total, view]);
   const fresh = sorted.filter(a => Date.parse(a.created_at) > since.current).length;
-  // The quiet lines under the tabs (waiting, welcome, window nudge, and any added later) hide together with one X; the eye brings them back.
-  const [linesHidden, setLinesHidden] = useSessionHidden('admin-users:quiet-lines');
-  const eye = linesHidden ? <button type="button" onClick={() => setLinesHidden(false)} aria-label="הצגת השורות שהוסתרו" title="הצגת השורות שהוסתרו" className="flex h-8 w-8 shrink-0 items-center justify-center text-muted-foreground hover:text-foreground"><Eye className="h-4 w-4" /></button> : null;
-  const waitingCount = waiting.filter(x => notInvited(x.id)).length;
   // Each user's client card in the Super Admin's own CRM (by phone), so every card shows Rita's mode for that conversation.
   // Shown users without a photo: their WhatsApp profile photo is looked up once per visit (platform line, read only) and kept.
   const noPhoto = view === 'list' ? '' : visible.slice(0, limit).filter(({ a }) => !a.avatar_url && a.phone).map(({ a }) => a.id).join(',');
@@ -774,7 +768,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   /** The whole conversation with this user (official and personal WhatsApp, Rita's chats) on the chats page; back returns here. */
   function openConversation(a: CommandAccount) {
     setOpenId(a.id);
-    navigate(`/super-admin?section=rita-chats&user=${encodeURIComponent(a.id)}`, { state: { returnTo: window.location.pathname + window.location.search } });
+    navigate(`/super-admin?section=rita-chats&user=${encodeURIComponent(a.id)}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
   }
   /** The photo or the name: the user's personal lead card in my own CRM (my workspace, same last 9 phone digits).
    *  The card is kept open here and the hero back arrow returns to it at the same scroll. No lead: nothing happens, none is created. */
@@ -834,12 +828,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
     <div ref={tabsRef} className="sticky z-30 bg-background pb-1.5 pt-[9px]" style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
-    {/* Always above the tabs: the eye on the right, the view switch on the left, and the search opens slowly between them. */}
+    {/* Always above the tabs: the view switch on the left, and the search opens slowly beside it. */}
     {/* Folds at once (it is already out of sight); opens slowly from the top on the extra pull. */}
     <div className={`grid ${barHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out'}`} inert={barHidden || undefined}>
     <div className="min-h-0 overflow-hidden">
     <div ref={barRef} className={`flex items-center gap-1.5 pb-1.5 transition-[opacity,transform] duration-300 ease-out ${barHidden ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'}`}>
-      {eye ?? <span className="w-8 shrink-0" aria-hidden />}
+      <span className="w-8 shrink-0" aria-hidden />
       <SearchReveal open={searchOpen} id="admin-users-search" className="min-w-0 flex-1">{searchSlot}</SearchReveal>
       <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
     </div>
@@ -855,14 +849,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {/* Frozen with the tabs: the waiting list scrolls under the scan line and its tools. */}
     {waitingView && <div className="pt-1.5"><PendingBrokerToolbar onMatch={setBrokerMatchIds} waitingIds={waitingIds} /></div>}
     </div>
-    {!linesHidden && (waiting.length > 0 || quietLines) && <div className="relative pe-6">
-      <button type="button" className="absolute left-0 top-0.5 z-10 p-1 text-muted-foreground hover:text-foreground" aria-label="הסתרת השורות עד הכניסה הבאה" title="הסתרה עד הכניסה הבאה" onClick={() => setLinesHidden(true)}><CloseIcon className="h-3.5 w-3.5" /></button>
-      {waiting.length > 0 && <button type="button" onClick={() => { if (tab !== 'waiting' || archiveView) onTabChange?.(); setTab('waiting'); setArchiveView(false); setOpenId(null); }} title="הצגת הממתינים ליבוא מתווכים ויזמים" className="flex w-full min-w-0 items-center gap-1.5 px-1 py-1 text-start text-xs">
-        <PackageOpen className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
-        <span className="truncate text-muted-foreground"><b className="tabular-nums text-foreground">{waitingCount.toLocaleString('he-IL')}</b> ממתינים להזמנה ראשונה</span>
-      </button>}
-      {quietLines}
-    </div>}
     {belowTabs}
     <SelectionSlot />
     <BulkModeProgress />
