@@ -10,8 +10,9 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 
-type Status = { enabled: boolean; delay_minutes: number; via?: 'personal' | 'official'; personal_ready?: boolean; official?: { kind: string; body: string } | null; template: string; next_template?: string; body: string; waiting: number; sent: number };
+type Status = { enabled: boolean; delay_minutes: number; via?: 'personal' | 'official'; personal_ready?: boolean; official?: { kind: string; body: string } | null; template: string; next_template?: string; reminder_template?: string; body: string; waiting: number; sent: number };
 const OWN_TEMPLATE: Record<string, string> = { PENDING: 'הנוסח החדש של הודעת ברוכים הבאים נשלח לאישור Meta וממתין', REJECTED: 'הנוסח החדש של הודעת ברוכים הבאים נדחה על ידי Meta', NOT_REGISTERED: 'הנוסח החדש של הודעת ברוכים הבאים עוד לא נשלח לאישור Meta' };
+const REMINDER: Record<string, string> = { APPROVED: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: מאושרת ונשלחת', PENDING: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: ממתינה לאישור Meta', REJECTED: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: נדחתה על ידי Meta', NOT_REGISTERED: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: עוד לא נשלחה לאישור Meta' };
 const DELAYS = [5, 20, 60, 180];
 
 async function call(body: Record<string, unknown>) {
@@ -89,6 +90,10 @@ export function WelcomeWhatsAppSettings() {
           <p className="whitespace-pre-line rounded-xl border border-dashed p-3 text-xs leading-relaxed text-muted-foreground">{s.body.replace('{{1}}', 'ישראל')}</p>
           {(s.next_template ?? s.template) === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run({ action: 'register' })}>שליחה לאישור Meta</Button>}
         </div>}
+      </div>}
+      {s.reminder_template && REMINDER[s.reminder_template] && <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span>{REMINDER[s.reminder_template]}</span>
+        {s.reminder_template === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run({ action: 'register_reminder' })}>שליחה לאישור Meta</Button>}
       </div>}
     </div>}
   </section>;
