@@ -3,6 +3,7 @@ import { adminClient, safeEqual } from './authz.ts';
 import { normalizeBrokerWhatsApp } from './brokerWhatsApp.ts';
 import { replyContact, scannerReply } from './brokerScannerPolicy.ts';
 import { brokerFailure, withBrokerConnectionRetry } from './brokerRecovery.ts';
+import { matchScannerReply, type ScannerMatchCandidate } from './brokerScannerMatch.ts';
 
 export function scannerCredentials() {
   const instance = Deno.env.get('GREEN_SCANNER_INSTANCE_ID') ?? '';
@@ -104,33 +105,30 @@ async function processScannerEventOnce(eventId: string, admin: ReturnType<typeof
   const { data: event, error } = await admin.from('broker_wa_scanner_events').select('*').eq('id',eventId).single();
   if (error) throw brokerFailure('scanner_event_read_failed', error);
   if (event.status !== 'received') return;
-  const { data: jobs, error: je } = await admin.from('broker_wa_scanner_jobs').select('id,broker_id,source_url,provider_message_id,scanner_phone,status')
-    .eq('instance_id',event.instance_id).eq('target_phone',String(event.chat_id ?? '').replace(/@c\.us$/,''))
-    .in('status',['sending','awaiting_reply']).limit(50);
+  // Every request on this line in the last hours, with the database's broker-name check and each broker's saved number.
+  const { data: candidates, error: je } = await admin.rpc('scanner_reply_candidates', { _event: event.id });
   if (je) throw brokerFailure('scanner_correlation_read_failed', je);
-  const matches = (jobs ?? []).filter(job => job.status === 'awaiting_reply' && (
-    (!!event.quoted_id && job.provider_message_id === event.quoted_id)
-    || replySourceUrls(event.reply_text ?? '').includes(job.source_url)
-  ));
-  // Webhook may arrive before sendMessage's ID is committed. Keep it for bounded replay.
-  if (!matches.length && jobs?.some(job=>job.status==='sending') && Date.now()-Date.parse(event.created_at)<120000) return;
-  // Yad2's automatic reply neither quotes our message nor repeats the ad URL. With exactly one outstanding
-  // inquiry on this serial line, hand it to the server, which accepts it only if the reply names that broker.
-  const awaiting = (jobs ?? []).filter(job => job.status === 'awaiting_reply');
-  if (!matches.length && awaiting.length === 1 && !jobs?.some(job => job.status === 'sending')) matches.push(awaiting[0]);
-  else if (!matches.length && awaiting.length > 1) {
-    // Several inquiries outstanding: accept only a unique broker-name match.
-    const { data: byName, error: ne } = await admin.rpc('match_broker_wa_scanner_reply_by_name', { _event: event.id });
-    if (ne) throw brokerFailure('scanner_name_match_failed', ne);
-    const hit = awaiting.find(job => job.id === byName); if (hit) matches.push(hit);
-  }
-  if (matches.length !== 1) {
-    const { error: ue } = await admin.from('broker_wa_scanner_events').update({status:'needs_manual',reason:matches.length ? 'ambiguous_message_correlation' : 'missing_message_correlation'}).eq('id',event.id).eq('status','received');
+  const jobs = (candidates ?? []) as (ScannerMatchCandidate & { scanner_phone: string | null })[];
+  const contact = replyContact(event.reply_text ?? '', [...await officialPhones(admin), ...jobs.map(j => j.scanner_phone ?? ''), String(event.sender ?? '').replace(/@c\.us$/,'')].filter(Boolean));
+  const match = matchScannerReply({ quoted_id: event.quoted_id || null, text: event.reply_text ?? '', event_at: Date.parse(event.event_at ?? event.created_at), created_at: Date.parse(event.created_at), phone: contact.phone }, jobs);
+  // The webhook may arrive before sendMessage's ID is committed. Keep it for bounded replay.
+  if (!match.job_id && match.reason === 'wait_for_send') return;
+  if (!match.job_id) {
+    // Unmatched, ambiguous or late: logged for review and never saved to any broker.
+    console.warn('[broker-wa-scanner] reply_unmatched', { event_id: event.id, reason: match.reason });
+    const { error: ue } = await admin.from('broker_wa_scanner_events').update({ status: 'needs_manual', reason: match.reason }).eq('id',event.id).eq('status','received');
     if (ue) throw brokerFailure('scanner_event_update_failed', ue);
+    // Yad2 answers each inquiry once. A reply with no evidence right after the only open request frees the serial line
+    // (nothing is saved, the request is left for review) instead of blocking it until the deadline.
+    const open = jobs.filter(j => j.status === 'awaiting_reply');
+    const at = Date.parse(event.event_at ?? event.created_at);
+    if (match.reason === 'unmatched_reply' && open.length === 1 && at - Date.parse(open[0].send_reserved_at ?? '') <= 120000) {
+      const { error: re } = await admin.from('broker_wa_scanner_jobs').update({ status: 'needs_manual', last_error: 'reply_unmatched', updated_at: new Date().toISOString() }).eq('id', open[0].id).eq('status', 'awaiting_reply');
+      if (re) throw brokerFailure('scanner_job_release_failed', re);
+    }
     return;
   }
-  const job = matches[0];
-  const contact = replyContact(event.reply_text ?? '', [...await officialPhones(admin),job.scanner_phone ?? '',String(event.sender ?? '').replace(/@c\.us$/,'')]);
+  const job = jobs.find(j => j.id === match.job_id)!;
   const { error: saveError } = await admin.rpc('complete_broker_wa_scanner_reply', { _event:event.id,_job:job.id,_phone:contact.phone,_reason:contact.reason });
   if (saveError) throw brokerFailure('scanner_reply_save_failed', saveError);
   if (contact.phone) await scheduleBrokerAvatars(admin, scannerGreen, job.broker_id);

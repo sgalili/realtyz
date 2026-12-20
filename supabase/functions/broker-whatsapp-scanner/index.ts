@@ -4,13 +4,13 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { adminClient, isSuperAdmin, requireCaller } from '../_shared/authz.ts';
 import { validWorkerCredential } from '../_shared/externalImportWorker.ts';
-import { extractYad2Inquiry, scannerDefaults, scannerJitter } from '../_shared/brokerScannerPolicy.ts';
+import { extractYad2Inquiry, scannerAdaptiveJitter, scannerDefaults } from '../_shared/brokerScannerPolicy.ts';
 import { checkScannerConnection, processScannerEvent, scannerCredentials, scannerError, scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 import { continueBrokerScanner } from '../_shared/brokerScannerContinuation.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { brokerFailure, brokerUserError, transientBrokerConnectionError } from '../_shared/brokerRecovery.ts';
 
-reportDeployed('broker-whatsapp-scanner', '2026-12-19b');
+reportDeployed('broker-whatsapp-scanner', '2026-12-20c');
 import { readBrokerScannerStatus } from '../_shared/brokerScannerStatus.ts';
 
 const schema = z.discriminatedUnion('action',[
@@ -170,7 +170,12 @@ Deno.serve(async req=>{
         if(waiting>=Math.max(1,Number(settings.max_outstanding??1)))return json({ok:true,idle:true});
       }
       const today=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Jerusalem'}).format(new Date());
-      if(settings.budget_day===today&&settings.day_attempts>=settings.daily_cap)return json({ok:true,idle:true});
+      if(settings.budget_day===today&&settings.day_attempts>=settings.daily_cap) {
+        // The daily cap never stops a number re-check run below the count the Super Admin chose: verify-only requests go on the same day.
+        const {count:verifyReady,error:vre}=await admin.from('broker_wa_scanner_jobs').select('id',{head:true,count:'exact'}).eq('status','ready').eq('verify_only',true);
+        if(vre)throw brokerFailure('scanner_ready_read_failed',vre);
+        if(!verifyReady)return json({ok:true,idle:true});
+      }
       const check=await checkScannerConnection(admin);
       if(!check.ok||!check.phone){
         if(['scanner_provider_unavailable','scanner_disconnected'].includes(check.reason??'')) {
@@ -180,7 +185,10 @@ Deno.serve(async req=>{
         }
         await scannerError('send',check.reason??'scanner_not_ready',true,admin);return json(check);
       }
-      const {data:claimed,error:cl}=await admin.rpc('reserve_broker_wa_scanner_send',{_instance:credentials.instance,_phone:check.phone,_jitter:scannerJitter(settings.jitter_min_seconds,settings.jitter_max_seconds)});
+      // Adaptive spacing: short gaps while Yad2 answers promptly, longer after send errors or unanswered requests in the last hour.
+      const {count:timeouts,error:te}=await admin.from('broker_wa_scanner_jobs').select('id',{head:true,count:'exact'}).eq('status','needs_manual').like('last_error','reply_timeout%').gt('updated_at',new Date(Date.now()-3600000).toISOString());
+      if(te)throw brokerFailure('scanner_pacing_read_failed',te);
+      const {data:claimed,error:cl}=await admin.rpc('reserve_broker_wa_scanner_send',{_instance:credentials.instance,_phone:check.phone,_jitter:scannerAdaptiveJitter(settings.jitter_min_seconds,settings.jitter_max_seconds,{errors:Number(settings.send_errors??0),timeouts:timeouts??0})});
       if(cl)throw brokerFailure('scanner_send_reserve_failed',cl);
       const job=claimed?.[0];if(!job)return json({ok:true,idle:true});
       // Reserve consumed quota before networking; ambiguous outcomes never get retried.
