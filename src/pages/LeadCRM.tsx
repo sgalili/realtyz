@@ -2495,7 +2495,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           )}
         </CardContent>
       </Card>}
-      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !(ownerKind && ownerView === 'properties') && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : lockedKind === 'buyer' ? 'הוסף קונים' : lockedKind === 'renter' ? 'הוסף שוכרים' : 'הוסף לקוחות'} />}
+      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !(ownerKind && ownerView === 'properties') && !(listEmpty && (lockedKind === 'buyer' || lockedKind === 'renter')) && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : lockedKind === 'buyer' ? 'הוסף קונים' : lockedKind === 'renter' ? 'הוסף שוכרים' : 'הוסף לקוחות'} />}
 
       {/* Communication Status Info Dialog */}
       <Dialog open={statusInfoOpen} onOpenChange={setStatusInfoOpen}>
