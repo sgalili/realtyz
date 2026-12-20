@@ -34,6 +34,7 @@ export function mergeRitaTranscript(current: Msg[], incoming: Msg[]) {
 }
 
 const EVENT_LABEL: Record<string, string> = {
+  conversation_followup_sent: 'ריטה המשיכה את השיחה ביוזמתה',
   initial_reply_accepted: 'הגיב להזמנה',
   positive_reply: 'הגיב בחיוב',
   login_link_requested: 'התקבלה הסכמה לקישור הכניסה',
@@ -213,7 +214,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
     },
     onSuccess: (result) => {
       if ('error' in result && result.error) toast.error(String(result.error));
-      else toast.success(result.status === 'consent_required' ? 'ממתינים לאישור הנמען לשליחת הקישור וההקלטה' : result.status === 'completed' ? 'רצף ההזמנה כבר הושלם' : 'רצף ההזמנה ממשיך מהנקודה שנעצרה');
+      else toast.success(result.status === 'followup_sent' ? 'ריטה שלחה את ההודעה הבאה בשיחה' : result.status === 'consent_required' ? 'ממתינים לאישור הנמען לשליחת הקישור וההקלטה' : result.status === 'completed' ? 'רצף ההזמנה כבר הושלם' : 'רצף ההזמנה ממשיך מהנקודה שנעצרה');
       refresh();
     },
     onError: (error: Error) => toast.error(error.message),
@@ -245,17 +246,21 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
     return () => setRitaChatHero(null);
   }, [name, avatarUrl, guest]);
   // What this conversation is, in plain words; the invitation stage opens the person's card with its full history.
-  const kind = wa ? 'ריטה מזמינה להצטרף ל TORAFF בוואטסאפ' : human ? 'אתה עונה ידנית, ריטה מושהית' : 'שיחה עם ריטה במערכת';
+  const kind = human ? 'אתה עונה ידנית, ריטה מושהית' : 'שיחה עם ריטה במערכת';
   return <div ref={frameRef} dir="rtl" style={frameH ? { height: frameH } : undefined} className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card">
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b border-border/50 px-3 py-2 text-sm text-muted-foreground">
-      <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-        <span className="break-words">{kind}</span>
-        {status && <button type="button" disabled={guest} onClick={() => { void openCrm(); }} title="היסטוריית ההזמנה בכרטיס האישי" className="inline-flex items-center gap-0.5 rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/15">מצב ההזמנה: {status}<ChevronLeft className="h-3.5 w-3.5" aria-hidden /></button>}
+      {/* One line: Rita's robot with the line (official WhatsApp), the invitation stage, and "continue" beside them. */}
+      <span className="flex min-w-0 items-center gap-2">
+        {wa ? <>
+          <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lead-whatsapp/10" title="ריטה בוואטסאפ הרשמי של TORAFF"><Bot className="h-4 w-4 text-lead-whatsapp" aria-hidden /><WhatsAppIcon className="absolute -bottom-0.5 -left-0.5 h-3 w-3 text-lead-whatsapp" /></span>
+          <span className="shrink-0 text-xs font-semibold text-lead-whatsapp">רשמי</span>
+          {status && <button type="button" disabled={guest} onClick={() => { void openCrm(); }} title="היסטוריית ההזמנה בכרטיס האישי" className="inline-flex min-w-0 items-center gap-0.5 truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/15">{status}<ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden /></button>}
+        </> : <span className="break-words">{kind}</span>}
       </span>
       <div className="flex items-center gap-2">
-        {canResume && <Button type="button" variant="outline" size="sm" disabled={resume.isPending} onClick={() => resume.mutate()}>
+        {canResume && <Button type="button" variant="outline" size="sm" className="h-7 px-2.5" disabled={resume.isPending} onClick={() => resume.mutate()}>
           {resume.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}
-          המשך ההזמנה מהנקודה שנעצרה
+          המשך
         </Button>}
         {!wa && (human
           ? <Button variant="outline" size="sm" disabled={mode.isPending} onClick={() => mode.mutate('ai')}><Bot className="h-4 w-4" />החזרה לריטה</Button>

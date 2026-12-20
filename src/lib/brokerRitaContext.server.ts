@@ -1,4 +1,5 @@
 import { buildRitaOutreachPrompt, RITA_OFFICIAL_WA } from '../../supabase/functions/_shared/masterAgentPromptText';
+import { RITA_BROKER_RESPONSE_RULES } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import type { Database } from '@/integrations/supabase/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { brokerVoiceIntro } from './brokerOutreachPolicy';
@@ -46,4 +47,20 @@ export async function generateBrokerRitaScript(context: Awaited<ReturnType<typeo
   const parsed=await result.output;
   if(typeof parsed.text!=='string'||!parsed.text.trim()||parsed.text.length>1600||parsed.text.trim().split(/\s+/).length>110||/https?:|\d|[—–]|--|```|נכס\s+ראשון|הוספת\s+נכס|ייבוא\s+נכס|לייבא\s+נכס/.test(parsed.text))throw new Error('נוסח ההקלטה אינו מתאים לקריינות; נדרשת בדיקה');
   return parsed.text.trim();
+}
+/** Rita's next WhatsApp message in an invitation chat, from the whole conversation so far: moves it forward on her own initiative. */
+export async function generateBrokerFollowupText(context: Awaited<ReturnType<typeof loadBrokerRitaContext>>, transcript: { role: string; content: string }[], key: string) {
+  const run=createLovableAiGatewayRunIdFetch();
+  const provider=createOpenAI({baseURL:'https://ai.gateway.lovable.dev/v1',apiKey:key,headers:{'Lovable-API-Key':key,'X-Lovable-AIG-SDK':'vercel-ai-sdk'},fetch:run.fetch});
+  const history=transcript.slice(-20).map(m=>`${m.role==='user'?'המתווך':'ריטה'}: ${m.content.slice(0,1200)}`).join('\n\n');
+  const result=streamText({model:provider.responses('openai/gpt-6-astra'),
+    instructions:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת בלבד, ביוזמתך, שממשיכה בטבעיות את השיחה מהנקודה שבה היא נמצאת. אל תחזרי על מה שכבר נכתב ואל תפתחי שוב בברכת היכרות. שאלי שאלה אחת על הצרכים שלו (אזורים, סוגי נכסים, איפה הוא מפרסם היום, מה הכי גוזל לו זמן), חברי ליכולת אחת שתחסוך לו בדיוק את זה, הזכירי שהחשבון והנכסים כבר מחכים לו ו25 קרדיטים בונוס, וסיימי בשאלה שמניעה לפעולה. עד 70 מילים, עברית טבעית בלשון נקבה ובהתאמה למגדר שלו, בלי קישורים, בלי מספרי טלפון ובלי מקפים.`,
+    messages:[{role:'user',content:`עובדות מאומתות בלבד:\n${context.facts}\n\nהשיחה עד עכשיו:\n${history}`}],
+    output:Output.object({schema:z.object({text:z.string()}).strict()}),maxRetries:0,
+    providerOptions:{openai:{forceReasoning:true,reasoningEffort:'low',reasoningSummary:'auto',store:false,include:['reasoning.encrypted_content']}},
+  });
+  const parsed=await result.output;
+  const text=typeof parsed.text==='string'?parsed.text.replace(/\s*[—–]\s*|\s--\s/g,', ').trim():'';
+  if(!text||text.length>900||/https?:|www\./i.test(text))throw new Error('ההודעה הבאה של ריטה לא נוצרה כראוי; לא נשלח דבר');
+  return text;
 }

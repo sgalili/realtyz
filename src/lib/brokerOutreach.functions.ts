@@ -104,6 +104,13 @@ export const resumeBrokerOutreach=createServerFn({method:'POST'}).middleware([re
     if(permission.questionDetail['permission_version']!==2){
       const {sendBrokerPermissionQuestion}=await import('./brokerOutreach.server');
       await sendBrokerPermissionQuestion(admin,j,contact.whatsapp_phone,messageId);
+      return {resumed:false,status:'consent_required' as const};
+    }
+    // The question already went out and nothing fixed is due: Rita moves the conversation forward herself.
+    if(j.outreach_channel==='whatsapp'){
+      const {sendBrokerConversationFollowup}=await import('./brokerOutreach.server');
+      const sent=await sendBrokerConversationFollowup(admin,j,contact.whatsapp_phone);
+      if(sent)return {resumed:true,status:'followup_sent' as const};
     }
     return {resumed:false,status:'consent_required' as const};
   }
