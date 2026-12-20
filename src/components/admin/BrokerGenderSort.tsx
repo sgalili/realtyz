@@ -75,6 +75,8 @@ export function BrokerGenderSort({ missing, onShowMissing, confirmSlot }: { miss
   }, [gate.enabled, status.data?.remaining, busy]);
   const total = missing ?? unknown.length;
   if (!gate.enabled) return null;
+  // Nothing left without a gender: neither the icon nor the zero count.
+  if (total === 0 && !busy && !confirming) return null;
   return <span className="inline-flex min-w-0 flex-wrap items-center gap-x-1">
     {<Button size="icon" variant="ghost" className="h-8 w-7" aria-label="זיהוי מגדר חוזר לכרטיסים ללא מגדר" title="זיהוי מגדר אוטומטי חוזר לכל מי שעדיין ללא מגדר" disabled={busy || pending.isLoading || !unknown.length} onClick={() => setConfirming(c => !c)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Venus className="h-4 w-4" />}</Button>}
     {(missing !== undefined && onShowMissing ? <button type="button" className="text-xs tabular-nums text-muted-foreground hover:text-foreground" aria-label={`${missing} כרטיסים ללא מגדר, הצגה`} title="כרטיסים שעדיין לא הוגדר להם מגדר. לחיצה להצגתם" onClick={onShowMissing}><bdi>{missing}</bdi></button> : <span role="status" aria-live="polite" dir="rtl" className="text-xs tabular-nums text-muted-foreground" title="כרטיסים שעדיין לא הוגדר להם מגדר"><bdi>{pending.isLoading && missing === undefined ? '…' : total}</bdi></span>)}
