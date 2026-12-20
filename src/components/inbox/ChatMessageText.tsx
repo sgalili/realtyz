@@ -1,5 +1,6 @@
 import { Fragment, useMemo } from 'react';
 import { sanitizeChatText, toChatBlocks } from '@/lib/chatTextSanitizer';
+import { stripStrayReplyPrefix } from '../../../supabase/functions/_shared/ritaReplyClean';
 
 /**
  * Renders a chat message body as clean text: markdown bold/italic, bullet and
@@ -7,7 +8,7 @@ import { sanitizeChatText, toChatBlocks } from '@/lib/chatTextSanitizer';
  * tokens are stripped upstream by `sanitizeChatText`.
  */
 export function ChatMessageText({ content, className }: { content: string | null | undefined; className?: string }) {
-  const blocks = useMemo(() => toChatBlocks(sanitizeChatText(content)), [content]);
+  const blocks = useMemo(() => toChatBlocks(sanitizeChatText(stripStrayReplyPrefix(String(content ?? '')))), [content]);
   if (!blocks.length) return null;
 
   return (

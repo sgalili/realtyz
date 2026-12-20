@@ -21,6 +21,7 @@ import { ChatDateDivider, ChatFloatingDay } from '@/components/inbox/ChatDateDiv
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { useHealedAvatar } from '@/hooks/useHealedAvatar';
+import { UserConversationScreen, shownText } from '@/components/admin/users/UserConversation';
 
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null; last_error?: string | null; updated_at?: string };
@@ -277,7 +278,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
             <span aria-hidden className={cn('absolute top-2.5 h-2.5 w-2.5 rotate-45', mine ? '-right-[5px] border-r border-t border-slate-300 bg-whatsapp-bubble-in' : '-left-[5px] bg-whatsapp-bubble-out')} />
             <div className="relative whitespace-pre-wrap break-words [overflow-wrap:anywhere]">
               {m.media && <RitaChatAttachment messageId={m.id} media={m.media} />}
-              {!isMediaPlaceholder(m.content, m.media) && <Linkified text={m.content} />}
+              {!isMediaPlaceholder(m.content, m.media) && <Linkified text={shownText(m.content)} />}
               {/* The channel mark hugs the time, with the same small gap as the ticks on its other side. */}
               <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
                 {m.role === 'admin' && <span>מענה ידני ·</span>}
@@ -312,6 +313,9 @@ export function RitaChatsManager() {
   const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, { replace: true }); };
   const sessions = q.data?.sessions ?? [];
   const open = sessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
+  // From the users page: one conversation with that person across every line and Rita's chats.
+  const userParam = params.get('user');
+  if (userParam) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right"><UserConversationScreen key={userParam} userId={userParam} /></section>;
   if (open) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right">
     <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id), q.data!.profiles.get(open.user_id)?.gender) : null} onClose={() => setOpen(null)} />
   </section>;
@@ -324,7 +328,7 @@ export function RitaChatsManager() {
           <Identity profile={profile} guest={guest} />
           <div className="min-w-0 flex-1">
             <span className="block break-words text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}</span>
-            <p className="line-clamp-2 break-words [overflow-wrap:anywhere] text-sm text-muted-foreground">{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{s.last_message}</p>
+            <p className="line-clamp-2 break-words [overflow-wrap:anywhere] text-sm text-muted-foreground">{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{shownText(s.last_message ?? '')}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2 self-stretch">
             <span className="text-xs text-muted-foreground">{when(s.last_message_at)}</span>

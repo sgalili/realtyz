@@ -1,0 +1,262 @@
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
+import { useAuth } from '@/hooks/useAuth';
+import { cn } from '@/lib/utils';
+import ritaAvatar from '@/assets/rita-avatar.jpg';
+import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
+import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
+import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
+import { MediaMessage, extractChatMedia } from '@/components/inbox/MediaMessage';
+import { RitaChatAttachment, fileToBase64, isMediaPlaceholder, tickStatus, type RitaChatMedia } from '@/components/admin/RitaChatAttachment';
+import { ChatComposerField, ChatComposerForm } from '@/components/chat/ChatComposer';
+import { ChatAudioButton } from '@/components/chat/ChatAudioButton';
+import { ChatMessageInput } from '@/components/chat/ChatMessageInput';
+import { MessageModeAvatar, type MessageMode } from '@/components/chat/MessageModeAvatar';
+import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
+import { setRitaChatHero } from '@/lib/ritaChatHero';
+import { useNavigate, useLocation } from '@/lib/router-compat';
+import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
+import { stripStrayReplyPrefix } from '../../../../supabase/functions/_shared/ritaReplyClean';
+import { tidyDetail, titleHe, useUserActivity, type ActivityRow } from './UserActivityDialog';
+
+export type ConvSource = 'official' | 'personal' | 'site' | 'voice' | 'email';
+export type ConvRow = {
+  id: string; at: string; source: ConvSource; direction: 'in' | 'out'; sender: 'user' | 'rita' | 'admin';
+  mode: MessageMode | null; content: string; media: RitaChatMedia | null; meta: Record<string, unknown> | null; delivery: string | null;
+};
+
+/** Where a message was sent from and where it arrived, in the fewest words. */
+export const SOURCE_LABEL: Record<ConvSource, { short: string; full: string }> = {
+  official: { short: 'וואטסאפ רשמי', full: 'הוואטסאפ הרשמי של TORAFF' },
+  personal: { short: 'וואטסאפ אישי', full: 'הוואטסאפ האישי שלי' },
+  site: { short: 'צ׳אט ריטה', full: 'צ׳אט עם ריטה באתר ובאפליקציה' },
+  voice: { short: 'קולי', full: 'שיחה קולית עם ריטה' },
+  email: { short: 'מייל', full: 'מייל' },
+};
+
+export function SourceGlyph({ source, className = 'h-3 w-3' }: { source: ConvSource; className?: string }) {
+  const label = SOURCE_LABEL[source].full;
+  if (source === 'official') return <WhatsAppIcon className={cn(className, 'text-[#25D366]')} aria-label={label} />;
+  if (source === 'personal') return <WhatsAppIcon className={cn(className, 'text-sky-700')} aria-label={label} />;
+  if (source === 'voice') return <Mic className={cn(className, 'text-violet-600')} aria-label={label} />;
+  if (source === 'email') return <Mail className={className} aria-label={label} />;
+  return <MessageCircle className={cn(className, 'text-primary')} aria-label={label} />;
+}
+
+/** Old stored replies opened with a bare status circle; never shown. */
+export const shownText = (text: string) => stripStrayReplyPrefix(String(text ?? ''));
+
+const norm = (text: string) => shownText(text).replace(/[*_`>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 80);
+
+/** The same message saved by two sources (a transcript and a CRM row, a retry) shows once: the copy with a file wins. */
+export function mergeConversation(rows: ConvRow[]): ConvRow[] {
+  const rich = (r: ConvRow) => (r.media ? 2 : 0) + (r.meta && extractChatMedia({ metadata: r.meta }) ? 2 : 0) + (r.delivery ? 1 : 0);
+  const sorted = [...rows].sort((a, b) => a.at.localeCompare(b.at));
+  const out: ConvRow[] = [];
+  for (const row of sorted) {
+    const key = norm(row.content);
+    const twin = key ? out.findIndex(o => o.direction === row.direction && norm(o.content) === key && Math.abs(Date.parse(o.at) - Date.parse(row.at)) < 180_000) : -1;
+    if (twin < 0) { out.push(row); continue; }
+    if (rich(row) > rich(out[twin]!)) out[twin] = { ...row, mode: row.mode ?? out[twin]!.mode };
+  }
+  return out;
+}
+
+export function useUserConversation(userId: string | null | undefined, live = false) {
+  const gate = useSuperAdminGate();
+  return useQuery({
+    queryKey: ['super-admin-user-conversation', gate.uid, userId],
+    enabled: gate.enabled && !!userId,
+    staleTime: 15_000,
+    refetchInterval: live ? 8000 : false,
+    refetchIntervalInBackground: false,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)('super_admin_user_conversation', { _user_id: userId, _limit: 800 });
+      if (error) throw error;
+      return mergeConversation((data ?? []) as ConvRow[]);
+    },
+  });
+}
+
+/** My own picture, for messages that went out in my name. */
+function useMyFace() {
+  const { user } = useAuth();
+  return useQuery({ queryKey: ['my-face', user?.id], enabled: !!user?.id, staleTime: 3600_000, queryFn: async () => {
+    const { data } = await supabase.from('profiles').select('avatar_url,full_name').eq('id', user!.id).maybeSingle();
+    return { avatar: data?.avatar_url ?? null, name: data?.full_name ?? 'אני' };
+  } });
+}
+
+type Side = { name: string; avatar: string | null };
+
+/** One bubble: the contact on the right, Rita and me on the left, each with a small square picture framed by the mode. */
+export function ConversationBubble({ row, contact, me, compact = false }: { row: ConvRow; contact: Side; me: Side; compact?: boolean }) {
+  const inbound = row.direction === 'in';
+  const who = inbound ? contact : row.sender === 'rita' ? { name: 'ריטה', avatar: ritaAvatar } : me;
+  const size = compact ? 18 : 22;
+  const title = inbound ? who.name : `${who.name}${row.mode ? `, ${row.mode === 'auto' ? 'אוטומטי' : row.mode === 'semi' ? 'חצי אוטומטי' : 'ידני'}` : ''}`;
+  const avatar = <MessageModeAvatar src={who.avatar} mode={inbound ? null : row.mode} size={size} title={title} fallback={who.name} className="mb-0.5" />;
+  const metaMedia = row.meta ? extractChatMedia({ metadata: row.meta }) : null;
+  const text = shownText(row.content);
+  const hideText = (row.media && isMediaPlaceholder(text, row.media)) || (metaMedia && /^\[[^\]]+\]$/.test(text.trim()));
+  return <div className={cn('flex items-end gap-1.5', inbound ? 'justify-start' : 'justify-end')}>
+    {inbound && avatar}
+    <article className={cn('min-w-0 rounded-lg px-2.5 py-1 leading-snug', compact ? 'max-w-[85%] text-[13px]' : 'max-w-[78%] text-base', inbound ? 'border border-slate-300 bg-whatsapp-bubble-in' : 'bg-whatsapp-bubble-out')}>
+      {row.media && <RitaChatAttachment messageId={row.id.replace(/^r:/, '')} media={row.media} />}
+      {metaMedia && <MediaMessage media={metaMedia} />}
+      {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text}</p>}
+      <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" title={SOURCE_LABEL[row.source].full}>
+        <SourceGlyph source={row.source} />
+        <span>{SOURCE_LABEL[row.source].short}</span>
+        <span className="tabular-nums">{formatChatTime(row.at)}</span>
+        {!inbound && (row.source === 'official' || row.source === 'personal') && row.delivery && <WhatsAppTicks status={tickStatus(row.delivery)} />}
+      </div>
+    </article>
+    {!inbound && avatar}
+  </div>;
+}
+
+/** The whole conversation, oldest first, with day dividers. */
+export function ConversationList({ rows, contact, me, compact = false }: { rows: ConvRow[]; contact: Side; me: Side; compact?: boolean }) {
+  return <>{rows.map((row, i) => <div key={row.id}>
+    {shouldShowChatDateDivider(row.at, i > 0 ? rows[i - 1]?.at : null) && <ChatDateDivider date={row.at} />}
+    <ConversationBubble row={row} contact={contact} me={me} compact={compact} />
+  </div>)}</>;
+}
+
+/**
+ * The full conversation screen with one user (official and personal WhatsApp, Rita's chats), opened from the users page.
+ * A reply goes out through Rita's chat with that user: the official WhatsApp when there is one, otherwise the app chat.
+ */
+export function UserConversationScreen({ userId }: { userId: string }) {
+  const gate = useSuperAdminGate();
+  const qc = useQueryClient();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const conv = useUserConversation(userId, true);
+  const mine = useMyFace();
+  const person = useQuery({ queryKey: ['conv-person', userId], enabled: gate.enabled, staleTime: 60_000, queryFn: async () => {
+    const [{ data: p }, { data: sessions }] = await Promise.all([
+      supabase.from('profiles').select('full_name,avatar_url').eq('id', userId).maybeSingle(),
+      supabase.from('rita_live_sessions').select('id,channel,last_message_at').eq('user_id', userId).order('last_message_at', { ascending: false }).limit(20),
+    ]);
+    const list = (sessions ?? []) as { id: string; channel: string }[];
+    return { name: p?.full_name?.trim() || 'משתמש', avatar: p?.avatar_url ?? null, session: (list.find(s => s.channel === 'whatsapp') ?? list[0])?.id ?? null, official: list.some(s => s.channel === 'whatsapp') };
+  } });
+  const name = person.data?.name ?? '';
+  const avatar = person.data?.avatar ?? null;
+  const back = useRef<() => void>(() => {});
+  back.current = () => { const to = (location.state as { returnTo?: string } | null)?.returnTo; if (to) navigate(to); else navigate(-1); };
+  useEffect(() => {
+    setRitaChatHero({ name, avatarUrl: avatar, onBack: () => back.current() });
+    return () => setRitaChatHero(null);
+  }, [name, avatar]);
+  const boxRef = useRef<HTMLDivElement>(null);
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [conv.data?.length]);
+  const [frameH, setFrameH] = useState(0);
+  useEffect(() => {
+    const fit = () => { const el = boxRef.current?.parentElement; if (el) setFrameH(Math.max(420, Math.round(window.innerHeight - el.getBoundingClientRect().top - 2))); };
+    fit(); const t = window.setTimeout(fit, 300); window.addEventListener('resize', fit);
+    return () => { window.clearTimeout(t); window.removeEventListener('resize', fit); };
+  }, []);
+  const [text, setText] = useState('');
+  const [attachment, setAttachment] = useState<File | null>(null);
+  const [failed, setFailed] = useState<string | null>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
+  const session = person.data?.session ?? null;
+  const reply = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke('rita-live', { body: { action: 'admin_reply', session_id: session, content: text.trim(), ...(attachment ? { file: { base64: await fileToBase64(attachment), name: attachment.name, mime: attachment.type || 'application/octet-stream' } } : {}) } });
+      if (error || data?.error) throw new Error(typeof data?.message === 'string' ? data.message : 'השליחה נכשלה');
+    },
+    onSuccess: () => { setText(''); setAttachment(null); setFailed(null); void qc.invalidateQueries({ queryKey: ['super-admin-user-conversation', gate.uid, userId] }); },
+    onError: (e: Error) => setFailed(e.message),
+  });
+  const canSend = !!session && (!!text.trim() || !!attachment) && !reply.isPending;
+  const contact = { name, avatar };
+  const me = { name: mine.data?.name ?? 'אני', avatar: mine.data?.avatar ?? null };
+  return <div dir="rtl" style={frameH ? { height: frameH } : undefined} className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card text-right">
+    <div ref={boxRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 p-3">
+      {conv.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : conv.isError ? <p role="alert" className="text-sm text-destructive">טעינת השיחה נכשלה</p>
+        : !conv.data?.length ? <p className="py-6 text-center text-sm text-muted-foreground">עדיין אין הודעות</p>
+        : <ConversationList rows={conv.data} contact={contact} me={me} />}
+      <div ref={endRef} />
+    </div>
+    {failed && <p role="alert" className="shrink-0 px-3 py-1 text-xs text-destructive">{failed}</p>}
+    {session && <ChatComposerForm onSubmit={() => { if (canSend) reply.mutate(); }}>
+      <input ref={fileRef} type="file" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) setAttachment(f); e.target.value = ''; }} />
+      <ChatComposerField>
+        <ChatMessageInput aria-label="תוכן ההודעה" placeholder={attachment ? `מצורף: ${attachment.name}` : person.data?.official ? 'הודעה מהוואטסאפ הרשמי' : 'הודעה בצ׳אט עם ריטה'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(c => c ? `${c} ${t}` : t)} />
+        {attachment && <button type="button" aria-label="הסרת הקובץ המצורף" title="הסרת הקובץ המצורף" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setAttachment(null)}><X className="h-5 w-5" /></button>}
+        <button type="button" aria-label="צירוף קובץ" title="צירוף קובץ" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => fileRef.current?.click()}><Paperclip className="h-6 w-6" /></button>
+      </ChatComposerField>
+      <ChatAudioButton hasContent={!!text.trim() || !!attachment} pending={reply.isPending} onRecorded={setAttachment} onSend={() => { if (canSend) reply.mutate(); }} className="h-11 w-11 bg-[#00a884] text-white hover:bg-[#008f6f] [&_svg]:!size-5" />
+    </ChatComposerForm>}
+  </div>;
+}
+
+/** A reminder I sent from the users page ("<line>:\n<text>"), as a message in the timeline. */
+export type SentNote = { content: string; created_at: string };
+export function noteToRow(n: SentNote, i: number): ConvRow | null {
+  const [via, ...rest] = n.content.split('\n');
+  const text = rest.join('\n').trim();
+  if (!via || !text || !/וואטסאפ/.test(via)) return null;
+  return { id: `n:${i}:${n.created_at}`, at: n.created_at, source: /הרשמי/.test(via) ? 'official' : 'personal', direction: 'out', sender: /ריטה/.test(via) ? 'rita' : 'admin', mode: 'semi', content: text, media: null, meta: null, delivery: null };
+}
+
+const KIND_ICON: Record<string, typeof Activity> = { signup: UserPlus, listing: Building2, lead: Users, campaign: Megaphone, credit: CreditCard, action: Zap };
+const FILTERS: [string, string, (k: string) => boolean][] = [
+  ['all', 'הכל', () => true],
+  ['msg', 'הודעות', k => k === 'msg'],
+  ['work', 'נכסים ולקוחות', k => k === 'listing' || k === 'lead'],
+  ['campaign', 'קמפיינים', k => k === 'campaign'],
+  ['credit', 'ארנק', k => k === 'credit'],
+  ['action', 'פעולות', k => k === 'action' || k === 'signup'],
+];
+type Item = { at: string; kind: string; row?: ConvRow; act?: ActivityRow };
+
+/**
+ * One timeline in the user's card: every message (where it went out from and where it arrived, with the mode frame)
+ * and every other activity, oldest first and scrolled to the newest.
+ */
+export function UserTimeline({ userId, contact, notes, className, children }: { userId: string; contact: Side; notes?: SentNote[]; className?: string; children?: ReactNode }) {
+  const conv = useUserConversation(userId);
+  const feed = useUserActivity(userId);
+  const mine = useMyFace();
+  const [filter, setFilter] = useState('all');
+  const boxRef = useRef<HTMLOListElement>(null);
+  const items = useMemo(() => {
+    const rows = mergeConversation([...(conv.data ?? []), ...(notes ?? []).map(noteToRow).filter((r): r is ConvRow => !!r)]);
+    // Rita chat rows already come with the conversation; the feed adds everything else.
+    const acts = (feed.data ?? []).filter(a => a.kind !== 'rita_user' && a.kind !== 'rita_reply');
+    return [...rows.map(row => ({ at: row.at, kind: 'msg', row })), ...acts.map(act => ({ at: act.at, kind: act.kind, act }))].sort((a, b) => a.at.localeCompare(b.at)) as Item[];
+  }, [conv.data, feed.data, notes]);
+  const test = FILTERS.find(([k]) => k === filter)?.[2] ?? (() => true);
+  const shown = items.filter(i => test(i.kind));
+  useEffect(() => { const el = boxRef.current; if (el) el.scrollTop = el.scrollHeight; }, [shown.length, filter]);
+  const me = { name: mine.data?.name ?? 'אני', avatar: mine.data?.avatar ?? null };
+  if (conv.isLoading || feed.isLoading) return <p role="status" className="py-6 text-center text-sm text-muted-foreground">טוען…</p>;
+  return <div className={cn('flex min-h-0 flex-col gap-2', className)}>
+    {children}
+    <div role="tablist" aria-label="סוג פעילות" className="flex flex-wrap gap-1">
+      {FILTERS.map(([key, label, t]) => <button key={key} role="tab" type="button" aria-selected={filter === key} onClick={() => setFilter(key)}
+        className={cn('h-7 rounded-md border px-2 text-xs', filter === key ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background')}>{label} ({items.filter(i => t(i.kind)).length})</button>)}
+    </div>
+    {(conv.isError || feed.isError) && <p role="alert" className="text-xs text-destructive">חלק מההיסטוריה לא נטען</p>}
+    {!shown.length ? <p className="py-6 text-center text-sm text-muted-foreground">אין פעילות להצגה</p>
+      : <ol ref={boxRef} className="min-h-0 flex-1 space-y-1.5 overflow-y-auto overscroll-auto rounded-lg bg-muted/30 p-2">
+        {shown.map((item, i) => <li key={`${item.at}:${i}`}>
+          {shouldShowChatDateDivider(item.at, i > 0 ? shown[i - 1]?.at : null) && <ChatDateDivider date={item.at} />}
+          {item.row ? <ConversationBubble row={item.row} contact={contact} me={me} compact />
+            : (() => { const a = item.act!; const Icon = KIND_ICON[a.kind] ?? Activity; return <div className="flex justify-center">
+              <span className="inline-flex max-w-[92%] items-start gap-1 rounded-full bg-background px-2.5 py-0.5 text-[11px] text-muted-foreground">
+                <Icon className="mt-0.5 h-3 w-3 shrink-0 text-primary" aria-hidden />
+                <span className="min-w-0 break-words"><b className="font-semibold text-foreground/80">{titleHe(a.title)}</b>{a.detail ? ` ${tidyDetail(a.kind, a.detail).slice(0, 140)}` : ''} · {formatChatTime(a.at)}</span>
+              </span></div>; })()}
+        </li>)}
+      </ol>}
+  </div>;
+}
