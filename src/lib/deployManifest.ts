@@ -74,6 +74,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220160000_broker_wa_recheck_invited', what: 'בדיקה ביד2 למוזמנים האחרונים: מספר שהוחלף מחזיר את המתווך לממתינים ומבטל את ההזמנה הקודמת' },
   { name: '20261220190000_broker_wa_recheck_one', what: 'בדיקה חוזרת ביד2 למשתמש אחד מהכרטיס, כשההודעה אליו לא נמסרה' },
   { name: '20261220210000_broker_wa_recheck_one_priority', what: 'בדיקה חוזרת ביד2 מהכרטיס קופצת לראש תור הסריקה, והכפתור מציג את מצבה' },
+  { name: '20261220220000_broker_wa_recheck_live_stop', what: 'בדיקה ביד2: שורת מצב חי (מי נבדק, מה קורה ועד מתי) וכפתור עצירה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ChevronDown, Loader2, ShieldCheck } from 'lucide-react';
+import { ChevronDown, Loader2, ShieldCheck, Square } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -13,7 +13,7 @@ import type { ContactBroker } from './BrokerContactQueueCard';
 import { BrokerWaReplyName } from './BrokerWaReplyName';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
-type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null; invite_reset_at?: string | null };
+type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null; invite_reset_at?: string | null; reply_deadline?: string | null; send_reserved_at?: string | null };
 type Verdict = 'ok' | 'review' | 'mismatch' | 'duplicate' | 'no_reply' | 'manual' | 'profile';
 
 const verdictLabels: Record<Verdict, string> = {
@@ -112,21 +112,40 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
   const sCount = { match: s.filter(r => r.result === 'match').length, mismatch: s.filter(r => r.result === 'mismatch').length, fixed: s.filter(r => !!r.fixed_at).length, none: s.filter(r => r.result === 'no_phone' || (!r.result && !isWaiting(r.job_status))).length, waiting: s.filter(r => !r.result && isWaiting(r.job_status)).length };
 
   const [open, setOpen] = useState(false);
+  // What is happening right now: the broker being asked, the step, and until when Yad2's reply is awaited.
+  const live = s.find(r => !r.result && (r.job_status === 'sending' || r.job_status === 'awaiting_reply'));
+  const hhmm = (iso?: string | null) => iso ? new Date(iso).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
+  const liveText = live ? (live.job_status === 'sending' ? `שולחת ליד2 פנייה על ${live.full_name || 'מתווך'}` : `ממתינה לתשובת יד2 על ${live.full_name || 'מתווך'}${live.reply_deadline ? ` עד ${hhmm(live.reply_deadline)}` : ''}`)
+    : sCount.waiting > 0 ? 'ממתינה לתורה בקו הסריקה' : s.length > 0 ? 'הבדיקה הסתיימה' : '';
+  const left = sCount.waiting - (live ? 1 : 0);
+  const [stopping, setStopping] = useState(false);
+  const stop = useMutation({
+    mutationFn: async () => { const { data, error } = await rpc('stop_broker_wa_recheck'); if (error) throw error; return data as { stopped?: number }; },
+    onSuccess: data => { setStopping(false); toast.success(data.stopped ? `הבדיקה נעצרה (${data.stopped})` : 'אין בדיקה שממתינה לעצירה'); void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   // One collapsed row: Yad2 check, how many, start. Open: the scanner line, then every broker with a live status.
   return <div className="space-y-2 border-t pt-2 text-sm">
-    <div className="flex flex-wrap items-center gap-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="h-4 w-4 text-muted-foreground" />בדיקה ביד2{s.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">({s.length - sCount.waiting}/{s.length})</span>}</button>
-      {!confirming ? <span className="flex flex-wrap items-center gap-1.5">
-          <span role="radiogroup" aria-label="את מי לבדוק" className="flex rounded-full bg-muted p-0.5 text-xs">
-            {([['next', 'הבאים במחסנית'], ['invited', 'המוזמנים האחרונים']] as const).map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className={`rounded-full px-2.5 py-1 ${mode === v ? 'bg-background font-semibold text-foreground shadow-sm' : 'text-muted-foreground'}`}>{t}</button>)}
+    {/* The title row: the count, then exactly what runs now and until when, and a red square that stops it. */}
+    <div className="flex items-center gap-2">
+      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold"><ShieldCheck className="h-4 w-4 text-muted-foreground" />בדיקה ביד2{s.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">({s.length - sCount.waiting}/{s.length})</span>}</button>
+      {liveText && <span role="status" aria-live="polite" className={`min-w-0 flex-1 truncate text-xs ${sCount.waiting > 0 ? 'font-semibold text-success' : 'text-muted-foreground'}`} title={liveText}>{sCount.waiting > 0 && <Loader2 className="me-1 inline h-3 w-3 animate-spin align-[-2px]" aria-hidden />}{liveText}{left > 0 ? ` · עוד ${left} בתור` : ''}</span>}
+      {sCount.waiting > 0 && (!stopping
+        ? <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-destructive hover:bg-destructive/10" aria-label="עצירת הבדיקה שרצה" title="עצירת הבדיקה שרצה" onClick={() => setStopping(true)}><Square className="h-4 w-4 fill-current" /></button>
+        : <span className="flex shrink-0 items-center gap-1"><Button size="sm" variant="destructive" className="h-7 px-2 text-xs" disabled={stop.isPending} onClick={() => stop.mutate()}>{stop.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `עצירה (${sCount.waiting})`}</Button><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setStopping(false)}>ביטול</Button></span>)}
+      <ChevronDown aria-hidden onClick={() => setOpen(v => !v)} className={`ms-auto h-4 w-4 shrink-0 cursor-pointer text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
+    </div>
+    <div className="flex items-center gap-1.5">
+      {!confirming ? <span className="flex min-w-0 flex-1 flex-nowrap items-center gap-1.5">
+          <span role="radiogroup" aria-label="את מי לבדוק" className="flex shrink-0 rounded-full bg-muted p-0.5 text-xs">
+            {([['next', 'הבאים במחסנית'], ['invited', 'המוזמנים האחרונים']] as const).map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className={`whitespace-nowrap rounded-full px-2 py-1 ${mode === v ? 'bg-background font-semibold text-foreground shadow-sm' : 'text-muted-foreground'}`}>{t}</button>)}
           </span>
-          <Input type="number" inputMode="numeric" min={1} max={200} aria-label="כמה מתווכים לבדוק (עד 200)" title="כמה מתווכים לבדוק (עד 200)" className="h-8 w-16 px-1.5 text-center tabular-nums" value={countText} onChange={e => setCount(e.target.value)} onBlur={() => setCountText(String(count))} />
-          <Button size="sm" className="btn-green-3d h-8" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : sCount.waiting > 0 ? 'בדיקה פועלת. אפשר להתחיל חדשה כשהיא תסתיים' : 'הבאים בתור במחסנית הזמנות הוואטסאפ'} onClick={() => setConfirming(true)}>התחלה</Button>
+          <Input type="number" inputMode="numeric" min={1} max={200} aria-label="כמה מתווכים לבדוק (עד 200)" title="כמה מתווכים לבדוק (עד 200)" className="h-8 w-12 shrink-0 px-1 text-center tabular-nums" value={countText} onChange={e => setCount(e.target.value)} onBlur={() => setCountText(String(count))} />
+          <Button size="sm" className="btn-green-3d ms-auto h-8 shrink-0 px-3" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : sCount.waiting > 0 ? 'בדיקה פועלת. אפשר לעצור אותה בריבוע האדום ולהתחיל חדשה' : 'הבאים בתור במחסנית הזמנות הוואטסאפ'} onClick={() => setConfirming(true)}>התחלה</Button>
         </span>
         : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">{mode === 'invited'
           ? <>הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מוזמן האחרון' : `${count} המוזמנים האחרונים`} שעוד לא נכנסו, אחד אחרי השני. מספר חדש ודאי יחליף את המספר בכרטיס, וההזמנה הקודמת תתבטל והמתווך יחזור לממתינים להזמנה מחדש מהמחסנית.</>
           : <>הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מתווך הבא' : `${count} הבאים`} במחסנית ההזמנות שלא נבדקו לאחרונה, אחד אחרי השני. מספר חדש ודאי יחליף את המספר בכרטיס.</>}</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `התחלת בדיקה של ${label}`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
-      <ChevronDown aria-hidden onClick={() => setOpen(v => !v)} className={`ms-auto h-4 w-4 cursor-pointer text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
     </div>
     {!scannerActive && blockedReason && <p className="text-xs text-destructive">{blockedReason}</p>}
     {open && <div className="space-y-1">
