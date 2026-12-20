@@ -1,3 +1,4 @@
+import { Bot } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 export type MessageMode = 'auto' | 'semi' | 'off';
@@ -19,18 +20,18 @@ export function MessageModeAvatar({ src, mode, size = 20, title, fallback, class
   fallback?: string;
   className?: string;
 }) {
-  const color = mode ? MESSAGE_MODE_COLOR[mode] : 'hsl(var(--border))';
   const label = title ?? (mode ? MESSAGE_MODE_LABEL[mode] : undefined);
   return <span
     role={label ? 'img' : undefined}
     aria-label={label}
     title={label}
     data-message-mode={mode ?? 'none'}
-    className={cn('inline-flex shrink-0 overflow-hidden rounded-sm bg-white', className)}
-    style={{ width: size + 4, height: size + 4, padding: 2, boxShadow: `0 0 0 2px ${color}`, margin: 2 }}
+    className={cn('relative inline-flex shrink-0', className)}
+    style={{ width: size, height: size }}
   >
     {src
-      ? <img src={src} alt="" loading="lazy" className="h-full w-full rounded-[2px] object-cover" />
-      : <span aria-hidden className="flex h-full w-full items-center justify-center rounded-[2px] bg-muted text-[10px] font-bold text-muted-foreground">{(fallback ?? '?').trim().charAt(0) || '?'}</span>}
+      ? <img src={src} alt="" loading="lazy" className="h-full w-full rounded-sm object-cover" />
+      : <span aria-hidden className="flex h-full w-full items-center justify-center rounded-sm bg-muted text-[10px] font-bold text-muted-foreground">{(fallback ?? '?').trim().charAt(0) || '?'}</span>}
+    {(mode === 'auto' || mode === 'semi') && <Bot aria-hidden className="absolute -right-1.5 -top-1.5 h-3 w-3" style={{ color: mode === 'auto' ? '#00e640' : '#f97316' }} strokeWidth={2.6} />}
   </span>;
 }

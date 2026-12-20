@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { useUserRole } from '@/hooks/useUserRole';
-import { DEPLOY_TRACKER_MIGRATION, FUNCTIONS, MIGRATIONS, lovablePrompt } from '@/lib/deployManifest';
+import { DEPLOY_TRACKER_MIGRATION, FUNCTIONS, MIGRATIONS } from '@/lib/deployManifest';
 
 type Status = { migrations: string[]; functions: Record<string, string> } | 'no-tracker';
 
@@ -47,8 +47,12 @@ export function useDeployDot(): 'none' | 'new' | 'running' {
   const live = data && data !== 'no-tracker' ? data : null;
   const migrations = data === 'no-tracker' ? [DEPLOY_TRACKER_MIGRATION] : live ? MIGRATIONS.map(m => m.name).filter(n => !live.migrations.includes(n)) : [];
   const functions = live ? FUNCTIONS.filter(f => live.functions[f.name] !== f.rev).map(f => f.name) : [];
-  // Something new arrived after "I ran it": the prompt differs, so it is a new run waiting (red).
-  return runningPrompt && runningPrompt === lovablePrompt(migrations, functions) ? 'running' : 'new';
+  // While a run is going it stays green, also as parts of it finish one by one. Red only when something is pending
+  // that the run in progress did not include (a new item arrived after "I ran it").
+  if (!runningPrompt) return 'new';
+  if (!data) return 'running';
+  const notInRun = [...migrations, ...functions].some(n => !runningPrompt.includes(n));
+  return notInRun ? 'new' : 'running';
 }
 
 export const DEPLOY_PAGE = '/super-admin?section=deploy';

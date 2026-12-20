@@ -1,4 +1,5 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
+import { useReportHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { ClientsAddButton } from '@/components/leads/ClientsAddButton';
 import { TypewriterBanner } from '@/components/public/TypewriterBanner';
 import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
@@ -12,6 +13,7 @@ const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
 const EmbeddedClientChat = lazy(() => import('@/pages/OmnichannelInbox'));
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
+import { phoneLast9, phoneLast9Pattern } from '@/lib/personalReplyRouting';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
@@ -729,7 +731,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     }
   };
 
-  const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
   const [deleting, setDeleting] = useState(false);
   const [importPreview, setImportPreview] = useState<ImportRow[]>([]);
   const [importStats, setImportStats] = useState<{ total: number; valid: number; duplicates: number; invalid: number; healthPct: number; detectedFields: string[]; missingPhone: boolean } | null>(null);
@@ -800,9 +801,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeWorkspaceId, isDemoMode]);
 
+  // Nothing to search in a completely empty list: the hero magnifier is ignored and reported as unavailable.
+  const nothingToSearchRef = useRef(false);
   useEffect(() => {
-    const toggle = () => setSearchOpen((open) => !open);
-    const request = () => window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: searchOpen } }));
+    const toggle = () => { if (!nothingToSearchRef.current) setSearchOpen((open) => !open); };
+    const request = () => window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: searchOpen, available: !nothingToSearchRef.current } }));
     window.addEventListener('leads:toggle-search', toggle);
     window.addEventListener('leads:request-search-state', request);
     return () => {
@@ -811,7 +814,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     };
   }, [searchOpen]);
   useEffect(() => {
-    window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: searchOpen } }));
+    window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: searchOpen, available: !nothingToSearchRef.current } }));
   }, [searchOpen]);
 
   // Listen for hero-emitted add events (the '+' button lives in PageHero now).
@@ -953,8 +956,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       .map((l: any) => l.id as string)
       .slice(0, 50);
     if (!missing.length) return;
-    missing.forEach((id) => avatarTried.current.add(id));
+    // Marked as tried only when the request really goes out: the list refetches often (every 20 seconds and right
+    // after mount), and marking before the delay let a refetch cancel the timer and skip these rows for the session.
     const t = window.setTimeout(() => {
+      missing.forEach((id) => avatarTried.current.add(id));
       supabase.functions
         .invoke('fetch-wa-avatars', { body: { lead_ids: missing, owner_id: activeWorkspaceId } })
         .then(() => queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }))
@@ -962,6 +967,26 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     }, 400);
     return () => window.clearTimeout(t);
   }, [leads, isDemoMode, queryClient, activeWorkspaceId]);
+  // A row still without a photo borrows the one saved for the same phone (last 9 digits) on another card of this
+  // office or on a TORAFF user, like the notifications do: a buyer who is also a seller shows the same face everywhere.
+  const photoGapPhones = useMemo(() => [...new Set(leads.filter((l: any) => !l.profile_picture_url).map((l: any) => phoneLast9(effectiveWhatsApp(l))).filter(Boolean))].slice(0, 60), [leads]);
+  const { data: photoByPhone = {} } = useQuery({
+    queryKey: ['lead-photo-by-phone', activeWorkspaceId, photoGapPhones.join(',')],
+    enabled: !isDemoMode && !!activeWorkspaceId && photoGapPhones.length > 0,
+    staleTime: 5 * 60_000,
+    queryFn: async () => {
+      const filter = (column: string) => photoGapPhones.map(d => `${column}.ilike.${phoneLast9Pattern(d)}`).join(',');
+      const [cards, users] = await Promise.all([
+        supabase.from('leads').select('phone_number, profile_picture_url').eq('workspace_owner_id', activeWorkspaceId!).not('profile_picture_url', 'is', null).or(filter('phone_number')).limit(200),
+        supabase.from('profiles').select('phone, avatar_url').not('avatar_url', 'is', null).or(filter('phone')).limit(100),
+      ]);
+      const out: Record<string, string> = {};
+      for (const row of (cards.data ?? []) as { phone_number: string | null; profile_picture_url: string | null }[]) { const k = phoneLast9(row.phone_number); if (k && row.profile_picture_url && !out[k]) out[k] = row.profile_picture_url; }
+      for (const row of (users.data ?? []) as { phone: string | null; avatar_url: string | null }[]) { const k = phoneLast9(row.phone); if (k && row.avatar_url && !out[k]) out[k] = row.avatar_url; }
+      return out;
+    },
+  });
+  const rowPhoto = (lead: any): string | null => lead.profile_picture_url || photoByPhone[phoneLast9(effectiveWhatsApp(lead))] || null;
 
 
 
@@ -1061,7 +1086,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     staleTime: 0,
     refetchInterval: 20_000,
   });
-  const { data: realTotalCount = 0 } = useQuery({
+  const { data: realTotalCount = 0, isFetched: realTotalFetched } = useQuery({
     queryKey: ['leads-total', user?.id, activeWorkspaceId, lockedKind ?? 'all'],
     enabled: !isDemoMode && !!user && !!activeWorkspaceId,
     queryFn: async () => {
@@ -1077,6 +1102,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     staleTime: 0,
     refetchInterval: 20_000,
   });
+  const nothingToSearch = !isDemoMode && realTotalFetched && realTotalCount === 0;
+  // Nothing to search yet: the hero magnifier (emptyKey "leads") is hidden.
+  useReportHeroSearchEmpty('leads', realTotalFetched ? nothingToSearch : undefined);
+  useEffect(() => {
+    nothingToSearchRef.current = nothingToSearch;
+    if (nothingToSearch) setSearchOpen(false);
+    window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: nothingToSearch ? false : searchOpen, available: !nothingToSearch } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nothingToSearch]);
   const uniqueCities = isDemoMode
     ? [...new Set([...demoVoters.map((v) => v.city).filter(Boolean), ...(filterOptions?.cities ?? [])])]
     : filterOptions?.cities ?? [];
@@ -1178,6 +1212,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       return badge === profileFilter;
     });
   }, [leads, profileFilter]);
+  const listEmpty = !isLoading && filtered?.length === 0;
   const { data: timelineCounts } = useLeadTimelineCounts(lockedKind ? (filtered ?? []).map((l: any) => l.id) : []);
 
   const getScoreColor = (score: number | null) => {
@@ -1497,15 +1532,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       summary: (n: number) => `יורד קובץ אקסל עם הפרטים של ${n} הלקוחות.`,
       run: () => handleExportExcel('selected'),
     },
-    { key: 'delete', label: 'מחיקה', icon: <Trash2 className="h-5 w-5" />, confirmLabel: 'מחיקה', danger: true, ownConfirm: true, summary: () => '', run: () => openBatchDeleteDialog() },
+    { key: 'delete', label: 'מחיקת הנבחרים', icon: <Trash2 className="h-5 w-5" />, confirmLabel: `מחיקת ${selectedIds.size === 1 ? 'לקוח אחד' : `${selectedIds.size} לקוחות`}`, danger: true, summary: (n: number) => `${n === 1 ? 'הכרטיס יימחק' : `${n} כרטיסים יימחקו`} לצמיתות, עם ההיסטוריה שלהם.`, run: async () => { if (blockDemoAction('delete-leads')) return; await confirmBatchDelete(); } },
   ];
-
-  const openBatchDeleteDialog = () => {
-    if (blockDemoAction('delete-leads')) return;
-    if (!selectedIds.size) return;
-
-    setDeleteDialogOpen(true);
-  };
 
   const confirmBatchDelete = async () => {
     const ids = Array.from(selectedIds);
@@ -1528,7 +1556,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         queryClient.invalidateQueries({ queryKey: ['leads-total'] }),
       ]);
       setSelectedIds(new Set());
-      setDeleteDialogOpen(false);
       
       toast.success(`${deleted} לידים נמחקו בהצלחה`);
     } finally {
@@ -2029,12 +2056,18 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const peopleCount = lockedKind === 'seller' ? ownerCounts?.sellerClients : lockedKind === 'landlord' ? ownerCounts?.landlordClients : ownerCounts?.clients;
   const peopleLabel = lockedKind === 'seller' ? 'מוכרים' : lockedKind === 'landlord' ? 'משכירים' : 'לקוחות';
   const [ownerSearch, setOwnerSearch] = useSearchParams();
-  // Every client page opens on its people (sellers, landlords, all clients); only ?view=properties (the first-login landing) opens on properties.
-  const ownerView: 'properties' | 'clients' = ownerSearch.get('view') === 'properties' ? 'properties' : 'clients';
+  // Opens on the people, unless they are 0 and there are properties (then on the properties); ?view= always wins.
+  const savedOwnerView = ownerSearch.get('view');
+  const ownerView: 'properties' | 'clients' = savedOwnerView === 'properties' || savedOwnerView === 'clients' ? savedOwnerView
+    : peopleCount === 0 && (propertiesCount ?? 0) > 0 ? 'properties' : 'clients';
+  const propertiesTabLabel = lockedKind === 'seller' ? 'נכסים למכירה' : lockedKind === 'landlord' ? 'נכסים להשכרה' : 'נכסים';
   // Kept in the URL (no new hook this deep in the component): ?deal=sale|rent.
   const propertyDeal: 'sale' | 'rent' | null = ownerSearch.get('deal') === 'sale' ? 'sale' : ownerSearch.get('deal') === 'rent' ? 'rent' : null;
   const setPropertyDeal = (d: 'sale' | 'rent' | null) => setOwnerSearch(current => { const next = new URLSearchParams(current); if (d) next.set('deal', d); else next.delete('deal'); return next; }, { replace: true });
   const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); next.set('view', v); return next; }, { replace: true });
+  // Once the counts are in, the chosen tab is written to the address, so the hero (search, add) follows the same tab.
+  const ownerViewResolved = !ownerKind || savedOwnerView || !ownerCounts ? null : ownerView;
+  useEffect(() => { if (ownerViewResolved && !embeddedLeadId && !selectedVoterId) setOwnerView(ownerViewResolved); }, [ownerViewResolved, embeddedLeadId, selectedVoterId]); // eslint-disable-line react-hooks/exhaustive-deps
   const clientCardPending = Boolean(selectedVoterId);
   const selectedClientKind = selectedVoter ? String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? '') : '';
   // Every type the client holds: the main one first, then the extra ones (a client can be a seller and a buyer together).
@@ -2163,7 +2196,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="mt-2.5 flex min-w-0"><TypewriterBanner brokersOnly /></div>}
       {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-0.5 flex w-full max-w-xs rounded-full bg-muted p-1">
-        {(['clients', 'properties'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} נכסים`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
+        {(['clients', 'properties'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} ${propertiesTabLabel}`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
       </div>}
       {/* All clients, properties tab: sale / rent chips under the tabs, like the client type chips. */}
       {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="mb-2 flex justify-center gap-1.5">
@@ -2284,12 +2317,27 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             </Select>}
           </div>}
         </CardHeader>}
-        {/* Sellers and landlords: the property cards above are the page; an empty client table under them only confuses. */}
-        <CardContent className={`p-0${(lockedKind === 'seller' || lockedKind === 'landlord') && !isLoading && filtered?.length === 0 && !search ? ' hidden' : ''}`}>
+        <CardContent className="p-0">
           {selectMode && <BulkClientActions count={selectedIds.size} names={(filtered ?? []).filter(v => selectedIds.has(v.id)).map(v => v.full_name || '')} actions={bulkActions} onExit={exitSelectMode}>
             <PersonalWhatsAppGate source="לידים" compact />
           </BulkClientActions>}
-          <HorizontalTableScroll
+          {/* An empty list shows only the centered empty state: no column headers, no table. */}
+          {listEmpty && (() => {
+            const hasFilter = !!search || interestFilter !== 'all' || cityFilter !== 'all' || statusFilter !== 'all' || profileFilter !== 'all';
+            const accountIsEmpty = !isDemoMode && realTotalCount === 0 && !hasFilter;
+            return <div role="status" className="mx-auto flex w-full max-w-sm flex-col items-center px-6 py-16 text-center animate-fade-in">
+              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-muted/40">
+                {accountIsEmpty ? <Users className="h-7 w-7 text-muted-foreground/40" /> : <Search className="h-7 w-7 text-muted-foreground/40" />}
+              </div>
+              <p className="mb-1 text-base font-semibold text-foreground">{accountIsEmpty ? typeCopy.emptyLabel : typeCopy.noResultsLabel}</p>
+              <p className="mb-4 text-sm leading-6 text-muted-foreground">{accountIsEmpty ? typeCopy.emptyHint : 'נסו לשנות את הסינון או את החיפוש'}</p>
+              {accountIsEmpty ? <div className="flex flex-wrap justify-center gap-2">
+                <Button size="sm" variant="success" className="gap-1.5" onClick={() => setAddVoterOpen(true)}><Plus className="h-4 w-4" />{typeCopy.addLabel}</Button>
+                <Button size="sm" variant="outline" className="gap-1.5 border-success text-success hover:bg-success/10 hover:text-success" onClick={() => fileInputRef.current?.click()}><Upload className="h-4 w-4" />{typeCopy.importLabel}</Button>
+              </div> : hasFilter && <Button size="sm" variant="outline" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>ניקוי הסינון</Button>}
+            </div>;
+          })()}
+          {!listEmpty && <HorizontalTableScroll
             ref={tableContainerRef}
             className="scrollbar-none [&>[data-table-edge-hint]]:hidden h-[calc(100dvh-11rem)] !max-h-none min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
             onScroll={(e) => {
@@ -2329,42 +2377,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       </div>
                     </TableCell></TableRow>
                   )}
-                  {filtered?.length === 0 && !isLoading && (() => {
-                    const hasFilter = !!search || interestFilter !== 'all' || cityFilter !== 'all' || statusFilter !== 'all' || profileFilter !== 'all';
-                    const accountIsEmpty = !isDemoMode && realTotalCount === 0;
-                    return (
-                      <TableRow><TableCell colSpan={totalColCount} className="py-0">
-                        <div className="empty-state animate-fade-in sticky right-0 mx-auto w-[calc(100vw-2.5rem)] max-w-full px-3 text-center break-words sm:w-auto">
-                          <div className="h-16 w-16 rounded-full bg-muted/40 flex items-center justify-center mb-3">
-                            {accountIsEmpty ? <Upload className="h-7 w-7 text-muted-foreground/30" /> : <Search className="h-7 w-7 text-muted-foreground/30" />}
-                          </div>
-                          {accountIsEmpty ? (
-                            <>
-                              <p className="text-base font-semibold text-foreground mb-1 whitespace-normal">{typeCopy.emptyLabel}</p>
-                              <p className="text-sm text-muted-foreground mb-3 max-w-xs whitespace-normal">מפרסמים מודעה, מגדירים מחיר ללידים, ושותפים ומחפשי נכסים
- שולחים אליך פניות ישירות לכאן.</p>
-                              <div className="flex flex-wrap justify-center gap-2">
-                                <Button size="sm" onClick={() => navigate('/my-ads')}>פרסום מודעה וקבלת לידים</Button>
-                                <Button variant="outline" size="sm" onClick={() => fileInputRef.current?.click()} className="gap-2">
-                                  <Upload className="h-4 w-4" /> {typeCopy.importLabel}
-                                </Button>
-                              </div>
-                            </>
-                          ) : (
-                            <>
-                              <p className="text-base font-semibold text-foreground mb-1">{typeCopy.noResultsLabel}</p>
-                              <p className="text-sm text-muted-foreground mb-3">נסה לשנות את הפילטרים או את מילות החיפוש</p>
-                              {hasFilter && (
-                                <Button variant="outline" size="sm" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>
-                                  נקה פילטרים
-                                </Button>
-                              )}
-                            </>
-                          )}
-                        </div>
-                      </TableCell></TableRow>
-                    );
-                  })()}
                   {filtered?.map((lead) => {
                     const profile = getPoliticalProfile(lead.status, lead.engagement_score, lead);
                     const eng = profile.score;
@@ -2383,7 +2395,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         {selectMode && <TableCell className="w-10 min-w-10 text-center"><Checkbox className="pointer-events-none rounded-none align-middle" checked={picked} aria-label={`בחירת ${lead.full_name || 'הלקוח'}`} /></TableCell>}
                         <TableCell className="w-14 min-w-14 text-center">
                           <div className="flex items-center justify-center gap-1">
-                            <VoterAvatar fullName={lead.full_name} profilePictureUrl={(lead as any).profile_picture_url} className="h-9 w-9" textClassName="text-xs" />
+                            <VoterAvatar fullName={lead.full_name} profilePictureUrl={rowPhoto(lead)} className="h-9 w-9" textClassName="text-xs" />
                           </div>
                         </TableCell>
                         <TableCell className="text-start font-medium !whitespace-normal">
@@ -2471,7 +2483,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   )}
               </TableBody>
             </Table>
-          </HorizontalTableScroll>
+          </HorizontalTableScroll>}
           {hasNextPage && (
             <div className="px-4 py-2 border-t flex justify-center">
               <Button variant="ghost" size="sm" className="text-xs h-6" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
@@ -3215,34 +3227,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       />}
 
 
-      <AlertDialog open={deleteDialogOpen} onOpenChange={(o) => { if (!deleting) setDeleteDialogOpen(o); }}>
-        <AlertDialogContent dir="rtl">
-          <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">מחיקה לצמיתות</AlertDialogTitle>
-            <AlertDialogDescription asChild>
-              <div className="space-y-2 text-right">
-                <div>
-                  אתה עומד למחוק לצמיתות{' '}
-                  <span className="font-bold text-destructive">
-                    {selectedIds.size.toLocaleString('he-IL')}
-                  </span>{' '}
-                  לידים. פעולה זו <span className="font-bold">בלתי הפיכה</span> ותסיר את כל ההיסטוריה, ההודעות והפגישות המשויכות.
-                </div>
-              </div>
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel disabled={deleting}>ביטול</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={(e) => { e.preventDefault(); confirmBatchDelete(); }}
-              disabled={deleting}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              {deleting ? 'מוחק...' : `מחק ${selectedIds.size.toLocaleString('he-IL')} לצמיתות`}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
     </div>
   );
 };

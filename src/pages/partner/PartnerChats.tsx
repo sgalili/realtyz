@@ -136,7 +136,8 @@ export default function PartnerChats() {
 
   return (
     <div className="mx-auto w-full max-w-2xl space-y-3" dir="rtl">
-      <div className="relative">
+      {/* No chats at all yet: nothing to search. */}
+      {(isLoading || chats.length > 0) && <div className="relative">
         <Search className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
         <Input
           value={search}
@@ -144,7 +145,7 @@ export default function PartnerChats() {
           placeholder="חיפוש שיחה"
           className="pe-9 text-[14px]"
         />
-      </div>
+      </div>}
 
       {isLoading ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-16 w-full" />)}</div>
@@ -152,7 +153,7 @@ export default function PartnerChats() {
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center gap-2 p-8 text-center">
             <MessageCircle className="h-6 w-6 text-slate-400" />
-            <p className="text-[14px] text-slate-600">אין שיחות להצגה כרגע.</p>
+            <p className="text-[14px] text-slate-600">{chats.length > 0 ? 'לא נמצאו שיחות' : 'אין שיחות עדיין'}</p>
           </CardContent>
         </Card>
       ) : (

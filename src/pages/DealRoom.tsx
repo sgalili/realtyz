@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useSearchParams, useNavigate } from '@/lib/router-compat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import { supabase } from '@/integrations/supabase/client';
 import { Card } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
@@ -297,6 +298,9 @@ export default function DealRoom() {
       return (data || []) as Lead[];
     },
   });
+  // The pipeline has nothing at all yet (not filtered to zero): no search, no empty columns.
+  const dealRoomEmpty = !isLoading && leads !== undefined && leads.length === 0;
+  const [newLeadOpen, setNewLeadOpen] = useState(false);
 
   // Resolve a lead's pipeline. Prefer the new top-level deal_type column;
   // fall back to legacy preferences.listing_type for older rows.
@@ -565,7 +569,7 @@ export default function DealRoom() {
           </h1>
           <Badge variant="secondary" className="text-xs" />
         </div>
-        <div className="flex items-center gap-2">
+        {!dealRoomEmpty && <div className="flex items-center gap-2">
           <div className="relative flex-1">
             <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground pointer-events-none" />
             <Input
@@ -591,7 +595,7 @@ export default function DealRoom() {
               </span>
             )}
           </Button>
-        </div>
+        </div>}
       </header>
 
       {/* Advanced filters drawer — every control updates the visible cards
@@ -742,6 +746,15 @@ export default function DealRoom() {
 
 
 
+      {/* Nothing in the pipeline yet: one clean empty state with its action instead of empty columns. */}
+      {dealRoomEmpty ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+          <p className="text-base font-semibold text-foreground">אין עסקאות עדיין</p>
+          <p className="text-sm text-muted-foreground">לקוח שתוסיף יופיע כאן לפי שלב העסקה</p>
+          <Button type="button" className="bg-success text-white hover:bg-success/90" onClick={() => setNewLeadOpen(true)}>הוספת לקוח</Button>
+          <NewLeadDialog open={newLeadOpen} onOpenChange={setNewLeadOpen} onCreated={() => queryClient.invalidateQueries({ queryKey: ['deal-room-leads'] })} />
+        </div>
+      ) : <>
       {/* Hard pipeline separation: Sale (מכירה) vs Rent (השכרה) — only one
           pipeline is visible at a time. The selected pipeline is mirrored in
           the URL so deep links + reloads keep the agent on the same view. */}
@@ -885,6 +898,7 @@ export default function DealRoom() {
         })}
       </div>
       </ErrorBoundary>
+      </>}
 
       {commissionLead && (
         <CommissionEditor

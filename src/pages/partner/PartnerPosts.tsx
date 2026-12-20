@@ -151,7 +151,8 @@ export default function PartnerPosts() {
       </div>
 
       <div className="flex items-center gap-2">
-        <div className="relative flex-1">
+        {/* No campaigns at all yet: nothing to search. */}
+        {(isLoading || posts.length > 0) ? <div className="relative flex-1">
           <Search className="pointer-events-none absolute end-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input
             value={search}
@@ -159,19 +160,19 @@ export default function PartnerPosts() {
             placeholder="חיפוש קמפיין"
             className="pe-9 text-[14px]"
           />
-        </div>
+        </div> : <div className="flex-1" />}
         <Button variant="outline" size="icon" onClick={() => refetch()} aria-label="רענון">
           <RefreshCw className={`h-4 w-4 ${isFetching ? 'animate-spin' : ''}`} />
         </Button>
       </div>
 
-      <Tabs value={tab} onValueChange={setTab}>
+      {(isLoading || posts.length > 0) && <Tabs value={tab} onValueChange={setTab}>
         <TabsList className="grid w-full grid-cols-4">
           {TABS.map((t) => (
             <TabsTrigger key={t.value} value={t.value} className="text-[13px]">{t.label}</TabsTrigger>
           ))}
         </TabsList>
-      </Tabs>
+      </Tabs>}
 
       {isLoading ? (
         <div className="space-y-2">{[0, 1, 2].map((i) => <Skeleton key={i} className="h-28 w-full" />)}</div>
@@ -179,7 +180,7 @@ export default function PartnerPosts() {
         <Card className="border-dashed">
           <CardContent className="flex flex-col items-center gap-2 p-8 text-center">
             <Send className="h-6 w-6 text-slate-400" />
-            <p className="text-[14px] text-slate-600">אין קמפיינים להצגה כרגע.</p>
+            <p className="text-[14px] text-slate-600">{posts.length > 0 ? 'לא נמצאו קמפיינים' : 'אין קמפיינים עדיין'}</p>
           </CardContent>
         </Card>
       ) : (

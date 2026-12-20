@@ -8,6 +8,7 @@ import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { useAuth } from '@/hooks/useAuth';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { Bell, AlertTriangle, ExternalLink, Wallet, MessageCircle, CalendarClock, Trash2, UserPlus, Settings, X, Mail, MailOpen } from 'lucide-react';
+import { Bot as BotIcon } from 'lucide-react';
 import { useNotificationStates } from '@/hooks/useNotificationStates';
 import NotificationPreferencesPanel from './NotificationPreferencesPanel';
 import { useNotificationPreferences, panelCategoryEnabled } from '@/hooks/useNotificationPreferences';
@@ -720,15 +721,12 @@ function isSemiMode(meta: unknown): boolean {
   return ['semi', 'copilot'].includes(String(m.mode ?? m.rita_mode ?? ''));
 }
 
-/** Rita in a square: a 2px white gap, then a 2px frame, green for automatic and orange for semi automatic. */
+/** Rita as a small square photo with no frame; the robot in the corner is green for automatic and orange for semi automatic. */
 function RitaSquareAvatar({ semi }: { semi: boolean }) {
   return (
-    <span
-      className="inline-flex shrink-0 rounded-md border-2 bg-white p-[2px]"
-      style={{ borderColor: semi ? '#f97316' : '#16a34a' }}
-      title={semi ? 'ריטה, חצי אוטומט' : 'ריטה, טייס אוטומטי'}
-    >
-      <RitaAvatar className="h-9 w-9 rounded-[4px] ring-0" />
+    <span className="relative inline-flex shrink-0" title={semi ? 'ריטה, חצי אוטומט' : 'ריטה, טייס אוטומטי'}>
+      <RitaAvatar className="h-9 w-9 rounded-md ring-0" />
+      <BotIcon aria-hidden="true" className="absolute -right-2 -top-2 h-3.5 w-3.5" style={{ color: semi ? '#f97316' : '#00e640' }} strokeWidth={2.6} />
     </span>
   );
 }
