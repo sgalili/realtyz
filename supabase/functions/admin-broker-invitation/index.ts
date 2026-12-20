@@ -11,7 +11,7 @@ import { resolveBrokerTemplateApproval, type BrokerTemplateState } from '../_sha
 import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 
-reportDeployed('admin-broker-invitation', '2026-12-20a');
+reportDeployed('admin-broker-invitation', '2026-12-20b');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -28,6 +28,7 @@ const schema = z.object({
   // Server only: the automatic resend after a Yad2 re-check replaced an undelivered number.
   as_user: z.string().uuid().optional(),
   auto_sample: z.string().uuid().optional(),
+  queue_item: z.string().uuid().optional(),
 }).strict();
 const KNOWN_APPROVED_TEMPLATES = new Set(['toraff_broker_onboarding_b3132c8cf46f386d']);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -46,12 +47,18 @@ Deno.serve(async req => {
   // Super Admin who sent the first one, for an automatic Yad2 re-check that replaced the number and is claimed for sending.
   let actorId: string;
   if (who.kind === 'user') {
-    if (input.as_user || input.auto_sample || !await isSuperAdmin(who.userId)) return json({ error: 'Super Admin required' }, 403);
+    if (input.as_user || input.auto_sample || input.queue_item || !await isSuperAdmin(who.userId)) return json({ error: 'Super Admin required' }, 403);
     actorId = who.userId;
   } else {
-    if (input.action !== 'send' || !input.as_user || !input.auto_sample || !input.broker_id || !await isSuperAdmin(input.as_user)) return json({ error: 'Super Admin required' }, 403);
-    const { data: sample } = await admin.from('broker_wa_audit_samples').select('broker_id,auto,auto_resend_status,fixed_at').eq('id', input.auto_sample).maybeSingle();
-    if (!sample || !sample.auto || sample.auto_resend_status !== 'sending' || !sample.fixed_at || sample.broker_id !== input.broker_id) return json({ error: 'Automatic resend not claimed' }, 409);
+    if (input.action !== 'send' || !input.as_user || (!input.auto_sample === !input.queue_item) || !input.broker_id || !await isSuperAdmin(input.as_user)) return json({ error: 'Super Admin required' }, 403);
+    if (input.auto_sample) {
+      const { data: sample } = await admin.from('broker_wa_audit_samples').select('broker_id,auto,auto_resend_status,fixed_at').eq('id', input.auto_sample).maybeSingle();
+      if (!sample || !sample.auto || sample.auto_resend_status !== 'sending' || !sample.fixed_at || sample.broker_id !== input.broker_id) return json({ error: 'Automatic resend not claimed' }, 409);
+    } else {
+      // The cloud queue runner: one claimed stack item, sent in the name of the Super Admin who queued it.
+      const { data: item } = await admin.from('broker_invite_queue').select('broker_id,channel,status,created_by').eq('id', input.queue_item!).maybeSingle();
+      if (!item || item.status !== 'sending' || item.channel !== 'whatsapp' || item.broker_id !== input.broker_id || item.created_by !== input.as_user || input.request_id !== input.queue_item) return json({ error: 'Queue item not claimed' }, 409);
+    }
     actorId = input.as_user;
   }
   const caller = { userId: actorId };
@@ -234,7 +241,9 @@ Deno.serve(async req => {
     if (invitationState.blocked) return json({ success: false, status: 'skipped', ...invitationState.blocked });
     const onboarding = invitationState.onboarding;
     if (!onboarding) return json({ error: 'לא ניתן לאשר את מצב ההצטרפות' }, 503);
-    if (recipient?.usesProfilePhone) await bindBrokerInvitationProfilePhone(admin, broker.id, phone);
+    // The profile phone (often a Yad2 forwarding number) is never a WhatsApp number. Only a WhatsApp number found in a
+    // Yad2 chat, or one saved by hand, may receive the invitation.
+    if (recipient?.usesProfilePhone) return json({ success: false, status: 'skipped', reason: 'no_verified_whatsapp', error: 'אין עדיין מספר וואטסאפ מאומת מיד2. מספר הטלפון בפרופיל לא משמש לוואטסאפ.' });
     const { error: claimError } = await admin.from('broker_invitation_sends').insert({ request_id: input.request_id, broker_id: broker.id, created_by: caller.userId, template_name: name });
     if (claimError) {
       if (claimError.code !== '23505') return json({ error: 'רישום השליחה נכשל. לא נשלחה הזמנה.' }, 503);

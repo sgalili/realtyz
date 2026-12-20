@@ -1,7 +1,7 @@
 // Eligibility for automated invitation batches. The server re-checks every rule before queueing.
 import { brokerInvitationPhone } from '../../supabase/functions/_shared/brokerInvitationTemplate';
 export type QueueChannel = 'whatsapp' | 'email';
-export type QueueItem = { id: string; broker_id: string; channel: QueueChannel; batch_id: string; status: 'queued' | 'sending' | 'sent' | 'failed' | 'skipped' | 'returned'; error: string | null; created_at: string; updated_at: string };
+export type QueueItem = { id: string; broker_id: string; channel: QueueChannel; batch_id: string; status: 'queued' | 'waiting_wa' | 'sending' | 'sent' | 'failed' | 'skipped' | 'returned'; error: string | null; created_at: string; updated_at: string };
 type Candidate = { user_id: string; drafts: number; whatsapp_phone?: string | null; phone?: string | null; email: string | null; email_consent_at: string | null; email_invited_at: string | null; first_login_at: string | null; is_developer?: boolean };
 
 export function batchCandidates<T extends Candidate>(rows: T[], channel: QueueChannel, queue: QueueItem[]): T[] {
@@ -11,4 +11,4 @@ export function batchCandidates<T extends Candidate>(rows: T[], channel: QueueCh
     : r.drafts >= 1 && !!r.email && !!r.email_consent_at && !r.email_invited_at));
 }
 
-export const queueStatusLabel: Record<QueueItem['status'], string> = { queued: 'בתור', sending: 'בשליחה', sent: 'נשלח', failed: 'נכשל', skipped: 'דולג', returned: 'הוחזר לממתינים' };
+export const queueStatusLabel: Record<QueueItem['status'], string> = { queued: 'בתור', waiting_wa: 'ממתין למספר וואטסאפ מיד2', sending: 'בשליחה', sent: 'נשלח', failed: 'נכשל', skipped: 'דולג', returned: 'הוחזר לממתינים' };

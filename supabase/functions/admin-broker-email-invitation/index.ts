@@ -1,6 +1,8 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('admin-broker-email-invitation', '2026-12-20a');
 import { brokerFirstName, propertyExample, BROKER_EMAIL_BATCH_MAX, enforceInviteEmailRtl } from '../_shared/brokerInvitationEmail.ts';
 import { loadAttachment, recipientFileName, attachmentBase64, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { demoInvitationLink, demoTypeForRoles, invitationLink, publicSiteOrigin } from '../_shared/importInvitationPolicy.ts';
@@ -34,10 +36,24 @@ Deno.serve(async req => {
     return page(error ? 'ההסרה נכשלה, נסו שוב' : 'הוסרת מרשימת התפוצה של TORAFF. לא יישלחו אליך הודעות נוספות.');
   }
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  const caller = await requireCaller(req, ['user']);
-  if (caller instanceof Response) return caller;
-  if (caller.kind !== 'user' || !await isSuperAdmin(caller.userId)) return json({ error: 'Super Admin required' }, 403);
-  let parsed; try { parsed = schema.safeParse(await req.json()); } catch { return json({ error: 'Invalid JSON' }, 400); }
+  const who = await requireCaller(req, ['user', 'service']);
+  if (who instanceof Response) return who;
+  let raw: Record<string, unknown>; try { raw = await req.json(); } catch { return json({ error: 'Invalid JSON' }, 400); }
+  // The cloud queue runner may send exactly one claimed stack item, in the name of the Super Admin who queued it.
+  const queueItem = typeof raw?.queue_item === 'string' ? raw.queue_item : null;
+  const asUser = typeof raw?.as_user === 'string' ? raw.as_user : null;
+  if (raw && typeof raw === 'object') { delete raw.queue_item; delete raw.as_user; }
+  let caller: { userId: string };
+  if (who.kind === 'user') {
+    if (queueItem || asUser || !await isSuperAdmin(who.userId)) return json({ error: 'Super Admin required' }, 403);
+    caller = { userId: who.userId };
+  } else {
+    if (!queueItem || !asUser || raw?.action !== 'send_batch' || typeof raw?.broker_id !== 'string' || !await isSuperAdmin(asUser)) return json({ error: 'Super Admin required' }, 403);
+    const { data: item } = await admin.from('broker_invite_queue').select('broker_id,channel,status,created_by').eq('id', queueItem).maybeSingle();
+    if (!item || item.status !== 'sending' || item.channel !== 'email' || item.broker_id !== raw.broker_id || item.created_by !== asUser) return json({ error: 'Queue item not claimed' }, 409);
+    caller = { userId: asUser };
+  }
+  const parsed = schema.safeParse(raw);
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
   const input = parsed.data;
 

@@ -4131,6 +4131,13 @@
       "when": 1797745597813,
       "tag": "0588_broker_decline_stops_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 589,
+      "version": "7",
+      "when": 1797746148864,
+      "tag": "0589_invite_queue_cloud_wa_only",
+      "breakpoints": true
     }
   ]
 }
