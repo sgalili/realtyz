@@ -78,6 +78,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220230000_terms_acceptance', what: 'תיעוד אישור תנאי השימוש והפרטיות בכניסה (גרסה ושעה בפרופיל)' },
   { name: '20261220240000_broker_wa_recheck_stop_all', what: 'עצירת הבדיקה ביד2 בכל שלב, גם בזמן קריאה ושליחה' },
   { name: '20261220250000_stop_nonresponse_reminders', what: 'עצירת התזכורת האוטומטית של 24 שעות למתווכים שלא ענו להזמנה (חוק הספאם)' },
+  { name: '20261220260000_invite_undelivered_auto_recheck', what: 'הזמנה שלא נמסרה: בדיקה מיידית ביד2, אותו מספר לארכיון, מספר חדש מתעדכן וההזמנה נשלחת שוב' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -121,6 +122,8 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'homely-leads', rev: '2026-12-18a' },
   { name: 'homely-search', rev: '2026-12-18a' },
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
+  { name: 'admin-broker-invitation', rev: '2026-12-20a' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-20a' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {

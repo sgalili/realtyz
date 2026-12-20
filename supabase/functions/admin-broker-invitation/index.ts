@@ -9,6 +9,9 @@ import { readBrokerInvitationRecipient, bindBrokerInvitationProfilePhone } from 
 import { canAttachAcceptedInvitationToJourney } from '../_shared/brokerInvitationJourney.ts';
 import { resolveBrokerTemplateApproval, type BrokerTemplateState } from '../_shared/brokerTemplateApproval.ts';
 import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+
+reportDeployed('admin-broker-invitation', '2026-12-20a');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -22,6 +25,9 @@ const schema = z.object({
   use_discovered_whatsapp: z.boolean().default(false),
   refresh: z.boolean().optional(),
   outreach: z.boolean().default(false),
+  // Server only: the automatic resend after a Yad2 re-check replaced an undelivered number.
+  as_user: z.string().uuid().optional(),
+  auto_sample: z.string().uuid().optional(),
 }).strict();
 const KNOWN_APPROVED_TEMPLATES = new Set(['toraff_broker_onboarding_b3132c8cf46f386d']);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -29,14 +35,26 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
   if (req.method !== 'POST') return json({ error: 'Method not allowed' }, 405);
-  const caller = await requireCaller(req, ['user']);
-  if (caller instanceof Response) return caller;
-  if (caller.kind !== 'user' || !await isSuperAdmin(caller.userId)) return json({ error: 'Super Admin required' }, 403);
+  const who = await requireCaller(req, ['user', 'service']);
+  if (who instanceof Response) return who;
   let parsed;
   try { parsed = schema.safeParse(await req.json()); } catch { return json({ error: 'Invalid JSON' }, 400); }
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
   const input = parsed.data;
   const admin = adminClient();
+  // A browser call acts as the signed-in Super Admin. The server may only resend one invitation, in the name of the
+  // Super Admin who sent the first one, for an automatic Yad2 re-check that replaced the number and is claimed for sending.
+  let actorId: string;
+  if (who.kind === 'user') {
+    if (input.as_user || input.auto_sample || !await isSuperAdmin(who.userId)) return json({ error: 'Super Admin required' }, 403);
+    actorId = who.userId;
+  } else {
+    if (input.action !== 'send' || !input.as_user || !input.auto_sample || !input.broker_id || !await isSuperAdmin(input.as_user)) return json({ error: 'Super Admin required' }, 403);
+    const { data: sample } = await admin.from('broker_wa_audit_samples').select('broker_id,auto,auto_resend_status,fixed_at').eq('id', input.auto_sample).maybeSingle();
+    if (!sample || !sample.auto || sample.auto_resend_status !== 'sending' || !sample.fixed_at || sample.broker_id !== input.broker_id) return json({ error: 'Automatic resend not claimed' }, 409);
+    actorId = input.as_user;
+  }
+  const caller = { userId: actorId };
   if (input.action === 'send_status') {
     if (!input.broker_id || !input.request_id) return json({ error: 'נדרשים מתווך ומזהה שליחה' }, 400);
     const { data: prior, error } = await admin.from('broker_invitation_sends').select('status,message_id,broker_id,template_name,created_by').eq('request_id', input.request_id).maybeSingle();
