@@ -44,7 +44,7 @@ import { activeImportHistoryIds } from '@/lib/importHistoryActivity';
 import { firstContactBody } from '../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { brokerUserError } from '../../../supabase/functions/_shared/brokerRecovery';
-import { deliveryKey, deliveryOptions, isDeliveryFilter, isReplyModeFilter, matchesPendingBroker, pendingBrokerCounts, pendingBrokerOptions, replyModeKey, replyModeOptions, type DeliveryFilter, type PendingBrokerFilter, type ReplyModeFilter } from '@/lib/pendingBrokerFilters';
+import { deliveryKey, deliveryOptions, isDeliveryFilter, isReplySignalFilter, matchesReplySignal, replySignalOptions, type ReplySignal, type ReplySignalFilter, isReplyModeFilter, matchesPendingBroker, pendingBrokerCounts, pendingBrokerOptions, replyModeKey, replyModeOptions, type DeliveryFilter, type PendingBrokerFilter, type ReplyModeFilter } from '@/lib/pendingBrokerFilters';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { resolveRitaMode, workspaceRitaMode } from '@/lib/ritaMode';
 import { ritaIdentityFor } from '@/lib/ritaIdentity';
@@ -540,7 +540,7 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
       <Tabs value={group} onValueChange={v => setGroup(v as RecipientGroup)} dir="rtl"><TabsList secondary className="grid w-full grid-cols-3">
         <TabsTrigger value="broker" className="px-1">מתווכים ({count('broker')})</TabsTrigger><TabsTrigger value="developer" className="px-1">יזמים ({count('developer')})</TabsTrigger><TabsTrigger value="marketing" className="px-1">חברות שיווק ({count('marketing')})</TabsTrigger>
       </TabsList></Tabs>
-      {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { if (!isReplyModeFilter(value) && !isDeliveryFilter(value)) setPendingFilter(value); }} filterCounts={counts} totalCount={filtered.length} />}
+      {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { if (!isReplyModeFilter(value) && !isDeliveryFilter(value) && !isReplySignalFilter(value)) setPendingFilter(value); }} filterCounts={counts} totalCount={filtered.length} />}
     </div>
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : brokers.length === 0 ? <p className="text-base text-muted-foreground">אין חשבונות שממתינים להזמנה ראשונה.</p> :
       <ul className="space-y-3">{brokers.slice(0, visibleCount).map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
@@ -553,7 +553,7 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
 export function PendingBrokerToolbar({ onMatch, waitingIds, leading }: { onMatch: (ids: string[] | null) => void; waitingIds?: string[]; leading?: ReactNode }) {
   const q = usePendingInvitations(true);
   const gate = useAdminGate();
-  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter | ReplyModeFilter | DeliveryFilter>(() => (readSuperAdminViewState().pendingFilter as PendingBrokerFilter | ReplyModeFilter | DeliveryFilter | undefined) ?? 'all');
+  const [pendingFilter, setPendingFilter] = useState<PendingBrokerFilter | ReplyModeFilter | DeliveryFilter | ReplySignalFilter>(() => (readSuperAdminViewState().pendingFilter as PendingBrokerFilter | ReplyModeFilter | DeliveryFilter | ReplySignalFilter | undefined) ?? 'all');
   useEffect(() => saveSuperAdminViewState({ pendingFilter: pendingFilter as PendingBrokerFilter }), [pendingFilter]);
   const scanner = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
   const rows = (q.data?.brokers ?? []).filter(b => !b.is_developer);
@@ -593,14 +593,21 @@ export function PendingBrokerToolbar({ onMatch, waitingIds, leading }: { onMatch
   // Every account in the waiting tab, invited ones included: the not yet invited list alone has no ticks to count.
   const deliveryIds = waitingIds ?? rows.map(b => b.user_id);
   if (delivery.data) for (const id of deliveryIds) { const k = deliveryKey(delivery.data.get(id)?.status); if (k) deliveryCounts[k] += 1; }
-  const matching = pendingFilter === 'all' ? [] : isDeliveryFilter(pendingFilter) ? deliveryIds.filter(id => deliveryKey(delivery.data?.get(id)?.status) === pendingFilter).map(user_id => ({ user_id })) : isReplyModeFilter(pendingFilter) ? rows.filter(b => leadModes.data && modeOf(b) === pendingFilter) : rows.filter(row => matchesPendingBroker(row, pendingFilter, states));
+  // Answered yes, answered no or asked to be removed, and chats of 4 messages or more, for every waiting account.
+  const replies = useQuery({
+    queryKey: ['admin-broker-reply-signals'], enabled: gate.enabled, staleTime: 30_000, refetchInterval: 60_000, retry: false,
+    queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_broker_reply_signals'); if (error) throw error; return new Map(((data ?? []) as (ReplySignal & { broker_id: string })[]).map(r => [r.broker_id, r])); },
+  });
+  const replyCounts = Object.fromEntries(replySignalOptions.map(([key]) => [key, 0])) as Record<ReplySignalFilter, number>;
+  if (replies.data) for (const id of deliveryIds) for (const [key] of replySignalOptions) if (matchesReplySignal(replies.data.get(id), key)) replyCounts[key] += 1;
+  const matching = pendingFilter === 'all' ? [] : isReplySignalFilter(pendingFilter) ? deliveryIds.filter(id => matchesReplySignal(replies.data?.get(id), pendingFilter)).map(user_id => ({ user_id })) : isDeliveryFilter(pendingFilter) ? deliveryIds.filter(id => deliveryKey(delivery.data?.get(id)?.status) === pendingFilter).map(user_id => ({ user_id })) : isReplyModeFilter(pendingFilter) ? rows.filter(b => leadModes.data && modeOf(b) === pendingFilter) : rows.filter(row => matchesPendingBroker(row, pendingFilter, states));
   const key = matching.map(b => b.user_id).join(',');
   useEffect(() => { onMatch(pendingFilter === 'all' ? null : key ? key.split(',') : []); }, [pendingFilter, key]); // eslint-disable-line react-hooks/exhaustive-deps
-  const label = [...pendingBrokerOptions, ...replyModeOptions, ...deliveryOptions].find(([k]) => k === pendingFilter)?.[1];
+  const label = [...pendingBrokerOptions, ...replyModeOptions, ...deliveryOptions, ...replySignalOptions].find(([k]) => k === pendingFilter)?.[1];
   const shown = key ? key.split(',').length : 0;
   // The chosen filter stays visible above the list, with how many it shows, so a selection never looks like nothing happened.
   return <>
-    <BrokerScannerPanel leading={leading} filter={pendingFilter} onFilterChange={value => { setPendingFilter(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} filterCounts={counts} totalCount={rows.length} modeCounts={leadModes.data ? modeCounts : undefined} deliveryCounts={delivery.data ? deliveryCounts : undefined} />
+    <BrokerScannerPanel leading={leading} filter={pendingFilter} onFilterChange={value => { setPendingFilter(value); window.scrollTo({ top: 0, behavior: 'smooth' }); }} filterCounts={counts} totalCount={rows.length} modeCounts={leadModes.data ? modeCounts : undefined} deliveryCounts={delivery.data ? deliveryCounts : undefined} replyCounts={replies.data ? replyCounts : undefined} />
     {pendingFilter !== 'all' && label && <div role="status" className="mt-1.5 flex items-center gap-2 rounded-full bg-primary/10 px-3 py-1 text-sm">
       <span className="min-w-0 flex-1 truncate">מוצגים רק: <b>{label}</b> ({shown})</span>
       <button type="button" className="shrink-0 rounded-full p-0.5 hover:bg-primary/15" aria-label="ביטול הסינון" title="ביטול הסינון" onClick={() => setPendingFilter('all')}><X className="h-4 w-4" /></button>
