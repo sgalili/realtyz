@@ -7,6 +7,7 @@ import { Button } from '@/components/ui/button';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import type { ContactBroker } from './BrokerContactQueueCard';
+import { BrokerWaReplyName } from './BrokerWaReplyName';
 
 type Run = { ids: string[]; since: string; fixed: string[]; fixFailed: string[] };
 type Row = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string };
@@ -108,6 +109,7 @@ export function InvitePrecheck({ candidates, count, consent, adding, onAdd }: { 
           <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r?.saved_phone ?? b.whatsapp_phone ?? b.phone ?? '')}</span>
           {r?.found_phone && r.found_phone !== r.saved_phone && <span>ביד2 <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span>}
           <span className="text-muted-foreground">{why(id)}</span>
+          <BrokerWaReplyName brokerId={id} />
         </li>; })}
       </ul>
       {confirming !== 'unverified' ? <Button size="sm" variant="outline" disabled={!consent || adding} onClick={() => setConfirming('unverified')}>הוספה לתור בכל זאת ({unverified.length})</Button>
