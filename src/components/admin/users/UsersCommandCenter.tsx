@@ -133,7 +133,7 @@ export function statusWhen(iso: string, now = new Date()) {
   return `${at.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${time}`;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, ready = true, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, factsRef, licenseOf, renderLicensePanel }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, firstLoginOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, ready = true, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
@@ -153,6 +153,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   accounts: CommandAccount[];
   /** Accounts created by the broker/developer import; until they sign in they are managed only in the import area. */
   isImported: (id: string) => boolean;
+  /** First login of an imported broker (OTP), from the onboarding record; auth sign in time may be missing. */
+  firstLoginOf?: (id: string) => string | null;
   /** An imported account that has not been sent its first invitation yet. */
   notInvited: (id: string) => boolean;
   /** When the first invitation went out (any channel), for the waiting tab order. */
@@ -205,7 +207,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     }
     return out;
   } });
-  const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? null;
+  const signedInOf = (a: CommandAccount) => pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? firstLoginOf?.(a.id) ?? null;
   /** Anything the user did on their own: a listing they added (not one we imported), a message to Rita, or a real action. A user who acted never waits, even when no sign in was recorded. */
   const actedOnOwn = (id: string) => {
     const total = Math.max(listingsOf(id), pulse.liveListingsOf(id));
