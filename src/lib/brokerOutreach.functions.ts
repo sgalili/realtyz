@@ -287,8 +287,10 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
       return {handled:true};
     }
     if(choice==='question'){
-      const {sendSignedInBrokerAck}=await import('./brokerOutreach.server');
-      await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_question'});
+      const {sendSignedInBrokerAck,sendBrokerQuestionAnswer}=await import('./brokerOutreach.server');
+      // Answer the question itself; the fixed link question is only the fallback when the answer cannot be written.
+      const answered=await sendBrokerQuestionAnswer(admin,j,input.phone,input.messageId,input.text).catch(error=>{console.error('[broker-reply] question answer failed',error instanceof Error?error.message:error);return null;});
+      if(!answered)await sendSignedInBrokerAck(admin,{brokerId:j.broker_id,owner:j.created_by,phone:input.phone,messageId:input.messageId,kind:'link_question'});
       return {handled:true};
     }
   }

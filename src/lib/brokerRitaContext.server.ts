@@ -49,12 +49,12 @@ export async function generateBrokerRitaScript(context: Awaited<ReturnType<typeo
   return parsed.text.trim();
 }
 /** Rita's next WhatsApp message in an invitation chat, from the whole conversation so far: moves it forward on her own initiative. */
-export async function generateBrokerFollowupText(context: Awaited<ReturnType<typeof loadBrokerRitaContext>>, transcript: { role: string; content: string }[], key: string) {
+export async function generateBrokerFollowupText(context: Awaited<ReturnType<typeof loadBrokerRitaContext>>, transcript: { role: string; content: string }[], key: string, answerOnly = false) {
   const run=createLovableAiGatewayRunIdFetch();
   const provider=createOpenAI({baseURL:'https://ai.gateway.lovable.dev/v1',apiKey:key,headers:{'Lovable-API-Key':key,'X-Lovable-AIG-SDK':'vercel-ai-sdk'},fetch:run.fetch});
   const history=transcript.slice(-20).map(m=>`${m.role==='user'?'המתווך':'ריטה'}: ${m.content.slice(0,1200)}`).join('\n\n');
   const result=streamText({model:provider.responses('openai/gpt-6-astra'),
-    instructions:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת בלבד, ביוזמתך, שממשיכה בטבעיות את השיחה מהנקודה שבה היא נמצאת. אל תחזרי על מה שכבר נכתב ואל תפתחי שוב בברכת היכרות. שאלי שאלה אחת על הצרכים שלו (אזורים, סוגי נכסים, איפה הוא מפרסם היום, מה הכי גוזל לו זמן), חברי ליכולת אחת שתחסוך לו בדיוק את זה, הזכירי שהחשבון והנכסים כבר מחכים לו ו25 קרדיטים בונוס, וסיימי בשאלה שמניעה לפעולה. עד 70 מילים, עברית טבעית בלשון נקבה ובהתאמה למגדר שלו, בלי קישורים, בלי מספרי טלפון ובלי מקפים.`,
+    instructions:answerOnly?`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת שעונה בבהירות ובקצרה על כל שאלה של המתווך שעוד לא נענתה, לפי העובדות המאומתות בלבד, עם שורות רווח. אל תוסיפי קישור, שאלה על קישור או מספר טלפון; שאלת הקישור תתווסף אחריה.`:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת בלבד, ביוזמתך, שממשיכה בטבעיות את השיחה מהנקודה שבה היא נמצאת. אל תחזרי על מה שכבר נכתב ואל תפתחי שוב בברכת היכרות. שאלי שאלה אחת על הצרכים שלו (אזורים, סוגי נכסים, איפה הוא מפרסם היום, מה הכי גוזל לו זמן), חברי ליכולת אחת שתחסוך לו בדיוק את זה, הזכירי שהחשבון והנכסים כבר מחכים לו ו25 קרדיטים בונוס, וסיימי בשאלה שמניעה לפעולה. עד 70 מילים, עברית טבעית בלשון נקבה ובהתאמה למגדר שלו, בלי קישורים, בלי מספרי טלפון ובלי מקפים.`,
     messages:[{role:'user',content:`עובדות מאומתות בלבד:\n${context.facts}\n\nהשיחה עד עכשיו:\n${history}`}],
     output:Output.object({schema:z.object({text:z.string()}).strict()}),maxRetries:0,
     providerOptions:{openai:{forceReasoning:true,reasoningEffort:'low',reasoningSummary:'auto',store:false,include:['reasoning.encrypted_content']}},
