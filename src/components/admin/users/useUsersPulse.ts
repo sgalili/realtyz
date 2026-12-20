@@ -16,7 +16,7 @@ export function useUsersPulse(ids: string[], enabled = true) {
     const data = await readAllPages<LastActivity>((from, to) => (supabase.rpc as any)('super_admin_users_last_activity').order('user_id').range(from, to), 1000);
     return Object.fromEntries(data.map(r => [r.user_id, r]));
   } });
-  const live = useQuery({ queryKey: ['super-admin-users-live-pulse', ids.length], enabled: enabled && ids.length > 0, staleTime: 60000, queryFn: async () => {
+  const live = useQuery({ queryKey: ['super-admin-users-live-pulse', ids.length], enabled: enabled && ids.length > 0, staleTime: 60000, placeholderData: prev => prev, queryFn: async () => {
     const scope = ids.slice(0, 400);
     const messages: Record<string, number> = {};
     const listings: Record<string, number> = {};
@@ -47,7 +47,7 @@ export function useUsersPulse(ids: string[], enabled = true) {
     return { messages, listings, last, firstChannel };
   } });
   // What each user already set up among the tools: signed documents, campaigns, group monitors, personal WhatsApp.
-  const tools = useQuery({ queryKey: ['super-admin-users-tools', ids.length], enabled: enabled && ids.length > 0, staleTime: 300000, retry: false, queryFn: async () => {
+  const tools = useQuery({ queryKey: ['super-admin-users-tools', ids.length], enabled: enabled && ids.length > 0, staleTime: 300000, placeholderData: prev => prev, retry: false, queryFn: async () => {
     const { data, error } = await (supabase.rpc as any)('super_admin_users_tools', { _ids: ids });
     if (error) return null;
     return Object.fromEntries(((data ?? []) as UserTools[]).map(r => [r.user_id, r])) as Record<string, UserTools>;
@@ -62,6 +62,8 @@ export function useUsersPulse(ids: string[], enabled = true) {
   };
   return {
     lastActivity, live, lastActionOf,
+    /** Everything a card's status depends on has arrived once: until then the cards would jump between tabs. */
+    ready: !lastActivity.isLoading && !(live.isLoading && ids.length > 0),
     /** null until the summary function is deployed, so the next step skips what it cannot know. */
     toolsOf: (id: string): UserTools | null => tools.data?.[id] ?? (tools.data ? { user_id: id, docs: 0, campaigns: 0, monitors: 0, personal_wa: false } : null),
     messagesOf: (id: string) => live.data?.messages[id] ?? 0,

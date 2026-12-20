@@ -319,6 +319,7 @@ export function SuperAdminUsersTable() {
     {agencies.isError && <p role="alert" className="text-destructive">לא ניתן לטעון שמות משרדים. החיפוש לפי שם משתמש עדיין זמין.</p>}
     {profiles.isLoading ? <p role="status">טוען משתמשים…</p> : profiles.isError || roles.isError ? <p role="alert">טעינת המשתמשים נכשלה</p> : <UsersCommandCenter
       accounts={rows as any}
+      ready={!clientCounts.isLoading && !importedListings.isLoading && !onboarding.isLoading}
       searching={!!search.trim()}
       searchOpen={searchOpen}
       searchSlot={<div className="relative flex items-center rounded-md border border-input bg-background">

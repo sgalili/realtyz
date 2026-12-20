@@ -131,7 +131,7 @@ export function statusWhen(iso: string, now = new Date()) {
   return `${at.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${time}`;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, factsRef, licenseOf, renderLicensePanel }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, ready = true, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
@@ -173,6 +173,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   onToggleSuspend: (a: CommandAccount) => void;
   /** Quick inline editors for an open card: user type, wallet credits, invitations. */
   renderControls: (a: CommandAccount) => ReactNode;
+  /** The parent's own status inputs (listings, imported listings) have loaded. */
+  ready?: boolean;
   /** A long press on a card starts multi selection with that card. */
   onLongPressSelect: (id: string) => void;
   /** The ids shown now (current tab or archive), for "select all". */
@@ -905,6 +907,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     onSuccess: () => { setFollowFor(null); toast.success('המטלה נוספה למחר ב 10:00'); },
     onError: () => toast.error('לא ניתן ליצור את המטלה. נסו שוב.'),
   });
+
+  // Hold the cards until every status input has arrived once, so they do not jump between tabs while loading.
+  if (!ready || !pulse.ready) return <p role="status" dir="rtl" className="py-10 text-center text-sm text-muted-foreground">טוענת משתמשים…</p>;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
