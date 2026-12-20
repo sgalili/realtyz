@@ -19,8 +19,9 @@ export async function withBrokerStatusSlot<T>(fn: () => Promise<T>): Promise<T> 
 
 /** Retry reads only; never replay saving, queue creation, sending or other mutations. */
 const contactReads = new Map<string, Promise<unknown>>();
+const contactReadActions = new Set(['list', 'history', 'imports', 'queue_list', 'followups', 'wa_avatars']);
 export async function brokerWhatsAppRequest<T = any>(fn: string, body: Record<string, unknown>): Promise<T> {
-  if (fn !== 'admin-broker-contact' || !['list', 'history', 'imports'].includes(String(body.action))) {
+  if (fn !== 'admin-broker-contact' || !contactReadActions.has(String(body.action))) {
     return performBrokerWhatsAppRequest<T>(fn, body);
   }
   const { data: { session } } = await supabase.auth.getSession();
@@ -30,7 +31,8 @@ export async function brokerWhatsAppRequest<T = any>(fn: string, body: Record<st
   const key = JSON.stringify([session.user.id, session.access_token, body]);
   const pending = contactReads.get(key);
   if (pending) return pending as Promise<T>;
-  const work = performBrokerWhatsAppRequest<T>(fn, body).finally(() => contactReads.delete(key));
+  // Share the existing status slots so contact views cannot starve scanner reads.
+  const work = withBrokerStatusSlot(() => performBrokerWhatsAppRequest<T>(fn, body)).finally(() => contactReads.delete(key));
   contactReads.set(key, work);
   return work;
 }

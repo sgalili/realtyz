@@ -43,7 +43,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const openImport = () => { saveSuperAdminViewState({ section: 'import', history: 'imports', importStatus: { jobId: '*', expanded: true } }); navigate('/super-admin?section=import&history=imports'); window.setTimeout(() => window.dispatchEvent(new Event('admin-import:expand-status')), 300); };
   const gate = useSuperAdminGate();
   const status = useQuery({ queryKey: ['broker-wa-scanner', gate.uid], enabled: gate.enabled, retry: false, throwOnError: false, staleTime: 30000, gcTime: 1800000, queryFn: () => scannerCall({ action: 'status' }), refetchInterval: 30000 });
-  const waiting = useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: gate.enabled, staleTime: 30000, queryFn: () => brokerWhatsAppRequest<{ brokers: WaitingLicense[] }>('admin-broker-contact', { action: 'list' }), refetchInterval: 60000 });
+  const waiting = useQuery({ queryKey: ['broker-contact-queue', gate.uid], enabled: gate.enabled, retry: false, staleTime: 30000, queryFn: () => brokerWhatsAppRequest<{ brokers: WaitingLicense[] }>('admin-broker-contact', { action: 'list' }), refetchInterval: 60000 });
   const imports = useAdminImportJobs();
   const importProgress = importEntityProgress(imports.data);
   const redCount = waiting.data ? pendingRedLicenses(waiting.data.brokers) : null;

@@ -193,7 +193,10 @@ const handleRequest = async (req: Request, signal?: AbortSignal): Promise<Respon
   }
 
   if (input.action === 'queue_list') {
-    const items = await readAllRows<any>((from, to) => admin.from('broker_invite_queue').select('id,broker_id,channel,batch_id,status,error,created_at,updated_at').order('created_at', { ascending: true }).range(from, to)).catch(() => null);
+    const items = await readAllRows<any>((from, to) => {
+      const query = admin.from('broker_invite_queue').select('id,broker_id,channel,batch_id,status,error,created_at,updated_at').order('created_at', { ascending: true }).order('id').range(from, to);
+      return signal ? query.abortSignal(signal) : query;
+    }).catch(() => null);
     if (!items) return json({ error: 'קריאת התור נכשלה' }, 503);
     return json({ items });
   }
@@ -252,19 +255,17 @@ const handleRequest = async (req: Request, signal?: AbortSignal): Promise<Respon
     const timing = (stage: string) => console.info('[admin-broker-contact] list timing', { stage, elapsed_ms: Date.now() - readStarted });
     timing('authorized');
     const sent = input.scope === 'sent';
-    const rows = [];
-    for (let start = 0; ; start += 500) {
+    const loadRows = () => readAllRows<any>(async (start, end) => {
       const base = admin.from('admin_broker_onboarding').select('user_id,contact_status,import_source,imported_license_number,yad2_total_listings,first_invitation_at,first_login_at,email_consent_at,email_invited_at,invited_at,created_at').not('import_source', 'is', null);
       if (signal) base.abortSignal(signal);
-      const { data, error } = await (sent ? base.or('first_invitation_at.not.is.null,email_invited_at.not.is.null,invitation_message_id.not.is.null') : base.is('first_invitation_at', null).is('email_invited_at', null).is('invitation_message_id', null).is('first_login_at', null)).order('user_id').range(start, start + 499);
-      if (error) return json({ error: 'קריאת הרשימה נכשלה' }, 500);
-      rows.push(...(data ?? []));
-      if ((data?.length ?? 0) < 500) break;
-    }
-    const pendingIds = sent ? [] : await readAllRows<string>((from, to) => {
+      return await (sent ? base.or('first_invitation_at.not.is.null,email_invited_at.not.is.null,invitation_message_id.not.is.null') : base.is('first_invitation_at', null).is('email_invited_at', null).is('invitation_message_id', null).is('first_login_at', null)).order('user_id').range(start, end);
+    });
+    const loadPendingIds = () => sent ? Promise.resolve([] as string[]) : readAllRows<string>((from, to) => {
       const query = admin.rpc('pending_import_account_ids').range(from, to);
       return signal ? query.abortSignal(signal) : query;
     });
+    // Independent authorized reads run together, without changing eligibility.
+    const [rows, pendingIds] = await Promise.all([loadRows(), loadPendingIds()]);
     timing('eligibility');
     const pendingSet = new Set(pendingIds ?? []);
     const eligible = sent ? rows : rows.filter(row => pendingSet.has(row.user_id));

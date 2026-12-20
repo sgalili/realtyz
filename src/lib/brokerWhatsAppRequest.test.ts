@@ -57,6 +57,7 @@ it('shares concurrent identical contact reads but fetches fresh data after compl
   const first = brokerWhatsAppRequest('admin-broker-contact', { action: 'list' });
   const second = brokerWhatsAppRequest('admin-broker-contact', { action: 'list' });
   await Promise.resolve();
+  await Promise.resolve();
   expect(state.invoke).toHaveBeenCalledTimes(1);
   finish?.({ data: { brokers: ['saved'] }, error: null });
   expect(await first).toEqual({ brokers: ['saved'] });
@@ -64,4 +65,43 @@ it('shares concurrent identical contact reads but fetches fresh data after compl
   state.invoke.mockResolvedValueOnce({ data: { brokers: ['fresh'] }, error: null });
   expect(await brokerWhatsAppRequest('admin-broker-contact', { action: 'list' })).toEqual({ brokers: ['fresh'] });
   expect(state.invoke).toHaveBeenCalledTimes(2);
+});
+
+it.each(['queue_list', 'followups', 'wa_avatars'])('shares concurrent %s reads without retaining settled data', async action => {
+  let finish: ((value: unknown) => void) | undefined;
+  state.invoke.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+  const first = brokerWhatsAppRequest('admin-broker-contact', { action });
+  const second = brokerWhatsAppRequest('admin-broker-contact', { action });
+  await Promise.resolve(); await Promise.resolve();
+  expect(state.invoke).toHaveBeenCalledTimes(1);
+  finish?.({ data: { items: ['saved'] }, error: null });
+  expect(await first).toEqual({ items: ['saved'] });
+  expect(await second).toEqual({ items: ['saved'] });
+  state.invoke.mockResolvedValueOnce({ data: { items: ['fresh'] }, error: null });
+  expect(await brokerWhatsAppRequest('admin-broker-contact', { action })).toEqual({ items: ['fresh'] });
+  expect(state.invoke).toHaveBeenCalledTimes(2);
+});
+
+it('bounds distinct contact reads to the existing four status slots', async () => {
+  const releases: Array<() => void> = [];
+  let active = 0; let peak = 0;
+  state.invoke.mockImplementation(() => new Promise(resolve => {
+    active++; peak = Math.max(peak, active);
+    releases.push(() => { active--; resolve({ data: { brokers: [] }, error: null }); });
+  }));
+  const work = Array.from({ length: 6 }, (_, i) => brokerWhatsAppRequest('admin-broker-contact', { action: 'list', scope: String(i) }));
+  await Promise.resolve(); await Promise.resolve();
+  expect(state.invoke).toHaveBeenCalledTimes(4);
+  releases.splice(0).forEach(release => release());
+  for (let i = 0; i < 12; i++) await Promise.resolve();
+  expect(state.invoke).toHaveBeenCalledTimes(6);
+  releases.splice(0).forEach(release => release());
+  await Promise.all(work);
+  expect(peak).toBe(4);
+});
+
+it('does not replay a contact queue deadline', async () => {
+  state.invoke.mockResolvedValue({ data: null, error: { context: new Response(JSON.stringify({ error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }), { status: 503 }) } });
+  await expect(brokerWhatsAppRequest('admin-broker-contact', { action: 'queue_list' })).rejects.toBeInstanceOf(Error);
+  expect(state.invoke).toHaveBeenCalledTimes(1);
 });

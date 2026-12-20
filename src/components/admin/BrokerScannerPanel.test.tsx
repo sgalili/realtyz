@@ -30,7 +30,7 @@ it('preserves last known quota and available controls after a background status 
   render(<QueryClientProvider client={client}><BrokerScannerPanel/></QueryClientProvider>);
   await act(async()=>{client.getQueryCache().find({queryKey:key})?.setState({status:'error',error:new TypeError('connection reset')});});
   expect(client.getQueryData(key)).toEqual(activeLine);
-  expect(screen.getByTitle('וואטסאפ שהושלמו מתוך התור. לחיצה לפרטים')).toHaveTextContent('0/0');
+  expect(screen.getByRole('button', { name: 'מספרי וואטסאפ שאותרו מתוך התור, הרחבה' })).toHaveTextContent('0/0');
 });
 it('recovers an initial failed status read through a read-only refresh',async()=>{
   const client=new QueryClient({defaultOptions:{queries:{staleTime:Infinity,retry:false}}});
@@ -65,7 +65,8 @@ it('allows clearing the daily limit and saves 250',async()=>{
   client.setQueryData(['broker-wa-scanner','admin'],{settings:{enabled:true,paused:false,daily_cap:120,max_outstanding:3,jitter_min_seconds:45,jitter_max_seconds:180,error_threshold:3,connected:true,webhook_ready:true},credentials_ready:true,used_today:3});
   client.setQueryData(['broker-contact-queue','admin'],{brokers:[]});api.invoke.mockResolvedValue({data:{ok:true}});
   render(<QueryClientProvider client={client}><BrokerScannerPanel/></QueryClientProvider>);
-  fireEvent.click(screen.getByRole('button',{name:/וואטסאפ שהושלמו מתוך התור/}));
+  fireEvent.click(screen.getByRole('button',{name:'מספרי וואטסאפ שאותרו מתוך התור, הרחבה'}));
+  fireEvent.click(screen.getByRole('button',{name:/הגדרות שליחה/}));
   const input=screen.getByRole('spinbutton',{name:'מכסה יומית'});
   fireEvent.change(input,{target:{value:''}});
   expect(input).toHaveValue(null);

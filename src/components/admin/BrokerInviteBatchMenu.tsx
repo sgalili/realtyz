@@ -18,7 +18,7 @@ const call = <T,>(body: Record<string, unknown>) => brokerWhatsAppRequest<T>('ad
 
 export function useInviteQueue() {
   const gate = useSuperAdminGate();
-  return useQuery({ queryKey: ['broker-invite-queue', gate.uid], enabled: gate.enabled, staleTime: 15000, refetchInterval: 30000, queryFn: () => call<{ items: QueueItem[] }>({ action: 'queue_list' }) });
+  return useQuery({ queryKey: ['broker-invite-queue', gate.uid], enabled: gate.enabled, retry: false, refetchOnWindowFocus: false, staleTime: 15000, refetchInterval: 30000, queryFn: () => call<{ items: QueueItem[] }>({ action: 'queue_list' }) });
 }
 
 /** Sends queued invitations one by one through the existing official flows while this screen is open. */
@@ -83,6 +83,7 @@ export function BrokerInviteBatchMenu() {
       <DropdownMenuItem onSelect={() => open('whatsapp')}><MessageCircle className="me-2 h-4 w-4 text-lead-whatsapp" />מחסנית WhatsApp אוטומטית{waVerified != null && <span className="ms-1 text-muted-foreground">({waVerified} אומתו ביד2)</span>}</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => open('email')}><Mail className="me-2 h-4 w-4" />מחסנית מייל הבאה</DropdownMenuItem>
       <DropdownMenuSeparator />
+      {queue.isError && <><DropdownMenuItem disabled>לא ניתן לטעון את תור ההזמנות כרגע</DropdownMenuItem><DropdownMenuItem onSelect={() => void queue.refetch()}>ניסיון טעינה נוסף</DropdownMenuItem></>}
       <DropdownMenuItem onSelect={() => setTracking(true)}><ListChecks className="me-2 h-4 w-4" />מעקב שליחות ({items.filter(i => i.status !== 'returned').length})</DropdownMenuItem>
     </DropdownMenuContent></DropdownMenu>
     <Dialog open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
