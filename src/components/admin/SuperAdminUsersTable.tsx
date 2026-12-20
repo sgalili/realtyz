@@ -336,6 +336,7 @@ export function SuperAdminUsersTable() {
           <DropdownMenuItem onSelect={() => { setModeOpen(false); setInviteOpen(true); }}><Send className="me-2 h-4 w-4 text-success" />שליחת תזכורת ({selected.length})</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { setInviteOpen(false); setModeOpen(true); }}><Bot className="me-2 h-4 w-4 text-rita-semi" />שינוי מצב מענה אוטומטי ({selected.length})</DropdownMenuItem>
           <DropdownMenuItem disabled={recheck.isPending} onSelect={() => recheck.mutate(selected)}><ScanSearch className="me-2 h-4 w-4 text-success" />בדיקה ועדכון ביד 2 ({selected.length})</DropdownMenuItem>
+          <div className="flex items-center gap-1 px-2 py-1 text-sm"><span className="flex-1">הגדרת מגדר ({selected.length})</span>{([['male', 'הגדרת כל הנבחרים כזכר', '\u2642\uFE0E', 'text-gender-male'], ['female', 'הגדרת כל הנבחרים כנקבה', '\u2640\uFE0E', 'text-gender-female']] as const).map(([g, label, icon, color]) => <DropdownMenuItem key={g} disabled={bulkGender.isPending} aria-label={label} title={label} className={`h-8 w-8 justify-center p-0 text-lg ${color}`} onSelect={() => bulkGender.mutate({ ids: selected, g })}>{icon}</DropdownMenuItem>)}</div>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void copyPhones()}><Copy className="me-2 h-4 w-4" />העתקת מספרי הטלפון</DropdownMenuItem>
           <DropdownMenuItem onSelect={exportCsv}><Download className="me-2 h-4 w-4" />ייצוא לקובץ אקסל (CSV)</DropdownMenuItem>
@@ -344,7 +345,6 @@ export function SuperAdminUsersTable() {
           <DropdownMenuItem className="text-destructive focus:text-destructive" disabled={deletion.isPending || !removable.length} onSelect={() => setPendingIds(removable)}><Trash2 className="me-2 h-4 w-4" />מחיקה לצמיתות</DropdownMenuItem>
         </DropdownMenuContent>
       </DropdownMenu>
-      {([['male', 'הגדרת כל הנבחרים כזכר', '\u2642\uFE0E', 'text-gender-male'], ['female', 'הגדרת כל הנבחרים כנקבה', '\u2640\uFE0E', 'text-gender-female']] as const).map(([g, label, icon, color]) => <Button key={g} variant="ghost" size="icon" className={`h-8 w-8 text-lg ${color}`} disabled={!selected.length || bulkGender.isPending} aria-label={label} title={label} onClick={() => bulkGender.mutate({ ids: selected, g })}>{icon}</Button>)}
       <Button variant="ghost" size="icon" className="ms-auto" aria-label="יציאה מבחירה מרובה" title="יציאה מבחירה" onClick={() => { setSelecting(false); setSelected([]); }}><X className="h-4 w-4" /></Button>
     </SelectionBar>}
     {createOpen && <div id="admin-create-user-pane" className="space-y-3"><SuperAdminCreateUserCard /><SuperAdminRecordingSeedCard /></div>}
