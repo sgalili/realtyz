@@ -94,7 +94,7 @@ export function SuperAdminLeadAlert({ onNavigate }: { onNavigate?: () => void })
       <ShieldCheck className="h-[19px] w-[19px] text-destructive" aria-hidden="true" />
       {/* Red: a new run waits to be sent to Lovable. Orange: sent ("I ran it"), until the check confirms it. Done: no dot. */}
       {deployDot === 'new' && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full bg-destructive ring-2 ring-background" aria-hidden />}
-      {deployDot === 'running' && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-background" style={{ background: '#f97316' }} aria-hidden />}
+      {deployDot === 'running' && <span className="absolute right-1.5 top-1.5 h-2 w-2 rounded-full ring-2 ring-background" style={{ background: '#16a34a' }} aria-hidden />}
       {newCount > 0 && (
         <span className="absolute -left-1 -top-1 flex h-[18px] min-w-[18px] items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold leading-none text-destructive-foreground">
           {newCount > 99 ? '99+' : newCount}
