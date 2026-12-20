@@ -318,11 +318,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // The search row starts folded (unless a search is already typed). It opens with a downward pull while the page
   // is at its top; scrolled away again under the pinned tabs, it folds again.
   const [barHidden, setBarHidden] = useState(() => !searching);
-  // The WhatsApp scanner bar: shown by default on the waiting tab, hidden elsewhere. A second pull down at the top
-  // (after the search row is open) shows it on any tab; swiping it up hides it behind the tabs again.
-  const [scannerPref, setScannerPref] = useState<boolean | null>(null);
-  useEffect(() => { setScannerPref(null); }, [tab, archiveView]);
-  const scannerPull = useRef<number | null>(null);
+  // The WhatsApp scanner bar stays fixed under the tabs on all six tabs; only the search row above them folds.
   const barRef = useRef<HTMLDivElement | null>(null);
   const [barH, setBarH] = useState(0);
   const folded = useRef(!searching);
@@ -347,9 +343,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     let touch: { y: number; atTop: boolean } | null = null;
     const atTop = () => (scroller()?.scrollTop ?? 0) <= 0;
     let topSince = atTop() ? Date.now() - 1000 : 0;
-    // One pull opens the search row; a separate later pull (not the same wheel or drag) shows the scanner bar.
-    let lastShow = 0;
-    const show = () => { const t = Date.now(); if (t - lastShow < 700) return; lastShow = t; if (!folded.current) { setScannerPref(true); return; } folded.current = false; setBarHidden(false); };
+    // A pull down at the top opens the search row again.
+    const show = () => { if (!folded.current) return; folded.current = false; setBarHidden(false); };
     const onScroll = () => {
       const el = scroller(); const tabs = tabsRef.current; const bar = barRef.current; if (!el || !tabs || !bar) return;
       if (el.scrollTop <= 0) { if (!topSince) topSince = Date.now(); return; }
@@ -964,14 +959,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} className={`sticky z-30 bg-background pt-[9px] ${waitingView ? 'pb-0' : 'pb-1.5'}`} style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
+    <div ref={tabsRef} className={`sticky z-30 bg-background pt-[9px] pb-0`} style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
     {/* Always above the tabs: the view switch on the left, and the search opens slowly beside it. */}
     {/* Folds at once (it is already out of sight); opens slowly from the top on the extra pull. */}
     <div className={`grid ${barHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out'}`} inert={barHidden || undefined}>
     <div className="min-h-0 overflow-hidden">
     <div ref={barRef} className={`flex items-center gap-1.5 pb-1.5 transition-[opacity,transform] duration-300 ease-out ${barHidden ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'}`}>
       <SearchReveal open={searchOpen} id="admin-users-search" className="min-w-0 flex-1">{searchSlot}</SearchReveal>
-      <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
     </div>
     </div>
     </div>
@@ -983,12 +977,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </button>)}
     </div>
     {/* Frozen with the tabs: the waiting list scrolls under the scan line and its tools. */}
-    {(() => { const shown = scannerPref ?? waitingView; return <div className={`grid transition-[grid-template-rows] duration-700 ease-in-out ${shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`} inert={!shown || undefined}
-      onTouchStart={e => { scannerPull.current = e.touches[0]?.clientY ?? null; }}
-      onTouchMove={e => { const y0 = scannerPull.current; const y = e.touches[0]?.clientY; if (y0 != null && y != null && y0 - y > 40) { scannerPull.current = null; setScannerPref(false); } }}
-      onTouchEnd={() => { scannerPull.current = null; }}>
-      <div className="min-h-0 overflow-hidden"><div className={`pt-1.5 transition-[opacity,transform] duration-700 ease-in-out ${shown ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'}`}><PendingBrokerToolbar onMatch={setBrokerMatchIds} waitingIds={waitingIds} /></div></div>
-    </div>; })()}
+    <div className="pt-1.5"><PendingBrokerToolbar onMatch={setBrokerMatchIds} waitingIds={waitingIds} leading={<Button variant="ghost" size="icon" className="h-8 w-7 shrink-0 text-muted-foreground" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>} /></div>
     </div>
     {belowTabs}
     <SelectionSlot />
@@ -1130,7 +1119,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             // Closed card: only the step and its button; the message that would go out shows once the card is open.
             return <div className="mx-2.5 mt-2 space-y-1 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
               <div className="flex items-center gap-2">
-                <span className="min-w-0 flex-1"><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></span>
+                <span className="min-w-0 flex-1">{firstInvite && !queuedAt ? <b>עדיין לא נשלחה הזמנה</b> : <><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></>}</span>
                 {phone && !queuedAt && declinedUsers.data?.has(a.id) && <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">{a.gender === 'female' ? 'ענתה שלא מעוניינת' : 'ענה שלא מעוניין'}</span>}
                 {phone && !queuedAt && !declinedUsers.data?.has(a.id) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{waitingUser && autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
               </div>
