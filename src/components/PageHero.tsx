@@ -962,13 +962,16 @@ export function PageHero() {
 export default PageHero;
 
 
-/** Live wallet balance as the wallet page title: credits, then the shekel value in smaller type. */
+/** Live wallet balance as the wallet page title: credits plus the daily bonus, with the shekel value under it. */
 function WalletHeroBalance({ fallback }: { fallback: string }) {
   const { data: wallet, isLoading } = useCreditWallet();
   if (isLoading || !wallet) return <>{fallback}</>;
   const balance = wallet.balance ?? 0;
-  return <>
-    {fmtCompactCredits(ilsToCredits(balance), 2)}
-    <span className="ms-1 text-base font-semibold text-primary-foreground/80">({balance.toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪)</span>
-  </>;
+  // The daily bonus is spent first: it shows beside the rest, and the shekel value of the rest sits under it.
+  const daily = Math.max(0, Math.min(balance, wallet.dailyBonus ?? 0));
+  const main = balance - daily;
+  return <span className="inline-flex flex-col items-start text-right leading-tight">
+    <span>{fmtCompactCredits(ilsToCredits(main), 2)}{daily > 0 && <span className="ms-1.5 text-sm font-semibold text-primary-foreground/80">+{fmtCompactCredits(ilsToCredits(daily), 2).replace(' קרדיטים', '')} ק׳ בונוס יומי</span>}</span>
+    <span className="text-sm font-semibold text-primary-foreground/80">{main.toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪</span>
+  </span>;
 }
