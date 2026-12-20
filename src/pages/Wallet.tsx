@@ -35,7 +35,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 /**
  * What a user sees in the wallet tables: no manual or system adjustments and no daily bonus refills.
- * The signup gift (20 credits) shows once, as "מתנת הצטרפות", on the date it was first given.
+ * The signup gift (25 credits by default) shows once, as "מתנת הצטרפות", on the date it was first given.
  */
 function visibleLedger(rows: LedgerRow[]): LedgerRow[] {
   const isGift = (r: LedgerRow) => r.amount_ils > 0 && (r.type === 'launch_bonus' || (r.type === 'manual_adjustment' && /הצטרפות/.test(r.note ?? '')));

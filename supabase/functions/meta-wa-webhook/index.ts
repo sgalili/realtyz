@@ -32,7 +32,7 @@ import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
-reportDeployed("meta-wa-webhook", "2026-12-20a");
+reportDeployed("meta-wa-webhook", "2026-12-20b");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>

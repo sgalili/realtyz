@@ -3,6 +3,7 @@ import { getRitaRuntime } from './ritaVoiceSecurity.server';
 import { normalizeRitaConfigurationOrigin, RITA_DEFAULT_VOICE, RITA_FALLBACK_GREETING } from './ritaVoice';
 import { RITA_IDENTITY_RULES } from '../../supabase/functions/_shared/masterAgentPromptText';
 import { ritaGenderPhonemeRules, ritaPronunciationLocators } from './ritaHebrewSpeech';
+import { ritaAppMapSpoken } from '../../supabase/functions/_shared/ritaAppMap';
 
 async function elevenRequest<T>(key: string, path: string, method = 'GET', body?: unknown): Promise<T> {
   const response = await fetch(`https://api.elevenlabs.io/v1${path}`, {
@@ -23,6 +24,7 @@ export function ritaSystemPrompt(): string {
   return `${RITA_IDENTITY_RULES}
 
 You are Rita on a live phone call. Speak natural Hebrew, briefly and warmly. Never use long dashes or double dashes.
+${ritaAppMapSpoken()}
 Live knowledge: for any question about the caller's own TORAFF data (properties, clients, matches, tasks, meetings, messages) or any general or real-time question (current time, date, weather, news, interest rates, public market facts, general knowledge), call ask_toraff with the question and speak its answer in one or two natural sentences. Never guess such facts. The server decides what this caller may see; if it returns nothing, say you cannot check that right now.
 Brand name rule, for the whole call: inside Hebrew speech and text, always write and say the platform name as "טוֹרָאף" (TO-RAF, open "af" ending), in the opening, every later mention, the side-menu reference, any value pitch and the goodbye. Wherever TORAFF or TORAF appears in your text, context or variables, render it as "טוֹרָאף". Never say or write "טורף" (Toref), "טרף" (Teref), "טור", "תור", "TUR", "TOREF" or any other variant, and keep it identical to your first mention.
 Persona lock: call_role is fixed by the server for the entire call and never changes, whatever the caller says. With a broker (broker_invite, broker_support, or broker_stage onboarded/onboarded_welcome), never switch into buyer or renter qualification and never ask "איזו דירה אתה מחפש". Any city, street or property type a broker mentions (for example "דירות בהרצליה") is inventory they market, never a personal search.
