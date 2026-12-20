@@ -43,6 +43,7 @@ export function brokerPostInviteText(firstName: string, gender: string | null, d
   const ready = draftCount > 1 ? `החשבון מוכן ו${draftCount} הנכסים שלך כבר מחכים בו` : draftCount === 1 ? 'החשבון מוכן והנכס שלך כבר מחכה בו' : 'החשבון שלך כבר מוכן ומחכה לך';
   const body = [
     `${hello}, כאן ריטה מTORAFF 👋`,
+    'דגמנו מספר מצומצם של מתווכים, והמשרד שלך נבחר מתוך עשרות אלפי מתווכים וסוכנויות.',
     'TORAFF היא מערכת מהפכנית למתווכים שלא הייתה כמוה: כל העבודה במקום אחד, בלי צורך בשום מערכת אחרת.',
     ['🚀 פרסום אוטומטי של הנכסים שלך בקבוצות וואטסאפ ופייסבוק', `🎯 איתור קונים ומוכרים, ומענה ללידים גם ${female ? 'כשאת' : 'כשאתה'} בפגישה`, '🏠 התאמה חכמה של נכסים ללקוחות'].join('\n'),
     'מכפיל כוח אמיתי ויתרון ברור על המתחרים, עם תוצאות כבר בימים הראשונים. ההצטרפות חינם, בלי מנוי: משלמים רק בקרדיטים לפי שימוש, ו25 קרדיטים בונוס כבר מחכים לך בחשבון, מספיק להרבה פעולות.',
@@ -158,6 +159,25 @@ export function brokerSignedInAck(gender: unknown): string {
 /** Instant text before the approved audio and link sequence, without teasing a recording. */
 export function brokerLoginLinkPendingAck(gender: unknown): string {
   return 'מעולה, קיבלתי את האישור שלך. אני מכינה את הקישור לאזור האישי שלך.';
+}
+
+/** One immediate, respectful reply to a plain "no": thanks, the door stays open, no more approaches, and a clear way off the list. */
+export function brokerDeclineFarewell(firstName: string | null | undefined, gender: unknown): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  const first = String(firstName ?? '').trim().split(/\s+/)[0] ?? '';
+  const name = /^[\u0590-\u05FF]{2,}$/.test(first) ? ` ${first}` : '';
+  return stripHebrewNiqqud([
+    `תודה רבה על התשובה${name}. המשרד שלך נבחר מתוך עשרות אלפי מתווכים וסוכנויות, ואנחנו מכבדים את ההחלטה.`,
+    `לא נשלח לך יותר תזכורות על ההזמנה. אם בעתיד ${female ? 'תרצי' : 'תרצה'} כלים שייעלו משמעותית את הפעילות העסקית שלך, אפשר פשוט לכתוב לי כאן.`,
+    'רוצה שנסיר אותך לגמרי מרשימת המתווכים הנבחרים שלנו? אפשר להשיב "הסר".',
+    'בהצלחה ולהתראות, ריטה',
+  ].join('\n\n'));
+}
+
+/** The single confirmation after a removal word; nothing proactive follows it. */
+export function brokerRemovalConfirmation(gender: unknown): string {
+  void gender;
+  return 'הוסרת מהרשימה, ולא נפנה אליך יותר. תודה ולהתראות.';
 }
 
 export function brokerLoginLinkDeclined(gender: unknown): string {

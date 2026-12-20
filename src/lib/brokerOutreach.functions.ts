@@ -7,7 +7,7 @@ import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBroke
 import { brokerVoiceChoice } from './brokerVoiceChoice';
 import { scopeBrokerRun } from './brokerJourneyRun';
 import { canRestoreAcceptedBrokerInvitation } from '../../supabase/functions/_shared/brokerInvitationJourney';
-import { isDeclineText } from '../../supabase/functions/_shared/waOptOut';
+import { isDeclineText, isRemovalRequestText } from '../../supabase/functions/_shared/waOptOut';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -190,7 +190,12 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   if(!maybeAuto&&isDeclineText(input.text)){
     const {error:declineError}=await admin.rpc('mark_broker_declined_reply' as never,{_broker:contact.broker_id,_message:input.messageId,_text:input.text.slice(0,500)} as never);
     if(declineError)console.error('[broker-reminder] decline mark failed',declineError.message);
-    else return {handled:true};
+    else{
+      // An immediate reply, once: a farewell to a plain "no", a short confirmation to a removal word.
+      try{const {sendBrokerDeclineReply}=await import('./brokerOutreach.server');await sendBrokerDeclineReply(admin,contact.broker_id,input.phone,isRemovalRequestText(input.text));}
+      catch(error){console.error('[broker-reminder] decline reply failed',error instanceof Error?error.message:error);}
+      return {handled:true};
+    }
   }
   const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:input.phone,_message:input.messageId});
   if(prepareError)throw prepareError;
