@@ -1,4 +1,5 @@
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
+import { LeadFormPrivacyNote } from '@/components/legal/LeadFormPrivacyNote';
 import { useEffect, useMemo, useRef, useState, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { FullPageLoading, FullPageLoadingProvider, PageLoadingRegion } from '@/components/ui/full-page-loading';
@@ -500,6 +501,7 @@ export default function PublicListingsBoard({ embedded = false, marketingOnly = 
             <Input placeholder="שם מלא" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
             <div className="space-y-1"><label className="text-sm font-semibold">מספר ווטסאפ</label><Input inputMode="tel" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value })} /></div>
             <Button className="w-full" disabled={sending} onClick={() => void submitGate()}>{sending ? 'שולח…' : 'שלחו לי פרטים נוספים'}</Button>
+            <LeadFormPrivacyNote />
             <InquiryVerificationDialog challenge={challenge} sending={sending} onClose={() => setChallenge(null)} onSubmit={(verification) => void submitGate(verification)} />
           </div> : <div className="space-y-3">
             <div className="max-h-56 space-y-2 overflow-y-auto rounded-lg border bg-muted/30 p-3">{chat.map((message, index) => <p key={index} className={cn('max-w-[85%] break-words rounded-lg px-3 py-2 text-xs', message.role === 'rita' ? 'bg-card text-foreground' : 'ms-auto bg-primary text-primary-foreground')}>{message.text}</p>)}</div>
