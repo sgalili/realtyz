@@ -65,7 +65,7 @@ import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
 import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu';
 import { Accessibility, ArrowLeft, ChevronDown, FileSignature } from 'lucide-react';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
-import { Megaphone as MyAdsIcon, Building2 as ClientsIcon } from 'lucide-react';
+import { Megaphone as MyAdsIcon, Building2 as ClientsIcon, UserCog as BrokersIcon } from 'lucide-react';
 import { ContactMenu } from '@/components/sidebar/ContactMenu';
 
 
@@ -102,6 +102,15 @@ const ALL_CLIENTS_ITEM: NavItem = {
   iconColor: '!text-[hsl(var(--sale))]',
   badgeClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   aliases: ['/clients/sellers', '/clients/buyers', '/clients/landlords', '/clients/renters'],
+};
+
+/** Super Admin only, in every workspace: brokers management, marked in red. */
+const BROKERS_ITEM: NavItem = {
+  title: 'מתווכים',
+  url: '/super-admin?section=users',
+  icon: BrokersIcon,
+  iconColor: '!text-destructive',
+  badgeClass: 'bg-red-50 text-red-700 ring-red-200',
 };
 
 /**
@@ -288,7 +297,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
       });
   }, [audience, features, access.projects, access.properties, affiliateOnlyNav, roles, isPropertyOwnerOnly, isPropertySeekerOnly, isDeveloper, isSuperAdmin, roleLoading, roleError, identity.label, isPartnerMode, brokersOnly]);
   // Brokers-only SaaS hides partner/affiliate and referral-reward screens (code and data stay intact).
-  const navItems = useMemo(() => {
+  const baseNavItems = useMemo(() => {
     const filtered = brokersOnly ? allNavItems.filter(i => (!demo || i.url !== '/referral') && (!['/affiliate-network', '/partner/chats', '/partner/contacts', '/sharing-pool', '/posts'].includes(i.url) || (i.url === '/posts' && !PARTNER_NAV_ITEMS.includes(i)))) : allNavItems;
     if (!brokersOnly) return filtered;
     const cleaned = filtered.map(i => i.url === '/inbox' ? { ...i, title: 'צ׳אטים' } : i);
@@ -305,6 +314,14 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     if (tasksAt > 0) rest.unshift(...rest.splice(tasksAt, 1));
     return rest;
   }, [allNavItems, brokersOnly, brokerMenu, demo]);
+  // A Super Admin sees "מתווכים" in red right after the clients entry, whichever workspace is active.
+  const navItems = useMemo(() => {
+    if (!isSuperAdmin || !baseNavItems.length) return baseNavItems;
+    const at = baseNavItems.findIndex(i => i.url === '/clients/all');
+    const out = [...baseNavItems];
+    out.splice(at >= 0 ? at + 1 : out.length, 0, BROKERS_ITEM);
+    return out;
+  }, [baseNavItems, isSuperAdmin]);
   // A new account (first 14 days) sees the general tour on every entry, whether it came by invitation or by signing up, until it presses "הבנתי".
   // Closing it with the X or a tap outside only hides it until the next entry.
   useEffect(() => {
@@ -483,9 +500,8 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                       <SidebarMenuButton asChild isActive={active && collapsed}>
                         <button type="button" aria-expanded={open} data-walkthrough-path={item.url} data-walkthrough-title={item.title.trim()} onClick={() => collapsed ? navigate(item.url, { state: { sidebarDirect: true } }) : setClientsOpen(!open)} className={`group flex w-full items-center gap-3 px-3 pl-8 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all ${tutorialHighlightPath === item.url || item.aliases?.includes(tutorialHighlightPath ?? '') ? 'realtyz-tutorial-nav-glow' : ''}`}>
                           <item.icon className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
-                          {!collapsed && <span className="text-sm font-medium">{item.title}</span>}
+                          {!collapsed && <span className="flex items-center text-sm font-medium">{item.title}<ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden /></span>}
                           {!collapsed && shown && <span className="ms-auto text-xs font-semibold leading-none text-muted-foreground">({formatCount(counts!.clients ?? 0)})</span>}
-                          {!collapsed && <ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${shown ? '' : 'ms-auto'} ${open ? 'rotate-180' : ''}`} aria-hidden />}
                         </button>
                       </SidebarMenuButton>
                       {!collapsed && open && <ul className="mt-0.5 space-y-0.5 border-s border-slate-200 ms-5 ps-2">
@@ -516,7 +532,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                         activeClassName="!bg-slate-100 !text-slate-900 font-semibold ring-1 ring-slate-200"
                       >
                         <item.icon className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
-                        {!collapsed && <span className="text-sm font-medium">{gender === 'female' && item.title === 'הזמן חברים' ? 'הזמיני חברים' : item.title}</span>}
+                        {!collapsed && <span className={`text-sm font-medium ${item === BROKERS_ITEM ? 'text-destructive' : ''}`}>{gender === 'female' && item.title === 'הזמן חברים' ? 'הזמיני חברים' : item.title}</span>}
                         {!collapsed && item.badge && (
                           <span className="ms-auto rounded-full bg-background px-2.5 py-0.5 text-xs font-bold leading-none text-foreground ring-1 ring-border">
                             {item.badge}
