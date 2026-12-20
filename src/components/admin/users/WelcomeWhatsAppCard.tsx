@@ -13,7 +13,7 @@ import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate'
 type Status = { enabled: boolean; delay_minutes: number; via?: 'personal' | 'official'; personal_ready?: boolean; official?: { kind: string; body: string } | null; template: string; next_template?: string; reminder_template?: string; body: string; waiting: number; sent: number };
 const OWN_TEMPLATE: Record<string, string> = { PENDING: 'הנוסח החדש של הודעת ברוכים הבאים נשלח לאישור Meta וממתין', REJECTED: 'הנוסח החדש של הודעת ברוכים הבאים נדחה על ידי Meta', NOT_REGISTERED: 'הנוסח החדש של הודעת ברוכים הבאים עוד לא נשלח לאישור Meta' };
 const REMINDER: Record<string, string> = { APPROVED: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: מאושרת ונשלחת', PENDING: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: ממתינה לאישור Meta', REJECTED: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: נדחתה על ידי Meta', NOT_REGISTERED: 'תזכורת עם כפתור כניסה למתווכים שלא נכנסו: עוד לא נשלחה לאישור Meta' };
-const DELAYS = [5, 20, 60, 180];
+const DELAYS = [0, 1, 5, 20, 60];
 
 async function call(body: Record<string, unknown>) {
   const { data, error } = await supabase.functions.invoke('welcome-whatsapp', { body });
@@ -73,10 +73,10 @@ export function WelcomeWhatsAppSettings() {
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => setViaDraft(null)}>ביטול</Button>
       </div>}
       <div className="flex flex-wrap items-center gap-2">
-        <span className="text-xs text-muted-foreground">נשלחת אחרי ההרשמה בעוד</span>
+        <span className="text-xs text-muted-foreground">נשלחת אחרי ההרשמה</span>
         <Select value={String(s.delay_minutes)} onValueChange={v => void run({ action: 'settings', delay_minutes: Number(v) })}>
           <SelectTrigger className="h-8 w-32"><SelectValue /></SelectTrigger>
-          <SelectContent>{DELAYS.map(d => <SelectItem key={d} value={String(d)}>{d < 60 ? `${d} דקות` : d === 60 ? 'שעה' : `${d / 60} שעות`}</SelectItem>)}</SelectContent>
+          <SelectContent>{DELAYS.map(d => <SelectItem key={d} value={String(d)}>{d === 0 ? 'מיד' : d === 1 ? 'אחרי דקה' : d < 60 ? `אחרי ${d} דקות` : d === 60 ? 'אחרי שעה' : `אחרי ${d / 60} שעות`}</SelectItem>)}</SelectContent>
         </Select>
         <span className="ms-auto text-xs text-muted-foreground">נשלחו {s.sent} · ממתינים {s.waiting}</span>
       </div>
