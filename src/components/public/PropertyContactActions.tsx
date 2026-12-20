@@ -7,6 +7,7 @@ import { ClipboardList, Copy, Handshake, Loader2, Mail, MessageCircle, Phone, Sh
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { LeadFormPrivacyNote } from '@/components/legal/LeadFormPrivacyNote';
 import { Drawer, DrawerContent, DrawerFooter, DrawerHeader, DrawerTitle } from '@/components/ui/drawer';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -287,6 +288,7 @@ export default function PropertyContactActions({
             <div><Label htmlFor={`callback-name-${listingId}`}>שם מלא <span className="text-destructive">*</span></Label><Input id={`callback-name-${listingId}`} autoComplete="name" required value={name} onChange={(event) => setName(event.target.value)} /></div>
             <div><Label htmlFor={`callback-${listingId}`}>מספר טלפון <span className="text-destructive">*</span></Label><Input id={`callback-${listingId}`} type="tel" dir="ltr" autoComplete="tel" required value={phone} maxLength={11} onChange={(event) => { const d = event.target.value.replace(/\D/g, '').replace(/^972/, '0').slice(0, 10); setPhone(d.length > 3 ? `${d.slice(0, 3)}-${d.slice(3)}` : d); }} /></div>
           </div>}
+          <LeadFormPrivacyNote className="mt-3 px-4" />
           <DrawerFooter>
             <Button variant="outline" disabled={sending} onClick={() => setMode(null)}>ביטול</Button>
             <Button variant="destructive" className={mode === 'phone' ? 'bg-lead-phone text-primary-foreground hover:bg-lead-phone/90' : undefined} type={mode === 'digital' ? 'submit' : 'button'} form={mode === 'digital' ? `property-inquiry-${listingId}` : undefined} disabled={sending || phone.replace(/\D/g, '').length < 9 || !name.trim()} onClick={mode === 'phone' ? () => void submit() : undefined}>

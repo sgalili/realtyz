@@ -77,6 +77,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220220000_broker_wa_recheck_live_stop', what: 'בדיקה ביד2: שורת מצב חי (מי נבדק, מה קורה ועד מתי) וכפתור עצירה' },
   { name: '20261220230000_terms_acceptance', what: 'תיעוד אישור תנאי השימוש והפרטיות בכניסה (גרסה ושעה בפרופיל)' },
   { name: '20261220240000_broker_wa_recheck_stop_all', what: 'עצירת הבדיקה ביד2 בכל שלב, גם בזמן קריאה ושליחה' },
+  { name: '20261220250000_stop_nonresponse_reminders', what: 'עצירת התזכורת האוטומטית של 24 שעות למתווכים שלא ענו להזמנה (חוק הספאם)' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
