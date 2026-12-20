@@ -4,8 +4,12 @@ import { Loader2, ShieldCheck } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
+import { Input } from '@/components/ui/input';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
+import { batchCandidates, type QueueItem } from '@/lib/brokerInviteQueue';
+import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
+import type { ContactBroker } from './BrokerContactQueueCard';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
 type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null };
@@ -25,6 +29,11 @@ const verdictHelp: Record<Verdict, string> = {
 };
 const order: Verdict[] = ['mismatch', 'duplicate', 'review', 'no_reply', 'ok', 'manual', 'profile'];
 const rpc = (name: string, args?: Record<string, unknown>) => (supabase.rpc as any)(name, args);
+
+const COUNT_KEY = 'toraff:broker-wa-audit-count';
+const clampCount = (n: number) => Math.min(200, Math.max(1, Math.round(Number.isFinite(n) ? n : 30)));
+const readCount = () => { try { const v = typeof window !== 'undefined' ? localStorage.getItem(COUNT_KEY) : null; return v ? clampCount(Number(v)) : 30; } catch { return 30; } };
+type NextResult = { ok: boolean; count?: number; asked?: number; fresh?: number; busy?: number; unusable?: number; error?: string };
 
 const AUDIT_ON_KEY = 'toraff:broker-wa-audit-on';
 const readOn = () => { try { return typeof window !== 'undefined' && localStorage.getItem(AUDIT_ON_KEY) === '1'; } catch { return false; } };
@@ -54,19 +63,37 @@ function useBrokerWaAuditQueries() {
 /** Mounted outside the collapsible block so the checks go on while the panel is closed. */
 export function BrokerWaAuditWatcher() { useBrokerWaAuditQueries(); return null; }
 
-/** Step 1 audits saved numbers against their Yad2 reply; step 2 re-asks Yad2 for a random sample through the dedicated scanner line only. */
+/** Step 1 audits saved numbers against their Yad2 reply; step 2 re-asks Yad2, through the dedicated scanner line only, about the next brokers in the WhatsApp invitation stack. */
 export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive: boolean; blockedReason?: string | null }) {
   const qc = useQueryClient();
   const { auditOn, audit, sample } = useBrokerWaAuditQueries();
   const [show, setShow] = useState<Verdict | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const gate = useSuperAdminGate();
+  const [count, setCountState] = useState(readCount);
+  const [countText, setCountText] = useState(() => String(readCount()));
+  const setCount = (raw: string) => {
+    setCountText(raw);
+    const n = Number(raw);
+    if (raw.trim() === '' || !Number.isFinite(n)) return;
+    const next = clampCount(n); setCountState(next);
+    try { localStorage.setItem(COUNT_KEY, String(next)); } catch { /* private mode */ }
+  };
+  // The next brokers in the WhatsApp invitation stack, in the exact order the stack sends (same list and filter as the batch menu).
   const start = useMutation({
-    mutationFn: async () => { const { data, error } = await rpc('start_broker_wa_audit_sample', { _count: 30 }); if (error) throw error; return data as { ok: boolean; count?: number; error?: string }; },
+    mutationFn: async () => {
+      const pending = await qc.fetchQuery({ queryKey: ['broker-contact-queue', gate.uid], staleTime: 60_000, queryFn: () => brokerWhatsAppRequest<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list' }) });
+      const queue = await qc.fetchQuery({ queryKey: ['broker-invite-queue', gate.uid], staleTime: 15_000, queryFn: () => brokerWhatsAppRequest<{ items: QueueItem[] }>('admin-broker-contact', { action: 'queue_list' }) });
+      const ids = batchCandidates(pending.brokers ?? [], 'whatsapp', queue.items ?? []).map(b => b.user_id);
+      if (!ids.length) return { ok: true, count: 0 } as NextResult;
+      const { data, error } = await rpc('start_broker_wa_audit_next', { _ids: ids.slice(0, 5000), _count: count }); if (error) throw error; return data as NextResult;
+    },
     onSuccess: data => {
       setConfirming(false);
-      if (!data.ok) { toast.error(data.error === 'sample_running' ? 'יש כבר דגימה שרצה. אפשר להתחיל חדשה אחרי שתסתיים' : 'קו הסריקה לא פעיל כרגע'); return; }
-      if (!data.count) { toast.error('לא נמצאו מתווכים עם מודעה נוספת ביד2 לבדיקה'); return; }
-      toast.success(`נכנסו לתור ${data.count} בדיקות חוזרות מקו הסריקה`);
+      if (!data.ok) { toast.error('קו הסריקה לא פעיל כרגע'); return; }
+      if (!data.count) { toast.error(data.fresh ? 'כל המתווכים הבאים במחסנית כבר נבדקו לאחרונה' : 'לא נמצאו במחסנית מתווכים עם מודעה נוספת ביד2 לבדיקה'); return; }
+      const notes = [data.fresh ? `${data.fresh} דולגו כי נבדקו לאחרונה` : '', data.unusable ? `${data.unusable} בלי מודעה נוספת לבדיקה` : ''].filter(Boolean).join(', ');
+      toast.success(`נכנסו לתור ${data.count} הבאים במחסנית${notes ? `. ${notes}` : ''}`);
       void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -76,6 +103,7 @@ export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive:
   const counts = order.map(v => [v, rows.filter(r => r.verdict === v).length] as const).filter(([, n]) => n > 0);
   const listed = show ? rows.filter(r => r.verdict === show) : [];
   const s = sample.data ?? [];
+  const label = count === 1 ? 'מתווך אחד' : `${count} מתווכים`;
   const sCount = { match: s.filter(r => r.result === 'match').length, mismatch: s.filter(r => r.result === 'mismatch').length, none: s.filter(r => r.result === 'no_phone' || (!r.result && !isWaiting(r.job_status))).length, waiting: s.filter(r => !r.result && isWaiting(r.job_status)).length };
 
   return <div className="space-y-2 border-t pt-2 text-sm">
@@ -102,14 +130,17 @@ export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive:
     </div>}
 
     <div className="flex flex-wrap items-center gap-2 pt-1">
-      <b>דגימה חוזרת ביד2</b>
-      {!confirming ? <Button size="sm" variant="outline" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : undefined} onClick={() => setConfirming(true)}>בדיקה חוזרת של 30 מתווכים</Button>
-        : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">הפניות יישלחו רק מקו הסריקה, למודעה אחרת של כל מתווך. המספרים בכרטיסים לא ישתנו.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'התחלת בדיקה של 30 מתווכים'}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
+      <b>בדיקה חוזרת ביד2</b>
+      {!confirming ? <span className="flex items-center gap-1.5">
+          <Button size="sm" variant="outline" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : 'הבאים בתור במחסנית הזמנות הוואטסאפ'} onClick={() => setConfirming(true)}>בדיקה חוזרת ל {label}</Button>
+          <Input type="number" inputMode="numeric" min={1} max={200} aria-label="כמה מתווכים לבדוק (עד 200)" title="כמה מתווכים לבדוק (עד 200)" className="h-8 w-16 px-1.5 text-center tabular-nums" value={countText} onChange={e => setCount(e.target.value)} onBlur={() => setCountText(String(count))} />
+        </span>
+        : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מתווך הבא' : `${count} הבאים`} במחסנית ההזמנות שלא נבדקו לאחרונה, אחד אחרי השני עוד היום. המספרים בכרטיסים לא ישתנו.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `התחלת בדיקה של ${label}`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
     </div>
     {!scannerActive && blockedReason && <p className="text-xs text-destructive">{blockedReason}</p>}
-    {scannerActive && sCount.waiting > 0 && <p className="text-xs text-muted-foreground">יש דגימה שעוד ממתינה ל{sCount.waiting} תשובות. דגימה חדשה תיפתח כשהיא תסתיים.</p>}
+    {scannerActive && sCount.waiting > 0 && <p className="text-xs text-muted-foreground">נבדקים עכשיו מקו הסריקה, אחד אחרי השני. בדיקה חדשה תיפתח כשהנוכחית תסתיים.</p>}
     {s.length > 0 && <div className="space-y-1">
-      <p className="text-xs"><span className="text-lead-whatsapp">תואם {sCount.match}</span> · <span className="text-destructive">לא תואם {sCount.mismatch}</span> · בלי מספר בתשובה {sCount.none} · ממתינים {sCount.waiting}</p>
+      <p role="status" className="text-xs"><b className="tabular-nums">נבדקו {s.length - sCount.waiting}/{s.length}</b> · <span className="text-lead-whatsapp">תואם {sCount.match}</span> · <span className="text-destructive">לא תואם {sCount.mismatch}</span> · בלי מספר בתשובה {sCount.none} · ממתינים {sCount.waiting}</p>
       <BulkFixNumbers rows={s.filter(r => r.result === 'mismatch' && !!r.found_phone).map(r => ({ brokerId: r.broker_id, phone: r.found_phone! }))} />
       <ul className="max-h-72 space-y-1 overflow-y-auto">
         {s.filter(r => r.result === 'mismatch').concat(s.filter(r => r.result !== 'mismatch')).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">

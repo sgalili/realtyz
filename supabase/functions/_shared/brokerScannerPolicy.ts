@@ -61,3 +61,14 @@ export function scannerJitter(min: number, max: number, random = Math.random) {
   if (!Number.isInteger(min) || !Number.isInteger(max) || min < 45 || max > 600 || max < min) throw new Error('invalid_jitter');
   return min + Math.floor(Math.min(0.999999999, Math.max(0, random())) * (max - min + 1));
 }
+
+/**
+ * Gap before the next send, inside the configured range: the lower third while Yad2 answers promptly,
+ * widening with every recent send error or unanswered request (never outside min..max, so the server check still holds).
+ */
+export function scannerAdaptiveJitter(min: number, max: number, recent: { errors: number; timeouts: number }, random = Math.random) {
+  scannerJitter(min, max, () => 0); // Same range validation.
+  const trouble = Math.max(0, recent.errors) + Math.max(0, recent.timeouts);
+  const share = Math.min(1, 0.3 + 0.35 * trouble);
+  return scannerJitter(min, Math.round(min + (max - min) * share), random);
+}

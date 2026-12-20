@@ -64,6 +64,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219235000_users_last_rita_message', what: 'כרטיס משתמש מציג את ההודעה האחרונה בצ׳אט עם ריטה' },
   { name: '20261219220000_invite_join_credits', what: 'הזמן חברים: 50 קרדיטים למזמין, 25 לחבר מיד בהצטרפות, ומתנת הצטרפות 25' },
   { name: '20261219210000_tracked_short_links', what: 'קישורים קצרים במעקב: מי לחץ ומאיפה הגיע כל משתמש' },
+  { name: '20261220040000_broker_wa_audit_next', what: 'בדיקה חוזרת ביד2 של המתווכים הבאים במחסנית (עד 200 ביום), והתאמה מדויקת של כל תשובה לפנייה שלה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -90,8 +91,8 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'grow-payments', rev: '2026-12-19a' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18c' },
   { name: 'green-instances-watch', rev: '2026-12-18a' },
-  { name: 'broker-whatsapp-scanner', rev: '2026-12-19b' },
-  { name: 'broker-whatsapp-scanner-webhook', rev: '2026-12-19b' },
+  { name: 'broker-whatsapp-scanner', rev: '2026-12-20c' },
+  { name: 'broker-whatsapp-scanner-webhook', rev: '2026-12-20c' },
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
   { name: 'rita-live', rev: '2026-12-19a' },
   { name: 'task-suggest', rev: '2026-12-19a' },
