@@ -11451,6 +11451,8 @@ export type Database = {
           service_areas: string[]
           signup_details: NonNullable<Json>
           signup_source: Json | null
+          terms_accepted_at: string | null
+          terms_version: string | null
           trial_end_date: string | null
           trial_start_date: string
           trust_score: number | null
@@ -11494,6 +11496,8 @@ export type Database = {
           service_areas?: string[]
           signup_details?: NonNullable<Json>
           signup_source?: Json | null
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           trial_end_date?: string | null
           trial_start_date?: string
           trust_score?: number | null
@@ -11536,6 +11540,8 @@ export type Database = {
           service_areas?: string[]
           signup_details?: NonNullable<Json>
           signup_source?: Json | null
+          terms_accepted_at?: string | null
+          terms_version?: string | null
           trial_end_date?: string | null
           trial_start_date?: string
           trust_score?: number | null
@@ -14907,6 +14913,7 @@ export type Database = {
         }
         Returns: boolean
       }
+      accept_terms: { Args: { _version: string }; Returns: Json }
       account_owned_files: {
         Args: { _uid: string }
         Returns: {
