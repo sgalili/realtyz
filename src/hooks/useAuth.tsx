@@ -57,6 +57,23 @@ const LiveAuthProvider = ({ children }: { children: ReactNode }) => {
     return () => { try { subscription.unsubscribe(); } catch { /* noop */ } };
   }, []);
 
+  // A brand new account asks for its welcome WhatsApp right away (when set to immediately or one minute), every minute
+  // for its first quarter hour until the server says it is done; the five minute run stays as the fallback.
+  useEffect(() => {
+    if (!user?.created_at) return;
+    const age = Date.now() - new Date(user.created_at).getTime();
+    if (age > 15 * 60_000) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const kick = async () => {
+      if (stopped) return;
+      const { data } = await supabase.functions.invoke('welcome-whatsapp', { body: { action: 'kick' } }).catch(() => ({ data: null }));
+      if (!stopped && !data?.done && Date.now() - new Date(user.created_at).getTime() < 15 * 60_000) timer = setTimeout(() => void kick(), 60_000);
+    };
+    timer = setTimeout(() => void kick(), 3_000);
+    return () => { stopped = true; if (timer) clearTimeout(timer); };
+  }, [user?.id, user?.created_at]);
+
 
   // Never blocks the UI: release any dialog/menu scroll or pointer lock at once, cap the
   // network call at 2s, and always clear the local session so callers can redirect.

@@ -11,14 +11,14 @@ import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELC
 
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-20g');
+reportDeployed('welcome-whatsapp', '2026-12-20h');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
 const CHECKIN_LINE = 'שמחה שהצטרפת! אני עונה ללקוחות שלך בוואטסאפ, מנטרת קבוצות, מפרסמת לפייסבוק ומתאימה נכסים ללידים. הכי מהיר להתחיל: לכתוב לי כאן "תעלי את הנכסים שלי".';
 
 const schema = z.object({
-  action: z.enum(['run', 'status', 'register', 'register_reminder', 'settings']),
+  action: z.enum(['run', 'kick', 'status', 'register', 'register_reminder', 'settings']),
   enabled: z.boolean().optional(),
   delay_minutes: z.number().int().min(0).max(1440).optional(),
   via: z.enum(['personal', 'official']).optional(),
@@ -35,7 +35,7 @@ Deno.serve(async req => {
   if (!parsed.success) return json({ error: parsed.error.flatten() }, 400);
   const input = parsed.data;
   const superAdmin = caller.kind === 'user' && await isSuperAdmin(caller.userId);
-  if (input.action !== 'run' && !superAdmin) return json({ error: 'Super Admin required' }, 403);
+  if (input.action !== 'run' && input.action !== 'kick' && !superAdmin) return json({ error: 'Super Admin required' }, 403);
   if (input.action === 'run' && caller.kind === 'user' && !superAdmin) return json({ error: 'Super Admin required' }, 403);
   const admin = adminClient();
 
@@ -147,15 +147,27 @@ Deno.serve(async req => {
     return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, next_template: next, reminder_template: reminder, body: PERSONAL_WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
   }
 
+  // kick: the new user's own app asks right after signing up, so a welcome set to "immediately" or "one minute" does not
+  // wait for the five minute run. Only the caller is handled; the claim row keeps it to one send against the cron run.
+  if (input.action === 'kick') {
+    if (caller.kind !== 'user') return json({ error: 'User required' }, 403);
+    if (!settings?.enabled || delay > 1) return json({ done: true });
+    const { data: me } = await admin.from('profiles').select('created_at').eq('id', caller.userId).maybeSingle();
+    if (!me || now - new Date(String(me.created_at)).getTime() > 15 * 60000) return json({ done: true });
+    const { data: had } = await admin.from('welcome_whatsapp_sends').select('user_id').eq('user_id', caller.userId).maybeSingle();
+    if (had) return json({ done: true });
+  }
+  const targets = input.action === 'kick' ? candidates.filter(p => p.id === (caller.kind === 'user' ? caller.userId : '')) : candidates;
+
   // run
   if (!settings?.enabled) return json({ skipped: 'disabled' });
-  if (!candidates.length) return json({ sent: 0 });
+  if (!targets.length) return json({ sent: 0 });
   const green = via === 'personal' ? await personalCreds(settings?.updated_by ?? null) : null;
   if (via === 'personal' && !green) return json({ skipped: 'no_personal_whatsapp' });
   const template = via === 'official' ? await templateStatus() : 'UNKNOWN';
   const checkin = via === 'official' && template !== 'APPROVED' ? await checkinApproved() : false;
   let sent = 0;
-  for (const p of candidates.slice(0, 20)) {
+  for (const p of targets.slice(0, 20)) {
     const phone = intlPhone(p.phone)!;
     const name = firstNameOf(p.full_name);
     if (green) {
