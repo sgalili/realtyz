@@ -81,7 +81,7 @@ DECLARE b uuid; r jsonb; started int := 0; archived int := 0; busy int := 0; ski
 BEGIN
  IF NOT public.has_role(auth.uid(),'super_admin') THEN RAISE EXCEPTION 'forbidden' USING ERRCODE='42501'; END IF;
  IF NOT EXISTS(SELECT 1 FROM public.broker_wa_scanner_settings WHERE id AND enabled AND NOT paused AND scanner_phone IS NOT NULL) THEN RETURN jsonb_build_object('ok',false,'error','scanner_not_active'); END IF;
- FOREACH b IN ARRAY coalesce(_ids,'{}')[1:200] LOOP
+ FOREACH b IN ARRAY (coalesce(_ids,'{}'::uuid[]))[1:200] LOOP
   r := public.broker_wa_auto_recheck(b, auth.uid(), 'manual:'||b||':'||stamp);
   IF (r->>'ok')::boolean AND r->>'job_id' IS NOT NULL THEN started := started+1;
   ELSIF r->>'error'='no_yad2_listing' THEN
