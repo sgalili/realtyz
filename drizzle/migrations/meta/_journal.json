@@ -4152,6 +4152,13 @@
       "when": 1797747390295,
       "tag": "0591_run_pending_broker_decline_invite_queue_and_wa_group_discovery",
       "breakpoints": true
+    },
+    {
+      "idx": 592,
+      "version": "7",
+      "when": 1797749577502,
+      "tag": "0592_wa_group_discovery_details",
+      "breakpoints": true
     }
   ]
 }

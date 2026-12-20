@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Badge } from '@/components/ui/badge';
 import { Textarea } from '@/components/ui/textarea';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { UserRound, Loader2, Sparkles } from 'lucide-react';
+import { UserRound, Loader2, Sparkles, Radar } from 'lucide-react';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { MonitorAutomationButton } from './MonitorAutomationButton';
 import { toast } from 'sonner';
@@ -103,7 +103,11 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
     findings: (() => { const own = findings.filter(f => f.rule_ids.includes(rule.id)); return { count: own.length, node: own.map(f => <FindingCard key={`${f.id}:${f.draft_version}:${f.status}`} finding={f} workspace={workspace} paused={paused || !!q.data?.paused} onDone={refresh} />) }; })() }))}
     renderEditor={(id, close) => { const rule = rules.find(r => r.id === id); return rule ? <MonitoringRuleForm key={`edit:${id}`} initial={{ keywords: rule.keywords, ...settingsOf(rule) }} groups={groupOptions} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={async value => { await submit(value, id); close(); }} onCancel={close} /> : null; }} groups={groupOptions} groupsLoading={groups.isLoading} groupsError={groups.isError} onRefreshGroups={() => void groups.refetch()} note={blocked} onToggle={(id, enabled) => void change({ data: { workspace, id, enabled } }).then(refresh).catch((e: Error) => toast.error(e.message))} onScan={id => void launch(id)} onEdit={id => setEditor(rules.find(rule => rule.id === id) ?? null)} onRemove={id => setRemove(rules.find(rule => rule.id === id) ?? null)} onSettings={updateSettings} />;
   return <section dir="rtl" className="space-y-10">
-    <MonitoringRuleForm key={`new:${formVersion}`} monitors={monitorList} groups={groupOptions} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
+    <section aria-label="ניטור בקבוצות שלי" className="space-y-3 rounded-2xl border border-sky-200 bg-sky-50/40 p-4">
+      <div className="flex items-center gap-2"><Radar className="h-5 w-5 text-sky-700" aria-hidden /><h2 className="text-lg font-semibold">ניטור בקבוצות שלי</h2></div>
+      <p className="text-sm text-muted-foreground">ריטה סורקת את הקבוצות שאתם כבר חברים בהן ומתריעה על הודעות שמתאימות למילים שלכם.</p>
+  <MonitoringRuleForm key={`new:${formVersion}`} monitors={monitorList} groups={groupOptions} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
+    </section>
     {q.isError && <p role="alert" className="text-base text-destructive">{/[\u0590-\u05FF]/.test((q.error as Error)?.message ?? '') ? `${(q.error as Error).message}.` : 'טעינת הניטורים נכשלה.'} <Button variant="link" onClick={refresh}>נסו שוב</Button></p>}
     {orphans.length > 0 && <section className="space-y-3"><h2 className="text-lg font-semibold">הודעות מניטורים שנמחקו ({orphans.length})</h2><div className="grid items-start gap-3 lg:grid-cols-2">{orphans.map(f => <FindingCard key={`${f.id}:${f.draft_version}:${f.status}`} finding={f} workspace={workspace} paused={paused || !!q.data?.paused} onDone={refresh} />)}</div></section>}
     <WaGroupDiscovery workspace={workspace} />
