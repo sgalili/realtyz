@@ -94,6 +94,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [visibleRecipientIds, setVisibleRecipientIds] = useState<string[]>([]);
   const onVisibleRecipientIds = useCallback((ids: string[]) => setVisibleRecipientIds(previous => previous.join(',') === ids.join(',') ? previous : ids), []);
   const [source, setSource] = useState('');
+  // No audience tile shows as chosen until the user taps one on this visit, even when a saved draft has a source.
+  const [audiencePicked, setAudiencePicked] = useState(false);
   const [contentChoice, setContentChoice] = useState('');
   const [storyAll, setStoryAll] = useState(true);
   const [storyPicked, setStoryPicked] = useState<string[]>([]);
@@ -533,6 +535,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const recentRows = (() => { if (kind !== 'group' && kind !== 'contact') return []; const pattern = kind === 'group' ? /@g\.us$/ : /@c\.us$/; const ids = [...new Set(jobs.map(job => job.targetRef).filter((id): id is string => !!id && pattern.test(id)))]; return ids.flatMap(id => listRows.find(row => row.id === id) ?? []); })();
   const renderRow = (row: RecipientRow) => <label key={row.id} className="flex min-w-0 items-center gap-3 min-h-16 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} photo={row.photo ?? null} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} photo={row.photo ?? null} detail={groupDetails.data?.get(row.id)} />}</label>;
   const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
+    setAudiencePicked(true);
     const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
     // Picking the same audience again only returns to its list; what was marked stays marked.
     if (feature === audienceFeature) { setRecipientsOpen(true); setStep(1); return; }
@@ -543,7 +546,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const audienceUi = <div role="group" aria-label="למי שולחים?" className="space-y-3">
     <p className="text-center text-[17px] font-bold">למי שולחים?</p>
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-      {(['contacts', 'groups', 'story', 'clients'] as const).map(feature => <WaFeatureTile key={feature} feature={feature} active={audienceFeature === feature} onClick={() => pickAudience(feature)} />)}
+      {(['contacts', 'groups', 'story', 'clients'] as const).map(feature => <WaFeatureTile key={feature} feature={feature} active={audiencePicked && audienceFeature === feature} onClick={() => pickAudience(feature)} />)}
     </div>
   </div>;
   const storyRows = [...(groups.data ?? []).filter(group => !group.archived).map(group => ({ id: group.id, name: group.name, group: true, photo: group.photo ?? null })), ...(waContacts.data ?? []).map(contact => ({ id: contact.id, name: contact.name, group: false, photo: contact.photo ?? null }))];
@@ -625,7 +628,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <TabsContent value="personal" className="mt-1 pt-0">
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard directToConnected key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
-<div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] -mt-[15px] bg-background px-[15px] pb-2 pt-[5px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper onPrev={prevStep} onNext={nextStep} steps={stepLabels} current={step} done={stepDone} hints={stepHints} errors={stepErrors} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (index > 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
+<div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] mt-3 bg-background px-[15px] pb-2 pt-[5px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper onPrev={prevStep} onNext={nextStep} steps={stepLabels} current={step} done={stepDone} hints={stepHints} errors={stepErrors} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (index > 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
       <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (direction > 0 && step === 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => { const next = Math.min(reachedStep, waCampaignStep(current, direction)); return waCampaignCanOpenStep(current, next, stepDone) ? next : current; }); } } }}>
       {showResult && paused && <Button variant="destructive" data-primary-action="false" className="h-11 w-full text-base font-semibold" style={{ backgroundColor: 'hsl(var(--destructive))', backgroundImage: 'none', color: '#ffffff', borderColor: 'hsl(var(--destructive))' }} disabled={busy} onClick={() => openConfirmation('resume')}>{busy ? 'בודקים את החיבור…' : 'בדיקת החיבור, חידוש ושליחה מחדש'}</Button>}
       {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} />}
