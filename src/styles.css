@@ -2819,5 +2819,6 @@ main:has([data-chat-composer]) { padding-bottom: 0 !important; }
   -webkit-text-fill-color: transparent;
   animation: live-wave 2.4s linear infinite;
 }
-@keyframes live-wave { from { background-position: -150% 0; } to { background-position: 100% 0; } }
+/* The glow travels from left to right. */
+@keyframes live-wave { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @media (prefers-reduced-motion: reduce) { .text-live-wave { animation: none; -webkit-text-fill-color: currentColor; } }
