@@ -2499,6 +2499,7 @@ export type Database = {
           broker_id: string
           checked_at: string | null
           created_at: string
+          fixed_at: string | null
           found_phone: string | null
           id: string
           job_id: string
@@ -2514,6 +2515,7 @@ export type Database = {
           broker_id: string
           checked_at?: string | null
           created_at?: string
+          fixed_at?: string | null
           found_phone?: string | null
           id?: string
           job_id: string
@@ -2528,6 +2530,7 @@ export type Database = {
           broker_id?: string
           checked_at?: string | null
           created_at?: string
+          fixed_at?: string | null
           found_phone?: string | null
           id?: string
           job_id?: string
@@ -16685,6 +16688,7 @@ export type Database = {
           broker_id: string
           checked_at: string
           created_at: string
+          fixed_at: string
           found_phone: string
           full_name: string
           job_status: string
