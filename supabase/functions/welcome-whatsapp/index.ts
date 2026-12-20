@@ -7,11 +7,11 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
-import { WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, welcomeText } from '../_shared/welcomeWhatsApp.ts';
+import { PERSONAL_WELCOME_BODY, WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, personalWelcomeText, welcomeText } from '../_shared/welcomeWhatsApp.ts';
 
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-19b');
+reportDeployed('welcome-whatsapp', '2026-12-20e');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -117,7 +117,7 @@ Deno.serve(async req => {
     const [template, checkin, green] = await Promise.all([templateStatus(), checkinApproved(), personalCreds(caller.kind === 'user' ? caller.userId : null)]);
     // What goes out on the official number now: only an approved template, never one still waiting for Meta.
     const official = template === 'APPROVED' ? { kind: 'welcome', body: WELCOME_BODY } : checkin ? { kind: 'checkin', body: `היי {{1}}, כאן ריטה מצוות TORAFF.\n\n${CHECKIN_LINE}\n\nאפשר לענות לי כאן בכל שאלה, אני זמינה בשבילך.` } : null;
-    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, body: WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
+    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, body: PERSONAL_WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
   }
 
   // run
@@ -136,7 +136,7 @@ Deno.serve(async req => {
       const { error: claimed } = await admin.from('welcome_whatsapp_sends').insert({ user_id: p.id, status: 'sending', via: 'personal' });
       if (claimed) continue;
       try {
-        const res = await fetch(`${safeGreenBase(green.api_url)}/waInstance${green.instance_id}/sendMessage/${green.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: `${phone}@c.us`, message: `${welcomeText(name)}\n\n${loginLinkLines(await createTrackedLink(admin, { path: '/auth', source: 'welcome_personal', userId: p.id }))}` }), signal: AbortSignal.timeout(20000) });
+        const res = await fetch(`${safeGreenBase(green.api_url)}/waInstance${green.instance_id}/sendMessage/${green.token}`, { method: 'POST', headers: { 'Content-Type': 'application/json; charset=utf-8' }, body: JSON.stringify({ chatId: `${phone}@c.us`, message: `${personalWelcomeText(name)}\n\n${loginLinkLines(await createTrackedLink(admin, { path: '/auth', source: 'welcome_personal', userId: p.id }))}` }), signal: AbortSignal.timeout(20000) });
         const data = await res.json().catch(() => ({}));
         if (!res.ok || !data?.idMessage) throw new Error(`[${res.status}] שליחה מהוואטסאפ האישי נכשלה`);
         await admin.from('welcome_whatsapp_sends').update({ status: 'sent', message_id: String(data.idMessage) }).eq('user_id', p.id);

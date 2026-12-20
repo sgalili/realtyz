@@ -22,6 +22,9 @@ export const WELCOME_BODY = `היי {{1}}, כאן ריטה מצוות TORAFF �
 בכל שאלה אני כאן,
 ריטה | TORAFF`;
 export const welcomeText = (firstName: string) => WELCOME_BODY.replace('{{1}}', firstName);
+/** From the personal line the text is free, not the approved template: no green circle emoji. */
+export const PERSONAL_WELCOME_BODY = WELCOME_BODY.replace(/🟢\s*/gu, '');
+export const personalWelcomeText = (firstName: string) => PERSONAL_WELCOME_BODY.replace('{{1}}', firstName);
 export const firstNameOf = (full: string | null | undefined) => (full ?? '').trim().split(/\s+/)[0] || 'שלום';
 export function intlPhone(raw: string | null | undefined): string | null {
   let d = String(raw ?? '').replace(/\D/g, '');
