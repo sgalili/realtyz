@@ -4278,6 +4278,13 @@
       "when": 1797771406998,
       "tag": "0609_run_pending_blocked_contacts_tab",
       "breakpoints": true
+    },
+    {
+      "idx": 610,
+      "version": "7",
+      "when": 1797771407998,
+      "tag": "0610_user_chat_totals",
+      "breakpoints": true
     }
   ]
 }

@@ -9,6 +9,7 @@ import { createPortal, flushSync } from 'react-dom';
 import { useInviteQueue } from '@/components/admin/BrokerInviteBatchMenu';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
 import { useSessionState } from '@/hooks/useSessionState';
+import { readAllPages } from '@/lib/readAllPages';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, Ghost, ChevronDown, CircleCheck, ScanSearch, Home, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
@@ -223,8 +224,18 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // Imported accounts that never signed in get the "waiting" status; that tab shows the broker import queue inline.
   // "כולם" counts every live account except those waiting for a first sign in, and equals the sum of the other status tiles. Archived accounts show only in the archive.
   const allAccounts = useMemo(() => loginFilter === 'all' ? rawAccounts : rawAccounts.filter(a => !!signedInOf(a) === (loginFilter === 'yes')), [rawAccounts, loginFilter, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
-  const live = useMemo(() => allAccounts.filter(a => !a.archived_at), [allAccounts]);
-  const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
+  // Blocked accounts (removal request, deleted, outreach stopped after a no) live only in the archive's blocked tab.
+  const blockedList = useBlockedContacts();
+  const blockedCount = blockedList.data?.length ?? 0;
+  // Every message sent and received with the account (Rita, WhatsApp, the app drawer), failed sends left out, for the card counter.
+  const chatTotals = useQuery({ queryKey: ['admin-user-chat-totals'], staleTime: 30_000, refetchInterval: 60_000, retry: false, queryFn: async () => {
+    const rows = await readAllPages<{ user_id: string; total: number }>((from, to) => (supabase.rpc as any)('super_admin_user_chat_totals').order('user_id').range(from, to), 1000);
+    return new Map(rows.map(r => [r.user_id, Number(r.total)]));
+  } });
+  const chatTotalOf = (id: string) => chatTotals.data?.get(id) ?? pulse.messagesOf(id);
+  const blockedIds = useMemo(() => new Set((blockedList.data ?? []).map(r => r.user_id).filter((x): x is string => !!x)), [blockedList.data]);
+  const live = useMemo(() => allAccounts.filter(a => !a.archived_at && !blockedIds.has(a.id)), [allAccounts, blockedIds]);
+  const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at && !blockedIds.has(a.id)), [allAccounts, blockedIds]);
   // The scanner bar leaves a place for the archive icon; find it once it is on the page.
   const [archiveSlot, setArchiveSlot] = useState<HTMLElement | null>(null);
   useEffect(() => {
@@ -240,8 +251,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const [archiveView, setArchiveView] = useSessionState<boolean>('admin-users:archive', false, (v): v is boolean => typeof v === 'boolean');
   // The archive holds two tabs: archived accounts, and the blocked list (removal requests, deleted accounts, outreach stopped after a no).
   const [archiveTab, setArchiveTab] = useSessionState<'archive' | 'blocked'>('admin-users:archive-tab', 'archive', (v): v is 'archive' | 'blocked' => v === 'archive' || v === 'blocked');
-  const blockedList = useBlockedContacts();
-  const blockedCount = blockedList.data?.length ?? 0;
   const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
   const pressProps = (id: string) => ({
     onPointerDown: (e: RPointerEvent) => {
@@ -980,7 +989,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   if (!allReady) return <UsersLoading />;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
-    {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
     <div ref={tabsRef} className={`sticky z-30 bg-background pt-[9px] pb-0`} style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
     {/* Always above the tabs: the view switch on the left, and the search opens slowly beside it. */}
     {/* Folds at once (it is already out of sight); opens slowly from the top on the extra pull. */}
@@ -1064,7 +1072,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
                     {/* Buyers and renters in their own counter; sellers and landlords are covered by the listings (house). */}
                     {buyersOf(a.id) > 0 && <span className="flex items-center gap-0.5" title="קונים ושוכרים" aria-label={`${buyersOf(a.id)} קונים ושוכרים`}>{buyersOf(a.id)}<UserIcon className="h-3 w-3" aria-hidden /></span>}
-                    <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
+                    <span className="flex items-center gap-0.5" title="הודעות בשיחה, שנשלחו והתקבלו" aria-label={`${chatTotalOf(a.id)} הודעות בשיחה`}>{chatTotalOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
                   </span>
                 </span>
                 {/* One line: the status, what happened in the account, and when (the time is shown once). */}

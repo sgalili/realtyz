@@ -1,5 +1,5 @@
 import { brokerStatusErrorDelay } from '@/lib/brokerStatusPolling';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, ShieldCheck, Square } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,7 +9,8 @@ import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { ScannerActionConfirm } from './ScannerActionConfirm';
 export type RegistryBatch = { id: string; status: 'running' | 'completed' | 'cancelled'; total: number; done: number; verified: number };
 export const registryProgressText = (p: { done: number; total: number }) => `אימות רישיונות: ${p.done}/${p.total}`;
-export function BulkBrokerRegistryRecheck({ onProgress }: { onProgress: (text: string) => void }) {
+/** extra: more checks shown inside the same window (the automatic gender match). */
+export function BulkBrokerRegistryRecheck({ onProgress, extra }: { onProgress: (text: string) => void; extra?: ReactNode }) {
   const gate = useSuperAdminGate(); const qc = useQueryClient(); const [confirm, setConfirm] = useState<'start' | 'cancel' | null>(null);
   const scope = useRef(''); scope.current = gate.enabled ? gate.uid : '';
   const key = ['broker-registry-batch', gate.uid];
@@ -22,5 +23,5 @@ export function BulkBrokerRegistryRecheck({ onProgress }: { onProgress: (text: s
   if (!gate.enabled) return null;
   const running = batch?.status === 'running';
   const label = running ? 'עצירת אימות מול המאגר הלאומי' : 'אימות מחדש מול המאגר הלאומי לכל המסומנים באדום';
-  return <><Button size="icon" variant="ghost" className="shrink-0 text-destructive" aria-label={label} title={label} disabled={status.isLoading || action.isPending} onClick={() => setConfirm(running ? 'cancel' : 'start')}>{action.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : running ? <Square className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}</Button><ScannerActionConfirm open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }} title={confirm === 'cancel' ? 'עצירת אימות הרישיונות' : 'אימות מול המאגר הלאומי'} description={confirm === 'cancel' ? 'לבטל את יתרת האימות? התוצאות שכבר נשמרו לא יימחקו.' : 'לבדוק את כל המתווכים הממתינים שמסומנים באדום? האימות ימשיך ברקע גם לאחר יציאה מהאתר.'} confirmLabel={confirm === 'cancel' ? 'עצירת האימות' : 'התחלת האימות'} pending={action.isPending} onConfirm={() => { if (confirm) action.mutate(confirm); }} /></>;
+  return <><Button size="icon" variant="ghost" className="shrink-0 text-destructive" aria-label={label} title={label} disabled={status.isLoading || action.isPending} onClick={() => setConfirm(running ? 'cancel' : 'start')}>{action.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : running ? <Square className="h-4 w-4" /> : <ShieldCheck className="h-4 w-4" />}</Button><ScannerActionConfirm open={confirm !== null} onOpenChange={open => { if (!open) setConfirm(null); }} title={confirm === 'cancel' ? 'עצירת אימות הרישיונות' : 'אימות מול המאגר הלאומי'} description={confirm === 'cancel' ? 'לבטל את יתרת האימות? התוצאות שכבר נשמרו לא יימחקו.' : 'לבדוק את כל המתווכים הממתינים שמסומנים באדום? האימות ימשיך ברקע גם לאחר יציאה מהאתר.'} confirmLabel={confirm === 'cancel' ? 'עצירת האימות' : 'התחלת האימות'} pending={action.isPending} onConfirm={() => { if (confirm) action.mutate(confirm); }}>{confirm === 'start' && extra}</ScannerActionConfirm></>;
 }
