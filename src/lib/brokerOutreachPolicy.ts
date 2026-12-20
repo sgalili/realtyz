@@ -31,14 +31,25 @@ export function brokerLoginLinkQuestion(gender: unknown): string {
   return normalizeRitaGender(gender) === 'female' ? 'האם תרצי שאשלח לך קישור להתחברות?' : 'האם תרצה שאשלח לך קישור להתחברות?';
 }
 
-/** With introduce, the first reply greets by name and explains in short; otherwise only the link question. */
-export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, _sameLoginPhone = true, introduce = false, withButton = false) {
+
+export const BROKER_INTEREST_QUESTION = 'לשלוח לך עכשיו קישור כניסה?';
+
+/** With introduce, the reply to interest: the approved short pitch ending with the call to action; otherwise only the link question. */
+export function brokerPostInviteText(firstName: string, gender: string | null, draftCount: number, _sameLoginPhone = true, introduce = false, _withButton = false) {
   if (!introduce) return brokerLoginLinkQuestion(gender);
+  const female = normalizeRitaGender(gender) === 'female';
   const first = String(firstName ?? '').trim().split(/\s+/)[0] ?? '';
   const hello = /^[\u0590-\u05FF]{2,}$/.test(first) ? `היי ${first}` : 'היי';
-  const ready = draftCount > 0 ? `החשבון שלך בTORAFF כבר מוכן, וכבר מחכים בו ${draftCount} נכסים שלך.` : 'החשבון שלך בTORAFF כבר מוכן.';
-  const body = `${hello}, כאן ריטה מTORAFF 👋\n\n${ready}\n\n${BROKER_SHORT_BENEFITS.join('\n\n')}`;
-  return stripHebrewNiqqud(withButton ? body : `${body}\n\n${brokerLoginLinkQuestion(gender)}`);
+  const ready = draftCount > 1 ? `החשבון מוכן ו${draftCount} הנכסים שלך כבר מחכים בו` : draftCount === 1 ? 'החשבון מוכן והנכס שלך כבר מחכה בו' : 'החשבון שלך כבר מוכן ומחכה לך';
+  const body = [
+    `${hello}, כאן ריטה מTORAFF 👋`,
+    'TORAFF היא מערכת מהפכנית למתווכים שלא הייתה כמוה: כל העבודה במקום אחד, בלי צורך בשום מערכת אחרת.',
+    ['🚀 פרסום אוטומטי של הנכסים שלך בקבוצות וואטסאפ ופייסבוק', `🎯 איתור קונים ומוכרים, ומענה ללידים גם ${female ? 'כשאת' : 'כשאתה'} בפגישה`, '🏠 התאמה חכמה של נכסים ללקוחות'].join('\n'),
+    'מכפיל כוח אמיתי ויתרון ברור על המתחרים, עם תוצאות כבר בימים הראשונים. ההצטרפות חינם, בלי מנוי: משלמים רק בקרדיטים לפי שימוש, ו25 קרדיטים בונוס כבר מחכים לך בחשבון, מספיק להרבה פעולות.',
+    `כבר עשיתי בשבילך את העבודה: ${ready}. נשאר רק להיכנס עם אימות של מספר הטלפון, ואני מחכה לך שם ואלווה אותך בכל צעד. זה פשוט מאוד.`,
+    BROKER_INTEREST_QUESTION,
+  ].join('\n\n');
+  return stripHebrewNiqqud(body);
 }
 
 /** Immediate text acknowledgement so a WhatsApp message never waits silently for audio or a call. */
