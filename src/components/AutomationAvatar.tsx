@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react';
+import { Bot } from 'lucide-react';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import type { ActivityMode } from '@/lib/activityMode';
 import type { RitaMode } from '@/lib/ritaMode';
@@ -15,16 +16,17 @@ export function toAutomationMode(mode: RitaMode | ActivityMode | AutomationMode 
   return 'off';
 }
 
-/** The same frame as a box shadow, for places that cannot wrap the image: 2px white, then 2px in the mode color. */
-export function automationRingShadow(mode: RitaMode | ActivityMode | AutomationMode | null | undefined): string {
-  return `0 0 0 2px #fff, 0 0 0 4px ${AUTOMATION_MODE_COLOR[toAutomationMode(mode)]}`;
+/** No frame anymore: the mode is told by the small robot in the corner. Kept for callers that still ask for a shadow. */
+export function automationRingShadow(_mode: RitaMode | ActivityMode | AutomationMode | null | undefined): string {
+  return 'none';
 }
 
 /**
- * Every image that stands for an automation (Rita, "בשמי", the robot, mode faces) is a square:
- * the identity photo, a 2px white gap, then a 2px border in the mode color. `size` is the whole frame in px.
+ * Every image that stands for an automation (Rita, "בשמי", mode faces): the identity photo as a small square, with no frame.
+ * The mode is the small robot in the top right corner: green for automatic, orange for semi automatic, none when off.
+ * `badge={false}` leaves the corner to the caller. `size` is the photo in px.
  */
-export function AutomationAvatar({ mode, who, src, size = 32, alt = '', title, className, children }: {
+export function AutomationAvatar({ mode, who, src, size = 32, alt = '', title, className, children, badge = true }: {
   mode: RitaMode | ActivityMode | AutomationMode | null | undefined;
   /** The identity actually used: the personal WhatsApp photo ("self") or Rita / the official account ("rita"). */
   who?: 'self' | 'rita';
@@ -34,20 +36,17 @@ export function AutomationAvatar({ mode, who, src, size = 32, alt = '', title, c
   title?: string;
   className?: string;
   children?: ReactNode;
+  badge?: boolean;
 }) {
   const m = toAutomationMode(mode);
   return (
-    <span
-      data-automation-avatar={m}
-      title={title}
-      className={cn('inline-flex shrink-0 items-center justify-center rounded-md border-2 border-solid bg-white p-[2px]', className)}
-      style={{ width: size, height: size, borderColor: AUTOMATION_MODE_COLOR[m] }}
-    >
-      <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-[2px]">
+    <span data-automation-avatar={m} title={title} className={cn('relative inline-flex shrink-0', className)} style={{ width: size, height: size }}>
+      <span className="flex h-full w-full items-center justify-center overflow-hidden rounded-md">
         {children ?? (who
           ? <IdentityAvatar who={who} className="h-full w-full shrink-0 rounded-none object-cover" />
           : src ? <img src={src} alt={alt} referrerPolicy="no-referrer" className="h-full w-full object-cover" /> : null)}
       </span>
+      {badge && m !== 'off' && <Bot aria-hidden="true" data-rita-mode-dot={m} className="absolute -right-2 -top-2 h-3.5 w-3.5" style={{ color: m === 'auto' ? '#00e640' : '#f97316' }} strokeWidth={2.6} />}
     </span>
   );
 }

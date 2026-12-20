@@ -75,13 +75,12 @@ describe('Rita automation settings', () => {
     expect(mocks.update).not.toHaveBeenCalledWith(expect.objectContaining({ enable_voice_calls: expect.anything() }));
   });
 
-  it('shows the trigger as a square in the automation frame: 2px white gap and a 2px border in the mode color', () => {
+  it('shows the trigger with no frame and an orange robot in the corner in semi automatic', () => {
     (mocks.settings as Record<string, unknown>).rita_mode = 'semi';
     render(<AiResponseToggle module="chats" />);
-    const frame = screen.getByRole('button', { name: 'הגדרות ריטה' }).querySelector('[data-automation-avatar]') as HTMLElement;
-    expect(frame).toHaveAttribute('data-automation-avatar', 'semi');
-    expect(frame).toHaveClass('rounded-md', 'border-2', 'bg-white', 'p-[2px]');
-    expect(frame).not.toHaveClass('rounded-full');
-    expect(frame.style.borderColor).toBe('#f97316');
+    const face = screen.getByRole('button', { name: 'הגדרות ריטה' }).querySelector('[data-automation-avatar]') as HTMLElement;
+    expect(face).toHaveAttribute('data-automation-avatar', 'semi');
+    expect(face).not.toHaveClass('border-2');
+    expect(face.querySelector('[data-rita-mode-dot]')).toHaveStyle({ color: '#f97316' });
   });
 });
