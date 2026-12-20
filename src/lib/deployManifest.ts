@@ -96,7 +96,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-20j' })),
-  { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
+  { name: 'meeting-reminder-cron', rev: '2026-12-20a' },
   { name: 'rita-window-nudge', rev: '2026-12-20e' },
   { name: 'ai-agent', rev: '2026-12-20f' },
   { name: 'rita-conversation', rev: '2026-12-20f' },

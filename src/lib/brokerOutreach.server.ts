@@ -11,6 +11,7 @@ import { isSimulationOpeningText } from '../../supabase/functions/_shared/simula
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
+import { brokerLoginWelcome } from '../../supabase/functions/_shared/brokerLoginMessages';
 import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText } from './brokerRitaContext.server';
 import { scopeBrokerRun, isCurrentBrokerRun } from './brokerJourneyRun';
 import { readBrokerLinkPermission } from './brokerLinkPermission.server';
@@ -591,6 +592,23 @@ export async function sendBrokerConversationFollowup(admin: Admin, j: Record<str
   // One follow-up per point in the conversation: a second click before anything new happens sends nothing again.
   const messageId=await orderedRitaSend(admin,{flow:`broker-continue:${j.broker_id}:${last?.id??'start'}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
   await outreachEvent(admin,j.broker_id,'conversation_followup_sent',{message_id:messageId});
+  return messageId;
+}
+
+/** Right after the first OTP login: one warm WhatsApp from Rita (once per broker). */
+export async function sendBrokerLoginWelcome(admin: Admin, brokerId: string) {
+  const [{data:profile},{data:contact},{data:j}]=await Promise.all([
+    admin.from('profiles').select('full_name,gender').eq('id',brokerId).maybeSingle(),
+    admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',brokerId).not('whatsapp_phone','is',null).limit(1).maybeSingle(),
+    admin.from('broker_outreach_journeys').select('created_by,outreach_message_id').eq('broker_id',brokerId).maybeSingle(),
+  ]);
+  const phone=contact?.whatsapp_phone;if(!phone)return null;
+  const {data:blocked}=await admin.rpc('contact_send_blocked' as never,{_phone:phone,_user:brokerId,_allow_reply:true} as never);
+  if(blocked===true)return null;
+  const owner=j?.created_by??brokerId;
+  const message=brokerLoginWelcome(profile?.full_name,profile?.gender);
+  const messageId=await orderedRitaSend(admin,{flow:`broker-login-welcome:${brokerId}`,step:'text',phone,owner,payload:invitationPayload(brokerId,j?.outreach_message_id??null,{phone_number:phone,message})},payload=>officialOutreachSend(admin,owner,payload));
+  await outreachEvent(admin,brokerId,'login_welcome_sent',{message_id:messageId});
   return messageId;
 }
 
