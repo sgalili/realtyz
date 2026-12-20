@@ -10,7 +10,9 @@
 import { requireCaller } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('meeting-reminder-cron', '2026-12-18d');
+import { brokerOtpReminder } from '../_shared/brokerLoginMessages.ts';
+import { contactBlocked } from '../_shared/contactSuppression.ts';
+reportDeployed('meeting-reminder-cron', '2026-12-20a');
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -49,6 +51,36 @@ async function sendWA(payload: { phone_number: string; message: string; user_id:
   return res.ok;
 }
 
+/** An invited broker who asked for a login code and did not use it within 5 minutes: one soft WhatsApp reminder per code. */
+async function otpLoginReminders(admin: any) {
+  const now = Date.now();
+  const { data: codes, error } = await admin.from('whatsapp_login_otps').select('id,phone_number,created_at')
+    .is('consumed_at', null).gte('created_at', new Date(now - 30 * 60_000).toISOString()).lte('created_at', new Date(now - 5 * 60_000).toISOString()).limit(50);
+  if (error) { console.error('otp-reminder codes', error.message); return; }
+  const latest = new Map<string, { id: string; created_at: string }>();
+  for (const c of codes ?? []) { const prev = latest.get(c.phone_number); if (!prev || prev.created_at < c.created_at) latest.set(c.phone_number, c); }
+  for (const [phone, code] of latest) {
+    try {
+      const tail = phone.replace(/\D/g, '').slice(-9);
+      // A later code that was used means the broker is already in.
+      const { data: used } = await admin.from('whatsapp_login_otps').select('id').eq('phone_number', phone).not('consumed_at', 'is', null).gt('created_at', code.created_at).limit(1);
+      if (used?.length) continue;
+      const { data: contacts } = await admin.from('broker_whatsapp_contacts').select('broker_id,whatsapp_phone').in('whatsapp_phone', [`972${tail}`, `0${tail}`, `+972${tail}`]).limit(2);
+      if (contacts?.length !== 1) continue;
+      const brokerId = contacts[0].broker_id;
+      const { data: j } = await admin.from('broker_outreach_journeys').select('first_otp_login_at,opted_out_at').eq('broker_id', brokerId).maybeSingle();
+      if (!j || j.first_otp_login_at || j.opted_out_at) continue;
+      if (await contactBlocked(admin, phone, { userId: brokerId, allowReply: true })) continue;
+      // One reminder per code, claimed before sending so two runs never both send.
+      const { data: claimed, error: claimError } = await admin.from('broker_outreach_events').upsert({ broker_id: brokerId, workspace_owner_id: brokerId, event_key: `otp-reminder:${code.id}`, kind: 'otp_reminder_sent', detail: { code_created_at: code.created_at } }, { onConflict: 'event_key', ignoreDuplicates: true }).select('id');
+      if (claimError || !claimed?.length) continue;
+      const { data: profile } = await admin.from('profiles').select('full_name,gender').eq('id', brokerId).maybeSingle();
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/send-whatsapp`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY }, body: JSON.stringify({ phone_number: contacts[0].whatsapp_phone, message: brokerOtpReminder(profile?.full_name, profile?.gender), force_official: true }), signal: AbortSignal.timeout(15000) });
+      if (!res.ok) console.error('otp-reminder send', res.status);
+    } catch (e) { console.error('otp-reminder', e instanceof Error ? e.message : e); }
+  }
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const __caller = await requireCaller(req, ["service", "cron"]);
@@ -61,6 +93,7 @@ Deno.serve(async (req) => {
   await fetch(`${SUPABASE_URL}/functions/v1/rita-window-nudge`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'run' }), signal: AbortSignal.timeout(25000) }).catch(e => console.error('rita-window-nudge run', e));
   // Every Green API instance: disconnect, block or subscription end reaches the Super Admin (the watch keeps its own 30 minute pace).
   await fetch(`${SUPABASE_URL}/functions/v1/green-instances-watch`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE_KEY}`, apikey: SERVICE_KEY, 'Content-Type': 'application/json' }, body: '{}', signal: AbortSignal.timeout(25000) }).catch(e => console.error('green-instances-watch', e));
+  await otpLoginReminders(createClient(SUPABASE_URL, SERVICE_KEY)).catch(e => console.error('otp-reminder', e));
   try {
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
     const now = new Date();

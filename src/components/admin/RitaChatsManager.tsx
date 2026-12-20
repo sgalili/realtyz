@@ -36,6 +36,8 @@ export function mergeRitaTranscript(current: Msg[], incoming: Msg[]) {
 const EVENT_LABEL: Record<string, string> = {
   conversation_followup_sent: 'ריטה המשיכה את השיחה ביוזמתה',
   decline_farewell_sent: 'נשלחה הודעת פרידה אחרי סירוב',
+  login_welcome_sent: 'ריטה בירכה אחרי הכניסה הראשונה',
+  otp_reminder_sent: 'נשלחה תזכורת עדינה על קוד שלא נוצל',
   removal_confirmed: 'נשלח אישור הסרה מהרשימה',
   initial_reply_accepted: 'הגיב להזמנה',
   positive_reply: 'הגיב בחיוב',

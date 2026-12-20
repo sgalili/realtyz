@@ -137,6 +137,9 @@ export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middlew
   let voice=await sendBrokerVoice(supabaseAdmin,context.userId);
   // One bounded retry so a transient provider failure does not skip Rita's first-login recording.
   if(voice.status==='pending')voice=await sendBrokerVoice(supabaseAdmin,context.userId);
+  // Rita greets the broker on the other side right away; a failure never blocks the login.
+  try{const {sendBrokerLoginWelcome}=await import('./brokerOutreach.server');await sendBrokerLoginWelcome(supabaseAdmin,context.userId);}
+  catch(e){console.error('[broker-login] welcome failed',e instanceof Error?e.message:e);}
   await scheduleBrokerDemo(supabaseAdmin,context.userId);
   const {data:roles,error:re}=await supabaseAdmin.from('user_roles').select('user_id').eq('role','super_admin');
   if(re)throw re;
