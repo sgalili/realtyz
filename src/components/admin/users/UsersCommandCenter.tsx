@@ -293,6 +293,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     },
     onPointerCancel: () => { drag.current = null; },
   };
+  // The tabs and the search row mount only once every status input has loaded: the effects that measure them wait for it.
+  const allReady = ready && pulse.ready;
   // The gap between the blue hero and the tabs is always the pinned one: the page's top padding above the tabs is cancelled.
   const [lift, setLift] = useState(0);
   useEffect(() => {
@@ -301,7 +303,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const pinned = (parseFloat(getComputedStyle(parent).paddingTop) || 0) - 8;
     const extra = tabs.getBoundingClientRect().top - parent.getBoundingClientRect().top - pinned;
     if (extra > 1) setLift(l => Math.min(24, l + extra));
-  }, [view]);
+  }, [view, allReady]);
   // The search row starts folded (unless a search is already typed). It opens with a downward pull while the page
   // is at its top; scrolled away again under the pinned tabs, it folds again.
   const [barHidden, setBarHidden] = useState(() => !searching);
@@ -314,7 +316,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     read();
     const ro = new ResizeObserver(read); ro.observe(bar);
     return () => ro.disconnect();
-  }, []);
+  }, [allReady]);
   // The pinned tabs' full height (the search row folds inside them), for pinning an open card flush under them.
   const [tabsH, setTabsH] = useState(0);
   useLayoutEffect(() => {
@@ -323,7 +325,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     read();
     const ro = new ResizeObserver(read); ro.observe(tabs);
     return () => ro.disconnect();
-  }, []);
+  }, [allReady]);
   useEffect(() => {
     const scroller = () => scrollParent(tabsRef.current) ?? (document.scrollingElement as HTMLElement | null);
     let touch: { y: number; atTop: boolean } | null = null;
@@ -348,8 +350,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     };
     const pulledAtTop = () => atTop() && topSince > 0 && Date.now() - topSince > 250;
     const onWheel = (e: WheelEvent) => { if (e.deltaY < -4 && pulledAtTop()) show(); };
-    const onTouchStart = (e: TouchEvent) => { touch = { y: e.touches[0]?.clientY ?? 0, atTop: atTop() }; };
-    const onTouchMove = (e: TouchEvent) => { const y = e.touches[0]?.clientY; if (!touch || y == null) return; if (touch.atTop && y - touch.y > 24) { touch = null; show(); } };
+    const onTouchStart = (e: TouchEvent) => { touch = { y: e.touches[0]?.clientY ?? 0, atTop: pulledAtTop() }; };
+    // Only a real pull down from the very top (a long drag, after resting at the top) opens it; scrolling up to the top does not.
+    const onTouchMove = (e: TouchEvent) => { const y = e.touches[0]?.clientY; if (!touch || y == null) return; if (touch.atTop && y - touch.y > 70) { touch = null; show(); } };
     document.addEventListener('scroll', onScroll, { capture: true, passive: true });
     document.addEventListener('wheel', onWheel, { passive: true });
     document.addEventListener('touchstart', onTouchStart, { passive: true });
@@ -360,7 +363,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       document.removeEventListener('touchstart', onTouchStart);
       document.removeEventListener('touchmove', onTouchMove);
     };
-  }, []);
+  }, [allReady]);
   // The list fills the screen right below the pinned tabs.
   const [fit, setFit] = useState({ max: 520, top: 160 });
   useEffect(() => {
@@ -379,7 +382,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const later = window.setTimeout(measure, 320);
     window.addEventListener('resize', measure);
     return () => { clearTimeout(later); window.removeEventListener('resize', measure); };
-  }, [view, full, barHidden]);
+  }, [view, full, barHidden, allReady]);
   // Going full screen brings the table's column titles right under the blue hero; going back shows the tabs again.
   useEffect(() => {
     if (view !== 'list') return;
@@ -909,7 +912,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   });
 
   // Hold the cards until every status input has arrived once, so they do not jump between tabs while loading.
-  if (!ready || !pulse.ready) return <p role="status" dir="rtl" className="py-10 text-center text-sm text-muted-foreground">טוענת משתמשים…</p>;
+  if (!allReady) return <p role="status" dir="rtl" className="py-10 text-center text-sm text-muted-foreground">טוענת משתמשים…</p>;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
@@ -919,7 +922,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     <div className={`grid ${barHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out'}`} inert={barHidden || undefined}>
     <div className="min-h-0 overflow-hidden">
     <div ref={barRef} className={`flex items-center gap-1.5 pb-1.5 transition-[opacity,transform] duration-300 ease-out ${barHidden ? '-translate-y-full opacity-0' : 'translate-y-0 opacity-100'}`}>
-      <span className="w-8 shrink-0" aria-hidden />
       <SearchReveal open={searchOpen} id="admin-users-search" className="min-w-0 flex-1">{searchSlot}</SearchReveal>
       <Button variant="outline" size="icon" className="h-8 w-8 shrink-0" aria-label={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} title={view === 'cards' ? 'תצוגת רשימה' : 'תצוגת כרטיסיות'} onClick={() => setView(view === 'cards' ? 'list' : 'cards')}>{view === 'cards' ? <List className="h-4 w-4" /> : <LayoutGrid className="h-4 w-4" />}</Button>
     </div>
