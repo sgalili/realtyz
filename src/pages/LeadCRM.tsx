@@ -85,6 +85,7 @@ import { sendToN8n } from '@/lib/n8nService';
 import { formatPhoneDisplay, isValidIsraeliPhone } from '@/lib/formatPhone';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { RitaAvatar } from '@/components/RitaAvatar';
+import { AutomationAvatar } from '@/components/AutomationAvatar';
 import { renderBrokerFirstOutreach, BROKER_WA_TEMPLATE_NAME } from '@/lib/brokerOutreachTemplates';
 import { resolveLeadGender } from '@/lib/hebrewGender';
 import VoterAvatar from '@/components/VoterAvatar';
@@ -1482,7 +1483,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       },
     },
     {
-      key: 'rita', label: 'ריטה בטייס אוטומטי', icon: <RitaAvatar className="h-5 w-5 rounded-md" />, confirmLabel: 'אשר והפעל את ריטה',
+      key: 'rita', label: 'ריטה בטייס אוטומטי', icon: <AutomationAvatar mode="auto" size={26}><RitaAvatar className="h-full w-full rounded-none ring-0" /></AutomationAvatar>, confirmLabel: 'אשר והפעל את ריטה',
       summary: (n: number) => `ריטה תענה ותמשיך בעצמה את השיחות עם ${n} הלקוחות, בלי לחכות לאישורך לכל הודעה. אפשר לשנות בכל כרטיס בנפרד.`,
       run: () => handleBulkRitaAutopilot(),
     },

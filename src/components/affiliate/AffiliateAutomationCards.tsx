@@ -3,6 +3,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useAffiliatePreferences } from "@/hooks/useAffiliate";
 import { RitaAvatar } from "@/components/RitaAvatar";
+import { AutomationAvatar } from "@/components/AutomationAvatar";
 
 /** Automation cards toggled by the robot icon in the page hero (broker view). */
 export default function AffiliateAutomationCards() {
@@ -21,7 +22,7 @@ export default function AffiliateAutomationCards() {
     <div className="grid gap-3 sm:grid-cols-2" dir="rtl">
       <div className="flex items-center justify-between gap-3 rounded-md border border-border bg-card p-3">
         <div className="flex min-w-0 items-center gap-2.5">
-          <RitaAvatar className="h-9 w-9" />
+          <AutomationAvatar mode={preferences.rita_auto_mode ? 'auto' : 'semi'} size={40}><RitaAvatar className="h-full w-full rounded-none ring-0" /></AutomationAvatar>
           <div className="min-w-0">
             <div className="text-sm font-semibold">ריטה, הסוכנת האישית</div>
             <div className="text-xs text-muted-foreground">

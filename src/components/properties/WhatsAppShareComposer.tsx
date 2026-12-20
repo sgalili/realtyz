@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { AlertDialog, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { ActivityModeCubes } from '@/components/campaigns/ActivityModeCubes';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
+import { AutomationAvatar } from '@/components/AutomationAvatar';
 import { WhatsAppChatPreview, type ChatPreviewAttachment } from './WhatsAppChatPreview';
 import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
 import { launchPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
@@ -178,7 +179,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
       <h3 className="text-sm font-bold">בשם מי נשלחת ההודעה</h3>
       <div role="radiogroup" aria-label="בשם מי נשלחת ההודעה" className="grid grid-cols-2 gap-2" data-identity>
         {(['self', 'rita'] as const).map(who => <button key={who} type="button" role="radio" aria-checked={effectiveIdentity === who} disabled={channel === 'official' && who === 'self'} className={tile(effectiveIdentity === who)} onClick={() => setIdentity(who)}>
-          <IdentityAvatar who={who} className="h-8 w-8 shrink-0 rounded-full object-cover" />{who === 'self' ? 'בשמי' : 'בשם ריטה'}
+          <AutomationAvatar mode={effectiveIdentity === who ? followup.mode : 'off'} who={who} size={36} />{who === 'self' ? 'בשמי' : 'בשם ריטה'}
         </button>)}
       </div>
       {channel === 'official' && <p className="text-xs text-muted-foreground">מהוואטסאפ הרשמי ההודעה יוצאת תמיד בשם ריטה. {windowOpen ? 'הלקוח כתב ב24 השעות האחרונות, לכן תישלח הודעה חופשית בדיוק כפי שמוצגת.' : 'אין הודעה מהלקוח ב24 השעות האחרונות, לכן תישלח תבנית מאושרת בדיוק כפי שמוצגת.'}</p>}
