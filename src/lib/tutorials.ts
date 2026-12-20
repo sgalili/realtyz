@@ -45,7 +45,7 @@ export const TUTORIALS: Record<string, Tutorial> = {
   'page:/dashboard': { id: 'page:/dashboard', title: 'לוח בקרה', slides: [
     { icon: 'dashboard', medallion: 'intro', title: g('ברוך הבא, המשרד שלך התעורר', 'ברוכה הבאה, המשרד שלך התעורר'), body: 'אני ריטה. אני עונה ללקוחות, מקשיבה לקבוצות ומזכירה לך כל מעקב, כדי שתסגרו יותר עסקאות בפחות שעות.' },
     { icon: 'dashboard', target: '.dashboard-hero', title: 'כל המשרד במבט אחד', body: 'לידים, נכסים, פניות ועסקאות מתעדכנים כאן בזמן אמת. רואים מיד איפה הכסף מחכה, ולחיצה על מספר לוקחת ישר לשם.' },
-    { icon: 'whatsapp', title: 'הצעד שמדליק הכול', body: 'מחברים את הוואטסאפ האישי, וכל הכלים מתחילים לעבוד בשבילך: קמפיינים, מענה אוטומטי וניטור קבוצות.', action: { label: 'לחיבור הוואטסאפ', to: '/social-connect' } },
+    { icon: 'whatsapp', title: 'הצעד שמדליק הכול', body: 'מחברים את הוואטסאפ האישי, וכל הכלים מתחילים לעבוד בשבילך: קמפיינים, מענה אוטומטי וניטור קבוצות.', action: { label: 'לחיבור הוואטסאפ', to: '/campaigns?tab=broadcast&channel=whatsapp&wa=personal' } },
   ]},
   'page:/clients': { id: 'page:/clients', title: 'לקוחות', slides: [
     { icon: 'clients', title: 'כל לקוח, במקום אחד', body: 'קונים, מוכרים, משכירים ושוכרים, כל אחד בלשונית שלו. יודעים בדיוק מי חם, מי מחכה לך ומי מתאים לאיזה נכס.', cta: 'מתחילים מהלקוח הכי חם שלך.' },

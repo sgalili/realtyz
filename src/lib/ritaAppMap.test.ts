@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { RITA_APP_SCREENS, RITA_APP_TASKS, ritaAppGuideBlock, ritaAppMapBlock, ritaAppMapSpoken, ritaAccountContextLine } from '../../supabase/functions/_shared/ritaAppMap';
+import { RITA_APP_SCREENS, RITA_APP_TASKS, personalWaStateFrom, ritaAppGuideBlock, ritaAppMapBlock, ritaAppMapSpoken, ritaAccountContextLine } from '../../supabase/functions/_shared/ritaAppMap';
 import { anonymizeLearnedText, ritaConfusionQuestion } from '../../supabase/functions/_shared/ritaLearning';
 import { BROKER_NAV_PATHS } from './brokerNavigation';
 import { BROKER_HOME } from './brokerHome';
@@ -52,6 +52,26 @@ describe('Rita app map', () => {
   it('suggests the right next step from the account context', () => {
     expect(ritaAccountContextLine({ roles: ['broker'], invited: true, firstLoginAt: null, importedListings: 12 })).toContain('כניסה בקישור הכניסה');
     expect(ritaAccountContextLine({ roles: ['broker'], invited: true, firstLoginAt: '2026-12-20', importedListings: 12 })).toContain('wa=personal');
+  });
+
+  it('offers personal WhatsApp only to a broker who has not connected, once and briefly', () => {
+    const offer = ritaAccountContextLine({ roles: ['broker'], importedListings: 3, personalWa: 'trial_offer', personalWaTrialDays: 7 });
+    expect(offer).toContain('7 ימי ניסיון בחינם ואחר כך 59 ₪ לחודש');
+    expect(offer).toContain('wa=personal');
+    expect(ritaAccountContextLine({ roles: ['broker'], personalWa: 'unpaid' })).toContain('59 ₪ לחודש');
+    expect(ritaAccountContextLine({ roles: ['broker'], importedListings: 3, personalWa: 'connected' })).not.toContain('ניסיון');
+    expect(ritaAccountContextLine({ roles: ['broker'], superAdmin: true, personalWa: 'trial_offer' })).not.toContain('59');
+    expect(ritaAppGuideBlock()).toContain('פעם אחת בשיחה');
+    for (const wa of ['trial_offer', 'unpaid', 'entitled', 'connected'] as const) expect(DASHES.test(ritaAccountContextLine({ roles: ['broker'], personalWa: wa }).replace(/https:\/\/\S+/g, ''))).toBe(false);
+  });
+
+  it('reads the personal WhatsApp state like the setup screen', () => {
+    const now = Date.parse('2026-12-20T10:00:00Z');
+    expect(personalWaStateFrom({ connected: true, paid: false, trial: null }, now)).toBe('connected');
+    expect(personalWaStateFrom({ connected: false, paid: false, trial: null }, now)).toBe('trial_offer');
+    expect(personalWaStateFrom({ connected: false, paid: false, trial: { status: 'active', activated_at: '2026-12-18', expires_at: '2026-12-25' } }, now)).toBe('entitled');
+    expect(personalWaStateFrom({ connected: false, paid: false, trial: { status: 'active', activated_at: '2026-12-01', expires_at: '2026-12-08' } }, now)).toBe('unpaid');
+    expect(personalWaStateFrom({ connected: false, paid: true, trial: { status: 'expired' } }, now)).toBe('entitled');
   });
 });
 

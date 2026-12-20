@@ -29,6 +29,7 @@ import AiAgentDrawer from '@/components/AiAgentDrawer';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import QuickActionDrawer from '@/components/QuickActionDrawer';
 import { TutorialHost } from '@/components/tutorial/TutorialHost';
+import { PersonalWaNudge } from '@/components/whatsapp/PersonalWaNudge';
 import { AppTour } from '@/components/tutorial/AppTour';
 import { DeveloperTerminology } from '@/components/DeveloperTerminology';
 import { OnboardingWizard } from '@/components/OnboardingWizard';
@@ -531,7 +532,8 @@ export function AppLayout({ children }: { children: ReactNode }) {
           <PageLoadingRegion as="main" className={`realtyz-main-surface min-h-0 flex-1 overscroll-contain overflow-x-hidden px-[15px] ${isAdminImport || location.pathname.startsWith('/inbox') ? 'pt-0' : location.pathname.startsWith('/properties') || location.pathname.startsWith('/clients/') || location.pathname.startsWith('/monitoring') ? 'pt-0' : /^\/(broker|agency)\//.test(location.pathname) ? 'pt-[15px]' : location.pathname === '/profile' ? 'pt-0' : location.pathname.startsWith('/campaigns') && new URLSearchParams(location.search).get('view') === 'campaigns' ? 'pt-0' : location.pathname.startsWith('/campaigns') && new URLSearchParams(location.search).get('channel') === 'whatsapp' ? 'pt-[8px]' : 'pt-[8px]'} ${brokerGuestHome ? 'overflow-y-auto pb-6' : location.pathname === '/' || location.pathname === '/public-listings' || location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? 'overflow-y-hidden pb-0' : 'overflow-y-auto pb-6'}`}>
             <div key={`${user?.id}:${activeWorkspaceId}`} className={`app-content-width w-full ${location.pathname === '/' || location.pathname === '/public-listings' ? '!flex h-full min-h-0 flex-col' : location.pathname.startsWith('/inbox') || location.pathname.startsWith('/communication') ? 'h-full' : ''}`}>
               <FacebookConnectionBanner />
-              {user && /^\/(properties|clients|dashboard)(\/|$)/.test(location.pathname) && <div className="pt-2"><BrandImagesNudge /></div>}
+              {/* One light nudge at a time: the personal WhatsApp promo first, the brand images reminder otherwise. */}
+              {user && <PersonalWaNudge fallback={/^\/(properties|clients|dashboard)(\/|$)/.test(location.pathname) ? <div className="pt-2"><BrandImagesNudge /></div> : null} />}
               {user && workspaceLoading ? <div role="status" className="flex justify-center py-12"><Loader2 className="h-6 w-6 animate-spin text-primary" /></div> : children}
               <DemoSidebarPeek />
             </div>
