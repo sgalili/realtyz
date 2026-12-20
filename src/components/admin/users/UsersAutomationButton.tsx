@@ -2,20 +2,19 @@ import { useState } from 'react';
 import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { usePlatformSettings } from '@/hooks/usePlatformSettings';
-import { workspaceRitaMode } from '@/lib/ritaMode';
-import { WindowNudgeSettings } from './WindowNudgeCard';
-import { WelcomeWhatsAppSettings } from './WelcomeWhatsAppCard';
+import { useWindowNudge, WindowNudgeSettings } from './WindowNudgeCard';
+import { useWelcomeWhatsAppStatus, WelcomeWhatsAppSettings } from './WelcomeWhatsAppCard';
 
 /**
  * Super Admin users: one automation button in the hero. Its face is the current state (the chosen identity photo with the
- * robot in the corner, green automatic, orange semi; the bare robot when off), and it opens the automatic messages: the follow up
+ * robot in the corner). Both messages inside go out on their own, so the robot is green while either is on and bare when both are off), and it opens the automatic messages: the follow up
  * and the welcome, each with its own line. No blanket mode for every user here: each user's mode stays on their own card.
  */
 export function UsersAutomationButton() {
-  const { settings } = usePlatformSettings();
   const [open, setOpen] = useState(false);
-  const mode = workspaceRitaMode(settings);
+  const nudge = useWindowNudge();
+  const welcome = useWelcomeWhatsAppStatus();
+  const mode = nudge.s?.enabled || welcome.data?.enabled ? 'autopilot' : 'off';
   return <>
     <Button
       type="button"

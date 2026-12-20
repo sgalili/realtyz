@@ -130,13 +130,6 @@
   --animate-count-up: count-up 0.3s ease-out;
   --animate-slide-down-smooth: slide-down-smooth 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-slide-up-smooth: slide-up-smooth 0.32s cubic-bezier(0.4, 0, 0.2, 1) both;
-  /* Three turns in 3 seconds, then still for 10 seconds, and again. */
-  --animate-spin-burst: spin-burst 13s ease-in-out infinite;
-  @keyframes spin-burst {
-    0% { transform: rotate(0deg); }
-    23% { transform: rotate(1080deg); }
-    100% { transform: rotate(1080deg); }
-  }
 
   @keyframes accordion-down {
     from { height: 0; }
@@ -2816,3 +2809,15 @@ main:has([data-chat-composer]) { padding-bottom: 0 !important; }
 /* Chat menu: one size for every row (buttons, links and the Rita mode row), like the other menus. */
 [data-site-popup][data-chat-menu] > :is(button, a),
 [data-site-popup][data-chat-menu] > [data-keep-open] > button { font-size: 16px !important; line-height: 1.4; }
+
+/* Live text: a soft glow wave crosses the letters from left to right while work runs in the background. */
+.text-live-wave {
+  background: linear-gradient(90deg, currentColor 0%, currentColor 40%, color-mix(in oklab, currentColor 35%, white) 50%, currentColor 60%, currentColor 100%);
+  background-size: 250% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: live-wave 2.4s linear infinite;
+}
+@keyframes live-wave { from { background-position: 100% 0; } to { background-position: -150% 0; } }
+@media (prefers-reduced-motion: reduce) { .text-live-wave { animation: none; -webkit-text-fill-color: currentColor; } }
