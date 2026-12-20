@@ -72,6 +72,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220130000_broker_wa_rechecked', what: 'מחסנית הזמנות: כמה מהממתינים כבר אומתו בבדיקה חוזרת ביד2' },
   { name: '20261220140000_broker_wa_recheck_replaces', what: 'בדיקה ביד2: מספר חדש ודאי מחליף את המספר השמור בכרטיס המתווך' },
   { name: '20261220160000_broker_wa_recheck_invited', what: 'בדיקה ביד2 למוזמנים האחרונים: מספר שהוחלף מחזיר את המתווך לממתינים ומבטל את ההזמנה הקודמת' },
+  { name: '20261220190000_broker_wa_recheck_one', what: 'בדיקה חוזרת ביד2 למשתמש אחד מהכרטיס, כשההודעה אליו לא נמסרה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -80,7 +81,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
-  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-20h' })),
+  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-20i' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
   { name: 'rita-window-nudge', rev: '2026-12-20d' },
   { name: 'ai-agent', rev: '2026-12-20d' },

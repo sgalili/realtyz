@@ -9,7 +9,7 @@ import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type R
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, ChevronDown, CircleCheck, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
+import { Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, ChevronDown, CircleCheck, ScanSearch, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -756,6 +756,17 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     },
     onError: (e: Error) => toast.error(e.message),
   });
+  // One broker's number asked again on Yad2 through the scanner line (verify only, the result lands in "בדיקה ביד2").
+  const recheck = useMutation({
+    mutationFn: async (id: string) => {
+      const { data, error } = await (supabase.rpc as any)('start_broker_wa_recheck_one', { _broker: id });
+      if (error) throw new Error('הבדיקה ביד2 לא התחילה');
+      const r = data as { ok?: boolean; error?: string };
+      if (!r?.ok) throw new Error(r?.error === 'busy' ? 'כבר יש בדיקה פתוחה למשתמש הזה' : r?.error === 'scanner_not_active' ? 'קו הסריקה לא פעיל כרגע' : r?.error === 'no_yad2_listing' ? 'אין למשתמש מודעה ביד2 לבדיקה' : 'הבדיקה ביד2 לא התחילה');
+    },
+    onSuccess: () => toast.success('נשלחה בדיקה חוזרת ביד2. מספר שונה יעודכן לבד'),
+    onError: (e: Error) => toast.error(e.message),
+  });
   const autoReminders = useQuery({ queryKey: ['admin-auto-reminder-due'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await (supabase.rpc as any)('admin_auto_reminder_due');
     if (error) return new Map<string, string>();
@@ -916,7 +927,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
-    <div ref={tabsRef} className="sticky z-30 bg-background pb-1.5 pt-[9px]" style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
+    <div ref={tabsRef} className={`sticky z-30 bg-background pt-[9px] ${waitingView ? 'pb-0' : 'pb-1.5'}`} style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
     {/* Always above the tabs: the view switch on the left, and the search opens slowly beside it. */}
     {/* Folds at once (it is already out of sight); opens slowly from the top on the extra pull. */}
     <div className={`grid ${barHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out'}`} inert={barHidden || undefined}>
@@ -951,7 +962,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         <DragGrip />
       </button>}
       {full && <div aria-hidden style={{ height: '100dvh' }} className="pointer-events-none absolute inset-x-0 top-full" />}
-    </div> : <ul className="space-y-2">
+    </div> : <ul className={`space-y-2 ${waitingView ? '-mt-1.5' : ''}`}>
       {visible.slice(0, limit).map(({ a, s }) => {
         const st = STATUS[s];
         const open = openId === a.id;
@@ -1011,11 +1022,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 <span className={`min-w-0 flex-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block break-words" : "line-clamp-2"}`} title={chatLine || stage}>
                   {/* The status itself is the name's color; only a paused account or an invitation keeps a small pill. */}
                   {(a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
-                  {!chatLine && invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
                   {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}
                   {(chatLine || stageShort) && <span className="me-1.5">{chatLine || stageShort}</span>}
                 </span>
-                {(chat?.created_at ?? delivery?.at ?? when) && <span className="shrink-0 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">{statusWhen(chat?.created_at ?? delivery?.at ?? when!)}</span>}
+                {(chat?.created_at ?? delivery?.at ?? when) && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">
+                  {/* Whenever our message is the last one, WhatsApp's ticks before the time: one V sent, two delivered, two blue read. */}
+                  {(() => { const ours = chat ? chat.role !== 'user' : !!delivery; const d = inviteDelivery.data?.get(a.id); const fresh = d && (!chat || Date.parse(d.at) >= Date.parse(chat.created_at) - 60_000) ? d.status : null; const tick = !ours ? null : (fresh ?? (chat ? 'sent' : null)); return tick ? <span className="inline-flex [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={tick} /></span> : null; })()}
+                  {statusWhen(chat?.created_at ?? delivery?.at ?? when!)}
+                </span>}
                 </span>
                 </>; })()}
               </span>
@@ -1041,14 +1055,18 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{item.kind === 'note' ? ago(item.at) : statusWhen(item.at)}</span>
             </button>; })()}
           {/* An invitation that did not arrive: why, whether it will be tried again on its own, and a manual resend. */}
-          {(() => { const d = open && s === 'waiting' && !a.is_suspended ? inviteDelivery.data?.get(a.id) : undefined; if (d?.status !== 'failed') return null; const autoAt = autoReminders.data?.get(a.id);
+          {(() => { const d = open && !a.is_suspended ? inviteDelivery.data?.get(a.id) : undefined; if (d?.status !== 'failed') return null; const autoAt = autoReminders.data?.get(a.id);
             return <div className="mx-2.5 mt-2 space-y-1.5 rounded-lg bg-destructive/10 px-2 py-1.5 text-xs">
               <p className="font-semibold text-destructive">ההודעה האחרונה לא נמסרה ({statusWhen(d.at)})</p>
               <p>{messageFailureReason({ status_errors: d.error })}</p>
               <p className="text-muted-foreground">{autoAt ? `ניסיון נוסף יישלח אוטומטית ${new Date(autoAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}. אפשר גם לשלוח עכשיו.` : 'אין ניסיון חוזר אוטומטי. אפשר לשלוח שוב ידנית.'}</p>
               {phone && (resendFor === a.id
                 ? <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">תזכורת הצטרפות מהוואטסאפ הרשמי של TORAFF</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={resend.isPending} onClick={() => setResendFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={resend.isPending} onClick={() => resend.mutate(a)}>{resend.isPending ? 'שולחת…' : 'שליחה עכשיו (1)'}</Button></div>
-                : <div className="flex justify-end"><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setResendFor(a.id)}>שליחה חוזרת</Button></div>)}
+                : <div className="flex justify-end gap-2">
+                    {/* The number may be wrong: Rita's scanner line asks Yad2 again and, if it differs, saves the new one. */}
+                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" disabled={recheck.isPending} onClick={() => recheck.mutate(a.id)}><ScanSearch className="h-3.5 w-3.5" aria-hidden />בדיקה חוזרת ביד2</Button>
+                    <Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setResendFor(a.id)}>שליחה חוזרת</Button>
+                  </div>)}
             </div>; })()}
           {/* The next step: its name, exactly the message that would go out, and one button. One step decides all three. */}
           {!openNudge && !a.is_suspended && (() => {

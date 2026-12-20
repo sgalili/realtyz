@@ -11,7 +11,7 @@ import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELC
 
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-20h');
+reportDeployed('welcome-whatsapp', '2026-12-20i');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -158,6 +158,17 @@ Deno.serve(async req => {
     if (had) return json({ done: true });
   }
   const targets = input.action === 'kick' ? candidates.filter(p => p.id === (caller.kind === 'user' ? caller.userId : '')) : candidates;
+
+  // Once an hour the scheduled run submits to Meta any of our new templates that was never sent for approval,
+  // so nothing waits on a button press: the welcome v2 and the broker reminder v2 (male and female).
+  if (input.action === 'run' && caller.kind !== 'user' && waReady && new Date().getUTCMinutes() < 5) {
+    const submit = async (name: string, body: Record<string, unknown>) => { try { if (await statusOf(name) === 'NOT_REGISTERED') await call(`${cfg!.waba_id}/message_templates`, { name, ...body }); } catch (e) { console.error('auto submit', name, e); } };
+    await submit(WELCOME_TEMPLATE_NAME, { language: WELCOME_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'BODY', text: WELCOME_BODY, example: { body_text: [['ישראל']] } }] });
+    for (const g of ['male', 'female'] as const) await submit(reminderName(g), { language: 'he', category: 'MARKETING', components: [
+      { type: 'BODY', text: REMINDER_V2_BODY, example: { body_text: [[g === 'female' ? 'ישראלה' : 'ישראל']] } },
+      { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'כניסה למערכת', url: 'https://toraff.co.il/l/{{1}}', example: ['https://toraff.co.il/l/abc123def'] }] },
+    ] });
+  }
 
   // run
   if (!settings?.enabled) return json({ skipped: 'disabled' });
