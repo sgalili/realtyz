@@ -18066,6 +18066,12 @@ export type Database = {
           user_id: string
         }[]
       }
+      super_admin_broker_wa_rechecked: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          broker_id: string
+        }[]
+      }
       super_admin_credit_balances: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -18130,6 +18136,14 @@ export type Database = {
           _user_id: string
         }
         Returns: undefined
+      }
+      super_admin_user_actions: {
+        Args: { _days?: number; _user_id: string }
+        Returns: {
+          at: string
+          kind: string
+          n: number
+        }[]
       }
       super_admin_user_activity: {
         Args: { _limit?: number; _user_id: string }
