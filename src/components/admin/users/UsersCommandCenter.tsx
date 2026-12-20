@@ -213,9 +213,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const total = Math.max(listingsOf(id), pulse.liveListingsOf(id));
     const own = total - Math.min(importedListingsOf(id), total);
     const raw = pulse.lastActionOf(id);
-    return own > 0 || pulse.messagesOf(id) > 0 || (!!raw && !(raw.kind === 'listing' && own === 0) && raw.kind !== 'login');
+    // For an account we opened, WhatsApp replies to the invitation (even an automatic one) are not actions in the app.
+    return own > 0 || (!isImported(id) && pulse.messagesOf(id) > 0) || (!!raw && !(raw.kind === 'listing' && own === 0) && raw.kind !== 'login');
   };
-  const isWaiting = (a: CommandAccount) => isImported(a.id) && !signedInOf(a) && !actedOnOwn(a.id);
+  // A broker we imported waits until the first OTP login: WhatsApp replies to the invitation (even automatic ones) do not count.
+  const isWaiting = (a: CommandAccount) => isImported(a.id) && !signedInOf(a);
   // Imported accounts that never signed in get the "waiting" status; that tab shows the broker import queue inline.
   // "כולם" counts every live account except those waiting for a first sign in, and equals the sum of the other status tiles. Archived accounts show only in the archive.
   const allAccounts = useMemo(() => loginFilter === 'all' ? rawAccounts : rawAccounts.filter(a => !!signedInOf(a) === (loginFilter === 'yes')), [rawAccounts, loginFilter, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -687,10 +689,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const statusOf = (a: CommandAccount): StatusKey => {
     // Imported accounts that never signed in wait in the broker import queue.
     if (isWaiting(a)) return 'waiting';
-    const raw = pulse.lastActionOf(a.id);
+    const raw0 = pulse.lastActionOf(a.id);
+    // For an account we opened only actions in the app after the first login count; a WhatsApp reply is not one.
+    const since = signedInOf(a);
+    const raw = raw0 && isImported(a.id) && (raw0.kind === 'whatsapp' || (since && raw0.at < since)) ? null : raw0;
     // Listings we imported are not the user's activity: a "listing" action counts only when the user added a listing of their own.
     const last = raw && !(raw.kind === 'listing' && ownListings(a.id) === 0) ? raw : null;
-    const acted = !!last || ownListings(a.id) > 0 || pulse.messagesOf(a.id) > 0;
+    // Waiting until the first OTP login, new once signed in, active only after a real action in the app.
+    const acted = !!last || ownListings(a.id) > 0 || (!isImported(a.id) && pulse.messagesOf(a.id) > 0);
     const now = Date.now();
     if (!acted) return now - Date.parse(a.created_at) < 2 * DAY ? 'new' : 'stuck';
     const ref = last?.at ?? pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? a.created_at;
