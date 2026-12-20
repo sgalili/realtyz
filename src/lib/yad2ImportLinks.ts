@@ -19,3 +19,14 @@ export const agencyUrlForRequest = (raw: string) => {
   const value = raw.trim();
   return /^https?:\/\//i.test(value) ? value : `https://${value}`;
 };
+
+/**
+ * A pasted share often brings Yad2's text with it ("מצאתי מודעה שתעניין אותך ביד2 ..."): keep only the link itself,
+ * without the words around it or a trailing dot or bracket. Text with no Yad2 link comes back as typed.
+ */
+export const cleanYad2Paste = (raw: string) => {
+  const found = raw.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*yad2\.co\.il\/[^\s<>"'״”]*/i)?.[0];
+  if (!found) return raw;
+  const url = found.replace(/[.,;:!?)\]}״”'"]+$/, '');
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+};
