@@ -12,29 +12,29 @@ const PRESENTATION = {
   seller: {
     singular: 'מוכר', plural: 'מוכרים', addLabel: 'הוספת מוכר', importLabel: 'ייבוא מוכרים',
     dialogTitle: 'מוכר חדש', searchPlaceholder: 'חיפוש מוכרים', loadingLabel: 'טוען מוכרים...',
-    emptyLabel: 'לא קיבלת מוכרים עדיין', noResultsLabel: 'לא נמצאו מוכרים', detailsTitle: 'פרטי הנכס', moneyLabel: 'מחיר מבוקש ₪',
+    emptyLabel: 'עדיין אין מוכרים', emptyHint: 'כאן יופיעו בעלי הנכסים שמוכרים דרכך. אפשר להוסיף מוכר או לייבא רשימה.', noResultsLabel: 'לא נמצאו מוכרים', detailsTitle: 'פרטי הנכס', moneyLabel: 'מחיר מבוקש ₪',
   },
   buyer: {
     singular: 'קונה', plural: 'קונים', addLabel: 'הוספת קונה', importLabel: 'ייבוא קונים',
     dialogTitle: 'קונה חדש', searchPlaceholder: 'חיפוש קונים', loadingLabel: 'טוען קונים...',
-    emptyLabel: 'לא קיבלת קונים עדיין', noResultsLabel: 'לא נמצאו קונים', detailsTitle: 'דרישות הקונה', moneyLabel: 'תקציב מבוקש ₪',
+    emptyLabel: 'עדיין אין קונים', emptyHint: 'כאן יופיעו הלקוחות שמחפשים לקנות, וריטה תמצא להם נכסים מתאימים.', noResultsLabel: 'לא נמצאו קונים', detailsTitle: 'דרישות הקונה', moneyLabel: 'תקציב מבוקש ₪',
   },
   landlord: {
     singular: 'משכיר', plural: 'משכירים', addLabel: 'הוספת משכיר', importLabel: 'ייבוא משכירים',
     dialogTitle: 'משכיר חדש', searchPlaceholder: 'חיפוש משכירים', loadingLabel: 'טוען משכירים...',
-    emptyLabel: 'לא קיבלת משכירים עדיין', noResultsLabel: 'לא נמצאו משכירים', detailsTitle: 'פרטי הנכס', moneyLabel: 'שכר דירה מבוקש ₪',
+    emptyLabel: 'עדיין אין משכירים', emptyHint: 'כאן יופיעו בעלי הנכסים שמשכירים דרכך. אפשר להוסיף משכיר או לייבא רשימה.', noResultsLabel: 'לא נמצאו משכירים', detailsTitle: 'פרטי הנכס', moneyLabel: 'שכר דירה מבוקש ₪',
   },
   renter: {
     singular: 'שוכר', plural: 'שוכרים', addLabel: 'הוספת שוכר', importLabel: 'ייבוא שוכרים',
     dialogTitle: 'שוכר חדש', searchPlaceholder: 'חיפוש שוכרים', loadingLabel: 'טוען שוכרים...',
-    emptyLabel: 'לא קיבלת שוכרים עדיין', noResultsLabel: 'לא נמצאו שוכרים', detailsTitle: 'דרישות השוכר', moneyLabel: 'שכר דירה מקסימלי ₪',
+    emptyLabel: 'עדיין אין שוכרים', emptyHint: 'כאן יופיעו הלקוחות שמחפשים לשכור, וריטה תמצא להם נכסים מתאימים.', noResultsLabel: 'לא נמצאו שוכרים', detailsTitle: 'דרישות השוכר', moneyLabel: 'שכר דירה מקסימלי ₪',
   },
 } as const;
 
 export const ALL_CLIENTS_PRESENTATION = {
   singular: 'לקוח', plural: 'לקוחות', addLabel: 'הוספת לקוח', importLabel: 'ייבוא לקוחות',
   dialogTitle: 'לקוח חדש', searchPlaceholder: 'חיפוש לקוחות', loadingLabel: 'טוען לקוחות...',
-  emptyLabel: 'לא קיבלת לקוחות עדיין', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'פרטי הלקוח', moneyLabel: 'תקציב',
+  emptyLabel: 'עדיין אין לקוחות', emptyHint: 'כאן יופיעו כל הלקוחות שלך: מוכרים, קונים, משכירים ושוכרים.', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'פרטי הלקוח', moneyLabel: 'תקציב',
 } as const;
 
 export type ClientTypeCounts = {
@@ -47,16 +47,16 @@ export type ClientTypeCounts = {
   clients?: number;
 };
 
-/** Every property for sale has a seller and every rental a landlord, even before a client card exists for them. */
+/** Sellers or landlords with a client card: the same number the page's clients tab and list show (properties are counted apart). */
 export function ownerPeopleCount(kind: 'seller' | 'landlord', counts?: ClientTypeCounts): number | undefined {
   if (!counts) return undefined;
-  return kind === 'seller' ? Math.max(counts.sellerClients ?? 0, counts.sellers ?? 0) : Math.max(counts.landlordClients ?? 0, counts.landlords ?? 0);
+  return kind === 'seller' ? counts.sellerClients ?? 0 : counts.landlordClients ?? 0;
 }
 
-/** All clients, counting the owners behind properties that have no client card yet. */
+/** All clients with a card, the same number the all clients list shows. */
 export function allClientsCount(counts?: ClientTypeCounts): number | undefined {
   if (!counts) return undefined;
-  return (counts.clients ?? 0) + (ownerPeopleCount('seller', counts)! - (counts.sellerClients ?? 0)) + (ownerPeopleCount('landlord', counts)! - (counts.landlordClients ?? 0));
+  return counts.clients ?? 0;
 }
 
 /** "clients/properties" for pages that hold both, a plain number otherwise. */
@@ -79,7 +79,7 @@ export function clientTypeCount(kind: ClientPageKind, counts?: ClientTypeCounts)
 const GENERIC = {
   singular: 'ליד', plural: 'לידים', addLabel: 'הוספת ליד', importLabel: 'ייבוא לידים',
   dialogTitle: 'ליד חדש', searchPlaceholder: 'חיפוש לידים ואנשי קשר', loadingLabel: 'טוען לידים...',
-  emptyLabel: 'לא קיבלת לידים עדיין', noResultsLabel: 'לא נמצאו לידים', detailsTitle: 'דרישות', moneyLabel: 'תקציב',
+  emptyLabel: 'עדיין אין לקוחות', emptyHint: 'כאן יופיעו כל הלקוחות שלך: מוכרים, קונים, משכירים ושוכרים.', noResultsLabel: 'לא נמצאו לידים', detailsTitle: 'דרישות', moneyLabel: 'תקציב',
 } as const;
 
 export function isClientPageKind(value: unknown): value is ClientPageKind {

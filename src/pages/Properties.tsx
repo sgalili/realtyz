@@ -7,6 +7,7 @@ import { Yad2MoreButton } from '@/components/properties/Yad2MoreButton';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { missingListingDetails, listingPublicationState, PUBLICATION_STATE_LABELS } from '@/lib/listingCompleteness';
 import { SelectedListingsActions } from '@/components/properties/SelectedListingsActions';
+import { useBulkListingActions } from '@/components/properties/BulkListingMoreActions';
 import { PublicIdentityLink } from '@/components/community/PublicIdentityLink';
 import { PublicListingPublisher } from '@/components/public/PublicListingPublisher';
 import { Table } from '@/components/ui/table';
@@ -49,7 +50,7 @@ import {
   ArrowRight, Loader2, Search as SearchIcon, Filter,
    Database, ChevronLeft, ChevronRight, X, ChevronUp, Images as ImageIcon, ChevronDown,
    RefreshCw, Handshake, Pencil, Trash2,
-  Send, Check, Settings2, FileDown } from 'lucide-react';
+  Send, Check, Settings2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { readRecentYad2Listing } from '@/lib/yad2LocalCache';
@@ -840,8 +841,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
     });
   }, []);
 
-  const confirmDeleteListings = useCallback(async () => {
-    const ids = deleteTargetIds;
+  const confirmDeleteListings = useCallback(async (targetIds?: string[]) => {
+    const ids = targetIds ?? deleteTargetIds;
     if (!ids.length) return;
     try {
       await deleteListings.mutateAsync(ids);
@@ -906,16 +907,13 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   }, [typeFiltered, sortBy]);
   const selectableIds = useMemo(() => sortedResults.flatMap(row => row.localId ? [row.localId] : []), [sortedResults]);
   const selectedRows = useMemo(() => sortedResults.filter(row => row.localId && selectedListingIds.has(row.localId)), [sortedResults, selectedListingIds]);
-  const bulkListingActions = useMemo<BulkClientAction[]>(() => [
-    { key: 'csv', label: 'ייצוא לקובץ אקסל', icon: <FileDown />, confirmLabel: 'ייצוא', summary: n => `ייצוא ${n === 1 ? 'נכס אחד' : `${n} נכסים`} לקובץ`, run: () => {
-      const cell = (value: unknown) => `"${String(value ?? '').replace(/"/g, '""')}"`;
-      const lines = [['כתובת', 'עיר', 'שכונה', 'עסקה', 'מחיר', 'חדרים', 'מ"ר', 'קומה'].map(cell).join(',')]
-        .concat(selectedRows.map(row => [row.address ?? row.title, row.city, row.neighborhood, row.listing_type === 'rent' ? 'השכרה' : 'מכירה', row.price, row.rooms, row.size_sqm, row.floor].map(cell).join(',')));
-      const url = URL.createObjectURL(new Blob(['\uFEFF' + lines.join('\n')], { type: 'text/csv;charset=utf-8;' }));
-      const link = document.createElement('a'); link.href = url; link.download = 'נכסים.csv'; link.click(); URL.revokeObjectURL(url);
-    } },
-    { key: 'delete', label: 'מחיקת הנבחרים', icon: <Trash2 />, danger: true, ownConfirm: true, confirmLabel: 'מחיקה', summary: n => `מחיקת ${n} נכסים`, run: () => setDeleteTargetIds(Array.from(selectedListingIds)) },
-  ], [selectedRows, selectedListingIds]);
+  const selectedIdList = useMemo(() => Array.from(selectedListingIds), [selectedListingIds]);
+  const listingActions = useBulkListingActions(selectedIdList, lockedDeal);
+  // One "פעולות" menu holds every action; deleting stays last, red, with the same inline confirmation.
+  const bulkListingActions: BulkClientAction[] = [
+    ...listingActions,
+    { key: 'delete', label: 'מחיקת הנבחרים', icon: <Trash2 />, danger: true, confirmLabel: `מחיקת ${selectedIdList.length === 1 ? 'נכס אחד' : `${selectedIdList.length} נכסים`}`, summary: n => `${n === 1 ? 'הנכס יימחק' : `${n} נכסים יימחקו`} מהמשרד לצמיתות.`, run: () => confirmDeleteListings(selectedIdList) },
+  ];
 
 
   // Lazy loading — render 10 rows at a time and grow as the sentinel scrolls
@@ -1252,7 +1250,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
               unit={{ one: 'נכס', many: 'נכסים' }}
               actions={bulkListingActions}
             >
-              <SelectedListingsActions ids={Array.from(selectedListingIds)} liveIds={liveListingIds} unconfiguredIds={unconfiguredIds} workspaceId={activeWorkspaceId} onPublished={markPublished} onCommissionSaved={() => void unconfiguredQuery.refetch()} />
+              {!brokersOnly && <SelectedListingsActions ids={selectedIdList} liveIds={liveListingIds} unconfiguredIds={unconfiguredIds} workspaceId={activeWorkspaceId} onPublished={markPublished} onCommissionSaved={() => void unconfiguredQuery.refetch()} />}
             </BulkClientActions>
           </div>
         ) : null}
@@ -1392,7 +1390,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
         open={deleteTargetIds.length > 0}
         deleting={deleteListings.isPending}
         onOpenChange={(open) => { if (!open) setDeleteTargetIds([]); }}
-        onConfirm={confirmDeleteListings}
+        onConfirm={() => void confirmDeleteListings()}
       />
     </div>
   );
