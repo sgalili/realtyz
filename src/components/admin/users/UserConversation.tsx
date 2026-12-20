@@ -168,7 +168,12 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   }, [name, avatar]);
   const boxRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [conv.data?.length]);
+  // Which conversation to show: Rita's own channels (official WhatsApp, the app chat, voice), my personal WhatsApp, or everything.
+  const [view, setView] = useState<'rita' | 'personal' | 'all' | null>(null);
+  const counts = useMemo(() => { const rows = conv.data ?? []; const personal = rows.filter(r => r.source === 'personal').length; return { all: rows.length, personal, rita: rows.length - personal }; }, [conv.data]);
+  const shownView = view ?? (counts.rita > 0 ? 'rita' : 'all');
+  const rows = useMemo(() => (conv.data ?? []).filter(r => shownView === 'all' || (shownView === 'personal' ? r.source === 'personal' : r.source !== 'personal')), [conv.data, shownView]);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [rows.length, shownView]);
   const [frameH, setFrameH] = useState(0);
   useEffect(() => {
     const fit = () => { const el = boxRef.current?.parentElement; if (el) setFrameH(Math.max(420, Math.round(window.innerHeight - el.getBoundingClientRect().top - 2))); };
@@ -192,10 +197,15 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const contact = { name, avatar };
   const me = { name: mine.data?.name ?? 'אני', avatar: mine.data?.avatar ?? null };
   return <div dir="rtl" style={frameH ? { height: frameH } : undefined} className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card text-right">
+    {counts.all > 0 && <div role="tablist" aria-label="איזו שיחה להציג" className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1.5">
+      {([['rita', 'ריטה'], ['personal', 'וואטסאפ אישי'], ['all', 'הכול']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={shownView === k} onClick={() => setView(k)}
+        className={cn('flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors', shownView === k ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>
+        {k === 'rita' ? <img src={ritaAvatar} alt="" className="h-4 w-4 rounded-full object-cover" /> : k === 'personal' ? <WhatsAppIcon className="h-3.5 w-3.5" /> : null}{label} <span className="tabular-nums">{counts[k]}</span></button>)}
+    </div>}
     <div ref={boxRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 p-3">
       {conv.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : conv.isError ? <p role="alert" className="text-sm text-destructive">טעינת השיחה נכשלה</p>
-        : !conv.data?.length ? <p className="py-6 text-center text-sm text-muted-foreground">עדיין אין הודעות</p>
-        : <ConversationList rows={conv.data} contact={contact} me={me} />}
+        : !rows.length ? <p className="py-6 text-center text-sm text-muted-foreground">עדיין אין הודעות</p>
+        : <ConversationList rows={rows} contact={contact} me={me} />}
       <div ref={endRef} />
     </div>
     {failed && <p role="alert" className="shrink-0 px-3 py-1 text-xs text-destructive">{failed}</p>}

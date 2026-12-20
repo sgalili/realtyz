@@ -66,11 +66,11 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
             <CampaignServiceIcon channel={item.id} className="h-7 w-7" />
             <span className="flex flex-col items-center justify-center gap-1"><span className="text-base font-semibold">{item.label}</span>
             <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">{inventoryToolLocked(item.id) ? 'ייפתח בקרוב' : configured ? `${formatCampaignCredits(configured.credits)} ל${configured.unit}` : isLoading ? 'טוען מחיר…' : 'המחירון אינו זמין'}</span></span>
-            <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
-            {sidebarCounts && <span className="absolute right-2 top-1.5 text-sm font-extrabold tabular-nums text-foreground" title="קמפיינים פעילים ומתוזמנים בערוץ">{channelCount(item.id)}</span>}
+            {/* The arrow stays in its corner; the channel count sits right beside it, with no gap. */}
+            <span dir="ltr" className="absolute left-2 top-1.5 flex items-center"><ArrowLeft className="!size-4 text-muted-foreground/60 transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />{sidebarCounts && <span className="text-sm font-extrabold tabular-nums text-foreground" title="קמפיינים פעילים ומתוזמנים בערוץ">{channelCount(item.id)}</span>}</span>
           </Button>;
         })}
-        <Button asChild variant="outline" className="group relative h-auto min-h-36 flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות בקבוצות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות בקבוצות</span><ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground" /></Link></Button>
+        <Button asChild variant="outline" className="group relative h-auto min-h-36 flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות בקבוצות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות בקבוצות</span><ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground/60" /></Link></Button>
       </div>}
       {isError && <Button variant="link" onClick={() => void refetch()}>טעינת המחירון מחדש</Button>}
     </section>
