@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react';
 import { ChatSearchBar } from './ChatSearchBar';
 import { ChatMediaGallery } from './ChatMediaGallery';
 import { RitaModeMenuSection } from './RitaModeMenuSection';
@@ -17,7 +17,6 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
-import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { ChatComposerForm, ChatComposerField } from '@/components/chat/ChatComposer';
 import { MessageCircle, Send, Loader2, Search, Images, UserRound, Phone, Copy, X } from 'lucide-react';
 import { Paperclip } from 'lucide-react';
@@ -142,13 +141,13 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
           {!sendable&&<p role="status" className="text-sm text-muted-foreground">לשיחה הזו אין מספר טלפון ישראלי (למשל ערוץ או חשבון עסקי), ולכן אפשר להשיב לה רק מהטלפון עצמו.</p>}
         </div>
         {file && <div className="flex items-center justify-between gap-2 px-3 text-sm"><span className="truncate">{file.name}</span><Button variant="ghost" size="sm" disabled={busy} onClick={() => setFile(null)}>הסר קובץ</Button></div>}
+        {confirm&&<div role="group" aria-label="אישור שליחה" className="mx-3 mb-2 space-y-2 rounded-xl border border-success/40 bg-success/5 p-3 text-sm"><p className="font-semibold">לשלוח עכשיו אל {selected?.name ?? chat}?</p>{chatPhone&&<p className="text-muted-foreground">המשך השיחה: {RITA_MODE_LABEL[chatRitaMode]}{chatRitaMode==='off'?'':chatFollowup.identity==='rita'?' בשם ריטה':' בשמי'}</p>}{body.trim()&&<p className="max-h-32 overflow-y-auto whitespace-pre-wrap break-words rounded-lg bg-background p-2">{body}</p>}{file&&<p className="break-words">{file.name}</p>}<div className="flex justify-end gap-2"><Button type="button" variant="outline" size="sm" onClick={()=>setConfirm(false)}>ביטול</Button><Button type="button" size="sm" className="bg-success text-white hover:bg-success/90" onClick={()=>void send()} disabled={busy}>אישור ושליחה</Button></div></div>}
         <ChatComposerForm onSubmit={()=>{if((body.trim()||file)&&!busy)setConfirm(true);}}>
           <input ref={attachmentInput} type="file" className="hidden" onChange={event => { const next = event.target.files?.[0]; if (next) { const result = waMediaSchema.safeParse({ path: `${user?.id}/${crypto.randomUUID()}.${next.name.split('.').pop()?.toLowerCase()}`, name: next.name.slice(0,200), mime: next.type, size: next.size }); if (result.success) setFile(next); else toast.error('סוג הקובץ או גודלו אינם נתמכים'); } event.target.value = ''; }} />
           <ChatComposerField><ChatMessageInput key={`${instance}:${chat}`} value={body} onChange={e=>setBody(e.target.value)} onText={text => setBody(current => current ? `${current} ${text}` : text)} placeholder={selected?.name ? `הקלד הודעה ל${selected.name}` : 'הקלד הודעה...'} aria-label="תוכן ההודעה" disabled={!account||account.status!=='connected'||busy||!sendable}/><Button type="button" variant="ghost" size="icon" className="h-10 w-10 shrink-0 text-muted-foreground" aria-label="צירוף קובץ" title="צירוף קובץ" disabled={busy} onClick={() => attachmentInput.current?.click()}><Paperclip className="h-5 w-5" /></Button></ChatComposerField><ChatAudioButton key={`${instance}:${chat}`} hasContent={!!body.trim()||!!file} disabled={!account||account.status!=='connected'} pending={busy} onRecorded={setFile} onSend={() => setConfirm(true)} />
         </ChatComposerForm>
       </>:<div className="m-auto text-muted-foreground"><MessageCircle className="h-8 w-8"/></div>}
     </div>
-    <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחת הודעה אישית</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {selected?.name ?? chat}? {chatPhone?`המשך השיחה: ${RITA_MODE_LABEL[chatRitaMode]}${chatRitaMode==='off'?'':chatFollowup.identity==='rita'?' בשם ריטה':' בשמי'}.`:''}</DialogDescription></DialogHeader><p className="whitespace-pre-wrap break-words">{body}</p>{file && <p className="break-words">{file.name}</p>}<DialogFooter><Button variant="outline" onClick={() => setConfirm(false)}>ביטול</Button><Button variant="success" onClick={()=>void send()} disabled={busy}>אישור ושליחה</Button></DialogFooter></DialogContent></Dialog>
   </section>;
 }
 
@@ -158,7 +157,7 @@ export function PersonalWhatsAppThreads({ active, search, onSelect }: { active: 
   const read = useServerFn(getPersonalWaChats);
   const [, setParams] = useSearchParams();
   const [page, setPage] = useState(0);
-  const [origin, setOrigin] = useState(false);
+  const [origin, setOrigin] = useState<string | null>(null);
   const list = useQuery({ queryKey: ['personal-wa-chats', user?.id, page], queryFn: () => read({ data: { page } }), enabled: active && !!user, refetchInterval: active ? 10000 : false });
   const [threads, setThreads] = useState<NonNullable<typeof list.data>['threads']>([]);
   useEffect(() => { if (list.data) setThreads(previous => {
@@ -168,14 +167,15 @@ export function PersonalWhatsAppThreads({ active, search, onSelect }: { active: 
   }); }, [list.data, page]);
   useEffect(() => { setThreads([]); setPage(0); }, [user?.id]);
   return <>
-    {threads.filter(row => !search || row.name.includes(search) || row.body.includes(search)).map(row => <div key={row.key} data-chat-preview className="relative flex items-start gap-2 border-b border-border/30 py-3 pl-14 pr-3">
+    {threads.filter(row => !search || row.name.includes(search) || row.body.includes(search)).map(row => <Fragment key={row.key}><div data-chat-preview className="relative flex items-start gap-2 border-b border-border/30 py-3 pl-14 pr-3">
       <Button variant="ghost" className="h-auto min-w-0 flex-1 justify-start gap-3 px-0 text-right font-normal" onClick={() => {
         onSelect();
         setParams(current => { const next = new URLSearchParams(current); next.set('section', 'leads'); next.set('instance', row.instance); next.set('waChat', row.chat); next.delete('chat'); next.delete('lead'); next.delete('community'); next.delete('group'); return next; }, { replace: true });
       }}><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{row.name.slice(0, 1)}</AvatarFallback></Avatar><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span data-chat-title className="min-w-0 truncate">{row.name}</span><span data-chat-timestamp className="shrink-0 whitespace-nowrap text-[10px] text-muted-foreground">{chatPreviewTime(row.time)}</span></span><span data-chat-preview-text className="mt-0.5 flex items-start gap-1 text-sm text-muted-foreground"><Send className="mt-1 h-3 w-3 shrink-0 text-social-whatsapp" aria-label="נשלח בקמפיין וואטסאפ" /><span className="line-clamp-2 min-w-0 break-all whitespace-pre-wrap text-right">{row.body}</span></span></span></Button>
-      <div className="absolute left-1 top-1"><ChatHeaderActions label="פעולות כרטיס"><PersonalWaChatActions body={row.body} onOrigin={() => setOrigin(true)} onOpen={() => { onSelect(); setParams(current => { const next = new URLSearchParams(current); for (const key of ['chat','lead','community','group']) next.delete(key); next.set('section','leads'); next.set('instance',row.instance); next.set('waChat',row.chat); return next; }, {replace:true}); }} /></ChatHeaderActions></div>
-    </div>)}
+      <div className="absolute left-1 top-1"><ChatHeaderActions label="פעולות כרטיס"><PersonalWaChatActions body={row.body} onOrigin={() => setOrigin(current => current === row.key ? null : row.key)} onOpen={() => { onSelect(); setParams(current => { const next = new URLSearchParams(current); for (const key of ['chat','lead','community','group']) next.delete(key); next.set('section','leads'); next.set('instance',row.instance); next.set('waChat',row.chat); return next; }, {replace:true}); }} /></ChatHeaderActions></div>
+    </div>
+      {origin === row.key && <div role="note" className="mx-3 my-2 flex items-start gap-2 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-sm"><Send className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp"/><p className="min-w-0 flex-1 text-muted-foreground"><span className="font-semibold text-foreground">שליחה יזומה מהחשבון האישי. </span>השיחה התחילה בהודעה שנשלחה מהמערכת דרך הוואטסאפ האישי שלך, והתשובות נשארות באותה שיחה.</p><Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="סגירה" onClick={() => setOrigin(null)}><X className="h-4 w-4"/></Button></div>}
+    </Fragment>)}
     {list.data?.hasMore && <Button variant="ghost" className="w-full" onClick={() => setPage(value => Math.min(20, value + 1))}>שיחות נוספות</Button>}
-    <Dialog open={origin} onOpenChange={setOrigin}><DialogContent dir="rtl"><DialogHeader><DialogTitle>שליחה יזומה מהחשבון האישי</DialogTitle><DialogDescription>השיחה התחילה בהודעה שנשלחה מהמערכת דרך חשבון הוואטסאפ האישי שלך. התשובות וההתערבות נשארות באותה שיחה.</DialogDescription></DialogHeader></DialogContent></Dialog>
   </>;
 }

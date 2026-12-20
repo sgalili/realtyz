@@ -747,12 +747,13 @@ export default function DealRoom() {
 
 
       {/* Nothing in the pipeline yet: one clean empty state with its action instead of empty columns. */}
-      {dealRoomEmpty ? (
+      {dealRoomEmpty && newLeadOpen ? (
+        <div className="flex min-h-[60vh] flex-col rounded-xl border border-border"><NewLeadDialog inline open onOpenChange={setNewLeadOpen} onCreated={() => queryClient.invalidateQueries({ queryKey: ['deal-room-leads'] })} /></div>
+      ) : dealRoomEmpty ? (
         <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
           <p className="text-base font-semibold text-foreground">אין עסקאות עדיין</p>
           <p className="text-sm text-muted-foreground">לקוח שתוסיף יופיע כאן לפי שלב העסקה</p>
           <Button type="button" className="bg-success text-white hover:bg-success/90" onClick={() => setNewLeadOpen(true)}>הוספת לקוח</Button>
-          <NewLeadDialog open={newLeadOpen} onOpenChange={setNewLeadOpen} onCreated={() => queryClient.invalidateQueries({ queryKey: ['deal-room-leads'] })} />
         </div>
       ) : <>
       {/* Hard pipeline separation: Sale (מכירה) vs Rent (השכרה) — only one
