@@ -936,7 +936,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
-                <span className={`mt-1 block text-right text-xs leading-6 text-foreground/80 ${open ? "" : "line-clamp-2"}`} title={chatLine || stage}>
+                <span className={`mt-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block" : "line-clamp-3"}`} title={chatLine || stage}>
                   <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
                   {!chatLine && invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
                   {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}

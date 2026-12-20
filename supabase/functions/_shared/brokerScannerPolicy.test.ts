@@ -1,7 +1,7 @@
 import { describe, expect, it, mock } from 'bun:test';
 import * as cheerio from 'cheerio';
 mock.module('npm:cheerio@1.0.0-rc.12', () => cheerio);
-const { extractYad2Inquiry, replyContact, scannerReply, scannerDefaults, scannerJitter } = await import('./brokerScannerPolicy');
+const { extractYad2Inquiry, replyContact, scannerReply, scannerDefaults, scannerJitter, scannerAdaptiveJitter } = await import('./brokerScannerPolicy');
 const source = 'https://www.yad2.co.il/realestate/item/abc123';
 const page = (links: string, token = 'abc123') => `<script id="__NEXT_DATA__">${JSON.stringify({props:{pageProps:{token}}})}</script><main><aside class="stickyContentBox"><div class="forsaleAgencyContactSectionBox">${links}</div></aside></main>`;
 describe('dedicated scanner rules', () => {
@@ -39,5 +39,10 @@ describe('dedicated scanner rules', () => {
   it('reads Yad2 template-format replies', () => {
     expect(scannerReply({senderData:{chatId:'c@c.us',sender:'c@c.us'},messageData:{templateMessageData:{contentText:'לפנייה למוכר - https://wa.me/972509464550'}}}).text)
       .toContain('972509464550');
+  });
+  it('adaptive spacing stays in range: short while healthy, wider after trouble', () => {
+    expect(scannerAdaptiveJitter(45,180,{errors:0,timeouts:0},()=>0.999999)).toBe(86);
+    expect(scannerAdaptiveJitter(45,180,{errors:1,timeouts:1},()=>0.999999)).toBe(180);
+    expect(scannerAdaptiveJitter(45,180,{errors:0,timeouts:0},()=>0)).toBe(45);
   });
 });

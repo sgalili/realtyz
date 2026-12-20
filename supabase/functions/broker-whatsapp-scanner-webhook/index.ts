@@ -5,7 +5,7 @@ import { adminClient, safeEqual } from '../_shared/authz.ts';
 import { checkScannerConnection, processScannerEvent, scannerCredentials, scannerError, scannerReply } from '../_shared/brokerScannerRuntime.ts';
 import { brokerFailure, transientBrokerConnectionError } from '../_shared/brokerRecovery.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('broker-whatsapp-scanner-webhook', '2026-12-19b');
+reportDeployed('broker-whatsapp-scanner-webhook', '2026-12-20c');
 const schema=z.object({typeWebhook:z.string().max(100),instanceData:z.object({idInstance:z.union([z.string(),z.number()]),wid:z.string().max(100)}),idMessage:z.string().min(1).max(200).optional(),timestamp:z.number().finite().optional(),senderData:z.object({chatId:z.string().max(100),sender:z.string().max(100)}).optional(),messageData:z.record(z.unknown()).optional(),stateInstance:z.string().max(100).optional()});
 const json=(body:unknown,status=200)=>new Response(JSON.stringify(body),{status,headers:{...corsHeaders,'Content-Type':'application/json'}});
 Deno.serve(async req=>{
