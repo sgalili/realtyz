@@ -1,3 +1,4 @@
+import { ToraffLoader } from '@/components/ui/toraff-loader';
 import { fetchInviteDelivery } from '@/lib/inviteDelivery';
 import { messageFailureReason } from '@/lib/chatReceipts';
 import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
@@ -310,7 +311,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     onPointerCancel: () => { drag.current = null; },
   };
   // The tabs and the search row mount only once every status input has loaded: the effects that measure them wait for it.
-  const allReady = ready && pulse.ready;
+  // Once shown in this visit to the app, coming back opens at once from the cache while the inputs refresh behind it.
+  const allReady = useUsersShownOnce(ready && pulse.ready);
   // The gap between the blue hero and the tabs is always the pinned one: the page's top padding above the tabs is cancelled.
   const [lift, setLift] = useState(0);
   useEffect(() => {
@@ -970,7 +972,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   });
 
   // Hold the cards until every status input has arrived once, so they do not jump between tabs while loading.
-  if (!allReady) return <p role="status" dir="rtl" className="py-10 text-center text-sm text-muted-foreground">טוענת משתמשים…</p>;
+  if (!allReady) return <UsersLoading />;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
     {fresh > 0 && <p className="text-sm font-bold text-primary">{fresh} נרשמים חדשים מאז הביקור האחרון</p>}
@@ -1208,4 +1210,18 @@ function Yad2RecheckButton({ brokerId }: { brokerId: string }) {
     onClick={() => start.mutate()} aria-live="polite">
     {live || start.isPending ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : <ScanSearch className="h-3.5 w-3.5" aria-hidden />}{label}
   </Button>;
+}
+
+let usersShownOnce = false;
+function useUsersShownOnce(ready: boolean) {
+  if (ready) usersShownOnce = true;
+  return ready || usersShownOnce;
+}
+
+/** In the middle of the screen: the TORAFF loading animation, and under it one short line. */
+export function UsersLoading() {
+  return <div role="status" dir="rtl" className="flex min-h-[55vh] flex-col items-center justify-center gap-3 text-sm text-muted-foreground">
+    <ToraffLoader fullPage aria-label="טוענת משתמשים" />
+    <span>טוענת משתמשים</span>
+  </div>;
 }

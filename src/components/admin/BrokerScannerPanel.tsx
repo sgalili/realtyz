@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowDownWideNarrow, Bot, ChevronDown, Loader2, Plus, RefreshCw, ScanSearch, Settings2, Unplug, Users } from 'lucide-react';
+import { ArrowDownWideNarrow, Bot, ChevronDown, Loader2, RefreshCw, ScanSearch, Settings2, Unplug, Users } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { readSuperAdminViewState, saveSuperAdminViewState } from '@/lib/superAdminViewState';
 import { BulkBrokerWhatsAppScan } from './BulkBrokerWhatsAppScan';
@@ -98,8 +98,9 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const bp = status.data?.batch_progress;
   const ov = status.data?.overview;
   const batchLive = !!bp && bp.total > 0 && bp.done < bp.total;
-  const liveCount = recheckLeft > 0 ? `${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` : batchLive ? `${bp!.done} מתוך ${bp!.total}` : scanning > 0 ? (ov && ov.total > 0 ? `${ov.done} מתוך ${ov.total}` : String(scanning)) : null;
-  // While something runs, its count carries a glow wave instead of a spinner; the plus stays as it is.
+  // Only the run started from this menu (the Yad2 check, else the discovery batch); the import scan's totals belong to the import.
+  const liveCount = recheckLeft > 0 ? `${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` : batchLive ? `${bp!.done} מתוך ${bp!.total}` : null;
+  // While a run goes, its count with a glow wave stands in place of the button and opens the menu; idle, a WhatsApp mark with a plus inside.
   const running = [
     recheckLeft > 0 && { key: 'yad2', title: 'בדיקה ועדכון ביד 2', text: `נבדקו ${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` },
     (batchLive || scanning > 0) && { key: 'scan', title: 'סריקת מספרי וואטסאפ', text: [batchLive ? `${bp!.done} מתוך ${bp!.total}` : '', scanning > 0 ? `${ov && ov.total > 0 ? `נסרקו ${ov.done} מתוך ${ov.total}, ` : ''}${scanning} בסריקה עכשיו` : ''].filter(Boolean).join(' · ') },
@@ -107,7 +108,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   ].filter(Boolean) as { key: string; title: string; text: string }[];
   const disconnected = !ready || !active;
   return <section dir="rtl" data-scanner-open={open || undefined} className="space-y-2 rounded-md bg-muted/40 px-2 pt-2 pb-1" aria-label="קו סריקת WhatsApp ייעודי">
-    <div className="flex flex-nowrap items-center gap-1 overflow-x-auto text-sm">
+    <div className="-mt-2 flex flex-nowrap items-center gap-1 overflow-x-auto pt-2 text-sm">
       {leading}
       <ManualPendingOffice />
       <BrokerInviteBatchMenu />
@@ -116,7 +117,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
         {/* The plus opens the scanner menu below; stopped, it becomes the unplugged icon that reconnects. */}
         <span className="inline-flex items-center gap-1">
           {disconnected && !act.isPending ? <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="הקו מנותק. לחיצה מחברת מחדש וממשיכה מאותה נקודה" title="הקו מנותק. לחיצה מחברת מחדש וממשיכה מאותה נקודה" onClick={() => act.mutate({ action: 'resume' })}><Unplug className="h-4 w-4 text-destructive" /></Button>
-            : <Button size="icon" variant="ghost" className="h-8 w-7 bg-transparent text-lead-whatsapp shadow-none hover:bg-transparent hover:text-lead-whatsapp" aria-expanded={open} aria-label={open ? 'סגירת תפריט סריקת וואטסאפ' : 'פתיחת תפריט סריקת וואטסאפ'} title="סריקת וואטסאפ" disabled={act.isPending} onClick={() => setOpen(o => !o)}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className={`h-5 w-5 transition-transform ${open ? 'rotate-45' : ''}`} />}</Button>}
+            : !liveCount && <Button size="icon" variant="ghost" className="h-8 w-7" aria-expanded={open} aria-label={open ? 'סגירת תפריט סריקת וואטסאפ' : 'פתיחת תפריט סריקת וואטסאפ'} title="סריקת וואטסאפ" disabled={act.isPending} onClick={() => setOpen(o => !o)}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <WhatsAppPlusIcon className="h-5 w-5" open={open} />}</Button>}
           {liveCount && <button type="button" className="text-live-wave shrink-0 whitespace-nowrap tabular-nums text-xs font-semibold text-success" aria-expanded={open} title="הפעולה שרצה עכשיו. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{liveCount}</button>}
         </span>
         {/* Hidden while nothing waits for license verification. */}
@@ -168,4 +169,12 @@ function ScannerNumberConflict({ conflict, phone, onCleared }: { conflict: { bro
     {!confirming ? <Button size="sm" variant="outline" onClick={() => setConfirming(true)}>להסרת המספר מהכרטיס</Button>
       : <div className="flex flex-wrap items-center gap-2"><span>להסיר את המספר מהכרטיס של {who} ולהמשיך את הסריקה?</span><Button size="sm" className="btn-green-3d" disabled={clear.isPending} onClick={() => clear.mutate()}>{clear.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'הסרה של מספר 1 והמשך'}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></div>}
   </div>;
+}
+
+/** The WhatsApp bubble outline with a plus in place of the handset; turns into an X while the menu is open. */
+function WhatsAppPlusIcon({ className, open }: { className?: string; open?: boolean }) {
+  return <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" aria-hidden className={className}>
+    <path d="M3.5 20.5l1.3-4.1A8.6 8.6 0 1 1 8 19.4z" />
+    <g className="origin-center transition-transform" style={{ transformBox: 'fill-box', transform: open ? 'rotate(45deg)' : undefined }}><path d="M12 8.6v6.8M8.6 12h6.8" /></g>
+  </svg>;
 }
