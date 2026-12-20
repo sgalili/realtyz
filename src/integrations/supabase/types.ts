@@ -2567,6 +2567,52 @@ export type Database = {
         }
         Relationships: []
       }
+      broker_wa_reply_names: {
+        Row: {
+          broker_id: string
+          confirmed_at: string | null
+          confirmed_by: string | null
+          event_id: string | null
+          evidence: string
+          first_seen_at: string
+          job_id: string | null
+          name: string
+          name_key: string
+          review_state: string | null
+          seen_at: string
+          trusted: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          broker_id: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          event_id?: string | null
+          evidence: string
+          first_seen_at?: string
+          job_id?: string | null
+          name: string
+          name_key: string
+          review_state?: string | null
+          seen_at?: string
+          trusted?: boolean
+        }
+        Update: {
+          broker_id?: string
+          confirmed_at?: string | null
+          confirmed_by?: string | null
+          event_id?: string | null
+          evidence?: string
+          first_seen_at?: string
+          job_id?: string | null
+          name?: string
+          name_key?: string
+          review_state?: string | null
+          seen_at?: string
+          trusted?: boolean
+        }
+        Relationships: []
+      }
       broker_wa_scanner_events: {
         Row: {
           chat_id: string | null
@@ -15113,6 +15159,10 @@ export type Database = {
         Args: { _number: string; _uid: string }
         Returns: boolean
       }
+      broker_name_is_placeholder: {
+        Args: { _name: string; _office: string }
+        Returns: boolean
+      }
       broker_name_tokens: { Args: { _n: string }; Returns: string[] }
       broker_nonresponse_job_eligible: {
         Args: { _key: string }
@@ -16644,6 +16694,17 @@ export type Database = {
           saved_phone: string
         }[]
       }
+      get_broker_wa_reply_names: {
+        Args: { _ids: string[] }
+        Returns: {
+          alias_ok: boolean
+          broker_id: string
+          name: string
+          name_key: string
+          review_state: string
+          seen_at: string
+        }[]
+      }
       get_broker_whatsapp_batch_progress: {
         Args: { _id: string }
         Returns: Json
@@ -17446,6 +17507,18 @@ export type Database = {
             }
             Returns: undefined
           }
+      record_broker_wa_reply_name: {
+        Args: {
+          _actor: string
+          _broker: string
+          _event: string
+          _evidence: string
+          _job: string
+          _text: string
+          _trusted: boolean
+        }
+        Returns: undefined
+      }
       record_broker_wa_scanner_error: {
         Args: { _immediate?: boolean; _kind: string; _reason: string }
         Returns: undefined
@@ -17621,6 +17694,10 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      resolve_broker_wa_reply_name: {
+        Args: { _action: string; _broker: string; _name_key: string }
+        Returns: Json
+      }
       resolve_custom_qr_destination: {
         Args: { code_id: string }
         Returns: string
@@ -17783,6 +17860,7 @@ export type Database = {
           status: string
         }[]
       }
+      scanner_reply_name: { Args: { _text: string }; Returns: string }
       scanner_reply_names_broker: {
         Args: { _broker: string; _text: string }
         Returns: boolean
