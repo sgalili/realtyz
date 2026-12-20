@@ -585,8 +585,10 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   };
   /** Every step the user has not done yet, in order. */
   const openStepsOf = (a: CommandAccount): NextStep[] => {
-    if (!signedInOf(a)) return ['login'];
     const t = pulse.toolsOf(a.id);
+    // A user who already works in the system (own listing, a message, contacts, a connected WhatsApp or any tool) is past the first sign in, even when no sign in was recorded.
+    const working = actedOnOwn(a.id) || buyersOf(a.id) > 0 || !!t?.personal_wa || !!(t && (t.docs > 0 || t.campaigns > 0 || t.monitors > 0));
+    if (!signedInOf(a) && !working) return ['login'];
     const steps: [NextStep, boolean][] = [['rita', pulse.messagesOf(a.id) === 0], ['listing', ownListings(a.id) === 0], ['whatsapp', !!t && !t.personal_wa], ['buyers', buyersOf(a.id) === 0], ['signing', !!t && t.docs === 0], ['campaign', !!t && t.campaigns === 0], ['monitor', !!t && t.monitors === 0]];
     const open = steps.filter(([, missing]) => missing).map(([k]) => k);
     return open.length ? open : ['automation'];
@@ -756,15 +758,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     },
     onError: (e: Error) => toast.error(e.message),
   });
-  // One broker's number asked again on Yad2 through the scanner line (verify only, the result lands in "בדיקה ביד2").
-  const recheck = useMutation({
+  // No WhatsApp number that works and no other way to reach them: out of the waiting list, into the archive (it can be undone there).
+  const [archiveFor, setArchiveFor] = useState<string | null>(null);
+  const archiveOne = useMutation({
     mutationFn: async (id: string) => {
-      const { data, error } = await (supabase.rpc as any)('start_broker_wa_recheck_one', { _broker: id });
-      if (error) throw new Error('הבדיקה ביד2 לא התחילה');
-      const r = data as { ok?: boolean; error?: string };
-      if (!r?.ok) throw new Error(r?.error === 'busy' ? 'כבר יש בדיקה פתוחה למשתמש הזה' : r?.error === 'scanner_not_active' ? 'קו הסריקה לא פעיל כרגע' : r?.error === 'no_yad2_listing' ? 'אין למשתמש מודעה ביד2 לבדיקה' : 'הבדיקה ביד2 לא התחילה');
+      const { error } = await (supabase.rpc as any)('super_admin_set_archived', { _user_ids: [id], _archived: true });
+      if (error) throw new Error('ההעברה לארכיון נכשלה');
     },
-    onSuccess: () => toast.success('נשלחה בדיקה חוזרת ביד2. מספר שונה יעודכן לבד'),
+    onSuccess: async () => { setArchiveFor(null); setOpenId(null); await qc.invalidateQueries({ queryKey: ['admin-profiles'] }); toast.success('המשתמש הועבר לארכיון'); },
     onError: (e: Error) => toast.error(e.message),
   });
   const autoReminders = useQuery({ queryKey: ['admin-auto-reminder-due'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
@@ -986,9 +987,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         const fullChat = open && chat ? openConv.data?.find(r => /^[rd]:/.test(r.id) && Math.abs(Date.parse(r.at) - Date.parse(chat.created_at)) < 1000)?.content : undefined;
         const chatLine = chat ? `${chat.role === 'user' ? (a.full_name?.trim().split(/\s+/)[0] || name) : 'ריטה'}: ${shownText(fullChat ?? chat.content).replace(/[*_#`>]/g, '').replace(/\s+/g, ' ').trim()}` : '';
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none rounded-2xl border border-s-4 bg-card shadow-sm ${open ? '' : 'overflow-hidden'} [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
-          {/* An open card keeps its whole top (face, name, counters, tip and actions) pinned flush under the tabs' visible edge
-              (the tabs pin with their search row tucked above the screen); only the details below scroll under it. */}
-          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card shadow-[0_1px_0_hsl(var(--border))]' : undefined} style={open ? { top: Math.max(0, (tabsH || fit.top) - 8 - (barHidden ? 0 : barH)) } : undefined}>
+          {/* An open card keeps its head (face, name, counters and the first two lines with the time) pinned under the tabs;
+              everything below it scrolls. */}
+          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card pb-1.5 shadow-[0_1px_0_hsl(var(--border))]' : undefined} style={open ? { top: Math.max(0, (tabsH || fit.top) - 8 - (barHidden ? 0 : barH)) } : undefined}>
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
@@ -1018,23 +1019,26 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
-                <span className="mt-1 flex items-end gap-2">
-                <span className={`min-w-0 flex-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block break-words" : "line-clamp-2"}`} title={chatLine || stage}>
+                <span className="mt-1 block">
+                <span className="block max-h-12 overflow-hidden break-words text-right text-xs leading-6 text-foreground/80" title={chatLine || stage}>
+                {(chat?.created_at ?? delivery?.at ?? when) && <span className="float-left ms-2 inline-flex items-center gap-1 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">
+                  {/* Whenever our message is the last one, WhatsApp's ticks before the time: one V sent, two delivered, two blue read. */}
+                  {(() => { const ours = chat ? chat.role !== 'user' : !!delivery; const d = inviteDelivery.data?.get(a.id); const fresh = d && (!chat || Date.parse(d.at) >= Date.parse(chat.created_at) - 60_000) ? d.status : null; const tick = !ours ? null : (fresh ?? (chat ? 'sent' : null)); return tick ? <span className="inline-flex [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={tick} /></span> : null; })()}
+                  {statusWhen(chat?.created_at ?? delivery?.at ?? when!)}
+                </span>}
                   {/* The status itself is the name's color; only a paused account or an invitation keeps a small pill. */}
                   {(a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
                   {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}
                   {(chatLine || stageShort) && <span className="me-1.5">{chatLine || stageShort}</span>}
                 </span>
-                {(chat?.created_at ?? delivery?.at ?? when) && <span className="inline-flex shrink-0 items-center gap-1 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">
-                  {/* Whenever our message is the last one, WhatsApp's ticks before the time: one V sent, two delivered, two blue read. */}
-                  {(() => { const ours = chat ? chat.role !== 'user' : !!delivery; const d = inviteDelivery.data?.get(a.id); const fresh = d && (!chat || Date.parse(d.at) >= Date.parse(chat.created_at) - 60_000) ? d.status : null; const tick = !ours ? null : (fresh ?? (chat ? 'sent' : null)); return tick ? <span className="inline-flex [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={tick} /></span> : null; })()}
-                  {statusWhen(chat?.created_at ?? delivery?.at ?? when!)}
-                </span>}
                 </span>
                 </>; })()}
               </span>
             </button>
           </div>
+          </div>
+          {/* The open card: the rest of a long last message, under the pinned two lines. */}
+          {open && (chatLine || stage).length > 90 && <p className="mx-2.5 mt-1 whitespace-pre-line break-words rounded-lg bg-muted/40 px-2 py-1.5 text-xs leading-6 text-foreground/80">{chatLine || stage}</p>}
           {/* A license request waiting for my approval is the first thing to handle, also on a closed card. */}
           {licenseOf?.(a.id) === 'pending' && licenseOpenId !== a.id && <div className="mx-2.5 mt-2 flex items-center gap-2 rounded-lg bg-amber-500/15 px-2 py-1.5 text-xs">
             <ShieldAlert className="h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />
@@ -1060,11 +1064,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <p className="font-semibold text-destructive">ההודעה האחרונה לא נמסרה ({statusWhen(d.at)})</p>
               <p>{messageFailureReason({ status_errors: d.error })}</p>
               <p className="text-muted-foreground">{autoAt ? `ניסיון נוסף יישלח אוטומטית ${new Date(autoAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}. אפשר גם לשלוח עכשיו.` : 'אין ניסיון חוזר אוטומטי. אפשר לשלוח שוב ידנית.'}</p>
+              {archiveFor === a.id && <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">להעביר לארכיון? אפשר להחזיר משם בכל רגע.</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={archiveOne.isPending} onClick={() => setArchiveFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={archiveOne.isPending} onClick={() => archiveOne.mutate(a.id)}>העברה לארכיון (1)</Button></div>}
               {phone && (resendFor === a.id
                 ? <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">תזכורת הצטרפות מהוואטסאפ הרשמי של TORAFF</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={resend.isPending} onClick={() => setResendFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={resend.isPending} onClick={() => resend.mutate(a)}>{resend.isPending ? 'שולחת…' : 'שליחה עכשיו (1)'}</Button></div>
                 : <div className="flex justify-end gap-2">
                     {/* The number may be wrong: Rita's scanner line asks Yad2 again and, if it differs, saves the new one. */}
-                    <Button size="sm" variant="outline" className="h-7 gap-1 px-2.5 text-xs" disabled={recheck.isPending} onClick={() => recheck.mutate(a.id)}><ScanSearch className="h-3.5 w-3.5" aria-hidden />בדיקה חוזרת ביד2</Button>
+                    <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" disabled={archiveOne.isPending} onClick={() => setArchiveFor(a.id)}><Archive className="h-3.5 w-3.5" aria-hidden />לארכיון</Button>
+                    <Yad2RecheckButton brokerId={a.id} />
                     <Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => setResendFor(a.id)}>שליחה חוזרת</Button>
                   </div>)}
             </div>; })()}
@@ -1091,7 +1097,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
           {open && addFor?.account.id === a.id && addCard(a, name)}
-          </div>
           {open && <SlideDown><p className="px-3 pt-2 text-xs text-muted-foreground">מאיפה {female ? 'הגיעה' : 'הגיע'}: <span className="font-medium text-foreground">{originOf(a)}</span></p>{details(a)}</SlideDown>}
         </li>;
       })}
@@ -1113,4 +1118,44 @@ function AutoCountdown({ at }: { at: string }) {
   const clock = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
   const text = d > 0 ? `${d === 1 ? 'יום' : `${d} ימים`} ו ${clock}` : clock;
   return <span className="text-[10px] font-normal tabular-nums opacity-90" title="התזכורת תישלח אוטומטית בעוד" aria-label={`נשלחת אוטומטית בעוד ${text}`}>אוטומטית בעוד {text}</span>;
+}
+
+/**
+ * One broker's number asked again on Yad2, ahead of the whole scanner queue. The button itself says where it stands:
+ * waiting in line, checking now, and then what Yad2 answered. The rest of the queue carries on after it.
+ */
+function Yad2RecheckButton({ brokerId }: { brokerId: string }) {
+  const qc = useQueryClient();
+  const key = ['broker-wa-recheck-one', brokerId];
+  const state = useQuery({
+    queryKey: key, staleTime: 3_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)('get_broker_wa_recheck_one', { _broker: brokerId });
+      if (error) return null;
+      return ((data ?? []) as { job_status: string; result: string | null; found_phone: string | null; fixed_at: string | null; created_at: string; ahead: number }[])[0] ?? null;
+    },
+    refetchInterval: q => { const st = (q.state.data as { job_status?: string } | null | undefined)?.job_status; return st && ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(st) ? 4_000 : false; },
+  });
+  const start = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await (supabase.rpc as any)('start_broker_wa_recheck_one', { _broker: brokerId });
+      if (error) throw new Error('הבדיקה ביד2 לא התחילה');
+      const r = data as { ok?: boolean; error?: string };
+      if (!r?.ok) throw new Error(r?.error === 'scanner_not_active' ? 'קו הסריקה לא פעיל כרגע' : r?.error === 'no_yad2_listing' ? 'אין למשתמש מודעה ביד2 לבדיקה' : 'הבדיקה ביד2 לא התחילה');
+    },
+    onSuccess: () => qc.invalidateQueries({ queryKey: key }),
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const r = state.data;
+  const live = r && ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(r.job_status);
+  const label = start.isPending ? 'מתחילה בדיקה…'
+    : live ? (['sending', 'awaiting_reply'].includes(r!.job_status) ? 'בבדיקה ביד2 עכשיו…' : r!.ahead > 0 ? `בתור ביד2 (${r!.ahead} לפני)` : 'הבא בתור ביד2…')
+    : r?.result === 'mismatch' ? (r.fixed_at ? `נמצא מספר חדש: ${formatPhoneDisplay(r.found_phone ?? '')}` : 'נמצא מספר אחר ביד2')
+    : r?.result === 'match' ? 'ביד2 אותו מספר. בדיקה נוספת'
+    : r?.result === 'no_phone' ? 'ביד2 אין מספר. בדיקה נוספת'
+    : 'בדיקה חוזרת ביד2';
+  return <Button size="sm" variant="outline" className={`h-7 gap-1 px-2.5 text-xs ${live ? 'border-success/60 text-success' : ''}`} disabled={start.isPending || !!live}
+    onClick={() => start.mutate()} aria-live="polite">
+    {live || start.isPending ? <span className="h-3 w-3 animate-spin rounded-full border-2 border-current border-t-transparent" aria-hidden /> : <ScanSearch className="h-3.5 w-3.5" aria-hidden />}{label}
+  </Button>;
 }

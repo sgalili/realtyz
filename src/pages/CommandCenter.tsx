@@ -489,7 +489,7 @@ function ProfessionalCommandCenter() {
               className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent focus-visible:ring-primary [&_svg]:size-7">
               <span className={TAB_TONE[key]}>{TAB_ICON[key]}</span>
               <span className="flex items-baseline justify-center gap-1.5 text-base"><span className="text-xl font-extrabold tabular-nums">{counts[key].toLocaleString('he-IL')}</span><span className="font-semibold">{TAB_LABEL[key]}</span></span>
-              <ArrowLeft className="absolute bottom-2 left-2 !size-4 text-muted-foreground/50 transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
+              <ArrowLeft className="absolute left-2 top-2 !size-4 text-muted-foreground/60 transition-transform motion-safe:group-hover:-translate-x-1" aria-hidden />
             </Button>
             <button type="button" onClick={() => addNew(key)} aria-label={ADD_LABEL[key]} title={ADD_LABEL[key]} className={`absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full after:absolute after:-inset-2 after:content-[''] hover:opacity-80 ${TAB_TONE[key]}`}><Plus className="h-5 w-5" strokeWidth={2.5} /></button>
           </div>)}
