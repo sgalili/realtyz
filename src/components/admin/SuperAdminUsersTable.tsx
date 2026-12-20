@@ -27,8 +27,6 @@ import { UsersCommandCenter, type LicenseState } from './users/UsersCommandCente
 import { LicenseReviewPanel, type LicenseRequest } from './users/LicenseReviewPanel';
 import { BulkRitaModePanel } from './users/BulkRitaModePanel';
 import { GlobalSearchResults } from './users/GlobalSearchResults';
-import { WelcomeWhatsAppCard } from './users/WelcomeWhatsAppCard';
-import { WindowNudgeCard } from './users/WindowNudgeCard';
 import { useSessionState } from '@/hooks/useSessionState';
 
 import { signupSourceLabel } from '@/lib/signupSource';
@@ -315,7 +313,6 @@ export function SuperAdminUsersTable() {
           {recentSearches.map(q => <li key={q}><button type="button" role="option" aria-selected={false} className="flex w-full items-center gap-2 px-3 py-2 text-right text-sm hover:bg-muted" onMouseDown={e => e.preventDefault()} onClick={() => setSearch(q)}><History className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />{q}</button></li>)}
         </ul>}
       </div>}
-      quietLines={<><WelcomeWhatsAppCard /><WindowNudgeCard /></>}
       belowTabs={<>{searchOpen && <GlobalSearchResults query={search} isInternal={id => rolesOf(id).includes('super_admin' as any)} onPickOwner={setSearch} />}{inviteOpen && selected.length > 0 && <BulkReminderPanel key={selected.join(',')} accounts={selected.map(id => { const p = profileOf(id) as { full_name?: string | null; phone?: string | null; gender?: string | null } | undefined; return { id, full_name: p?.full_name ?? null, phone: p?.phone ?? null, gender: p?.gender ?? null }; })} adminName={(profileOf(user?.id ?? '')?.full_name ?? '').trim().split(/\s+/)[0] ?? ''} onClose={() => setInviteOpen(false)} onDone={() => { setInviteOpen(false); setSelected([]); setSelecting(false); }} />}{modeOpen && selected.length > 0 && <BulkRitaModePanel key={selected.join(',')} accounts={selected.map(id => { const p = profileOf(id); return { id, full_name: p?.full_name ?? null, phone: p?.phone ?? null }; })} onClose={() => setModeOpen(false)} onDone={() => { setModeOpen(false); setSelected([]); setSelecting(false); }} />}</>}
       loginFilter={filters.login}
       factsRef={factsRef}
