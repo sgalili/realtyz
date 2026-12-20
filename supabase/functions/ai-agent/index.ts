@@ -1,6 +1,6 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-19a");
+reportDeployed("ai-agent", "2026-12-20b");
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
 import { RITA_PLATFORM_KNOWLEDGE } from '../_shared/ritaPlatformKnowledge.ts';
@@ -18,6 +18,8 @@ import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts'
 import { isClientCardWriteTurn } from '../_shared/clientWriteIntent.ts';
 import { extractActionEnvelopes, extractTeamQuestions, stripRawJson, summarizeCrmResults, tourFollowUpPrompt } from "../_shared/agentOutput.ts";
 import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
+import { ritaAppGuideBlock, loadRitaAccountContext } from "../_shared/ritaAppMap.ts";
+import { notifyRitaTeamQuestion, ritaConfusionQuestion } from "../_shared/ritaLearning.ts";
 import { crmResultLinks, leadCardLink, leadMessageLink, propertyLink, renderScheduleAnswer, type ScheduleRow } from "../_shared/ritaActionLinks.ts";
 import { CRM_TOOL_DEFS, PUBLIC_PROPERTY_TOOL_DEFS, NATIVE_TOOLS_CONTRACT, hasNativeToolCall, nativeToolArguments, toolCallsToActions } from "../_shared/crmTools.ts";
 
@@ -1194,6 +1196,16 @@ async function handleRita(req: Request): Promise<Response> {
     }
     const brokerMessaging = useBrokerMessaging(await readRitaPlatformMode(supabase),
       Boolean(lead_id && isBrokerLead) || presentationRoles.includes('broker'));
+    // App guidance for the signed-in user (app chat, WhatsApp to Rita, voice): the shared app map, the account facts and the
+    // confusion signal that sends a generic question to the Super Admin bell. Never for lead-facing replies.
+    const actorSuperAdmin = Boolean(identity.userId) && (identity.roles ?? []).includes('super_admin');
+    let appGuideBlock = '';
+    if (isInternalDashboard && currentOwnerId) {
+      appGuideBlock = ritaAppGuideBlock({ superAdmin: actorSuperAdmin }) + '\n' + await loadRitaAccountContext(supabase, currentOwnerId, presentationRoles, actorSuperAdmin);
+      const userTurns = (Array.isArray(messages) ? messages : []).filter((m: any) => m?.role === 'user' && typeof m.content === 'string').map((m: any) => String(m.content).replace(/^\[[a-z_]+\]\s*/i, ''));
+      const confusion = isDryRun ? null : ritaConfusionQuestion(userTurns);
+      if (confusion) void notifyRitaTeamQuestion(supabase, { question: confusion, channel: voiceTurn ? 'שיחה קולית' : owner_phone ? 'וואטסאפ' : 'צ׳אט באפליקציה' });
+    }
     // The mode preference only changes wording; verified roles and the server
     // license check remain the authority for sensitive closing information.
     let canViewClosing = false;
@@ -2049,7 +2061,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 והקישור יוצג ככפתור. אם כבר יש שורת בחירה, אל תוסיפי כפתור קישור.
 ` : '';
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + (ritaChatStyle ? ritaChatStyle + '\n\n' : '') + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + livePriceBlock + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
-      ? MASTER_AGENT_PROMPT + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
+      ? MASTER_AGENT_PROMPT + (appGuideBlock ? "\n\n" + appGuideBlock : "") + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
           .replace("{{CAMPAIGN_CONTEXT}}", campaignContext)

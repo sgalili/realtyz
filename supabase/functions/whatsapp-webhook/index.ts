@@ -56,7 +56,7 @@ import {
   ritaRecruitmentFallback,
 } from "../_shared/brokerRecruitment.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("whatsapp-webhook", "2026-12-19a");
+reportDeployed("whatsapp-webhook", "2026-12-20b");
 import { splitRitaChoices, splitRitaLink, whatsappChoicesFallbackText, whatsappCtaFallbackText, type WhatsAppCta } from "../_shared/whatsappCta.ts";
 
 const corsHeaders = {

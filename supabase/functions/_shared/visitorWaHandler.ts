@@ -4,6 +4,9 @@ import { VISITOR_WA_PROMPT } from './visitorWaPrompt.ts';
 import { brokerIntroduction, newBrokerContactOpening, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
 import { sendRitaOpening, orderedRitaSend } from './ritaOpeningFlow.ts';
 import { isPersonalWaSetupRequest, personalWaSetupReply } from './personalWaOnboarding.ts';
+import { ritaAppGuideBlock, ritaAccountContextLine } from './ritaAppMap.ts';
+import { ritaLearnedAnswersBlock } from './ritaLivePrices.ts';
+import { notifyRitaTeamQuestion, ritaConfusionQuestion } from './ritaLearning.ts';
 
 /** Only called after a verified Meta signature or service-only internal dispatch. */
 export async function isVisitorWhatsApp(admin: any, phone: string, text: string): Promise<boolean> {
@@ -94,9 +97,15 @@ export async function handleVisitorWhatsApp(admin: any, input: {
       ...(row.reply ? [{ role: 'assistant' as const, content: row.reply }] : []),
     ]);
     const knownBroker = brokerOnly ? await knownBrokerContext(admin, input.phone) : '';
+    // Brokers get the shared app map and the team's learned answers; confusion or a repeated question goes to the Super Admin bell.
+    const brokerGuide = brokerOnly ? `\n${ritaAppGuideBlock()}\n${await ritaLearnedAnswersBlock(admin)}` : '';
+    if (brokerOnly) {
+      const confusion = ritaConfusionQuestion(messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content), [input.name]);
+      if (confusion) void notifyRitaTeamQuestion(admin, { question: confusion, channel: 'וואטסאפ רשמי' });
+    }
     const call = createResponsesCall(request ?? new Request('https://toraff.co.il'), {
       baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey: key, model: 'openai/gpt-6-astra',
-    }, messages, brokerOnly ? `${RITA_BROKER_KNOWLEDGE}\n${RITA_BROKER_RESPONSE_RULES}\nהיסטוריית השיחה ציבורית בלבד, ללא מידע פרטי או כלי ביצוע. אין להבטיח שהקלטה נשלחה ללא תוצאת שליחה אמיתית. לאחר אישור נפרד לקישור ניתן למסור את קישור הכניסה הציבורי https://toraff.co.il/auth בלבד; אין להמציא קישור אישי או חשבון.${knownBroker}` : VISITOR_WA_PROMPT);
+    }, messages, brokerOnly ? `${RITA_BROKER_KNOWLEDGE}\n${RITA_BROKER_RESPONSE_RULES}\nהיסטוריית השיחה ציבורית בלבד, ללא מידע פרטי או כלי ביצוע. אין להבטיח שהקלטה נשלחה ללא תוצאת שליחה אמיתית. לאחר אישור נפרד לקישור ניתן למסור את קישור הכניסה הציבורי https://toraff.co.il/auth בלבד; אין להמציא קישור אישי או חשבון.${knownBroker}${brokerGuide}` : VISITOR_WA_PROMPT);
     const reply = (await call.text()).trim();
     if (!reply) { await finish({ state: 'failed', error_code: 'empty_or_refused_response' }); return true; }
     await sendReply(reply);
@@ -107,16 +116,26 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   }
   return true;
 }
-/** A registered broker writing to the official number: Rita must not treat them as a new contact. Counts and first name only. */
+/** A registered broker writing to the official number: Rita must not treat them as a new contact. Counts, role and onboarding step only. */
 async function knownBrokerContext(admin: any, phone: string): Promise<string> {
   try {
     const { data: profiles, error } = await admin.from('profiles').select('id,full_name').eq('phone', phone).limit(2);
     if (error || profiles?.length !== 1) return '';
     const profile = profiles[0];
-    const { count } = await admin.from('listings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', profile.id).is('canonical_duplicate_of', null);
+    const [{ count }, roles, onboarding] = await Promise.all([
+      admin.from('listings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', profile.id).is('canonical_duplicate_of', null),
+      admin.from('user_roles').select('role').eq('user_id', profile.id),
+      admin.from('admin_broker_onboarding').select('first_login_at,import_source').eq('user_id', profile.id).maybeSingle(),
+    ]);
     const first = String(profile.full_name ?? '').trim().split(/\s+/)[0] ?? '';
     const listings = Number(count ?? 0);
-    return `\nהפונה הוא מתווך שכבר רשום אצלנו${first ? `, שמו הפרטי ${first}` : ''}${listings > 0 ? `, ובחשבון שלו כבר יש ${listings} נכסים שיובאו` : ''}. זה לא מתווך חדש: אל תשאלי אם יש לו נכסים ביד 2 ואל תציעי ייבוא או הרשמה. עני לשאלתו, והזכירי שהצעד הבא הוא כניסה לחשבון דרך קישור הכניסה שנשלח אליו.`;
+    const roleNames = ((roles?.data ?? []) as { role: string }[]).map((r) => r.role);
+    const invited = Boolean(onboarding?.data?.import_source);
+    const loggedIn = Boolean(onboarding?.data?.first_login_at);
+    const nextStep = invited && !loggedIn
+      ? 'הזכירי שהצעד הבא הוא כניסה לחשבון דרך קישור הכניסה שנשלח אליו.'
+      : 'הוא כבר עובד במערכת: עני לשאלתו עם הקישור המדויק מהמפה והצעד הבא שלו.';
+    return `\nהפונה הוא מתווך שכבר רשום אצלנו${first ? `, שמו הפרטי ${first}` : ''}${listings > 0 ? `, ובחשבון שלו כבר יש ${listings} נכסים שיובאו` : ''}. זה לא מתווך חדש: אל תשאלי אם יש לו נכסים ביד 2 ואל תציעי ייבוא או הרשמה. ${nextStep}\n${ritaAccountContextLine({ roles: roleNames.filter((r) => r !== 'super_admin'), superAdmin: false, importedListings: listings, invited, firstLoginAt: onboarding?.data?.first_login_at ?? null })}`;
   } catch {
     return '';
   }
