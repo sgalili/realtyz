@@ -94,8 +94,8 @@ const LICENSE_LOOK: Record<LicenseState, { Icon: typeof Shield; cls: string; lab
   none: { Icon: ShieldX, cls: 'text-destructive', label: 'הרישיון עוד לא נבדק' },
 };
 /** The broker license shield before the name: green verified, amber waiting for me, grey failed, red X never checked. A tap opens the review. */
-function LicenseShield({ state, onOpen }: { state: LicenseState; onOpen: () => void }) {
-  const { Icon, cls, label } = LICENSE_LOOK[state];
+function LicenseShield({ state, onOpen }: { state: LicenseState | null; onOpen: () => void }) {
+  const { Icon, cls, label } = state ? LICENSE_LOOK[state] : { Icon: Shield, cls: 'text-muted-foreground', label: 'סוג משתמש וגישה לחשבון' };
   return <span role="button" tabIndex={0} aria-label={label} title={label} className="-m-0.5 shrink-0 rounded p-0.5 hover:bg-muted"
     onClick={e => { e.stopPropagation(); onOpen(); }} onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); e.stopPropagation(); onOpen(); } }}>
     <Icon className={`h-4 w-4 ${cls}`} aria-hidden />
@@ -449,7 +449,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return () => clearTimeout(t);
   }, [openId, view]);
   const [limit, setLimit] = useState(30);
-  const [note, setNote] = useState<{ account: CommandAccount; text: string } | null>(null);
+  const [addFor, setAddFor] = useState<{ account: CommandAccount; kind: 'task' | 'note'; text: string; when: string } | null>(null);
   const [licenseOpenId, setLicenseOpenId] = useState<string | null>(null);
   const [nudge, setNudge] = useState<{ account: CommandAccount; status: NudgeStatus; credits: number; step?: NextStep } | null>(null);
   const adminFirst = firstName(accounts.find(a => a.id === user?.id)?.full_name);
@@ -461,6 +461,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const map: Record<string, { content: string; created_at: string; kind: string }[]> = {};
     for (const r of (data ?? []) as { content: string; created_at: string; metadata: { target_user_id?: string; kind?: string } }[]) {
       const id = r.metadata?.target_user_id; if (!id) continue;
+      if ((r.metadata as { done?: boolean })?.done) continue; // marked done on the tasks page
       (map[id] ??= []).push({ content: r.content, created_at: r.created_at, kind: r.metadata?.kind ?? 'note' });
     }
     return map;
@@ -479,7 +480,59 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       metadata: { source: 'super_admin_user_note', kind, target_user_id: account.id, lead_id: leadId },
     });
     if (error) throw error;
-  }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind === 'note') { setNote(null); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
+  }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind === 'note') { void qc.invalidateQueries({ queryKey: ['property-notes'] }); setAddFor(null); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
+
+  // Open tasks I set on each user (linked by user id, or by the user's lead card in my CRM).
+  const userTasks = useQuery({ queryKey: ['super-admin-user-tasks', user?.id], enabled: !!user?.id, staleTime: 30000, queryFn: async () => {
+    const { data, error } = await (supabase as any).from('scheduled_items').select('id,title,content,scheduled_for,metadata').eq('user_id', user!.id).eq('status', 'pending').eq('item_type', 'task').not('metadata->>lead_id', 'is', null).order('scheduled_for', { ascending: true }).limit(1000);
+    if (error) throw error;
+    const byLead = new Map<string, { text: string; at: string }>(), byUser = new Map<string, { text: string; at: string }>();
+    for (const r of (data ?? []) as { title: string | null; content: string | null; scheduled_for: string; metadata: { lead_id?: string; target_user_id?: string } | null }[]) {
+      const item = { text: (r.title || r.content || '').trim(), at: r.scheduled_for };
+      if (!item.text) continue;
+      if (r.metadata?.target_user_id && !byUser.has(r.metadata.target_user_id)) byUser.set(r.metadata.target_user_id, item);
+      if (r.metadata?.lead_id && !byLead.has(r.metadata.lead_id)) byLead.set(r.metadata.lead_id, item);
+    }
+    return { byLead, byUser };
+  } });
+  /** What a closed card pins: the next open task on this user, else my latest note. */
+  const pinnedOf = (a: CommandAccount): { kind: 'task' | 'note'; text: string; at: string } | null => {
+    const lead = leadOf(a.phone)?.id;
+    const task = userTasks.data?.byUser.get(a.id) ?? (lead ? userTasks.data?.byLead.get(lead) : undefined);
+    if (task) return { kind: 'task', ...task };
+    const n = (notes.data?.[a.id] ?? []).find(x => x.kind === 'note');
+    return n ? { kind: 'note', text: n.content, at: n.created_at } : null;
+  };
+  const tomorrowAt10 = () => { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(10, 0, 0, 0); const z = (n: number) => String(n).padStart(2, '0'); return `${d.getFullYear()}-${z(d.getMonth() + 1)}-${z(d.getDate())}T10:00`; };
+  const addTask = useMutation({ mutationFn: async ({ a, name, text, when }: { a: CommandAccount; name: string; text: string; when: string }) => {
+    if (!user?.id) throw new Error('no_user');
+    const lead = leadOf(a.phone) ?? (a.phone ? { id: await ensureUserLead(a, name), full_name: name } : null);
+    const { error } = await (supabase as any).from('scheduled_items').insert({
+      user_id: user.id, workspace_owner_id: user.id, title: text.slice(0, 120), content: text,
+      item_type: 'task', channel: 'internal', status: 'pending', scheduled_for: new Date(when).toISOString(),
+      metadata: { lead_id: lead?.id ?? null, lead_name: lead?.full_name ?? name, target_user_id: a.id, action_type: 'follow_up', priority: 'medium', source: 'admin_user_task' },
+    });
+    if (error) throw error;
+  }, onSuccess: () => { setAddFor(null); void qc.invalidateQueries({ queryKey: ['super-admin-user-tasks'] }); toast.success('המטלה נוספה'); }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
+  /** Inline: a task (with its time) or a note on this user; both show on the closed card and on the tasks page. */
+  const addCard = (a: CommandAccount, name: string) => {
+    if (!addFor) return null;
+    const busy = addTask.isPending || saveNote.isPending;
+    const save = () => { const text = addFor.text.trim(); if (!text) return; if (addFor.kind === 'task') addTask.mutate({ a, name, text, when: addFor.when }); else saveNote.mutate({ account: a, text, kind: 'note' }); };
+    return <div className="mx-2.5 mb-2.5 space-y-2 rounded-xl border bg-background p-2.5 text-xs">
+      <div role="radiogroup" aria-label="סוג" className="flex gap-1.5">
+        {([['task', 'מטלה'], ['note', 'הערה']] as const).map(([k, label]) => <button key={k} type="button" role="radio" aria-checked={addFor.kind === k} onClick={() => setAddFor({ ...addFor, kind: k })}
+          className={`flex items-center gap-1 rounded-full border px-3 py-1 font-semibold ${addFor.kind === k ? (k === 'task' ? 'border-[#7c3aed] bg-[#7c3aed]/10 text-[#7c3aed]' : 'border-amber-500 bg-amber-500/10 text-amber-700') : 'text-muted-foreground'}`}>
+          {k === 'task' ? <TaskBellIcon className="h-3.5 w-3.5" /> : <StickyNote className="h-3.5 w-3.5" aria-hidden />}{label}</button>)}
+      </div>
+      <Textarea autoFocus rows={3} value={addFor.text} placeholder={addFor.kind === 'task' ? `מה לעשות עם ${name}?` : `הערה על ${name}`} onChange={e => setAddFor({ ...addFor, text: e.target.value })} aria-label={addFor.kind === 'task' ? 'תוכן המטלה' : 'תוכן ההערה'} />
+      {addFor.kind === 'task' && <label className="flex items-center gap-2"><span className="text-muted-foreground">מתי</span><input type="datetime-local" dir="ltr" value={addFor.when} onChange={e => setAddFor({ ...addFor, when: e.target.value })} className="h-8 rounded-md border bg-background px-2 text-xs" /></label>}
+      <div className="flex justify-end gap-2">
+        <Button size="sm" variant="ghost" className="h-8 text-xs" disabled={busy} onClick={() => setAddFor(null)}>ביטול</Button>
+        <Button size="sm" className="h-8 bg-success text-xs text-success-foreground hover:bg-success/90" disabled={!addFor.text.trim() || busy || (addFor.kind === 'task' && !addFor.when)} onClick={save}>{busy ? 'שומרת…' : addFor.kind === 'task' ? 'הוספת מטלה (1)' : 'שמירת הערה (1)'}</Button>
+      </div>
+    </div>;
+  };
 
   const actionBar = (a: CommandAccount, s: StatusKey, credits: number, compact: boolean) => {
     const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
@@ -489,10 +542,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
             <button type="button" className={`${iconBtn} bg-[#25D366]/15 text-[#128C7E]`} disabled={!phone} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
             <a className={`${iconBtn} bg-sky-500/15 text-sky-600 ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
-            <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} bg-[#7c3aed]/10 text-[#7c3aed] ${addFor?.account.id === a.id ? 'ring-2 ring-[#7c3aed]/40' : ''}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() })}><TaskBellIcon className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות" aria-label={`מעקב פעילות של ${name}`} onClick={() => onActivity(a)}><Activity className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>
+            {/* No edit here in the open card: full editing is in the user's personal CRM card. */}
+            {compact && <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>}
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className={`${iconBtn} ms-auto text-muted-foreground hover:bg-muted`} title="עוד" aria-label={`עוד פעולות עבור ${name}`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>
               <DropdownMenuContent align="start" className="min-w-44 text-right">
@@ -639,6 +693,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const visibleKey = visible.map(r => r.a.id).join(',');
   useEffect(() => { onVisibleIds(visibleKey ? visibleKey.split(',') : []); }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
+  // A link from the tasks page (?open=<user id>): that user's card opens in "all", loaded far enough to be in the list.
+  const linkOpen = useRef<string | null>(typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('open') : null);
+  useEffect(() => {
+    const id = linkOpen.current; if (!id || !allAccounts.some(a => a.id === id)) return;
+    linkOpen.current = null;
+    setArchiveView(false); setTab('all');
+    const i = withStatus.findIndex(r => r.a.id === id);
+    if (i >= limit) setLimit(i + 10);
+    setOpenId(id);
+  }, [allAccounts.length]); // eslint-disable-line react-hooks/exhaustive-deps
   // Every tab, the archive and the search read like a live feed: the latest action (or sign in, or signup) first, the oldest last.
   const liveAt = (a: CommandAccount) => Math.max(Date.parse(pulse.lastActionOf(a.id)?.at ?? '') || 0, Date.parse(signedInOf(a) ?? '') || 0, Date.parse(a.created_at) || 0);
   // The automatic 24 hour reminder that will go out on its own, per invited broker: the reminder button counts down to it.
@@ -901,7 +965,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
-                  {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
+                  {/* The shield opens the account panel: license, user type and access. Without a license it shows on the open card only. */}
+                  {(licenseOf?.(a.id) || open) && renderLicensePanel && <LicenseShield state={licenseOf?.(a.id) ?? null} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
                   {/* No role label and no status pill: the name gets the room, and its color is the status. */}
                   <span role="link" tabIndex={0} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); void openLeadCard(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); void openLeadCard(a); } }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${st.name}`} title={st.label} aria-label={`${name}, ${st.label}`}>{name}</span>
                   {!genderSaved[a.id] && !a.gender && <span role="radiogroup" aria-label="מגדר" className="flex shrink-0" onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <span key={g} role="radio" aria-checked={false} tabIndex={0} aria-label={label} title={label} className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base hover:bg-accent ${g === 'male' ? 'text-gender-male' : 'text-gender-female'} ${saveGender.isPending ? 'pointer-events-none opacity-50' : ''}`} onClick={e => { e.stopPropagation(); saveGender.mutate({ a, g }); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); saveGender.mutate({ a, g }); } }}>{icon}</span>)}</span>}
@@ -919,7 +984,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
                 <span className="mt-1 flex items-end gap-2">
-                <span className={`min-w-0 flex-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block break-words" : "line-clamp-3"}`} title={chatLine || stage}>
+                <span className={`min-w-0 flex-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block break-words" : "line-clamp-2"}`} title={chatLine || stage}>
                   {/* The status itself is the name's color; only a paused account or an invitation keeps a small pill. */}
                   {(a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
                   {!chatLine && invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
@@ -944,28 +1009,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge_void' })}>לא</Button>
             <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={saveNote.isPending} onClick={() => saveNote.mutate({ account: a, text: openNudge.content, kind: 'nudge' })}>נשלחה</Button>
           </div>}
-          {(() => {
-            if (openNudge || a.is_suspended || !lastNudge) return null;
-            const r = replyAfter(a, lastNudge.created_at);
-            const silent = !r && Date.now() - Date.parse(lastNudge.created_at) > 48 * 3600000;
-            if (!r && !silent) return null;
-            // Seen (opened the chat) or swiped away: hidden until a newer reply or reminder arrives.
-            const seenAt = r ? r.created_at : lastNudge.created_at;
-            if (!open && wasSeen(a.id, seenAt)) return null; // put away in the compact card, still shown when the card is expanded
-            return <SwipeDismiss onDismiss={() => markSeen(a.id, seenAt)} className={`mx-2.5 mt-2 space-y-1.5 rounded-lg px-2 py-1.5 text-xs ${r ? 'bg-success/10' : 'bg-amber-500/10'}`}>
-              <div className="flex items-center gap-2">
-                <MessageCircle className={`h-3.5 w-3.5 shrink-0 ${r ? 'text-success' : 'text-amber-600'}`} aria-hidden />
-                <span className="line-clamp-2 min-w-0 flex-1">{r ? <><b>{a.gender === 'female' ? 'ענתה' : 'ענה'} {ago(r.created_at)}{r.count > 1 ? ` (${r.count} הודעות)` : ''}:</b> "{r.content.slice(0, 140)}"</> : <>{a.gender === 'female' ? 'עוד לא ענתה' : 'עוד לא ענה'} לתזכורת ששלחת {ago(lastNudge.created_at)}</>}</span>
-                {r && <Button size="sm" variant="outline" className="h-7 shrink-0 px-2.5 text-xs" onClick={() => { markSeen(a.id, r.created_at); openConversation(a); }}>לשיחה</Button>}
-                <Button size="sm" variant="outline" className="h-7 shrink-0 gap-1 px-2 text-xs" aria-label="מטלת המשך" title="מטלת המשך" onClick={() => setFollowFor(f => f === a.id ? null : a.id)}><TaskBellIcon className="h-3.5 w-3.5 text-[#7c3aed]" /></Button>
-              </div>
-              {followFor === a.id && <div className="flex items-center gap-2 border-t border-border/60 pt-1.5">
-                <span className="min-w-0 flex-1">{a.gender === 'female' ? (r ? `מטלה: לחזור ל${name} על התשובה שלה` : `מטלה: לבדוק עם ${name} אם ראתה את התזכורת`) : (r ? `מטלה: לחזור ל${name} על התשובה שלו` : `מטלה: לבדוק עם ${name} אם ראה את התזכורת`)}, מחר ב 10:00</span>
-                <Button size="sm" variant="ghost" className="h-7 shrink-0 px-2 text-xs" onClick={() => setFollowFor(null)}>ביטול</Button>
-                <Button size="sm" className="h-7 shrink-0 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={followTask.isPending} onClick={() => followTask.mutate({ a, name, replied: r?.content ?? null })}>יצירת מטלה (1)</Button>
-              </div>}
-            </SwipeDismiss>;
-          })()}
+          {/* The latest open note or task on this user, also on a closed card. */}
+          {(() => { const item = pinnedOf(a); if (!item) return null;
+            return <div className="mx-2.5 mt-2 flex items-start gap-2 rounded-lg bg-amber-500/10 px-2 py-1.5 text-xs">
+              {item.kind === 'task' ? <TaskBellIcon className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[#7c3aed]" /> : <StickyNote className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600" aria-hidden />}
+              <span className={`min-w-0 flex-1 whitespace-pre-line break-words ${open ? '' : 'line-clamp-2'}`}>{item.text}</span>
+              <span className="shrink-0 whitespace-nowrap text-[11px] text-muted-foreground">{item.kind === 'task' && item.at ? statusWhen(item.at) : ago(item.at)}</span>
+            </div>; })()}
           {/* An invitation that did not arrive: why, whether it will be tried again on its own, and a manual resend. */}
           {(() => { const d = open && s === 'waiting' && !a.is_suspended ? inviteDelivery.data?.get(a.id) : undefined; if (d?.status !== 'failed') return null; const autoAt = autoReminders.data?.get(a.id);
             return <div className="mx-2.5 mt-2 space-y-1.5 rounded-lg bg-destructive/10 px-2 py-1.5 text-xs">
@@ -997,6 +1047,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
           })()}
           {/* Quick actions show only on an open card. */}
           {open ? actionBar(a, s, credits, false) : <div className="h-2.5" aria-hidden />}
+          {open && addFor?.account.id === a.id && addCard(a, name)}
           </div>
           {open && <SlideDown><p className="px-3 pt-2 text-xs text-muted-foreground">מאיפה {female ? 'הגיעה' : 'הגיע'}: <span className="font-medium text-foreground">{originOf(a)}</span></p>{details(a)}</SlideDown>}
         </li>;
@@ -1004,16 +1055,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </ul>}
     {view !== 'list' && visible.length > limit && <div ref={el => { moreRef.current = el; }} role="status" className="py-3 text-center text-xs text-muted-foreground">טוענת עוד…</div>}
 
-    <Dialog open={!!note} onOpenChange={o => { if (!o && !saveNote.isPending) setNote(null); }}>
-      <DialogContent dir="rtl" className="max-w-md text-right">
-        <DialogHeader className="text-right"><DialogTitle>הערה על {note?.account.full_name?.trim() || 'המשתמש'}</DialogTitle></DialogHeader>
-        <Textarea autoFocus rows={4} value={note?.text ?? ''} onChange={e => note && setNote({ ...note, text: e.target.value })} aria-label="תוכן ההערה" />
-        <DialogFooter className="flex-row justify-between gap-2 sm:justify-between">
-          <Button variant="outline" disabled={saveNote.isPending} onClick={() => setNote(null)}>ביטול</Button>
-          <Button className="bg-success text-success-foreground hover:bg-success/90" disabled={!note?.text.trim() || saveNote.isPending} onClick={() => note && saveNote.mutate({ account: note.account, text: note.text.trim(), kind: 'note' })}>{saveNote.isPending ? 'שומרת…' : 'שמירת הערה אחת'}</Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
 
     <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) }, ...(isImported(nudge.account.id) && !signedInOf(nudge.account as CommandAccount) ? (notInvited(nudge.account.id) && !(notes.data?.[nudge.account.id] ?? []).some(n => n.kind === 'nudge') ? { firstInvite: { roles: /יזמ/.test(roleLabel(nudge.account.id)) ? ['developer'] : ['agent'] } } : { reminder: true }) : {}) } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />
   </section>;

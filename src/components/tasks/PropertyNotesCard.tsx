@@ -8,7 +8,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Pencil, StickyNote, Trash2 } from 'lucide-react';
+import { Check, Pencil, StickyNote, Trash2 } from 'lucide-react';
 import { Card } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '
 import { Textarea } from '@/components/ui/textarea';
 import {
   deletePropertyNote,
+  markUserNoteDone,
   propertyNoteKindLabel,
   updatePropertyNote,
   usePropertyNotes,
@@ -67,7 +68,13 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
   };
 
   const [openId, setOpenId] = useState<string | null>(null);
+  const markDone = async (note: PropertyNote) => {
+    try { await markUserNoteDone(note); toast.success('ההערה סומנה כבוצעה'); refresh(); void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); }
+    catch (e: any) { toast.error(e?.message ?? 'הסימון נכשל'); }
+  };
   const openProperty = (n: PropertyNote) => {
+    // A user note returns to that user's open card on the users page, to act on it.
+    if (n.kind === 'user' && n.userId) { navigate(`/super-admin?section=users&open=${encodeURIComponent(n.userId)}`); return; }
     if (access.properties) navigate(`/properties/${n.listingId}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
   };
 
@@ -77,13 +84,17 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
     return (
       <li key={n.id} className="w-full rounded-lg border-2 border-border bg-card p-3">
         <div className="flex items-start gap-2.5">
-          {n.listingThumb ? (
+          {n.kind === 'user' ? (
+            <button type="button" onClick={() => openProperty(n)} aria-label={`פתיחת הכרטיס של ${n.listingLabel ?? 'המשתמש'}`} className="shrink-0">
+              {n.listingThumb ? <img src={n.listingThumb} alt="" loading="lazy" className="h-12 w-12 rounded-full border object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-full bg-muted text-base font-bold text-muted-foreground">{(n.listingLabel ?? 'מ').trim().charAt(0)}</span>}
+            </button>
+          ) : n.listingThumb ? (
             <button type="button" onClick={() => openProperty(n)} disabled={!access.properties} aria-label={`פתיחת הנכס ${n.listingLabel ?? ''}`} className="shrink-0 disabled:cursor-default">
               <img src={n.listingThumb} alt="" loading="lazy" onError={(e) => { e.currentTarget.style.display = 'none'; }} className="h-12 w-12 rounded-md border object-cover" />
             </button>
           ) : null}
           <div className="min-w-0 flex-1">
-            <button type="button" onClick={() => setOpenId(isOpen ? null : n.id)} aria-expanded={isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{n.listingLabel ?? 'נכס'}</button>
+            <button type="button" onClick={() => setOpenId(isOpen ? null : n.id)} aria-expanded={isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{n.listingLabel ?? (n.kind === 'user' ? 'משתמש' : 'נכס')}</button>
             <span className="mt-0.5 block text-[15px] font-medium text-foreground/80">{propertyNoteKindLabel(n.kind)}</span>
           </div>
         </div>
@@ -93,6 +104,9 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
             {n.createdAt ? new Date(n.createdAt).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'ללא תאריך'}
           </span>
           <div className="flex items-center gap-1">
+            {n.kind === 'user' && <Button size="icon" variant="ghost" aria-label="סימון כבוצעה" title="בוצעה" className="h-8 w-8 text-success hover:bg-success/10 hover:text-success" onClick={() => void markDone(n)}>
+              <Check className="h-4 w-4" />
+            </Button>}
             <Button size="icon" variant="ghost" aria-label="עריכה" title="עריכה" className="h-8 w-8 text-muted-foreground hover:text-foreground" onClick={() => setEditing(n)}>
               <Pencil className="h-4 w-4" />
             </Button>
@@ -109,7 +123,7 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
     <div dir="rtl">
       <div className="mb-4 flex items-center gap-2">
         <StickyNote className="h-5 w-5 text-amber-600" />
-        <h2 className="text-lg font-semibold">הערות על נכסים</h2>
+        <h2 className="text-lg font-semibold">הערות</h2>
         {notes.length > 0 && <Badge variant="secondary" className="text-[13px]">{notes.length}</Badge>}
       </div>
 
@@ -120,7 +134,7 @@ export function PropertyNotesCard({ view = 'list', month = new Date(), onMonthCh
           ))}
         </div>
       ) : notes.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">אין הערות על נכסים.</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">אין הערות.</p>
       ) : (
         view === 'calendar' ? <div className="space-y-3">
           <ScheduleMonthGrid items={notes.map(n => ({ id: n.id, at: n.createdAt, label: n.listingLabel ?? 'נכס', note: n }))}

@@ -143,6 +143,21 @@ export function SuperAdminUsersTable() {
     for (const r of (data ?? []) as LicenseRequest[]) if (!latest.has(r.user_id)) latest.set(r.user_id, r);
     return latest;
   }});
+  /** The account panel (the shield): user type, credits and the access switch, no longer a row in the open card. */
+  const accountControls = (a: { id: string; full_name: string | null; email: string | null; phone: string | null; is_suspended?: boolean | null }) => {
+    const userRoles = rolesOf(a.id);
+    const type = typeOf(userRoles);
+    const name = a.full_name || a.email || a.phone || 'משתמש';
+    return <>
+          <Select value={type ?? ''} onValueChange={v => { if (v !== type) setTypeChange({ id: a.id, name, type: v as AppRole, current: userRoles }); }} disabled={changeType.isPending || a.id === user?.id}>
+            <SelectTrigger dir="rtl" className="h-8 w-32 text-xs" aria-label={`סוג משתמש עבור ${name}`}><SelectValue placeholder="בחירת סוג" /></SelectTrigger>
+            <SelectContent dir="rtl">{USER_TYPES.map(r => <SelectItem key={r} value={r} className="text-right">{ROLE_LABELS[r]}</SelectItem>)}</SelectContent>
+          </Select>
+          <UserCreditBalanceEditor key={a.id} userId={a.id} name={name} balance={balances.isError ? undefined : balances.data?.[a.id]} />
+          {/* Access switch at the left end of the row: active or paused, in words. */}
+          <label className="ms-auto flex items-center gap-1.5 text-xs"><span className={a.is_suspended ? 'font-semibold text-destructive' : 'text-muted-foreground'}>{a.is_suspended ? 'מושהה' : 'פעיל'}</span><Switch aria-label={`${a.is_suspended ? 'החשבון מושהה' : 'החשבון פעיל'}, גישה עבור ${name}`} checked={!a.is_suspended} disabled={edit.isPending} onCheckedChange={v => setSuspendTarget({ id: a.id, name, suspend: !v })} /></label>
+    </>;
+  };
   const licenseStateOf = (id: string): LicenseState | null => {
     const p = (profiles.data ?? []).find(x => x.id === id) as any;
     const req = licenseRequests.data?.get(id) ?? null;
@@ -340,21 +355,9 @@ export function SuperAdminUsersTable() {
       onVisibleIds={setVisibleIds}
       onTabChange={() => { setSelecting(false); setSelected([]); setInviteOpen(false); setModeOpen(false); }}
       licenseOf={licenseStateOf}
-      renderLicensePanel={(a, close) => { const p = (profiles.data ?? []).find(x => x.id === a.id) as any; return <LicenseReviewPanel userId={a.id} name={(a.full_name || 'המשתמש').trim().split(/\s+/)[0]} state={licenseStateOf(a.id) ?? 'none'} license={p?.broker_license_number ?? null} request={licenseRequests.data?.get(a.id) ?? null} onClose={close} />; }}
+      renderLicensePanel={(a, close) => { const p = (profiles.data ?? []).find(x => x.id === a.id) as any; return <LicenseReviewPanel userId={a.id} name={(a.full_name || 'המשתמש').trim().split(/\s+/)[0]} state={licenseStateOf(a.id)} license={p?.broker_license_number ?? null} request={licenseRequests.data?.get(a.id) ?? null} onClose={close}>{accountControls(a)}</LicenseReviewPanel>; }}
       renderControls={a => {
-        const p = (profiles.data ?? []).find(x => x.id === a.id)!;
-        const userRoles = rolesOf(a.id);
-        const type = typeOf(userRoles);
-        const name = a.full_name || a.email || a.phone || 'משתמש';
         return <>
-          <Select value={type ?? ''} onValueChange={v => { if (v !== type) setTypeChange({ id: a.id, name, type: v as AppRole, current: userRoles }); }} disabled={changeType.isPending || a.id === user?.id}>
-            <SelectTrigger dir="rtl" className="h-8 w-32 text-xs" aria-label={`סוג משתמש עבור ${name}`}><SelectValue placeholder="בחירת סוג" /></SelectTrigger>
-            <SelectContent dir="rtl">{USER_TYPES.map(r => <SelectItem key={r} value={r} className="text-right">{ROLE_LABELS[r]}</SelectItem>)}</SelectContent>
-          </Select>
-          <UserCreditBalanceEditor key={a.id} userId={a.id} name={name} balance={balances.isError ? undefined : balances.data?.[a.id]} />
-          {/* Access switch at the left end of the same row; the word shows only while the account is paused. */}
-          <label className="ms-auto flex items-center gap-1.5 text-xs">{a.is_suspended && <span className="font-semibold text-destructive">מושהה</span>}<Switch aria-label={`${a.is_suspended ? 'החשבון מושהה' : 'החשבון פעיל'}, גישה עבור ${name}`} checked={!a.is_suspended} disabled={edit.isPending} onCheckedChange={v => setSuspendTarget({ id: a.id, name, suspend: !v })} /></label>
-          <span className="basis-full" aria-hidden />
           <RitaLatestCallBadge summary={profileCalls.data?.[a.id] ?? null} />
           {onboarding.data?.[a.id] && <span className="text-xs text-primary">{BROKER_STAGE_LABELS[onboarding.data[a.id]?.stage ?? '']}</span>}
         </>;

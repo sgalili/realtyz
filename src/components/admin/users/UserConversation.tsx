@@ -97,13 +97,16 @@ export function ConversationBubble({ row, contact, me, compact = false }: { row:
   const who = inbound ? contact : row.sender === 'rita' ? { name: 'ריטה', avatar: ritaAvatar } : me;
   const size = compact ? 18 : 22;
   const title = inbound ? who.name : `${who.name}${row.mode ? `, ${row.mode === 'auto' ? 'אוטומטי' : row.mode === 'semi' ? 'חצי אוטומטי' : 'ידני'}` : ''}`;
-  const avatar = <MessageModeAvatar src={who.avatar} mode={inbound ? null : row.mode} size={size} title={title} fallback={who.name} className="mb-0.5" />;
+  const avatar = <MessageModeAvatar src={who.avatar} mode={inbound ? null : row.mode} size={size} title={title} fallback={who.name} className="mt-0.5" />;
   const metaMedia = row.meta ? extractChatMedia({ metadata: row.meta }) : null;
   const text = shownText(row.content);
   const hideText = (row.media && isMediaPlaceholder(text, row.media)) || (metaMedia && /^\[[^\]]+\]$/.test(text.trim()));
-  return <div className={cn('flex items-end gap-1.5', inbound ? 'justify-start' : 'justify-end')}>
+  // The face sits at the top of the bubble, and a rounded tail at the bubble's top corner points to it (the page is always RTL:
+  // the contact's bubbles open on the right, mine and Rita's on the left).
+  return <div className={cn('flex items-start gap-2', inbound ? 'justify-start' : 'justify-end')}>
     {inbound && avatar}
-    <article className={cn('min-w-0 rounded-lg px-2.5 py-1 leading-snug', compact ? 'max-w-[85%] text-[13px]' : 'max-w-[78%] text-base', inbound ? 'border border-slate-300 bg-whatsapp-bubble-in' : 'bg-whatsapp-bubble-out')}>
+    <article className={cn('relative min-w-0 rounded-lg px-2.5 py-1 leading-snug', compact ? 'max-w-[85%] text-[13px]' : 'max-w-[78%] text-base', inbound ? 'rounded-tr-none border border-slate-300 bg-whatsapp-bubble-in' : 'rounded-tl-none bg-whatsapp-bubble-out')}>
+      <BubbleTail side={inbound ? 'right' : 'left'} bordered={inbound} />
       {row.media && <RitaChatAttachment messageId={row.id.replace(/^r:/, '')} media={row.media} />}
       {metaMedia && <MediaMessage media={metaMedia} />}
       {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text}</p>}
@@ -116,6 +119,15 @@ export function ConversationBubble({ row, contact, me, compact = false }: { row:
     </article>
     {!inbound && avatar}
   </div>;
+}
+
+/** A small rounded tail at the bubble's top corner, in the bubble's own color (with the incoming bubble's thin border). */
+function BubbleTail({ side, bordered }: { side: 'left' | 'right'; bordered: boolean }) {
+  const right = side === 'right';
+  return <svg aria-hidden viewBox="0 0 9 11" className={cn('pointer-events-none absolute h-[11px] w-[9px]', bordered ? '-top-px' : 'top-0', right ? '-right-[8px]' : '-left-[7px]')}>
+    <path d={right ? 'M0 0 H7 Q9 0 7.8 1.8 L0 11 Z' : 'M9 0 H2 Q0 0 1.2 1.8 L9 11 Z'} className={bordered ? 'fill-whatsapp-bubble-in' : 'fill-whatsapp-bubble-out'} />
+    {bordered && <path d={right ? 'M0 0.5 H7 Q8.6 0.5 7.6 1.9 L1.1 10' : 'M9 0.5 H2 Q0.4 0.5 1.4 1.9 L7.9 10'} className="fill-none stroke-slate-300" strokeWidth={1} strokeLinecap="round" />}
+  </svg>;
 }
 
 /** The whole conversation, oldest first, with day dividers. */
