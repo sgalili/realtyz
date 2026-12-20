@@ -34,6 +34,7 @@ import { UserTimeline, useUserConversation, shownText } from './UserConversation
 import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, joinReminderText, joinReminderLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
 import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
 import { RemovalNotice, type ContactSuppression } from './RemovalNotice';
+import { BlockedContactsList, useBlockedContacts } from './BlockedContactsList';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
@@ -237,6 +238,10 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const waiting = live.filter(isWaiting);
   const accounts = useMemo(() => live.filter(a => !isWaiting(a)), [live, isImported, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const [archiveView, setArchiveView] = useSessionState<boolean>('admin-users:archive', false, (v): v is boolean => typeof v === 'boolean');
+  // The archive holds two tabs: archived accounts, and the blocked list (removal requests, deleted accounts, outreach stopped after a no).
+  const [archiveTab, setArchiveTab] = useSessionState<'archive' | 'blocked'>('admin-users:archive-tab', 'archive', (v): v is 'archive' | 'blocked' => v === 'archive' || v === 'blocked');
+  const blockedList = useBlockedContacts();
+  const blockedCount = blockedList.data?.length ?? 0;
   const press = useRef<{ timer: number; x: number; y: number; fired: boolean } | null>(null);
   const pressProps = (id: string) => ({
     onPointerDown: (e: RPointerEvent) => {
@@ -740,7 +745,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     : withStatus.filter(r => inTab(tab, r) && (!waitingView || !brokerMatch || brokerMatch.has(r.a.id)));
   const visibleKey = visible.map(r => r.a.id).join(',');
   useEffect(() => { onVisibleIds(visibleKey ? visibleKey.split(',') : []); }, [visibleKey]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (archiveView && !archived.length) setArchiveView(false); }, [archiveView, archived.length]);
+  useEffect(() => { if (archiveView && !archived.length && !blockedCount && !blockedList.isLoading) setArchiveView(false); }, [archiveView, archived.length, blockedCount, blockedList.isLoading]); // eslint-disable-line react-hooks/exhaustive-deps
   // A link from the tasks page (?open=<user id>): that user's card opens in "all", loaded far enough to be in the list.
   const linkOpen = useRef<string | null>(typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('open') : null);
   useEffect(() => {
@@ -1000,7 +1005,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     <SelectionSlot />
     <BulkModeProgress />
     {/* The archive is one icon in the scanner bar, between importing brokers and sorting. */}
-    {archived.length > 0 && archiveSlot && createPortal(<Button size="icon" variant="ghost" className={`h-8 w-7 ${archiveView ? 'text-primary' : 'text-muted-foreground'}`} aria-pressed={archiveView} aria-label={`משתמשים בארכיון (${archived.length})`} title={`משתמשים בארכיון (${archived.length})`} onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" /></Button>, archiveSlot)}
+    {(archived.length > 0 || blockedCount > 0) && archiveSlot && createPortal(<Button size="icon" variant="ghost" className={`h-8 w-7 ${archiveView ? 'text-primary' : 'text-muted-foreground'}`} aria-pressed={archiveView} aria-label={`ארכיון (${archived.length}) וחסומים (${blockedCount})`} title={`ארכיון (${archived.length}) וחסומים (${blockedCount})`} onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" /></Button>, archiveSlot)}
+    {archiveView && !searching && <div role="tablist" aria-label="ארכיון" className="flex gap-1.5">{([['archive', 'ארכיון', archived.length], ['blocked', 'חסומים', blockedCount]] as const).map(([k, label, n]) => <button key={k} type="button" role="tab" aria-selected={archiveTab === k} className={`rounded-full border px-3 py-1 text-sm tabular-nums ${archiveTab === k ? 'border-primary bg-primary/10 font-semibold text-primary' : 'text-muted-foreground hover:bg-muted'}`} onClick={() => setArchiveTab(k)}>{label} ({n})</button>)}</div>}
+    {archiveView && !searching && archiveTab === 'blocked' ? <BlockedContactsList /> : <>
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       {listView()}
@@ -1154,6 +1161,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       })}
     </ul>}
     {view !== 'list' && visible.length > limit && <div ref={el => { moreRef.current = el; }} role="status" className="py-3 text-center text-xs text-muted-foreground">טוענת עוד…</div>}
+    </>}
 
 
     <UserNudgeDialog target={nudge ? { ...nudge, account: { ...nudge.account, gender: genderOf(nudge.account) }, ...(isImported(nudge.account.id) && !signedInOf(nudge.account as CommandAccount) ? (notInvited(nudge.account.id) && !(notes.data?.[nudge.account.id] ?? []).some(n => n.kind === 'nudge') ? { firstInvite: { roles: /יזמ/.test(roleLabel(nudge.account.id)) ? ['developer'] : ['agent'] } } : { reminder: true }) : {}) } : null} adminFirst={adminFirst} lead={nudge ? leadOf((nudge.account as CommandAccount).phone) as { id: string; rita_mode: string | null; ai_autopilot: boolean | null } | undefined : null} ensureLead={nudge ? () => ensureUserLead(nudge.account as CommandAccount, (nudge.account.full_name ?? '').trim() || 'משתמש') : undefined} onClose={() => setNudge(null)} onSent={(account, text, via, opened) => saveNote.mutate({ account: account as CommandAccount, text: `${via}:\n${text}`, kind: opened ? 'nudge_open' : 'nudge' })} />

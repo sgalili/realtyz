@@ -91,6 +91,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220360000_invite_funnel', what: 'משפך ההזמנות בסופר אדמין לכל נוסח בנפרד, ומספר שעודכן מיד2 נספר כמאומת במחסנית' },
   { name: '20261220370000_yad2_number_auto_apply', what: 'מספר חדש שנמצא ביד2 מחליף מיד את המספר הישן בכרטיס, בלי אישור ידני, כולל אי ההתאמות שממתינות עכשיו' },
   { name: '20261220380000_broker_reply_signals', what: 'סינון ממתינים לפי תגובה: ענו בחיוב, ענו בשלילה או ביקשו הסרה, ושיחה של 4 הודעות ומעלה' },
+  { name: '20261220390000_blocked_contacts_tab', what: 'לשונית חסומים בארכיון: מי שביקש הסרה, מי שנמחק ומי שענה בשלילה, עם שחזור' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -111,7 +112,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-20h' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
-  { name: 'super-admin-delete-users', rev: '2026-12-18b' },
+  { name: 'super-admin-delete-users', rev: '2026-12-20a' },
   { name: 'rita-engage', rev: '2026-12-20d' },
   { name: 'license-status-notify', rev: '2026-12-20b' },
   { name: 'grow-payments', rev: '2026-12-19a' },
