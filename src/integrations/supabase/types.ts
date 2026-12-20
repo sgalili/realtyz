@@ -2496,6 +2496,13 @@ export type Database = {
       }
       broker_wa_audit_samples: {
         Row: {
+          auto: boolean
+          auto_actor: string | null
+          auto_outcome: string | null
+          auto_resend_at: string | null
+          auto_resend_error: string | null
+          auto_resend_status: string | null
+          auto_source_message: string | null
           broker_id: string
           checked_at: string | null
           created_at: string
@@ -2514,6 +2521,13 @@ export type Database = {
         }
         ComputedFields: never
         Insert: {
+          auto?: boolean
+          auto_actor?: string | null
+          auto_outcome?: string | null
+          auto_resend_at?: string | null
+          auto_resend_error?: string | null
+          auto_resend_status?: string | null
+          auto_source_message?: string | null
           broker_id: string
           checked_at?: string | null
           created_at?: string
@@ -2531,6 +2545,13 @@ export type Database = {
           saved_source: string
         }
         Update: {
+          auto?: boolean
+          auto_actor?: string | null
+          auto_outcome?: string | null
+          auto_resend_at?: string | null
+          auto_resend_error?: string | null
+          auto_resend_status?: string | null
+          auto_source_message?: string | null
           broker_id?: string
           checked_at?: string | null
           created_at?: string
@@ -15185,6 +15206,10 @@ export type Database = {
         Returns: boolean
       }
       broker_onboarding_status: { Args: { _broker: string }; Returns: Json }
+      broker_wa_auto_recheck: {
+        Args: { _actor: string; _broker: string; _message: string }
+        Returns: Json
+      }
       bulk_update_leads: {
         Args: {
           lead_ids: string[]
@@ -15432,6 +15457,14 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_broker_wa_auto_resends: {
+        Args: { _limit?: number }
+        Returns: {
+          auto_actor: string
+          broker_id: string
+          id: string
+        }[]
       }
       claim_broker_wa_scanner_source: {
         Args: Record<PropertyKey, never>
@@ -16698,6 +16731,9 @@ export type Database = {
       get_broker_wa_audit_sample: {
         Args: Record<PropertyKey, never>
         Returns: {
+          auto: boolean
+          auto_outcome: string
+          auto_resend_status: string
           broker_id: string
           checked_at: string
           created_at: string
