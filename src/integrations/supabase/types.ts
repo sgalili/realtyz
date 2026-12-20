@@ -15351,6 +15351,17 @@ export type Database = {
         Returns: boolean
       }
       broker_onboarding_status: { Args: { _broker: string }; Returns: Json }
+      broker_wa_apply_yad2_number: {
+        Args: {
+          _actor: string
+          _broker: string
+          _job: string
+          _owner: string
+          _phone: string
+          _source: string
+        }
+        Returns: boolean
+      }
       broker_wa_auto_recheck: {
         Args: { _actor: string; _broker: string; _message: string }
         Returns: Json
@@ -18366,6 +18377,23 @@ export type Database = {
         Returns: {
           imported_count: number
           user_id: string
+        }[]
+      }
+      super_admin_invite_funnel: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          auto_reply: number
+          delivered: number
+          failed: number
+          first_sent: string
+          link_requested: number
+          logged_in: number
+          opted_out: number
+          positive: number
+          read: number
+          replied: number
+          sent: number
+          template_name: string
         }[]
       }
       super_admin_mark_functions_deployed: {

@@ -4243,6 +4243,13 @@
       "when": 1797767226326,
       "tag": "0604_yad2_number_auto_apply",
       "breakpoints": true
+    },
+    {
+      "idx": 605,
+      "version": "7",
+      "when": 1797768246044,
+      "tag": "0605_invite_funnel",
+      "breakpoints": true
     }
   ]
 }
