@@ -15,7 +15,7 @@ import { Badge } from '@/components/ui/badge';
 import { Select, SelectTrigger, SelectValue, SelectContent, SelectItem } from '@/components/ui/select';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogFooter } from '@/components/ui/dialog';
 import { AlertDialog, AlertDialogContent, AlertDialogHeader, AlertDialogTitle, AlertDialogDescription, AlertDialogFooter, AlertDialogCancel } from '@/components/ui/alert-dialog';
-import { Trash2, BadgeCheck, History, X, Send, Archive, ArchiveRestore, ChevronDown, Copy, Download, Bot } from 'lucide-react';
+import { Trash2, BadgeCheck, History, X, Send, Archive, ArchiveRestore, ChevronDown, Copy, Download, Bot, ScanSearch } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { AdminSelectionContext, SelectionBar, type AdminSelection } from './users/adminSelection';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
@@ -288,6 +288,18 @@ export function SuperAdminUsersTable() {
     setTimeout(() => URL.revokeObjectURL(url), 1000);
     toast.success(`יוצאו ${selected.length} משתמשים`);
   };
+  // Yad2 first: the scanner line asks again for each chosen broker. A new number replaces the old one and the invitation
+  // is sent again by itself; the same number (or none) moves the card to the archive. Nothing is resent to the old number.
+  const recheck = useMutation({
+    mutationFn: async (ids: string[]) => { const { data, error } = await supabase.rpc('start_broker_wa_auto_recheck_for' as never, { _ids: ids } as never); if (error) throw error; return data as unknown as { ok: boolean; started?: number; archived?: number; busy?: number; skipped?: number; failed?: number }; },
+    onSuccess: d => {
+      if (!d.ok) { toast.error('קו הסריקה לא פעיל כרגע. יש לחבר אותו מחדש בפאנל קו הסריקה'); return; }
+      const parts = [d.started ? `${d.started} בבדיקה ביד 2` : '', d.archived ? `${d.archived} בלי מודעה ביד 2 הועברו לארכיון` : '', d.busy ? `${d.busy} כבר בבדיקה או נבדקו השבוע` : '', d.skipped ? `${d.skipped} לא ממתינים` : '', d.failed ? `${d.failed} נכשלו` : ''].filter(Boolean);
+      toast.success(parts.join(' · ') || 'אין מתווכים לבדיקה');
+      void qc.invalidateQueries({ queryKey: ['broker-wa-recheck-status'] });
+    },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const toggle = (id: string) => setSelected(current => current.includes(id) ? current.filter(v => v !== id) : [...current, id]);
   const openEdit = (p: any) => { const r = rolesOf(p.id); setDraft({ id: p.id, full_name: p.full_name ?? '', email: p.email ?? '', phone: p.phone ?? '', city: p.city ?? '', gender: p.gender ?? '', broker_license_number: p.broker_license_number ?? '', identityLocked: !!p.locked_broker_name || registryEvidence.isLoading || registryEvidence.isError || (registryEvidence.data ?? []).some(v => v.user_id === p.id && v.license_number === p.broker_license_number), manualApproved: (approvals.data ?? []).some(a => a.user_id === p.id && a.license_number === p.broker_license_number), roles: r, originalRoles: r }); };
   const selection: AdminSelection = {
@@ -304,6 +316,7 @@ export function SuperAdminUsersTable() {
         <DropdownMenuContent align="end" side="bottom" className="w-60 text-right">
           <DropdownMenuItem onSelect={() => { setModeOpen(false); setInviteOpen(true); }}><Send className="me-2 h-4 w-4 text-success" />שליחת תזכורת ({selected.length})</DropdownMenuItem>
           <DropdownMenuItem onSelect={() => { setInviteOpen(false); setModeOpen(true); }}><Bot className="me-2 h-4 w-4 text-rita-semi" />שינוי מצב מענה אוטומטי ({selected.length})</DropdownMenuItem>
+          <DropdownMenuItem disabled={recheck.isPending} onSelect={() => recheck.mutate(selected)}><ScanSearch className="me-2 h-4 w-4 text-success" />בדיקה ועדכון ביד 2 ({selected.length})</DropdownMenuItem>
           <DropdownMenuSeparator />
           <DropdownMenuItem onSelect={() => void copyPhones()}><Copy className="me-2 h-4 w-4" />העתקת מספרי הטלפון</DropdownMenuItem>
           <DropdownMenuItem onSelect={exportCsv}><Download className="me-2 h-4 w-4" />ייצוא לקובץ אקסל (CSV)</DropdownMenuItem>

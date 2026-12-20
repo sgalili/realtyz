@@ -85,6 +85,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220300000_wa_group_discovery_details', what: 'פרטי קבוצות שנמצאו: שם, תמונה, תיאור ומספר חברים, וחיפוש חופשי' },
   { name: '20261220310000_undelivered_recheck_complete', what: 'הודעה שלא נמסרה (גם של ריטה): בדיקה ביד 2, מספר חדש מתעדכן בכל מקום ונשלח שוב, בלי מספר חדש עובר לארכיון' },
   { name: '20261220320000_wa_group_discovery_keyword_fit', what: 'איתור קבוצות: אחוז התאמה של כל קבוצה לכל מילת מפתח' },
+  { name: '20261220330000_auto_recheck_profile_phone', what: 'בדיקה ועדכון של הודעות שלא נמסרו: עובד גם למתווך בלי מספר וואטסאפ שמור (לפי טלפון הפרופיל), ומתווך אחד שנכשל לא עוצר את השאר' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
