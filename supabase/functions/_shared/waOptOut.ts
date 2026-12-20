@@ -1,0 +1,20 @@
+/**
+ * Removal requests in WhatsApp (anti spam law): a short reply that only asks to stop.
+ * Kept strict on purpose, so a normal sentence that happens to contain the word never blocks a client.
+ */
+const OPT_OUT = /^(?:הסרה|הסר|להסרה|הסירו|הסירו אותי|תסירו|תסירו אותי|הסר אותי|תסיר אותי|תסירי אותי|הסירי אותי|לא מעוניין|לא מעוניינת|לא רלוונטי|תפסיקו|תפסיק|תפסיקי|די|stop|unsubscribe|remove)[.!\s]*$/i;
+
+export function isOptOutText(text: string | null | undefined): boolean {
+  const t = String(text ?? '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').trim();
+  return t.length > 0 && t.length <= 30 && OPT_OUT.test(t);
+}
+
+/** The removal line every campaign message to a private contact carries, unless the text already offers removal. */
+export const OPT_OUT_FOOTER = 'להסרה מקבלת הודעות, השיבו "הסרה"';
+export function withOptOutFooter(message: string): string {
+  if (/הסרה|להסרה|unsubscribe/i.test(message)) return message;
+  const body = message.trim() === '\u200f' ? '' : message.trimEnd();
+  return body ? `${body}\n\n${OPT_OUT_FOOTER}` : OPT_OUT_FOOTER;
+}
+
+export const phoneTail = (phone: string | null | undefined) => String(phone ?? '').replace(/\D/g, '').slice(-9);

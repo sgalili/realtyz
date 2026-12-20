@@ -1,4 +1,5 @@
 import { clearAdminQueryCache } from '@/lib/adminQueryCache';
+import { takeTermsSeen } from '@/lib/termsAcceptance';
 import { useState, useEffect, createContext, useContext, ReactNode } from 'react';
 import { User, Session } from '@supabase/supabase-js';
 import { supabase } from '@/lib/supabaseClient';
@@ -74,6 +75,13 @@ const LiveAuthProvider = ({ children }: { children: ReactNode }) => {
     return () => { stopped = true; if (timer) clearTimeout(timer); };
   }, [user?.id, user?.created_at]);
 
+
+  // Records the terms version the user saw on the sign in screen (the line under the send code button), once per sign in.
+  useEffect(() => {
+    if (!user?.id) return;
+    const version = takeTermsSeen();
+    if (version) void (supabase.rpc as any)('accept_terms', { _version: version }).then(() => undefined, () => undefined);
+  }, [user?.id]);
 
   // Never blocks the UI: release any dialog/menu scroll or pointer lock at once, cap the
   // network call at 2s, and always clear the local session so callers can redirect.

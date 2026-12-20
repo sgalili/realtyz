@@ -5,6 +5,7 @@
  * private monitor conversations. It never falls through to general Rita,
  * creates CRM leads, or routes the scanner line into personal messaging.
  */
+import { isOptOutText, phoneTail } from "../_shared/waOptOut.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { greenWebhookToken } from "../_shared/greenApi.ts";
 import { safeEqual } from "../_shared/authz.ts";
@@ -13,7 +14,7 @@ import { getStateInstance } from "../_shared/greenApi.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { handlePushPrefsMessage } from "../_shared/ritaPushPrefs.ts";
 import { resolveGreenCreds, safeGreenBase } from "../_shared/greenApiCreds.ts";
-reportDeployed("greenapi-webhook", "2026-12-19a");
+reportDeployed("greenapi-webhook", "2026-12-20a");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -152,6 +153,11 @@ Deno.serve(async (req) => {
       // Authorized message outside a monitored conversation: keep it in the personal log instead of dropping it. Rita never replies from here.
       const logged = await logPersonalMessage(admin, instance, type, payload);
       if (logged === 'failed') return json({ ok: false, error: 'personal_log_failed' }, 500);
+      // A private "הסרה" reply marks that contact in the line owner's CRM: no more campaigns or proactive messages to it.
+      if (logged === 'stored' && sender === chat && /^972\d{8,9}@c\.us$/.test(sender) && isOptOutText(text)) {
+        const owner = await personalOwner(admin, instance);
+        if (owner && owner !== 'failed') await markWaOptOut(admin, owner, sender).catch(e => console.error('[greenapi-webhook] opt_out_failed', String(e)));
+      }
       // A private reply may follow a campaign with semi or auto follow-up: the site decides and drafts or answers.
       // A user answering the permission question after my personal follow-up ("כן", "הפסק", "הגדרות", the menu numbers).
       // Only on a Super Admin's own line, where those follow-ups are sent from; the reply goes back on the same line.
@@ -251,4 +257,14 @@ async function logPersonalMessage(admin: any, instance: string, type: string, pa
   if (result.error) { console.error('[greenapi-webhook] personal_log_failed', result.error.message); return 'failed'; }
   console.log('[greenapi-webhook] personal_logged', { type, direction, status: row.delivery_status });
   return 'stored';
+}
+
+/** Sets wa_opt_out on the owner's leads with this number (last 9 digits), so campaigns and Rita skip them. */
+async function markWaOptOut(admin: any, owner: string, chatId: string) {
+  const tail = phoneTail(chatId);
+  if (tail.length < 9) return;
+  const { data, error } = await admin.from('leads').select('id,phone_number').eq('workspace_owner_id', owner).ilike('phone_number', `%${tail.slice(-4)}%`).limit(200);
+  if (error) throw error;
+  const ids = (data ?? []).filter((l: { phone_number: string | null }) => phoneTail(l.phone_number) === tail).map((l: { id: string }) => l.id);
+  if (ids.length) await admin.from('leads').update({ wa_opt_out: true }).in('id', ids);
 }

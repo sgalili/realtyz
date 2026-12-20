@@ -1,3 +1,4 @@
+import { phoneTail, withOptOutFooter } from '../../supabase/functions/_shared/waOptOut';
 import { personalWaAccess } from '../../supabase/functions/_shared/personalWaTrialRuntime';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import type { Database, Json } from '@/integrations/supabase/types';
@@ -237,7 +238,15 @@ export async function dispatchPersonalCampaigns(admin: Client, onlyInstance?: st
         if (audienceError) throw new Error('status_audience_unavailable');
         participants = audience?.participants ?? [];
       }
-      providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], message, fetch, signed, participants);
+      // A private contact who asked for removal never gets a campaign; every private campaign message offers removal.
+      let outgoing = message;
+      if (kind === 'contact') {
+        const tail = phoneTail(job['target_ref']);
+        const { data: leads } = await admin.from('leads').select('phone_number').eq('workspace_owner_id', job['workspace_owner_id']).eq('wa_opt_out', true).ilike('phone_number', `%${tail.slice(-4)}%`).limit(200);
+        if ((leads ?? []).some(l => phoneTail(l.phone_number) === tail)) throw new Error('opted_out');
+        outgoing = withOptOutFooter(message);
+      }
+      providerId = await sendPersonalGreenCampaign(connection, kind, job['target_ref'], outgoing, fetch, signed, participants);
     } catch (error) {
       const reason = error && typeof error === 'object' && 'reason' in error ? String((error as { reason: unknown }).reason) : '';
       failure = error instanceof Error ? `${error.message}${reason ? ` (${reason})` : ''}` : 'uncertain_delivery_review';
