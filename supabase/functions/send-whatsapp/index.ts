@@ -1,6 +1,7 @@
 import { reportDeployed } from "../_shared/deployMark.ts";
+import { contactBlocked, SUPPRESSED_ERROR } from "../_shared/contactSuppression.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed("send-whatsapp", "2026-12-20d");
+reportDeployed("send-whatsapp", "2026-12-20e");
 import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
 import { missingTemplateValues } from "../_shared/templateComponentsCheck.ts";
 /**
@@ -918,6 +919,10 @@ Deno.serve(async (req) => {
         message_id: null,
         error: "Invalid phone number",
       }, 400);
+    }
+    // Removal list: an answer goes out only while the person wrote to us in the last 24 hours.
+    if (await contactBlocked(admin, phone, { allowReply: true })) {
+      return json({ success: false, provider: "WBA", message_id: null, error: SUPPRESSED_ERROR }, 409);
     }
 
     // Signed-in callers may only message a contact they are authorized for:

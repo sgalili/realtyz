@@ -7,9 +7,10 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { LOGIN_CTA_LABEL, LOGIN_CUE, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
-reportDeployed('rita-engage', '2026-12-20c');
+reportDeployed('rita-engage', '2026-12-20d');
 
 const OFFICIAL = '972537983832';
 // A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
@@ -227,7 +228,7 @@ Deno.serve(async req => {
   // Whoever answered "no" or asked for removal gets no reminder, from any screen or schedule.
   const [{ data: optedJ }, { data: optedE }] = await Promise.all([
     admin.from('broker_outreach_journeys').select('broker_id').in('broker_id', ids).not('opted_out_at', 'is', null),
-    admin.from('broker_outreach_events').select('broker_id').in('broker_id', ids).eq('kind', 'opt_out'),
+    admin.from('broker_outreach_events').select('broker_id').in('broker_id', ids).eq('kind', 'opt_out').is('detail->>lifted_at', null),
   ]);
   const declined = new Set([...(optedJ ?? []), ...(optedE ?? [])].map(r => r.broker_id as string));
   // Who wrote to Rita on WhatsApp in the last 24 hours (free text is allowed only then), and their WhatsApp session.
@@ -336,6 +337,8 @@ Deno.serve(async req => {
     if (wa === 'free' || wa === 'template' || wa === 'personal') {
       try {
         const phone = intlPhone(p.phone)!;
+        // Removal list: never a message we start to whoever asked to be removed.
+        if (await contactBlocked(admin, phone, { userId: p.id })) throw new Error(SUPPRESSED_ERROR);
         // A line that asks to sign in gets a tracked login link: a button under a free message, otherwise its own last line.
         const login = line.includes(LOGIN_CUE) ? await createTrackedLink(admin, { path: '/auth', source: `rita_engage_${wa}`, userId: p.id }) : null;
         const asButton = !!login && wa === 'free' && full.length <= 1024;

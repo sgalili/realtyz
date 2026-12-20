@@ -32,6 +32,7 @@ import { Face } from './RecentSignupsSummary';
 import { UserTimeline, useUserConversation, shownText } from './UserConversation';
 import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, joinReminderText, joinReminderLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
 import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
+import { RemovalNotice, type ContactSuppression } from './RemovalNotice';
 import { personalBrokerLink, renderBrokerInvitation } from '@/lib/brokerInvitation';
 import { coldInvitationBody } from '../../../../supabase/functions/_shared/brokerInvitationTemplate';
 import { ACTION_LABEL, useUsersPulse, type LastAction } from './useUsersPulse';
@@ -788,9 +789,15 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   } });
   // Who answered "no" or asked for removal: no reminder button for them.
   const declinedUsers = useQuery({ queryKey: ['admin-declined-brokers'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
-    const { data, error } = await supabase.from('broker_outreach_events').select('broker_id').eq('kind', 'opt_out').limit(1000);
+    const { data, error } = await supabase.from('broker_outreach_events').select('broker_id').eq('kind', 'opt_out').is('detail->>lifted_at', null).limit(1000);
     if (error) return new Set<string>();
     return new Set((data ?? []).map(r => r.broker_id as string));
+  } });
+  // Who asked to be removed: on the removal list, nothing we start goes out to them.
+  const suppressions = useQuery({ queryKey: ['contact-suppressions'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
+    const { data, error } = await (supabase.from as any)('contact_suppressions').select('user_id,reason,source_text,created_at').is('lifted_at', null).not('user_id', 'is', null).order('created_at').limit(1000);
+    if (error) return new Map<string, ContactSuppression>();
+    return new Map(((data ?? []) as ContactSuppression[]).map(r => [r.user_id, r]));
   } });
   const scheduledInvites = useQuery({ queryKey: ['rita-scheduled-invites'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'scheduled' } });
@@ -1059,7 +1066,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   {statusWhen(shownAt)}
                 </span>}
                   {/* The status itself is the name's color; only a paused account or an invitation keeps a small pill. */}
-                  {(a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
+                  {suppressions.data?.has(a.id) && !a.is_suspended ? <span className="me-1.5 inline-block rounded-full bg-destructive/10 px-2 py-0.5 align-middle text-[11px] font-bold leading-4 text-destructive">הוסר מהתפוצה</span>
+                    : (a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
                   {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}
                   {(chatLine || stageShort) && <span className="me-1.5">{chatLine || stageShort}</span>}
                 </span>
@@ -1107,7 +1115,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   </div>)}
             </div>; })()}
           {/* The next step: its name, exactly the message that would go out, and one button. One step decides all three. */}
-          {!openNudge && !a.is_suspended && (() => {
+          {!a.is_suspended && suppressions.data?.get(a.id) && <RemovalNotice userId={a.id} female={genderOf(a) === 'female'} row={suppressions.data.get(a.id)!} />}
+          {!openNudge && !a.is_suspended && !suppressions.data?.has(a.id) && (() => {
             const queuedAt = scheduledInvites.data?.get(a.id);
             const waitingUser = s === 'waiting';
             const firstInvite = waitingUser && notInvited(a.id) && !lastNudge;

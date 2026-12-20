@@ -86,6 +86,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220310000_undelivered_recheck_complete', what: 'הודעה שלא נמסרה (גם של ריטה): בדיקה ביד 2, מספר חדש מתעדכן בכל מקום ונשלח שוב, בלי מספר חדש עובר לארכיון' },
   { name: '20261220320000_wa_group_discovery_keyword_fit', what: 'איתור קבוצות: אחוז התאמה של כל קבוצה לכל מילת מפתח' },
   { name: '20261220330000_auto_recheck_profile_phone', what: 'בדיקה ועדכון של הודעות שלא נמסרו: עובד גם למתווך בלי מספר וואטסאפ שמור (לפי טלפון הפרופיל), ומתווך אחד שנכשל לא עוצר את השאר' },
+  { name: '20261220340000_contact_suppression_list', what: 'רשימת מוסרים: מי שביקש הסרה לא מקבל שום הודעה יזומה בשום ערוץ, מענה רק אם פנה אלינו ב24 שעות, וביטול הסרה בידי סופר אדמין עם אישור' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -94,9 +95,9 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
-  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-20i' })),
+  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-20j' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-18d' },
-  { name: 'rita-window-nudge', rev: '2026-12-20d' },
+  { name: 'rita-window-nudge', rev: '2026-12-20e' },
   { name: 'ai-agent', rev: '2026-12-20d' },
   { name: 'rita-conversation', rev: '2026-12-20d' },
   { name: 'visitor-rita', rev: '2026-12-20d' },
@@ -107,7 +108,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'whatsapp-webhook', rev: '2026-12-20d' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
-  { name: 'rita-engage', rev: '2026-12-20c' },
+  { name: 'rita-engage', rev: '2026-12-20d' },
   { name: 'license-status-notify', rev: '2026-12-20b' },
   { name: 'grow-payments', rev: '2026-12-19a' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18c' },
@@ -120,7 +121,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'elevenlabs-call-webhook', rev: '2026-12-19a' },
   { name: 'broker-gender-guess', rev: '2026-12-18a' },
   { name: 'greenapi-webhook', rev: '2026-12-20a' },
-  { name: 'send-whatsapp', rev: '2026-12-20d' },
+  { name: 'send-whatsapp', rev: '2026-12-20e' },
   { name: 'notify-agent', rev: '2026-12-18b' },
   { name: 'book-property-tour', rev: '2026-12-18a' },
   { name: 'tour-confirm', rev: '2026-12-18a' },
@@ -129,8 +130,8 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'homely-leads', rev: '2026-12-18a' },
   { name: 'homely-search', rev: '2026-12-18a' },
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
-  { name: 'admin-broker-invitation', rev: '2026-12-20b' },
-  { name: 'admin-broker-email-invitation', rev: '2026-12-20a' },
+  { name: 'admin-broker-invitation', rev: '2026-12-20c' },
+  { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
   { name: 'scheduled-post-dispatcher', rev: '2026-12-20b' },
   { name: 'wa-group-discovery', rev: '2026-12-20h' },
 );

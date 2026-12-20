@@ -2,7 +2,8 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('admin-broker-email-invitation', '2026-12-20a');
+import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
+reportDeployed('admin-broker-email-invitation', '2026-12-20b');
 import { brokerFirstName, propertyExample, BROKER_EMAIL_BATCH_MAX, enforceInviteEmailRtl } from '../_shared/brokerInvitationEmail.ts';
 import { loadAttachment, recipientFileName, attachmentBase64, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { demoInvitationLink, demoTypeForRoles, invitationLink, publicSiteOrigin } from '../_shared/importInvitationPolicy.ts';
@@ -87,6 +88,7 @@ Deno.serve(async req => {
   const results: { broker_id: string; status: string; error?: string }[] = [];
   for (const r of targets.slice(0, input.limit)) {
     if(input.outreach){const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('enabled,message_consent_at,opted_out_at').eq('broker_id',r.user_id).maybeSingle();if(je||!j?.enabled||!j.message_consent_at||j.opted_out_at){results.push({broker_id:r.user_id,status:'skipped'});continue;}}
+    if (await contactBlocked(admin, null, { userId: r.user_id })) { results.push({ broker_id: r.user_id, status: 'skipped', error: SUPPRESSED_ERROR }); continue; }
     const { data: account, error: accountError } = await admin.auth.admin.getUserById(r.user_id);
     if (accountError || !account.user || account.user.last_sign_in_at) { results.push({ broker_id: r.user_id, status: 'skipped' }); continue; }
     // Claim first so a retry or parallel click never sends twice.
