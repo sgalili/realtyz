@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest, withBrokerStatusSlot } from '@/lib/brokerWhatsAppRequest';
+import { useAuth } from '@/hooks/useAuth';
 import { brokerUserError } from '../../../supabase/functions/_shared/brokerRecovery';
 import { ScannerActionConfirm } from './ScannerActionConfirm';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
@@ -51,6 +52,8 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const recheck = useQuery({ queryKey: ['broker-wa-audit-sample'], enabled: gate.enabled, staleTime: 10_000,
     queryFn: async () => { const { data, error } = await (supabase.rpc as any)('get_broker_wa_audit_sample'); if (error) throw error; return (data ?? []) as { result: string | null; job_status: string }[]; },
     refetchInterval: q => ((q.state.data ?? []) as { result: string | null; job_status: string }[]).some(r => !r.result && LIVE_JOB.has(r.job_status)) ? 8000 : 60000 });
+  const { user } = useAuth();
+  const batchRun = useQuery({ queryKey: ['broker-whatsapp-batch', user?.id], enabled: gate.enabled, retry: false, staleTime: 30000, gcTime: 1800000, queryFn: () => brokerWhatsAppRequest<{ batch?: { status: string; done?: number; total?: number } | null }>('broker-whatsapp-worker', { action: 'batch_status' }), refetchInterval: q => (q.state.data as { batch?: { status: string } | null } | undefined)?.batch?.status === 'running' ? 4000 : 15000 });
   const recheckRows = recheck.data ?? [];
   const recheckLeft = recheckRows.filter(r => !r.result && LIVE_JOB.has(r.job_status)).length;
   const scanning = ((status.data?.overview?.rows ?? []) as { scanner_status?: string | null; source_status?: string | null }[]).filter(r => LIVE_JOB.has(r.scanner_status ?? '') || ['pending', 'running', 'retry'].includes(r.source_status ?? '')).length;
@@ -95,15 +98,16 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const statusParts = [...new Set([active && ready ? 'הסריקה פעילה' : !status.data?.credentials_ready ? 'חסרים פרטי קו' : w !== 'connected' ? workerStateLabels[w] : stateText, reasonText].filter(Boolean) as string[])];
   const canReconnect = !(active && ready) && s.pause_reason !== 'scanner_phone_is_broker_contact' && !!status.data?.credentials_ready;
   // Only the numbers of what runs now: the Yad2 check, else the discovery run, else brokers in the scan right now.
-  const bp = status.data?.batch_progress;
-  const ov = status.data?.overview;
+  // The run started from "הוספת מתווכים לסריקה": the worker's batch, shared with that row's own status query.
+  const run = batchRun.data?.batch?.status === 'running' ? batchRun.data.batch : null;
+  const bp = run ? { done: run.done ?? 0, total: run.total ?? 0 } : status.data?.batch_progress;
   const batchLive = !!bp && bp.total > 0 && bp.done < bp.total;
   // Only the run started from this menu (the Yad2 check, else the discovery batch); the import scan's totals belong to the import.
   const liveCount = recheckLeft > 0 ? `${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` : batchLive ? `${bp!.done} מתוך ${bp!.total}` : null;
   // While a run goes, its count with a glow wave stands in place of the button and opens the menu; idle, a WhatsApp mark with a plus inside.
   const running = [
     recheckLeft > 0 && { key: 'yad2', title: 'בדיקה ועדכון ביד 2', text: `נבדקו ${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` },
-    (batchLive || scanning > 0) && { key: 'scan', title: 'סריקת מספרי וואטסאפ', text: [batchLive ? `${bp!.done} מתוך ${bp!.total}` : '', scanning > 0 ? `${ov && ov.total > 0 ? `נסרקו ${ov.done} מתוך ${ov.total}, ` : ''}${scanning} בסריקה עכשיו` : ''].filter(Boolean).join(' · ') },
+    (batchLive || scanning > 0) && { key: 'scan', title: 'סריקת מספרי וואטסאפ', text: batchLive ? `נסרקו ${bp!.done} מתוך ${bp!.total}` : `${scanning} בסריקה עכשיו` },
     importProgress && { key: 'import', title: 'ייבוא מתווכים ויזמים', text: `${importProgress.done} מתוך ${importProgress.total}` },
   ].filter(Boolean) as { key: string; title: string; text: string }[];
   const disconnected = !ready || !active;
