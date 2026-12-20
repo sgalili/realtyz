@@ -4,7 +4,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { userDeletionProtection } from '../_shared/userDeletionPolicy.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('super-admin-delete-users', '2026-12-18b');
+reportDeployed('super-admin-delete-users', '2026-12-20a');
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -12,6 +12,20 @@ const corsHeaders = {
   "Access-Control-Allow-Methods": "POST, OPTIONS",
 };
 const json = (b: unknown, status = 200) => new Response(JSON.stringify(b), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+
+// The name and every known number of an account, read before it is purged, for the blocked list in the archive.
+async function blockedSnapshot(admin: any, id: string, extra = '') {
+  const [{ data: p }, { data: c }] = await Promise.all([
+    admin.from('profiles').select('full_name,phone').eq('id', id).maybeSingle(),
+    admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', id),
+  ]);
+  const phones = [extra, p?.phone ?? '', ...((c ?? []) as { whatsapp_phone: string | null }[]).map(r => r.whatsapp_phone ?? '')].filter(Boolean);
+  return { name: (p?.full_name as string | null) ?? null, phones };
+}
+async function recordBlocked(admin: any, id: string, snap: { name: string | null; phones: string[] }) {
+  if (!snap.phones.length) return;
+  await admin.rpc('record_deleted_contact', { _user: id, _phones: snap.phones, _name: snap.name }).then(() => {}, () => {});
+}
 
 const Body = z.object({ phones: z.array(z.string().min(9).max(20)).max(50).default([]), user_ids: z.array(z.string().uuid()).max(50).default([]), dry_run: z.boolean().default(false) }).refine(b => (b.phones.length > 0) !== (b.user_ids.length > 0));
 const tail9 = (v: string) => { const d = v.replace(/\D/g, ""); return d.length >= 9 ? d.slice(-9) : ""; };
@@ -73,10 +87,12 @@ Deno.serve(async (req) => {
         if (storageFailed) break;
       }
       if (storageFailed) { results.push({ user_id: m.id, phone: m.phone, status: "storage_failed" }); continue; }
+      const snap = await blockedSnapshot(admin, m.id, m.phone);
       const { data: rows, error: pErr } = await admin.rpc("admin_purge_user_data", { _uid: m.id });
       if (pErr) { console.error('admin purge failed', pErr.message); results.push({ user_id: m.id, phone: m.phone, status: 'purge_failed', detail: pErr.message.slice(0, 200) }); continue; }
       const { error: dErr } = await admin.auth.admin.deleteUser(m.id);
       results.push({ user_id: m.id, phone: m.phone, status: dErr ? "delete_failed" : "deleted", rows: rows as number, detail: dErr?.message?.slice(0, 200) });
+      if (!dErr) await recordBlocked(admin, m.id, snap);
     }
     // A profile left without a sign in account (an old import or an earlier partial delete) is purged directly.
     for (const id of new Set(parsed.data.user_ids)) {
@@ -87,10 +103,12 @@ Deno.serve(async (req) => {
       const protection = userDeletionProtection(caller.id, id, (r ?? []).map(x => x.role));
       if (protection) { results.push({ user_id: id, phone: "", status: protection }); continue; }
       if (parsed.data.dry_run) { results.push({ user_id: id, phone: "", status: "found" }); continue; }
+      const snap = await blockedSnapshot(admin, id);
       const { data: rows, error: pErr } = await admin.rpc("admin_purge_user_data", { _uid: id });
       if (pErr) { results.push({ user_id: id, phone: "", status: "purge_failed", detail: pErr.message.slice(0, 200) }); continue; }
       await admin.from("profiles").delete().eq("id", id);
       results.push({ user_id: id, phone: "", status: "deleted", rows: rows as number });
+      await recordBlocked(admin, id, snap);
     }
     for (const p of wanted) if (!matches.some((m) => m.phone === p)) results.push({ phone: p, status: "not_found" });
 
