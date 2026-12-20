@@ -9,8 +9,8 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 
-type Status = { enabled: boolean; delay_minutes: number; via?: 'personal' | 'official'; personal_ready?: boolean; official?: { kind: string; body: string } | null; template: string; body: string; waiting: number; sent: number };
-const OWN_TEMPLATE: Record<string, string> = { PENDING: 'הודעת ברוכים הבאים המלאה נשלחה לאישור Meta וממתינה', REJECTED: 'הודעת ברוכים הבאים המלאה נדחתה על ידי Meta', NOT_REGISTERED: 'הודעת ברוכים הבאים המלאה עוד לא נשלחה לאישור Meta' };
+type Status = { enabled: boolean; delay_minutes: number; via?: 'personal' | 'official'; personal_ready?: boolean; official?: { kind: string; body: string } | null; template: string; next_template?: string; body: string; waiting: number; sent: number };
+const OWN_TEMPLATE: Record<string, string> = { PENDING: 'הנוסח החדש של הודעת ברוכים הבאים נשלח לאישור Meta וממתין', REJECTED: 'הנוסח החדש של הודעת ברוכים הבאים נדחה על ידי Meta', NOT_REGISTERED: 'הנוסח החדש של הודעת ברוכים הבאים עוד לא נשלח לאישור Meta' };
 const DELAYS = [5, 20, 60, 180];
 
 async function call(body: Record<string, unknown>) {
@@ -80,11 +80,11 @@ export function WelcomeWhatsAppSettings() {
       {shownVia === 'personal' || s.official
         ? <p className="whitespace-pre-line rounded-xl bg-muted/50 p-3 text-xs leading-relaxed">{(shownVia === 'personal' ? s.body : s.official!.body).replace('{{1}}', 'ישראל')}</p>
         : <p role="alert" className="text-xs text-destructive">אין עדיין תבנית מאושרת של Meta לוואטסאפ הרשמי. אפשר לשלוח מהוואטסאפ שלי.</p>}
-      {shownVia === 'official' && s.template !== 'APPROVED' && OWN_TEMPLATE[s.template] && <div>
-        <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" aria-expanded={pendingOpen} onClick={() => setPendingOpen(o => !o)}>{OWN_TEMPLATE[s.template]}</button>
+      {shownVia === 'official' && OWN_TEMPLATE[s.next_template ?? s.template] && <div>
+        <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" aria-expanded={pendingOpen} onClick={() => setPendingOpen(o => !o)}>{OWN_TEMPLATE[s.next_template ?? s.template]}</button>
         {pendingOpen && <div className="mt-2 space-y-2">
           <p className="whitespace-pre-line rounded-xl border border-dashed p-3 text-xs leading-relaxed text-muted-foreground">{s.body.replace('{{1}}', 'ישראל')}</p>
-          {s.template === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run({ action: 'register' })}>שליחה לאישור Meta</Button>}
+          {(s.next_template ?? s.template) === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={busy} onClick={() => void run({ action: 'register' })}>שליחה לאישור Meta</Button>}
         </div>}
       </div>}
     </div>}
