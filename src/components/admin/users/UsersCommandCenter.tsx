@@ -318,6 +318,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // The search row starts folded (unless a search is already typed). It opens with a downward pull while the page
   // is at its top; scrolled away again under the pinned tabs, it folds again.
   const [barHidden, setBarHidden] = useState(() => !searching);
+  // The WhatsApp scanner bar: shown by default on the waiting tab, hidden elsewhere. A second pull down at the top
+  // (after the search row is open) shows it on any tab; swiping it up hides it behind the tabs again.
+  const [scannerPref, setScannerPref] = useState<boolean | null>(null);
+  useEffect(() => { setScannerPref(null); }, [tab, archiveView]);
+  const scannerPull = useRef<number | null>(null);
   const barRef = useRef<HTMLDivElement | null>(null);
   const [barH, setBarH] = useState(0);
   const folded = useRef(!searching);
@@ -342,7 +347,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     let touch: { y: number; atTop: boolean } | null = null;
     const atTop = () => (scroller()?.scrollTop ?? 0) <= 0;
     let topSince = atTop() ? Date.now() - 1000 : 0;
-    const show = () => { if (!folded.current) return; folded.current = false; setBarHidden(false); };
+    // One pull opens the search row; a separate later pull (not the same wheel or drag) shows the scanner bar.
+    let lastShow = 0;
+    const show = () => { const t = Date.now(); if (t - lastShow < 700) return; lastShow = t; if (!folded.current) { setScannerPref(true); return; } folded.current = false; setBarHidden(false); };
     const onScroll = () => {
       const el = scroller(); const tabs = tabsRef.current; const bar = barRef.current; if (!el || !tabs || !bar) return;
       if (el.scrollTop <= 0) { if (!topSince) topSince = Date.now(); return; }
@@ -976,7 +983,12 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       </button>)}
     </div>
     {/* Frozen with the tabs: the waiting list scrolls under the scan line and its tools. */}
-    {waitingView && <div className="pt-1.5"><PendingBrokerToolbar onMatch={setBrokerMatchIds} waitingIds={waitingIds} /></div>}
+    {(() => { const shown = scannerPref ?? waitingView; return <div className={`grid transition-[grid-template-rows] duration-700 ease-in-out ${shown ? 'grid-rows-[1fr]' : 'grid-rows-[0fr]'}`} inert={!shown || undefined}
+      onTouchStart={e => { scannerPull.current = e.touches[0]?.clientY ?? null; }}
+      onTouchMove={e => { const y0 = scannerPull.current; const y = e.touches[0]?.clientY; if (y0 != null && y != null && y0 - y > 40) { scannerPull.current = null; setScannerPref(false); } }}
+      onTouchEnd={() => { scannerPull.current = null; }}>
+      <div className="min-h-0 overflow-hidden"><div className={`pt-1.5 transition-[opacity,transform] duration-700 ease-in-out ${shown ? 'translate-y-0 opacity-100' : '-translate-y-full opacity-0'}`}><PendingBrokerToolbar onMatch={setBrokerMatchIds} waitingIds={waitingIds} /></div></div>
+    </div>; })()}
     </div>
     {belowTabs}
     <SelectionSlot />
