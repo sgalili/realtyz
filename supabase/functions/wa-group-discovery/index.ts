@@ -3,7 +3,7 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, DISCOVERY_SEARCHES_PER_DAY, DISCOVERY_OPENS_PER_DAY } from '../_shared/waGroupDiscovery.ts';
-reportDeployed('wa-group-discovery', '2026-12-20c');
+reportDeployed('wa-group-discovery', '2026-12-20d');
 
 // Finds public WhatsApp groups by the user's keywords and suggests them. It never joins a group by itself:
 // the user taps to open each invitation in their own WhatsApp, a few a day, so their number is not put at risk.
@@ -15,7 +15,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('search'), workspace: z.string().uuid(), query: z.string().trim().min(2).max(300) }),
   z.object({ action: z.literal('enrich'), workspace: z.string().uuid() }),
   z.object({ action: z.literal('open'), workspace: z.string().uuid(), id: z.string().uuid() }),
-  z.object({ action: z.literal('mark'), workspace: z.string().uuid(), id: z.string().uuid(), status: z.enum(['joined', 'dismissed', 'suggested']) }),
+  z.object({ action: z.literal('mark'), workspace: z.string().uuid(), id: z.string().uuid(), status: z.enum(['joined', 'dismissed', 'suggested']), member_count: z.number().int().positive().max(100000).optional() }),
 ]);
 
 type Hit = { url: string; title: string; text: string };
@@ -163,6 +163,6 @@ Deno.serve(async req => {
   }
 
   const now = new Date().toISOString();
-  await admin.from('wa_group_discoveries').update({ status: input.status, updated_at: now, ...(input.status === 'joined' ? { joined_at: now } : {}) }).eq('id', row.id);
+  await admin.from('wa_group_discoveries').update({ status: input.status, updated_at: now, ...(input.status === 'joined' ? { joined_at: now } : {}), ...(input.member_count ? { member_count: input.member_count } : {}) }).eq('id', row.id);
   return json({ ok: true });
 });

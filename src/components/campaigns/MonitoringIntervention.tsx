@@ -74,10 +74,10 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
     <Tabs value={tab} onValueChange={value => { setTab(value as 'whatsapp' | 'facebook'); setMenu(null); }} dir="rtl">
       <div className="monitor-source-tabs sticky top-0 z-30 bg-background pb-2">
         <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 border-0 bg-transparent p-0">
-          <TabsTrigger value="whatsapp" aria-label="קבוצות וואטסאפ" aria-haspopup={usable.length > 1 ? 'menu' : undefined} onClick={() => { if (tab === 'whatsapp' && usable.length > 1) setMenu(m => m === 'whatsapp' ? null : 'whatsapp'); }} className="personal-wa-source-button wa-source-personal flex h-14 min-h-14 w-full min-w-0 flex-row items-center justify-between gap-2 border-0 px-2 py-1 text-sm font-bold">
+          <TabsTrigger value="whatsapp" aria-label="קבוצות וואטסאפ" aria-haspopup={usable.length > 1 ? 'menu' : undefined} onClick={() => { if (tab === 'whatsapp' && usable.length > 1) setMenu(m => m === 'whatsapp' ? null : 'whatsapp'); }} className="personal-wa-source-button wa-source-personal data-[state=inactive]:opacity-45 data-[state=inactive]:grayscale flex h-14 min-h-14 w-full min-w-0 flex-row items-center justify-between gap-2 border-0 px-2 py-1 text-sm font-bold">
             <span className="flex min-w-0 flex-1 items-center gap-1">{workspace && <WhatsAppAccountIdentity workspace={workspace} accountId={activeAccount?.secondary ? activeAccount.id : undefined} phone={activeAccount?.phone ?? shownPhone} />}{usable.length > 1 && <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${menu === 'whatsapp' ? 'rotate-180' : ''}`} />}</span><WhatsAppIcon className="h-6 w-6 shrink-0 text-social-whatsapp" />
           </TabsTrigger>
-          <TabsTrigger value="facebook" aria-label="קבוצות פייסבוק" aria-haspopup={pages.length > 1 ? 'menu' : undefined} onClick={() => { if (tab === 'facebook' && pages.length > 1) setMenu(m => m === 'facebook' ? null : 'facebook'); }} className="personal-wa-source-button wa-source-facebook flex h-14 min-h-14 w-full min-w-0 flex-row items-center justify-between gap-2 border-0 px-2 py-1 text-sm font-bold">
+          <TabsTrigger value="facebook" aria-label="קבוצות פייסבוק" aria-haspopup={pages.length > 1 ? 'menu' : undefined} onClick={() => { if (tab === 'facebook' && pages.length > 1) setMenu(m => m === 'facebook' ? null : 'facebook'); }} className="personal-wa-source-button wa-source-facebook data-[state=inactive]:opacity-45 data-[state=inactive]:grayscale flex h-14 min-h-14 w-full min-w-0 flex-row items-center justify-between gap-2 border-0 px-2 py-1 text-sm font-bold">
             <span className="flex min-w-0 flex-1 items-center gap-1"><PageIdentity page={activePage} count={pages.length} />{pages.length > 1 && <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${menu === 'facebook' ? 'rotate-180' : ''}`} />}</span><BrandLogo platform="facebook" className="h-6 w-6 shrink-0" />
           </TabsTrigger>
         </TabsList>
@@ -92,11 +92,14 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
   </section>;
 }
 
-function PageIdentity({ page, count }: { page: { page_name: string | null; page_avatar_url?: string | null } | null; count: number }) {
-  const [failed, setFailed] = useState(false);
+function PageIdentity({ page, count }: { page: { page_id?: string | null; page_name: string | null; page_avatar_url?: string | null } | null; count: number }) {
+  // The saved photo link expires; the page's public picture on Facebook is the fallback, then its initials.
+  const sources = [page?.page_avatar_url, page?.page_id && /^\d+$/.test(page.page_id) ? `https://graph.facebook.com/${page.page_id}/picture?type=large` : null].filter((v): v is string => !!v);
+  const [failed, setFailed] = useState(0);
+  const src = sources[failed];
   const name = page?.page_name?.trim() || 'דף פייסבוק';
   return <span className="flex w-full min-w-0 items-center justify-start gap-2 text-right">
-    {page?.page_avatar_url && !failed ? <img src={page.page_avatar_url} alt="" referrerPolicy="no-referrer" onError={() => setFailed(true)} className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{name.slice(0, 2)}</span>}
+    {src ? <img key={src} src={src} alt="" referrerPolicy="no-referrer" onError={() => setFailed(n => n + 1)} className="h-9 w-9 shrink-0 rounded-full object-cover" /> : <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted text-xs font-bold text-muted-foreground" aria-hidden>{name.slice(0, 2)}</span>}
     <span className="min-w-0"><span className="block truncate text-sm font-semibold">{page ? name : 'פייסבוק'}</span><span className="block truncate text-xs font-normal text-muted-foreground">{!page ? 'לא חובר דף' : count > 1 ? `${count} דפים מחוברים` : 'קבוצות פייסבוק'}</span></span>
   </span>;
 }
