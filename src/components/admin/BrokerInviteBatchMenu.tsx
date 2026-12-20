@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Layers, ListChecks, Mail, MessageCircle } from 'lucide-react';
+import { Filter, Layers, ListChecks, Mail, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -26,6 +26,7 @@ export function BrokerInviteBatchMenu() {
   const pending = usePendingInvitations();
   const [channel, setChannel] = useState<QueueChannel | null>(null);
   const [tracking, setTracking] = useState(false);
+  const [funnel, setFunnel] = useState(false);
   const [count, setCount] = useState('10');
   const [confirmed, setConfirmed] = useState(false);
   const items = queue.data?.items ?? [];
@@ -54,6 +55,7 @@ export function BrokerInviteBatchMenu() {
       <DropdownMenuSeparator />
       {queue.isError && <><DropdownMenuItem disabled>לא ניתן לטעון את תור ההזמנות כרגע</DropdownMenuItem><DropdownMenuItem onSelect={() => void queue.refetch()}>ניסיון טעינה נוסף</DropdownMenuItem></>}
       <DropdownMenuItem onSelect={() => setTracking(true)}><ListChecks className="me-2 h-4 w-4" />מעקב שליחות ({items.filter(i => i.status !== 'returned').length})</DropdownMenuItem>
+      <DropdownMenuItem onSelect={() => setFunnel(true)}><Filter className="me-2 h-4 w-4" />משפך הזמנות</DropdownMenuItem>
     </DropdownMenuContent></DropdownMenu>
     <Dialog open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
@@ -64,6 +66,7 @@ export function BrokerInviteBatchMenu() {
       {/* The stack arrives already re-checked in Yad2, so it sends straight away: confirmed numbers first, then the rest. */}
       <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setChannel(null)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={!confirmed || !eligible.length || !countValid || add.isPending} onClick={() => add.mutate(ordered.slice(0, Math.max(1, Math.min(countValue, 200))).map(b => b.user_id))}>{add.isPending ? 'מוסיף…' : `שליחת הזמנות (${countValid ? Math.min(countValue, eligible.length) : 0})`}</Button></DialogFooter>
     </DialogContent></Dialog>
+    <InviteFunnelDialog open={funnel} onOpenChange={setFunnel} />
     <InviteTrackingDialog open={tracking} onOpenChange={setTracking} items={items} pending={pending.data?.brokers ?? []} />
   </>;
 }
@@ -78,5 +81,25 @@ function InviteTrackingDialog({ open, onOpenChange, items, pending }: { open: bo
     {rows.length === 0 ? <p className="text-base text-muted-foreground">עדיין לא נוספו מחסניות.</p> :
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-muted-foreground"><th className="p-2 text-right">שם</th><th className="p-2 text-right">WhatsApp</th><th className="p-2 text-right">מייל</th><th className="p-2 text-right">כניסה</th></tr></thead>
         <tbody>{rows.map(r => <tr key={r.id} className="border-b border-border/60"><td className="p-2 font-medium">{r.b?.full_name || '…'}</td><td className="p-2">{cell(r.wa)}</td><td className="p-2">{cell(r.em)}</td><td className="p-2">{r.b?.first_login_at ? <span className="text-success">התחבר</span> : <span className="text-muted-foreground">לא התחבר</span>}</td></tr>)}</tbody></table></div>}
+  </DialogContent></Dialog>;
+}
+
+type FunnelRow = { template_name: string; first_sent: string; sent: number; delivered: number; read: number; failed: number; replied: number; positive: number; opted_out: number; auto_reply: number; link_requested: number; logged_in: number };
+const FUNNEL_STEPS: [keyof FunnelRow, string][] = [['sent', 'נשלחו'], ['delivered', 'נמסרו'], ['read', 'נקראו'], ['replied', 'ענו'], ['positive', 'ענו בחיוב'], ['link_requested', 'ביקשו קישור כניסה'], ['logged_in', 'נכנסו לחשבון'], ['opted_out', 'ביקשו הסרה'], ['auto_reply', 'מענה אוטומטי'], ['failed', 'לא נמסרו']];
+
+/** Every broker once, by the latest invitation: how far each template got them, with the share of those sent. */
+function InviteFunnelDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
+  const data = useQuery({ queryKey: ['invite-funnel'], enabled: open, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel'); if (error) throw error; return (data ?? []) as FunnelRow[]; } });
+  const rows = data.data ?? [];
+  const total = rows.reduce((t, r) => { for (const [k] of FUNNEL_STEPS) (t as any)[k] = ((t as any)[k] ?? 0) + Number(r[k] ?? 0); return t; }, { template_name: 'סך הכול' } as FunnelRow);
+  const cols = rows.length > 1 ? [...rows.map((r, i) => ({ ...r, template_name: `נוסח ${'אבגדהוזחטי'[i] ?? i + 1}` })), total] : rows.length ? [total] : [];
+  const pct = (n: number, of: number) => of > 0 ? `${Math.round((n / of) * 100)}%` : '';
+  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
+    <DialogHeader><DialogTitle>משפך הזמנות</DialogTitle><DialogDescription>כל מתווך נספר פעם אחת, לפי ההזמנה האחרונה שנשלחה אליו. האחוז הוא מתוך מי שנשלח אליו.</DialogDescription></DialogHeader>
+    {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !cols.length ? <p className="text-sm text-muted-foreground">עדיין לא נשלחו הזמנות</p> :
+    <table className="w-full text-sm tabular-nums">
+      <thead><tr className="border-b text-muted-foreground"><th className="py-1.5 text-start font-medium">שלב</th>{cols.map(c => <th key={c.template_name} className="py-1.5 text-center font-medium">{c.template_name}</th>)}</tr></thead>
+      <tbody>{FUNNEL_STEPS.map(([k, label]) => <tr key={k} className="border-b last:border-0"><td className="py-1.5">{label}</td>{cols.map(c => <td key={c.template_name} className="py-1.5 text-center"><b>{Number(c[k] ?? 0)}</b>{k !== 'sent' && <span className="ms-1 text-xs text-muted-foreground">{pct(Number(c[k] ?? 0), Number(c.sent ?? 0))}</span>}</td>)}</tr>)}</tbody>
+    </table>}
   </DialogContent></Dialog>;
 }
