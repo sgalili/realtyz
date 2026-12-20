@@ -99,7 +99,10 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const canReconnect = !(active && ready) && s.pause_reason !== 'scanner_phone_is_broker_contact' && !!status.data?.credentials_ready;
   // Only the numbers of what runs now: the Yad2 check, else the discovery run, else brokers in the scan right now.
   // The run started from "הוספת מתווכים לסריקה": the worker's batch, shared with that row's own status query.
-  const run = batchRun.data?.batch?.status === 'running' ? batchRun.data.batch : null;
+  const runId = batchRun.data?.batch?.status === 'running' ? (batchRun.data.batch as { id?: string }).id ?? null : null;
+  // The persistent discovery batch keeps scanning every imported broker in the background (like the import): it is not a run started now.
+  const runPersistent = useQuery({ queryKey: ['broker-whatsapp-batch-persistent', runId], enabled: !!runId, staleTime: Infinity, queryFn: async () => { const { data } = await (supabase as any).from('broker_whatsapp_batches').select('persistent').eq('id', runId).maybeSingle(); return data?.persistent === true; } });
+  const run = runId && runPersistent.data === false ? batchRun.data!.batch! : null;
   const bp = run ? { done: run.done ?? 0, total: run.total ?? 0 } : status.data?.batch_progress;
   const batchLive = !!bp && bp.total > 0 && bp.done < bp.total;
   // Only the run started from this menu (the Yad2 check, else the discovery batch); the import scan's totals belong to the import.

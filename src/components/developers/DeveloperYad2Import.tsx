@@ -1,3 +1,4 @@
+import { cleanYad2Paste } from '@/lib/yad2ImportLinks';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertCircle, CheckCircle2, Loader2 } from 'lucide-react';

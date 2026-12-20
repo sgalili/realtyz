@@ -11,7 +11,7 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { importCommissionPayload, importBatchDealTypes, canApplyImportRule, readImportRule, saveImportRule, runPool, averagePricesByDealType, type ImportCommissionRule, type ImportDealType } from '@/lib/importCommissionDefaults';
-import { agencyUrlForRequest, isYad2AgencyUrl } from '@/lib/yad2ImportLinks';
+import { agencyUrlForRequest, cleanYad2Paste, isYad2AgencyUrl } from '@/lib/yad2ImportLinks';
 import { ImportCommissionDialog } from './ImportCommissionDialog';
 import { checkYad2BeforeImport, createInactiveYad2Draft } from '@/lib/yad2Preflight';
 import { Yad2ImportStatus } from './Yad2ImportStatus';
@@ -179,7 +179,7 @@ export default function Yad2AgencyImport({ publisherType = 'broker', open = true
 
   return <CollapsibleCard title="יבוא כל המודעות שלי מיד 2" open={open || busy || phase === 'done'} onToggle={() => onToggle?.()}>
     <p className="text-[15.5px] leading-6 text-muted-foreground">יש לכם עמוד משרד ביד שתיים? הדביקו את הקישור הראשי שלו וכל המודעות שפרסמתם יובאו בלחיצה אחת.</p>
-    <Input value={url} onChange={e => setUrl(e.target.value)} placeholder="https://www.yad2.co.il/realestate/agency/..." dir="ltr" disabled={busy} className="text-[16px] placeholder:text-muted-foreground/35" />
+    <Input value={url} onChange={e => setUrl(cleanYad2Paste(e.target.value))} placeholder="https://www.yad2.co.il/realestate/agency/..." dir="ltr" disabled={busy} className="text-[16px] placeholder:text-muted-foreground/35" />
     <p className="text-[12.5px] leading-5 text-muted-foreground">{publisherType === 'developer' ? 'טיפ: ביד 2, היכנסו לאחד הפרויקטים שלכם ולחצו על שם החברה כדי להגיע לעמוד הראשי.' : 'טיפ: ביד 2, היכנסו לאחת המודעות שלכם ולחצו על שם המשרד כדי להגיע לעמוד הראשי'}</p>
     {isYad2AgencyUrl(url) && <Button onClick={() => void start()} disabled={busy} className="w-full gap-2">
       {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Download className="h-4 w-4" />}{phase === 'discovering' ? 'מאתר מודעות…' : 'יבוא כל הנכסים'}
