@@ -79,6 +79,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220240000_broker_wa_recheck_stop_all', what: 'עצירת הבדיקה ביד2 בכל שלב, גם בזמן קריאה ושליחה' },
   { name: '20261220250000_stop_nonresponse_reminders', what: 'עצירת התזכורת האוטומטית של 24 שעות למתווכים שלא ענו להזמנה (חוק הספאם)' },
   { name: '20261220260000_invite_undelivered_auto_recheck', what: 'הזמנה שלא נמסרה: בדיקה מיידית ביד2, אותו מספר לארכיון, מספר חדש מתעדכן וההזמנה נשלחת שוב' },
+  { name: '20261220270000_broker_decline_stops_reminders', what: 'מתווך שענה "לא" או ביקש הסרה: כל התזכורות האוטומטיות נעצרות, כולל מי שכבר ענה כך' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -100,7 +101,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'whatsapp-webhook', rev: '2026-12-20d' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'super-admin-delete-users', rev: '2026-12-18b' },
-  { name: 'rita-engage', rev: '2026-12-20b' },
+  { name: 'rita-engage', rev: '2026-12-20c' },
   { name: 'license-status-notify', rev: '2026-12-20b' },
   { name: 'grow-payments', rev: '2026-12-19a' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18c' },

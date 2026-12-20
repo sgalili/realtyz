@@ -4124,6 +4124,13 @@
       "when": 1797744479645,
       "tag": "0587_run_pending_invite_undelivered_auto_recheck",
       "breakpoints": true
+    },
+    {
+      "idx": 588,
+      "version": "7",
+      "when": 1797745597813,
+      "tag": "0588_broker_decline_stops_reminders",
+      "breakpoints": true
     }
   ]
 }
