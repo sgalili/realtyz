@@ -96,13 +96,9 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
       </div>
     </div>
     <div ref={setGenderSlot} className="empty:hidden" />
-    {open && <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5 text-sm" role="status" aria-label="מצב קו הוואטסאפ">
-      <span className={`min-w-0 flex-1 text-xs ${active && ready ? 'text-lead-whatsapp' : 'text-destructive'}`}>{statusParts.join(' · ')}</span>
-      {canReconnect && <Button size="sm" className="btn-green-3d h-8" disabled={act.isPending} onClick={() => act.mutate({ action: 'resume' })}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Unplug className="h-4 w-4" />חיבור מחדש והמשך</>}</Button>}
-    </div>}
+    {/* No status line: the plus in the bar is green while scanning and becomes the unplugged icon (reconnect) when stopped. */}
     {result && (result.ok || !open) && <p role="status" aria-live="polite" className={`text-xs ${result.ok ? 'text-lead-whatsapp' : 'text-destructive'}`}>{result.text}</p>}
     <ScannerActionConfirm open={confirm !== null} onOpenChange={value => { if (!value) setConfirm(null); }} title={confirm === 'pause' ? 'השהיית קו הסריקה' : confirm === 'configure' ? 'שמירת הגדרות הקו' : 'חיבור והפעלת קו הסריקה'} description={confirm === 'pause' ? 'להשהות את הקו? המשימות יישמרו וימשיכו לאחר הפעלה מחדש.' : confirm === 'configure' ? 'לשמור את ההגדרות ולחדש אוטומטית את הסריקה?' : `להפעיל את הקו עם מכסה של ${s.daily_cap} פניות ביום? הפניות הממתינות ימשיכו ברקע.`} confirmLabel={confirm === 'pause' ? 'השהיית הסריקה' : confirm === 'configure' ? 'שמירת ההגדרות' : 'הפעלת הסריקה'} pending={act.isPending} onConfirm={() => { if (confirm) act.mutate(confirm === 'configure' ? { action: confirm, daily_cap: value('daily_cap'), jitter_min_seconds: value('jitter_min_seconds'), jitter_max_seconds: value('jitter_max_seconds'), error_threshold: value('error_threshold'), max_outstanding: value('max_outstanding') } : { action: confirm }); }} />
-    {!open && <BrokerWaAuditWatcher />}
     {open && <div className="space-y-2 border-t pt-2">
       {s.pause_reason === 'scanner_phone_is_broker_contact' && !conflict && !status.isFetching && <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-2 text-sm"><span>המספר של הקו כבר לא רשום אצל אף מתווך. אפשר לחבר את הקו מחדש.</span><Button size="sm" className="btn-green-3d" disabled={act.isPending} onClick={() => act.mutate({ action: 'resume' })}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : 'חיבור הקו מחדש'}</Button></div>}
       {conflict && <ScannerNumberConflict conflict={conflict} phone={s.scanner_phone ?? ''} onCleared={() => { void qc.invalidateQueries({ queryKey: ['broker-wa-scanner'] }); act.mutate({ action: 'resume' }); }} />}
