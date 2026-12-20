@@ -4082,6 +4082,13 @@
       "when": 1797742715570,
       "tag": "0581_terms_acceptance",
       "breakpoints": true
+    },
+    {
+      "idx": 582,
+      "version": "7",
+      "when": 1797742716570,
+      "tag": "0582_broker_wa_recheck_stop_all",
+      "breakpoints": true
     }
   ]
 }

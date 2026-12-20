@@ -13,7 +13,7 @@ import type { ContactBroker } from './BrokerContactQueueCard';
 import { BrokerWaReplyName } from './BrokerWaReplyName';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
-type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null; invite_reset_at?: string | null; reply_deadline?: string | null; send_reserved_at?: string | null };
+type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null; invite_reset_at?: string | null; reply_deadline?: string | null; send_reserved_at?: string | null; created_at?: string | null };
 type Verdict = 'ok' | 'review' | 'mismatch' | 'duplicate' | 'no_reply' | 'manual' | 'profile';
 
 const verdictLabels: Record<Verdict, string> = {
@@ -109,30 +109,36 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
   const listed = show ? rows.filter(r => r.verdict === show) : [];
   const s = sample.data ?? [];
   const label = count === 1 ? 'מתווך אחד' : `${count} מתווכים`;
-  const sCount = { match: s.filter(r => r.result === 'match').length, mismatch: s.filter(r => r.result === 'mismatch').length, fixed: s.filter(r => !!r.fixed_at).length, none: s.filter(r => r.result === 'no_phone' || (!r.result && !isWaiting(r.job_status))).length, waiting: s.filter(r => !r.result && isWaiting(r.job_status)).length };
+  // A stop shows at once: the run that was stopped stops spinning right away while the server cancels it in the background.
+  const runKey = s.reduce((m, r) => (r.created_at ?? '') > m ? (r.created_at ?? '') : m, '');
+  const [haltedRun, setHaltedRun] = useState('');
+  const halted = !!runKey && haltedRun === runKey;
+  const waitingRow = (r: SampleRow) => !r.result && isWaiting(r.job_status) && !halted;
+  const stoppedRow = (r: SampleRow) => !r.result && (r.job_status === 'cancelled' || (halted && isWaiting(r.job_status)));
+  const sCount = { match: s.filter(r => r.result === 'match').length, mismatch: s.filter(r => r.result === 'mismatch').length, fixed: s.filter(r => !!r.fixed_at).length, none: s.filter(r => r.result === 'no_phone' || (!r.result && !isWaiting(r.job_status) && r.job_status !== 'cancelled')).length, waiting: s.filter(waitingRow).length, stopped: s.filter(stoppedRow).length };
 
   const [open, setOpen] = useState(false);
   // What is happening right now: the broker being asked, the step, and until when Yad2's reply is awaited.
-  const live = s.find(r => !r.result && (r.job_status === 'sending' || r.job_status === 'awaiting_reply'));
+  const live = halted ? undefined : s.find(r => !r.result && (r.job_status === 'sending' || r.job_status === 'awaiting_reply'));
   const hhmm = (iso?: string | null) => iso ? new Date(iso).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' }) : '';
   const liveText = live ? (live.job_status === 'sending' ? `שולחת ליד2 פנייה על ${live.full_name || 'מתווך'}` : `ממתינה לתשובת יד2 על ${live.full_name || 'מתווך'}${live.reply_deadline ? ` עד ${hhmm(live.reply_deadline)}` : ''}`)
-    : sCount.waiting > 0 ? 'ממתינה לתורה בקו הסריקה' : s.length > 0 ? 'הבדיקה הסתיימה' : '';
+    : sCount.waiting > 0 ? 'ממתינה לתורה בקו הסריקה' : sCount.stopped > 0 ? 'הבדיקה נעצרה' : s.length > 0 ? 'הבדיקה הסתיימה' : '';
   const left = sCount.waiting - (live ? 1 : 0);
   const [stopping, setStopping] = useState(false);
   const stop = useMutation({
     mutationFn: async () => { const { data, error } = await rpc('stop_broker_wa_recheck'); if (error) throw error; return data as { stopped?: number }; },
-    onSuccess: data => { setStopping(false); toast.success(data.stopped ? `הבדיקה נעצרה (${data.stopped})` : 'אין בדיקה שממתינה לעצירה'); void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] }); },
-    onError: (e: Error) => toast.error(e.message),
+    onSuccess: () => { void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] }); },
+    onError: () => { setHaltedRun(''); toast.error('העצירה לא הושלמה. נסו שוב.'); },
   });
   // One collapsed row: Yad2 check, how many, start. Open: the scanner line, then every broker with a live status.
   return <div className="space-y-2 border-t pt-2 text-sm">
     {/* The title row: the count, then exactly what runs now and until when, and a red square that stops it. */}
     <div className="flex items-center gap-2">
-      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold"><ShieldCheck className="h-4 w-4 text-muted-foreground" />בדיקה ביד2{s.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">({s.length - sCount.waiting}/{s.length})</span>}</button>
+      <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex shrink-0 items-center gap-1.5 font-semibold"><ShieldCheck className="h-4 w-4 text-muted-foreground" />בדיקה ביד2{s.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">({s.length - sCount.waiting - sCount.stopped}/{s.length})</span>}</button>
       {liveText && <span role="status" aria-live="polite" className={`min-w-0 flex-1 truncate text-xs ${sCount.waiting > 0 ? 'font-semibold text-success' : 'text-muted-foreground'}`} title={liveText}>{sCount.waiting > 0 && <Loader2 className="me-1 inline h-3 w-3 animate-spin align-[-2px]" aria-hidden />}{liveText}{left > 0 ? ` · עוד ${left} בתור` : ''}</span>}
       {sCount.waiting > 0 && (!stopping
         ? <button type="button" className="grid h-7 w-7 shrink-0 place-items-center rounded-md text-destructive hover:bg-destructive/10" aria-label="עצירת הבדיקה שרצה" title="עצירת הבדיקה שרצה" onClick={() => setStopping(true)}><Square className="h-4 w-4 fill-current" /></button>
-        : <span className="flex shrink-0 items-center gap-1"><Button size="sm" variant="destructive" className="h-7 px-2 text-xs" disabled={stop.isPending} onClick={() => stop.mutate()}>{stop.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : `עצירה (${sCount.waiting})`}</Button><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setStopping(false)}>ביטול</Button></span>)}
+        : <span className="flex shrink-0 items-center gap-1"><Button size="sm" variant="destructive" className="h-7 px-2 text-xs" disabled={stop.isPending} onClick={() => { setHaltedRun(runKey); setStopping(false); toast.success('הבדיקה נעצרה'); stop.mutate(); }}>{`עצירה (${sCount.waiting})`}</Button><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => setStopping(false)}>ביטול</Button></span>)}
       <ChevronDown aria-hidden onClick={() => setOpen(v => !v)} className={`ms-auto h-4 w-4 shrink-0 cursor-pointer text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
     </div>
     <div className="flex items-center gap-1.5">
@@ -160,14 +166,14 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
           <BrokerWaReplyName brokerId={r.broker_id} />
           {r.result === 'mismatch' && !r.fixed_at && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
         </>;
-        const stats = ([[sCount.match, 'תואם', 'text-lead-whatsapp'], [sCount.fixed, 'עודכן', 'text-sky-600'], [sCount.mismatch - sCount.fixed, 'לא תואם', 'text-destructive'], [sCount.none, 'בלי מספר בתשובה', ''], [sCount.waiting, 'ממתינים', '']] as const).filter(([n]) => n > 0);
+        const stats = ([[sCount.match, 'תואם', 'text-lead-whatsapp'], [sCount.fixed, 'עודכן', 'text-sky-600'], [sCount.mismatch - sCount.fixed, 'לא תואם', 'text-destructive'], [sCount.none, 'בלי מספר בתשובה', ''], [sCount.waiting, 'ממתינים', ''], [sCount.stopped, 'נעצרו', '']] as const).filter(([n]) => n > 0);
         return <>
           <div className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
             {head[0] ? item(head[0]) : null}
             <span className="ms-auto text-xs text-muted-foreground">קו לסריקה <span dir="ltr" className="inline-block font-semibold tabular-nums text-foreground">{scannerPhone || 'לא זוהה'}</span></span>
           </div>
           {s.length > 0 ? <>
-            <p role="status" className="text-xs"><b className="tabular-nums">נבדקו {s.length - sCount.waiting}/{s.length}</b>{stats.map(([n, t, c]) => <span key={t}> · <span className={c}><span className="tabular-nums">{n}</span> {t}</span></span>)}</p>
+            <p role="status" className="text-xs"><b className="tabular-nums">נבדקו {s.length - sCount.waiting - sCount.stopped}/{s.length}</b>{stats.map(([n, t, c]) => <span key={t}> · <span className={c}><span className="tabular-nums">{n}</span> {t}</span></span>)}</p>
             {head.length > 1 && <ul className="max-h-72 space-y-1 overflow-y-auto">
               {head.slice(1).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">{item(r)}</li>)}
             </ul>}
