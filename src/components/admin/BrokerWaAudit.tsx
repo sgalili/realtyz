@@ -10,6 +10,7 @@ import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { batchCandidates, type QueueItem } from '@/lib/brokerInviteQueue';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import type { ContactBroker } from './BrokerContactQueueCard';
+import { BrokerWaReplyName } from './BrokerWaReplyName';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
 type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null };
@@ -147,6 +148,7 @@ export function BrokerWaAudit({ scannerActive, blockedReason }: { scannerActive:
           <b>{r.full_name || 'מתווך ללא שם'}</b>
           <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span>
           <span className={`text-xs ${r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{sampleLabel(r)}</span>
+          <BrokerWaReplyName brokerId={r.broker_id} />
           {r.result === 'mismatch' && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
         </li>)}
       </ul>

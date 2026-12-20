@@ -65,6 +65,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261219220000_invite_join_credits', what: 'הזמן חברים: 50 קרדיטים למזמין, 25 לחבר מיד בהצטרפות, ומתנת הצטרפות 25' },
   { name: '20261219210000_tracked_short_links', what: 'קישורים קצרים במעקב: מי לחץ ומאיפה הגיע כל משתמש' },
   { name: '20261220040000_broker_wa_audit_next', what: 'בדיקה חוזרת ביד2 של המתווכים הבאים במחסנית (עד 200 ביום), והתאמה מדויקת של כל תשובה לפנייה שלה' },
+  { name: '20261220060000_broker_wa_reply_name', what: 'השם שיד2 נותנת בוואטסאפ נשמר ליד שם המתווך, משמש להתאמת תשובות, ושם שונה מסומן לבדיקה בכרטיס' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
