@@ -1078,13 +1078,14 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             const preview = firstInvite ? `היי ${firstName(a.full_name)}, כאן ריטה מTORAFF, מערכת עבודה למתווכים. ההצטרפות חינם, והנכסים שהכנו עבורך מחכים לבדיקה`.replace('היי ,', 'היי,')
               : waitingUser ? joinReminderText({ ...a, gender: genderOf(a) }, 'self', 'personal', adminFirst)
               : stepLine(step, a, false, nudgeOf(s), credits);
+            // Closed card: only the step and its button; the message that would go out shows once the card is open.
             return <div className="mx-2.5 mt-2 space-y-1 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1"><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></span>
                 {phone && !queuedAt && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{waitingUser && autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
               </div>
               {queuedAt ? <p className="font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</p>
-                : <p className="line-clamp-2 text-foreground/80">{sentInvite && <span className="font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור: </span>}"{preview}"</p>}
+                : open && <p className="text-foreground/80">{sentInvite && <span className="font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור: </span>}"{preview}"</p>}
             </div>;
           })()}
           {/* Quick actions show only on an open card. */}
