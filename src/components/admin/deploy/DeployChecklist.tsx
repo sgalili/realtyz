@@ -56,6 +56,8 @@ export function DeployChecklist() {
   const whatOf = (n: string) => MIGRATIONS.find(m => m.name === n)?.what;
   const prompt = lovablePrompt(pendingMigrations, pendingFunctions);
   const [manual, setManual] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (saved?.step !== 'running') return; const t = window.setInterval(() => setNow(Date.now()), 10_000); return () => window.clearInterval(t); }, [saved?.step]);
   // Done: forget the step. A different prompt (part ran, or something new arrived) starts again from copy.
   useEffect(() => {
     if (!saved) return;
@@ -68,6 +70,8 @@ export function DeployChecklist() {
   const copy = async () => { if (await copyText(prompt)) { setManual(false); keep({ prompt, step: 'copied', at: Date.now() }); toast.success('הועתק. מדביקים ב Lovable ושולחים.'); } else { setManual(true); toast.error('ההעתקה האוטומטית נחסמה. מסמנים את הטקסט שנפתח ומעתיקים ידנית.'); } };
   const ran = () => { keep({ prompt, step: 'running', at: Date.now() }); void qc.invalidateQueries({ queryKey: ['super-admin-deploy-status'] }); };
   const step = saved?.step;
+  // After 3 minutes of waiting, the waiting line turns into a button to copy and run again.
+  const overdue = step === 'running' && !!saved && now - saved.at > 3 * 60_000;
 
   return <section dir="rtl" aria-live="polite">
     {allDone
@@ -79,7 +83,7 @@ export function DeployChecklist() {
       : <div className="space-y-2 rounded-2xl border border-success/40 bg-success/5 p-4">
           <h2 className="text-base font-bold">יש עדכון להריץ ב Lovable</h2>
           {/* Publish first, then run: the published site must already hold the code that uses the new run. */}
-          {publishPending && <p role="status" className="rounded-md border px-3 py-2 text-sm font-semibold" style={{ borderColor: '#f97316', color: '#c2410c' }}>שלב 1: לפרסם את הפרויקט ב Lovable (Publish), ולפתוח פעם אחת את האתר. שלב 2: להריץ כאן.</p>}
+          {publishPending && <p role="status" className="rounded-md border px-3 py-2 text-sm font-semibold" style={{ borderColor: '#f97316', color: '#c2410c' }}>שלב 1: לפרסם את הפרויקט ב Lovable. שלב 2: להריץ כאן.</p>}
           {/* In short: what this run does, then exactly what it includes, and what is left over from earlier runs. */}
           {!noTracker && <div className="space-y-1.5 rounded-md bg-background px-3 py-2 text-xs">
             <p className="font-semibold">מה ההרצה הזאת עושה</p>
@@ -94,22 +98,23 @@ export function DeployChecklist() {
               ? <p className="pt-1 font-semibold text-amber-700">מהרצות קודמות: {[leftoverMigrations.length ? `${leftoverMigrations.length === 1 ? 'מיגרציה אחת' : `${leftoverMigrations.length} מיגרציות`} שלא הושלמו` : '', staleFunctions.length ? `${staleFunctions.length === 1 ? 'פונקציה אחת שרצה' : `${staleFunctions.length} פונקציות שרצו`} לפני פרסום האתר ועוד לא בגרסה החדשה` : ''].filter(Boolean).join(', ')}. הן כלולות שוב בהרצה הזאת.</p>
               : <p className="pt-1 text-muted-foreground">אין הרצות קודמות שנשארו פתוחות.</p>}
           </div>}
-          {step === 'running'
+          {overdue
+            ? <Button className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-5 w-5" />עברו 3 דקות: העתקה והרצה שוב</Button>
+            : step === 'running'
             ? <div role="status" className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-success/40 bg-background text-base font-semibold text-success"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />ממתינה לסיום ההרצה ב Lovable</div>
             : step === 'copied'
               ? <Button className="h-12 w-full bg-primary text-base text-primary-foreground hover:bg-primary/90" onClick={ran}><Rocket className="h-5 w-5" />הרצתי ב Lovable</Button>
               : <Button className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-5 w-5" />העתקה</Button>}
-          <p className="text-xs text-muted-foreground">{step === 'running' ? 'הדף בודק לבד ויתעדכן ברגע שההרצה תסתיים.' : step === 'copied' ? 'אחרי ששלחת ב Lovable, לוחצים כאן.' : 'מדביקים ב Lovable ושולחים.'}</p>
+          <p className="text-xs text-muted-foreground">{overdue ? 'הפריטים שלמטה עוד לא סומנו. מעתיקים, מדביקים ב Lovable ושולחים; הדף ממשיך לבדוק לבד.' : step === 'running' ? 'הדף בודק לבד ויתעדכן ברגע שההרצה תסתיים.' : step === 'copied' ? 'אחרי ששלחת ב Lovable, לוחצים כאן.' : 'מדביקים ב Lovable ושולחים.'}</p>
           {/* What is still missing, by name, so a run that ended in Lovable with one part not applied is clear right away. */}
           {step === 'running' && <div className="space-y-1 rounded-md bg-background px-3 py-2 text-xs">
             <p className="font-semibold">עדיין לא סומנו כמעודכנים ({pendingMigrations.length + pendingFunctions.length}):</p>
             <ul className="list-inside list-disc text-muted-foreground" dir="ltr">{[...pendingMigrations, ...pendingFunctions].map(n => <li key={n}>{n}</li>)}</ul>
-            {saved && Date.now() - saved.at > 3 * 60_000 && <p className="font-semibold text-amber-700">עברו יותר מ 3 דקות. אם ההרצה ב Lovable הסתיימה, כנראה שהפריטים האלה לא רצו שם: להעתיק שוב ולהדביק ב Lovable.</p>}
           </div>}
           {/* When the browser blocks copying: the text itself, selected, to copy by hand. */}
           {manual && <textarea dir="ltr" readOnly value={prompt} rows={4} aria-label="הטקסט להדבקה ב Lovable" className="w-full rounded-md border bg-background p-2 text-xs" onFocus={e => e.currentTarget.select()} autoFocus />}
           {manual && step !== 'copied' && step !== 'running' && <button type="button" onClick={() => keep({ prompt, step: 'copied', at: Date.now() })} className="text-xs text-primary hover:underline">העתקתי ידנית</button>}
-          {step && <button type="button" onClick={() => void copy()} className="text-xs text-primary hover:underline">העתקה שוב</button>}
+          {step && !overdue && <button type="button" onClick={() => void copy()} className="text-xs text-primary hover:underline">העתקה שוב</button>}
         </div>}
   </section>;
 }

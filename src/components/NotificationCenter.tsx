@@ -485,8 +485,8 @@ export default function NotificationCenter() {
         >
           <Bell className="!h-[18.4px] !w-[18.4px]" />
           {badgeCount > 0 && (
-            <span className="absolute right-0 top-0 h-4 min-w-[16px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold flex items-center justify-center">
-              {badgeCount > 9 ? '9+' : badgeCount}
+            <span dir="ltr" className="absolute -right-1 -top-0.5 h-[18px] min-w-[18px] px-1 rounded-full bg-destructive text-destructive-foreground text-[10px] font-bold tabular-nums leading-none flex items-center justify-center">
+              {badgeCount > 99 ? '99+' : badgeCount}
             </span>
           )}
         </Button>
