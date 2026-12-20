@@ -68,10 +68,11 @@ export function useNotificationStates() {
   );
 
   const markRead = useCallback((keys: string[]) => void persist(keys, { is_read: true }), [persist]);
+  const markUnread = useCallback((keys: string[]) => void persist(keys, { is_read: false }), [persist]);
   const remove = useCallback(
     (keys: string[]) => void persist(keys, { is_read: true, is_deleted: true }),
     [persist],
   );
 
-  return { readKeys, deletedKeys, markRead, remove };
+  return { readKeys, deletedKeys, markRead, markUnread, remove };
 }
