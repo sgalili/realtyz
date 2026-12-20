@@ -14,17 +14,20 @@ export function contextAround(text: string, code: string, size = 280): string {
   return text.slice(Math.max(0, i - size), i + code.length + 80).replace(/\s+/g, ' ').trim();
 }
 
-/** Search phrases for public group invitations: plain web, Telegram posts, and group directories. */
+/** Search phrases for public group invitations: each keyword on its own (best recall), plus combined ones,
+ * on the plain web, Telegram posts and group directories. */
 export function discoveryQueries(keywords: string[], area: string): string[] {
-  const k = keywords.map(w => w.trim()).filter(Boolean).slice(0, 4).join(' ');
+  const words = keywords.map(w => w.trim()).filter(Boolean);
   const where = area.trim();
-  const base = [k, where].filter(Boolean).join(' ');
-  return [
-    `"chat.whatsapp.com" ${base}`,
-    `קבוצת וואטסאפ ${base}`,
-    `קבוצות וואטסאפ נדל"ן ${base}`,
-    `site:t.me "chat.whatsapp.com" ${base}`,
+  const join = (...parts: string[]) => parts.filter(Boolean).join(' ');
+  const top = words.slice(0, 3).join(' ');
+  const out = [
+    join('"chat.whatsapp.com"', top, where),
+    join('קבוצות וואטסאפ', top, where),
+    join('site:t.me "chat.whatsapp.com"', top, where),
+    ...words.slice(0, 5).map(w => join('"chat.whatsapp.com"', `"${w}"`, where)),
   ];
+  return [...new Set(out)];
 }
 
 /** HTML codes in a page title, decoded even when encoded twice; a code cut off at the end is dropped. */
@@ -66,4 +69,29 @@ export function discoverySearchQuota(unlimited: boolean, used: number, oldest: s
     availableAt: !unlimited && used >= DISCOVERY_SEARCHES_PER_DAY && oldest
       ? new Date(Date.parse(oldest) + 24 * 3600_000).toISOString() : null,
   };
+}
+
+const STOP = new Set(['של', 'עם', 'על', 'את', 'או', 'גם', 'כל', 'בכל', 'לכל', 'הכל', 'אני', 'מחפש', 'מחפשת', 'מחפשים', 'קבוצה', 'קבוצות', 'קבוצת', 'וואטסאפ', 'ווטסאפ', 'whatsapp', 'הארץ', 'בארץ', 'ישראל', 'בישראל', 'שיש', 'אשר', 'רק', 'יותר', 'מאוד', 'כמו', 'בין', 'לי', 'שלי', 'אזור', 'באזור']);
+/** Free text to short search terms when Rita cannot: words that carry meaning, without joining words or a leading "and". */
+export function fallbackTerms(text: string): string[] {
+  const out: string[] = [];
+  for (let w of text.replace(/[,.;:!?()׳']/g, ' ').replace(/(?<![א-ת])["״]|["״](?![א-ת])/g, ' ').split(/\s+/)) {
+    w = w.trim();
+    if (w.length > 3 && /^ו[א-ת]/.test(w) && !STOP.has(w)) w = w.slice(1);
+    if (w.length < 2 || STOP.has(w) || /^\d+$/.test(w)) continue;
+    if (!out.includes(w)) out.push(w);
+  }
+  return out.slice(0, 6);
+}
+/** Keeps only short distinct terms (up to three words); a term that is the whole request is split into words. */
+export function cleanSearchTerms(terms: unknown[], query: string): string[] {
+  const q = query.replace(/\s+/g, ' ').trim();
+  const out: string[] = [];
+  for (const t of terms) {
+    const v = String(t ?? '').replace(/\s+/g, ' ').trim();
+    if (v.length < 2 || v.length > 30) continue;
+    const parts = v === q || v.split(' ').length > 3 ? fallbackTerms(v) : [v];
+    for (const p of parts) if (!out.includes(p)) out.push(p);
+  }
+  return out.slice(0, 8);
 }
