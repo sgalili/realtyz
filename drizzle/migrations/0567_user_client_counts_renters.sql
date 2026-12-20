@@ -21,3 +21,5 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.super_admin_user_client_counts() FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.super_admin_user_client_counts() TO authenticated;
+
+INSERT INTO public.deploy_migrations_applied(name) VALUES ('20261220100000_user_client_counts_renters') ON CONFLICT DO NOTHING;
