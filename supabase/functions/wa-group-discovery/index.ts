@@ -3,7 +3,7 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, DISCOVERY_SEARCHES_PER_DAY, DISCOVERY_OPENS_PER_DAY } from '../_shared/waGroupDiscovery.ts';
-reportDeployed('wa-group-discovery', '2026-12-20b');
+reportDeployed('wa-group-discovery', '2026-12-20c');
 
 // Finds public WhatsApp groups by the user's keywords and suggests them. It never joins a group by itself:
 // the user taps to open each invitation in their own WhatsApp, a few a day, so their number is not put at risk.
@@ -13,6 +13,7 @@ const json = (body: unknown, status = 200) => new Response(JSON.stringify(body),
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('search'), workspace: z.string().uuid(), query: z.string().trim().min(2).max(300) }),
+  z.object({ action: z.literal('enrich'), workspace: z.string().uuid() }),
   z.object({ action: z.literal('open'), workspace: z.string().uuid(), id: z.string().uuid() }),
   z.object({ action: z.literal('mark'), workspace: z.string().uuid(), id: z.string().uuid(), status: z.enum(['joined', 'dismissed', 'suggested']) }),
 ]);
@@ -131,6 +132,21 @@ Deno.serve(async req => {
       if (error) return json({ error: 'שמירת ההצעות נכשלה' }, 500);
     }
     return json({ found: candidates.length, suggested: rows.length });
+  }
+
+  if (input.action === 'enrich') {
+    // Names and photos for suggestions saved without them, and fresh photos for older ones (WhatsApp photo links expire).
+    const stale = new Date(Date.now() - 4 * 24 * 3600_000).toISOString();
+    const { data: rows } = await admin.from('wa_group_discoveries').select('id,invite_code,title').eq('workspace_owner_id', input.workspace).in('status', ['suggested', 'opened', 'joined']).or(`photo_url.is.null,updated_at.lt.${stale}`).order('score', { ascending: false }).limit(30);
+    const pages = await Promise.all((rows ?? []).map(r => invitePage(r.invite_code)));
+    let updated = 0;
+    for (const [i, r] of (rows ?? []).entries()) {
+      const p = pages[i];
+      if (!p.name && !p.photo) continue;
+      await admin.from('wa_group_discoveries').update({ ...(p.name ? { title: p.name } : {}), photo_url: p.photo, ...(p.about ? { description: p.about } : {}), updated_at: new Date().toISOString() }).eq('id', r.id);
+      updated++;
+    }
+    return json({ updated });
   }
 
   const { data: row } = await admin.from('wa_group_discoveries').select('id,invite_code,status').eq('id', input.id).eq('workspace_owner_id', input.workspace).maybeSingle();
