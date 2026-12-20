@@ -7,7 +7,7 @@ import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaCha
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 
-reportDeployed('rita-live', '2026-12-20d');
+reportDeployed('rita-live', '2026-12-20e');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -111,16 +111,19 @@ Deno.serve(async req => {
       const { error } = await admin.storage.from(RITA_MEDIA_BUCKET).upload(path, file.bytes, { contentType: file.mime, upsert: true });
       return error ? null : { kind: ritaMediaKind(file.mime), path, mime: file.mime, name: file.name };
     };
-    const { data: target } = await admin.from('rita_live_sessions').select('channel,user_id').eq('id', input.session_id).maybeSingle();
+    const { data: target } = await admin.from('rita_live_sessions').select('channel,user_id,phone').eq('id', input.session_id).maybeSingle();
     if (target?.channel === 'whatsapp') {
       // Manual reply into an invited broker's WhatsApp, from the official number, inside Meta's 24 hour window.
       if (!target.user_id) return fail('לא נמצא חשבון לשיחה');
-      const [{ data: p }, { data: journey }] = await Promise.all([
+      const [{ data: p }, { data: journey }, { data: contact }] = await Promise.all([
         admin.from('profiles').select('phone').eq('id', target.user_id).maybeSingle(),
         admin.from('broker_outreach_journeys').select('opted_out_at').eq('broker_id', target.user_id).maybeSingle(),
+        admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', target.user_id).limit(1).maybeSingle(),
       ]);
       if (journey?.opted_out_at) return fail('המשתמש ביקש לא לקבל הודעות');
-      const phone = String(p?.phone ?? '').replace(/\D/g, '');
+      // The number this conversation actually runs on comes first: the profile phone can be another line (an office number).
+      const raw = String(target.phone || contact?.whatsapp_phone || p?.phone || '').replace(/\D/g, '');
+      const phone = raw.startsWith('0') ? `972${raw.slice(1)}` : raw;
       if (phone.length < 9) return fail('לא נמצא מספר וואטסאפ למשתמש');
       const windowFail = 'השליחה בוואטסאפ נכשלה. ייתכן שעברו 24 שעות מההודעה האחרונה של המשתמש';
       let messageId = '';
@@ -148,7 +151,7 @@ Deno.serve(async req => {
         const sent = await fetch(`https://graph.facebook.com/${cfg.api_version}/${cfg.phone_number_id}/messages`, { method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token}`, 'Content-Type': 'application/json' }, body: JSON.stringify({ messaging_product: 'whatsapp', to: phone, type: kind, [kind]: node }) }).then(r => r.json()).catch(() => null);
         messageId = String(sent?.messages?.[0]?.id ?? '');
         if (!messageId) return fail(windowFail);
-        await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: shown, _external_id: messageId, _kind: kind });
+        await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: shown, _external_id: messageId, _kind: kind, _user: target.user_id });
         const media = await store(`outbound/${messageId.replace(/[^A-Za-z0-9_-]/g, '')}`);
         await admin.from('rita_live_messages').update({ role: 'admin', delivery_status: 'sent', media }).eq('external_id', messageId);
       }
