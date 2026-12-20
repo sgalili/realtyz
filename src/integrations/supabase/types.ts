@@ -17768,6 +17768,21 @@ export type Database = {
         }
         Returns: boolean
       }
+      scanner_reply_candidates: {
+        Args: { _event: string }
+        Returns: {
+          broker_id: string
+          id: string
+          name_hit: boolean
+          provider_message_id: string
+          reply_deadline: string
+          saved_phone: string
+          scanner_phone: string
+          send_reserved_at: string
+          source_url: string
+          status: string
+        }[]
+      }
       scanner_reply_names_broker: {
         Args: { _broker: string; _text: string }
         Returns: boolean
@@ -17887,6 +17902,10 @@ export type Database = {
         Returns: Json
       }
       start_broker_wa_audit_for: { Args: { _ids: string[] }; Returns: Json }
+      start_broker_wa_audit_next: {
+        Args: { _count?: number; _ids: string[] }
+        Returns: Json
+      }
       start_broker_wa_audit_sample: { Args: { _count?: number }; Returns: Json }
       start_fresh_broker_import_job: {
         Args: {
