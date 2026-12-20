@@ -14128,6 +14128,89 @@ export type Database = {
         }
         Relationships: []
       }
+      wa_group_discoveries: {
+        Row: {
+          created_at: string
+          found_by: string
+          id: string
+          invite_code: string
+          joined_at: string | null
+          keywords: string[]
+          opened_at: string | null
+          reason: string | null
+          score: number
+          source_title: string | null
+          source_url: string | null
+          status: string
+          title: string | null
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          found_by: string
+          id?: string
+          invite_code: string
+          joined_at?: string | null
+          keywords?: string[]
+          opened_at?: string | null
+          reason?: string | null
+          score?: number
+          source_title?: string | null
+          source_url?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          found_by?: string
+          id?: string
+          invite_code?: string
+          joined_at?: string | null
+          keywords?: string[]
+          opened_at?: string | null
+          reason?: string | null
+          score?: number
+          source_title?: string | null
+          source_url?: string | null
+          status?: string
+          title?: string | null
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
+      wa_group_discovery_log: {
+        Row: {
+          created_at: string
+          detail: NonNullable<Json>
+          id: number
+          kind: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          id?: number
+          kind: string
+          user_id: string
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          detail?: NonNullable<Json>
+          id?: number
+          kind?: string
+          user_id?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       wa_group_monitor_findings: {
         Row: {
           autopilot_consent_at: string | null
@@ -15372,6 +15455,14 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_broker_invite_queue: {
+        Args: { _channel: string; _limit: number }
+        Returns: {
+          broker_id: string
+          created_by: string
+          id: string
+        }[]
       }
       claim_broker_outreach_recovery_jobs: {
         Args: { _limit?: number }
@@ -17264,6 +17355,10 @@ export type Database = {
         Args: { _add: boolean; _group: string; _member: string }
         Returns: undefined
       }
+      mark_broker_declined_reply: {
+        Args: { _broker: string; _message: string; _text: string }
+        Returns: boolean
+      }
       mark_community_group_read: {
         Args: { _group: string; _message: string }
         Returns: undefined
@@ -17472,6 +17567,10 @@ export type Database = {
           _phone: string
           _uid: string
         }
+        Returns: Json
+      }
+      prepare_broker_invite_queue: {
+        Args: Record<PropertyKey, never>
         Returns: Json
       }
       prepare_invited_broker_reply:
