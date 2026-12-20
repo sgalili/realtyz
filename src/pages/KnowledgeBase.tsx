@@ -403,7 +403,10 @@ export default function KnowledgeBase() {
             )}
 
             {/* Search + filters */}
-            <div className="space-y-2 pt-2">
+            {/* Nothing saved yet: no search or filters, only a short line (the add form above is the action). */}
+            {!docsLoading && documents.length === 0 ? (
+              <div className="pt-2 text-center text-sm text-muted-foreground py-8">עדיין אין פריטים במאגר</div>
+            ) : <div className="space-y-2 pt-2">
               <div className="relative">
                 <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
                 <Input
@@ -455,7 +458,7 @@ export default function KnowledgeBase() {
                 if (filtered.length === 0) {
                   return (
                     <div className="text-xs text-muted-foreground text-center py-8">
-                      אין פריטים להצגה
+                      לא נמצאו פריטים
                     </div>
                   );
                 }
@@ -470,7 +473,7 @@ export default function KnowledgeBase() {
                   </div>
                 );
               })()}
-            </div>
+            </div>}
         </div>
 
         {/* LEFT (second in RTL): Knowledge tester */}

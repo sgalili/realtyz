@@ -617,7 +617,7 @@ loading ? (
 
           <TabsContent value="submissions" className="space-y-2.5 pt-4">
             <Tabs defaultValue="received"><TabsList><TabsTrigger value="received">לידים שקיבלתי</TabsTrigger><TabsTrigger value="leftover">לידים עודפים</TabsTrigger></TabsList><TabsContent value="leftover"><LeftoverLeadsDialog inline /></TabsContent><TabsContent value="received" className="space-y-2.5">
-            <div className="flex h-10 max-w-sm items-center gap-2 rounded-md border border-input bg-background px-3">
+            {(subsLoading || submissions.length > 0) && <div className="flex h-10 max-w-sm items-center gap-2 rounded-md border border-input bg-background px-3">
               <Search className="pointer-events-none h-4 w-4 shrink-0 text-muted-foreground" />
               <Input
                 placeholder="חיפוש לפי שם, טלפון או שותף"
@@ -625,13 +625,13 @@ loading ? (
                 onChange={(e) => setSubmissionsSearch(e.target.value)}
                 className="h-8 flex-1 border-0 bg-transparent px-0 shadow-none focus-visible:ring-0"
               />
-            </div>
+            </div>}
             {subsLoading ? (
               <Skeleton className="h-48 w-full" />
             ) : filteredSubmissions.length === 0 ? (
               <Card className="border-dashed border-slate-200">
                 <CardContent className="p-10 text-center text-sm text-slate-500">
-                  שותפים עוד לא הגישו לידים לנכסים שלכם.
+                  {submissions.length > 0 ? 'לא נמצאו לידים' : 'שותפים עוד לא הגישו לידים לנכסים שלכם.'}
                 </CardContent>
               </Card>
             ) : (

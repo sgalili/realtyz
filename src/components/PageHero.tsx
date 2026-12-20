@@ -1,5 +1,6 @@
 import { Link2, Pencil, Phone, Trash2 } from 'lucide-react';
 import { useInboxFavorites } from '@/hooks/useInboxFavorites';
+import { useHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import { fmtCompactCredits, ilsToCredits } from '@/lib/credits';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
@@ -98,7 +99,10 @@ const SOURCE_LABELS_HE: Record<string, string> = {
 };
 
 /** The hero magnifier on every page: while its search is open a small X sits on its top right corner, and a click closes it. */
-function HeroSearchToggle({ open, label, controls, onClick }: { open: boolean; label: string; controls?: string; onClick: () => void }) {
+function HeroSearchToggle({ open, label, controls, onClick, emptyKey }: { open: boolean; label: string; controls?: string; onClick: () => void; emptyKey?: string }) {
+  // Nothing to search yet (the page reported an empty list under emptyKey): no magnifier.
+  const listEmpty = useHeroSearchEmpty(emptyKey);
+  if (listEmpty) return null;
   return <div className="relative">
     <Button size="icon" variant="ghost" aria-label={open ? 'סגירת החיפוש' : label} title={open ? 'סגירת החיפוש' : label} aria-expanded={open} aria-controls={controls} className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={onClick}><Search className="!h-5 !w-5" /></Button>
     <span aria-hidden className={`pointer-events-none absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-primary-foreground text-[hsl(var(--page-hero-bg))] shadow transition-all duration-500 ease-out ${open ? 'scale-100 opacity-100' : 'scale-50 opacity-0'}`}><X className="!h-2.5 !w-2.5" strokeWidth={3.5} /></span>
@@ -106,7 +110,7 @@ function HeroSearchToggle({ open, label, controls, onClick }: { open: boolean; l
 }
 
 /** A magnifier whose page reports its search state with '<prefix>:search-state' and answers '<prefix>:request-search-state'. */
-function EventHeroSearchButton({ prefix, toggleEvent, label, controls }: { prefix: string; toggleEvent: string; label: string; controls?: string }) {
+function EventHeroSearchButton({ prefix, toggleEvent, label, controls, emptyKey = prefix }: { prefix: string; toggleEvent: string; label: string; controls?: string; emptyKey?: string }) {
   const [open, setOpen] = React.useState(false);
   React.useEffect(() => {
     const onState = (event: Event) => setOpen((event as CustomEvent<{ open?: boolean }>).detail?.open === true);
@@ -114,7 +118,7 @@ function EventHeroSearchButton({ prefix, toggleEvent, label, controls }: { prefi
     window.dispatchEvent(new Event(`${prefix}:request-search-state`));
     return () => window.removeEventListener(`${prefix}:search-state`, onState);
   }, [prefix]);
-  return <HeroSearchToggle open={open} label={label} controls={controls} onClick={() => window.dispatchEvent(new Event(toggleEvent))} />;
+  return <HeroSearchToggle open={open} label={label} controls={controls} emptyKey={emptyKey} onClick={() => window.dispatchEvent(new Event(toggleEvent))} />;
 }
 
 const PropertiesHeroSearchButton = () => <EventHeroSearchButton prefix="properties" toggleEvent="properties:toggle-search" label="חיפוש נכסים" controls="inventory-search-row" />;
@@ -597,6 +601,7 @@ export function PageHero() {
   }, [location.pathname, searchParams]);
 
   const inboxFavorites = useInboxFavorites();
+  const inboxListEmpty = useHeroSearchEmpty('inbox');
   const inboxLeadChatSlots = location.pathname.startsWith('/inbox') && inboxChatOpen && !clientChat && !searchParams.get('waChat') && !searchParams.get('community') && !searchParams.get('group') && inboxSection === 'leads';
 
   // On /campaigns with a lead context, CampaignCenter renders its own
@@ -629,11 +634,11 @@ export function PageHero() {
         {/* Visual right (RTL flex start): Burger / nav toggle + AI response + optional history */}
         <div className="flex items-center gap-1">
           {/* Chats: the search and the saved favorites (their count inside the star) sit on the right side of the hero. */}
-          {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
+          {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && !inboxListEmpty && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-[30px] !w-[30px]" strokeWidth={1.8} /><span aria-hidden className="absolute inset-0 flex items-center justify-center pt-[2px] text-[10px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
           {/^\/(command-center|tasks)/.test(location.pathname) && <div id="tasks-hero-actions" className="flex items-center text-primary-foreground [&_button]:text-primary-foreground [&_button:hover]:bg-primary-foreground/15" />}
           {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}
-          {access.projects && location.pathname === '/developer-dashboard' && <HeroSearchToggle open={searchParams.get('search') === '1'} label="חיפוש פרויקטים" controls="developer-project-search" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); if (next.get('search') === '1') next.delete('search'); else next.set('search', '1'); return next; }, { replace: true })} />}
+          {access.projects && location.pathname === '/developer-dashboard' && <HeroSearchToggle emptyKey="developer-projects" open={searchParams.get('search') === '1'} label="חיפוש פרויקטים" controls="developer-project-search" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); if (next.get('search') === '1') next.delete('search'); else next.set('search', '1'); return next; }, { replace: true })} />}
           {access.properties && location.pathname === '/properties' && <PropertiesHeroSearchButton />}
           {/* Inside a channel's campaign creation: opposite the back arrow, the channel's campaign history and reports (sent, queued, scheduled). */}
           {campaignChannel && !(searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (

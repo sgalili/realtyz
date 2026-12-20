@@ -135,11 +135,14 @@ export default function Mailbox({ embedded = false }: { embedded?: boolean } = {
     );
   };
 
+  // Nothing in either folder yet: no search, only a clean empty state with its action.
+  const mailboxEmpty = !!workspaceOwnerId && !inLoading && !outLoading && inbound.length === 0 && outbound.length === 0;
+
   const List = ({ rows, loading, kind }: { rows: Row[]; loading: boolean; kind: 'in' | 'out' }) => {
     if (loading) return <p className="text-sm text-muted-foreground py-8 text-center">טוען…</p>;
     const list = filter(rows);
     if (list.length === 0)
-      return <p className="text-sm text-muted-foreground py-8 text-center">{kind === 'in' ? 'אין מיילים נכנסים' : 'אין מיילים יוצאים'}</p>;
+      return <p className="text-sm text-muted-foreground py-8 text-center">{rows.length > 0 ? 'לא נמצאו מיילים' : kind === 'in' ? 'אין מיילים נכנסים' : 'אין מיילים יוצאים'}</p>;
     return (
       <div className="space-y-2">
         {list.map((r) => (
@@ -207,10 +210,10 @@ export default function Mailbox({ embedded = false }: { embedded?: boolean } = {
         </div>
       </div>
       {isAdmin && <p className="text-xs text-muted-foreground">כמנהל מערכת מוצגים גם מיילים ל-info@realtyz.co.il ולכל המרחבים.</p>}
-      <div className="relative">
+      {!mailboxEmpty && <div className="relative">
         <Search className="absolute right-3 top-1/2 -translate-y-1/2 h-4 w-4 text-muted-foreground" />
         <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="חיפוש מייל" className="pr-9" />
-      </div>
+      </div>}
       <Dialog open={compose} onOpenChange={setCompose}>
         <DialogContent dir="rtl" className="max-w-lg">
           <DialogHeader><DialogTitle>מייל חדש</DialogTitle></DialogHeader>
@@ -224,14 +227,19 @@ export default function Mailbox({ embedded = false }: { embedded?: boolean } = {
           </div>
         </DialogContent>
       </Dialog>
-      <Tabs defaultValue="in">
+      {mailboxEmpty ? (
+        <div className="flex flex-col items-center justify-center gap-3 py-16 text-center">
+          <p className="text-base font-semibold text-foreground">אין מיילים עדיין</p>
+          <Button type="button" className="gap-2 bg-success text-white hover:bg-success/90" onClick={() => setCompose(true)}><SquarePen className="h-4 w-4" />מייל חדש</Button>
+        </div>
+      ) : <Tabs defaultValue="in">
         <TabsList>
           <TabsTrigger value="in">{inbound.length} דואר נכנס</TabsTrigger>
           <TabsTrigger value="out">{outbound.length} דואר יוצא</TabsTrigger>
         </TabsList>
         <TabsContent value="in"><List rows={inbound} loading={inLoading} kind="in" /></TabsContent>
         <TabsContent value="out"><List rows={outbound} loading={outLoading} kind="out" /></TabsContent>
-      </Tabs>
+      </Tabs>}
     </div>
   );
 }

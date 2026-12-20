@@ -31,6 +31,7 @@ import { CommunityInbox } from '@/components/inbox/CommunityInbox';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import { ClearFilterButton } from '@/components/ui/clear-filter-button';
 import { useInboxFavorites } from '@/hooks/useInboxFavorites';
+import { useReportHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { InboxFavoritesDialog } from '@/components/inbox/InboxFavoritesDialog';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { useState, useRef, useEffect, useMemo, useCallback, cloneElement, type ReactElement } from 'react';
@@ -1207,6 +1208,17 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
     return base;
   })();
 
+  // Nothing in the inbox at all (every source loaded and empty, not a filter): no search, only the empty state.
+  const personalWaCache = useQuery<{ threads?: unknown[] }>({ queryKey: ['personal-wa-chats', user?.id, 0], enabled: false });
+  const communityThreadsCache = useQuery<unknown[]>({ queryKey: ['community-threads', user?.id], enabled: false });
+  const communityGroupsCache = useQuery<unknown[]>({ queryKey: ['community-groups', user?.id], enabled: false });
+  const inboxEmpty = !clientChat && !isDemoMode && inboxSection === 'leads'
+    && dbVoters !== undefined && dbLastMessages !== undefined && orphanThreads !== undefined && workspaceCrmImportRows !== undefined
+    && (voters?.length ?? 0) === 0
+    && personalWaCache.data !== undefined && (personalWaCache.data.threads?.length ?? 0) === 0
+    && (brokersOnly || (communityThreadsCache.data !== undefined && communityThreadsCache.data.length === 0 && communityGroupsCache.data !== undefined && communityGroupsCache.data.length === 0));
+  useReportHeroSearchEmpty('inbox', inboxEmpty);
+
   const previewReceipts = useChatReceipts('inbox', [...lastMessages.values()].filter(m => !m._crmImport).map(m => ({ id: m.id, incoming: m.direction === 'inbound' })), false);
   useChatReceipts('inbox', (dbChatMessages ?? []).map(m => ({ id: m.id, incoming: m.direction === 'inbound' })), inboxSection === 'leads' && !!selectedVoterId);
 
@@ -1329,7 +1341,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
       <div className={`${favoritesOpen || addClientOpen ? "hidden" : "grid"} min-h-0 flex-1 w-full grid-cols-1 overflow-hidden bg-card ${embedded ? '' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'}`}>
         {/* Right panel - Contact List */}
         <div className={`${embedded ? 'hidden' : anyChatOpen ? 'hidden lg:flex' : 'flex'} min-h-0 min-w-0 flex-col overflow-hidden bg-card`}>
-          <AnimatePresence initial={false}>{searchOpen && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="shrink-0 overflow-hidden border-b">
+          <AnimatePresence initial={false}>{searchOpen && !inboxEmpty && <motion.div initial={{ height: 0, opacity: 0 }} animate={{ height: 'auto', opacity: 1 }} exit={{ height: 0, opacity: 0 }} transition={{ duration: 0.2 }} className="shrink-0 overflow-hidden border-b">
             <div dir="rtl" className="max-h-[50dvh] space-y-3 overflow-y-auto p-3">
               <ClearFilterButton active={hasSearchFilter} onClear={clearSearch} />
               <div className="flex gap-2">
@@ -1434,7 +1446,14 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                 );
               })}
             </>
-            {filteredVoters?.length === 0 && (
+            {inboxEmpty ? (
+              <div className="flex flex-col items-center justify-center gap-3 px-6 py-16 text-center">
+                <MessageSquare className="h-12 w-12 text-muted-foreground/30" aria-hidden="true" />
+                <p className="text-base font-semibold text-foreground">אין שיחות עדיין</p>
+                <p className="text-sm text-muted-foreground">כשלקוח יכתוב לך, השיחה תופיע כאן</p>
+                <Button type="button" className="bg-success text-white hover:bg-success/90" onClick={() => setAddClientOpen(true)}>הוספת לקוח</Button>
+              </div>
+            ) : filteredVoters?.length === 0 && (
               <p className="text-sm text-muted-foreground text-center py-8">
                 {search.trim() ? 'לא נמצאו צ׳אטים עם הודעות או פעילות' : (channelFilter.size === 0 ? 'אין צ׳אטים עם הודעות או פעילות' : 'אין הודעות בערוצים אלה')}
               </p>
