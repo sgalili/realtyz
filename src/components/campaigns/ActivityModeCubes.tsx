@@ -1,7 +1,7 @@
 import { Bell, Bot, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
-import { IdentityAvatar } from "./IdentityAvatar";
+import { AutomationAvatar } from "@/components/AutomationAvatar";
 import {
   ACTIVITY_IDENTITY_LABELS,
   ACTIVITY_MODE_HINTS,
@@ -94,13 +94,8 @@ export function ActivityModeCubes({
             {/* Fixed-height slot so the three icons sit on one line at the top, whatever the text below. */}
             <span className={cn("flex shrink-0 items-center justify-center", compact ? "h-7" : "h-8")} aria-hidden>
               {mode === "auto" ? (
-                // Auto answers in the chosen name: that photo, in a thin frame (green when chosen, gray otherwise) 2px away from it.
-                <span
-                  className="flex rounded-full bg-white p-[2px]"
-                  style={{ border: `1.5px solid ${selected ? COLOR.auto : "#94a3b8"}` }}
-                >
-                  <IdentityAvatar who={identity} className={cn("shrink-0 rounded-full object-cover", compact ? "h-5 w-5" : "h-6 w-6")} />
-                </span>
+                // Auto answers in the chosen name: that photo as a square in the automation frame (green when chosen, grey otherwise).
+                <AutomationAvatar mode={selected ? "auto" : "off"} who={identity} size={compact ? 28 : 32} />
               ) : (
                 <Icon
                   className={compact ? "h-5 w-5" : "h-6 w-6"}
@@ -157,7 +152,7 @@ export function ActivityModeCubes({
               }}
               onClick={() => onChange({ mode: value.mode, identity: who })}
             >
-              <IdentityAvatar who={who} />
+              <AutomationAvatar mode={chosen ? value.mode : "off"} who={who} size={30} />
               {ACTIVITY_IDENTITY_LABELS[who]}
             </button>
           );

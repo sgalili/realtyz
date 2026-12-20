@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDown, CircleHelp, Loader2, Plus, Trash2 } from 'lucide-react';
 import { toast } from 'sonner';
 import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
+import { automationRingShadow } from '@/components/AutomationAvatar';
 import { Button } from '@/components/ui/button';
 import { Collapsible, CollapsibleContent, CollapsibleTrigger } from '@/components/ui/collapsible';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
@@ -121,13 +122,9 @@ function RitaModuleQuestions({ module, settings, update }: {
 }
 
 /** Rita's avatar is the only trigger; all automation settings live in its modal. */
-/** Exactly 3px gaps: mode ring (green autopilot / orange semi) and an outer red ring when calls are answered too. */
-export function ritaAvatarRings(mode: RitaMode, calls: boolean): string {
-  const bg = 'hsl(var(--background))';
-  if (mode === 'off') return calls ? `0 0 0 3px ${bg}, 0 0 0 5px hsl(var(--call))` : '0 0 0 2px hsl(var(--muted-foreground) / 0.6)';
-  const color = mode === 'autopilot' ? 'hsl(var(--success))' : '#f97316';
-  const inner = `0 0 0 3px ${bg}, 0 0 0 5px ${color}`;
-  return calls ? `${inner}, 0 0 0 8px ${bg}, 0 0 0 10px hsl(var(--call))` : inner;
+/** The automation frame as a shadow: 2px white, then 2px green (automatic) / orange (semi) / grey (alert only). */
+export function ritaAvatarRings(mode: RitaMode, _calls?: boolean): string {
+  return automationRingShadow(mode);
 }
 
 export function AiResponseToggle({ module = 'chats', className, avatarClassName, clientKind, scopeLabel }: { module?: RitaAutomationModule; className?: string; avatarClassName?: string; clientKind?: RitaClientKindScope; scopeLabel?: string }) {
@@ -161,13 +158,8 @@ export function AiResponseToggle({ module = 'chats', className, avatarClassName,
       onClick={() => setOpen(true)}
     >
       <span data-rita-avatar-state={ritaMode === 'off' ? (callRing ? 'calls' : 'inactive') : callRing ? `${ritaMode}-and-calls` : ritaMode} className="inline-flex p-[10px] -m-[10px]">
-        {/* Rings are bordered wrappers with 1px transparent padding, so the gap shows the hero behind it, not white. */}
-        {/* Concentric radii: each 2px border + 1px gap adds exactly 3px to the 6px photo corner. */}
-        <span className={cn('inline-flex', callRing ? (ritaMode === 'off' ? 'rounded-[9px] border-2 border-call p-px' : 'rounded-[12px] border-2 border-call p-px') : '')}>
-          <span className={cn('inline-flex', ritaMode === 'off' ? (callRing ? 'rounded-[6px]' : 'rounded-[8px] border-2 border-muted-foreground/60') : cn('rounded-[9px] border-2 p-px', ritaMode === 'autopilot' ? 'border-success' : 'border-[#f97316]'))}>
-            <RitaAutomationIcon mode={ritaMode} scopes={clientKind && clientKind !== 'all' ? [`client:${clientKind}`] : []} className={avatarClassName} iconClassName="h-[24px] w-[24px]" plusClassName="bg-primary text-primary-foreground" />
-          </span>
-        </span>
+        {/* The shared automation frame: square photo, 2px white gap, 2px border (green automatic, orange semi, grey alert only). */}
+        <RitaAutomationIcon mode={ritaMode} frameOff size={32} scopes={clientKind && clientKind !== 'all' ? [`client:${clientKind}`] : []} className={avatarClassName} />
       </span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
