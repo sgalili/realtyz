@@ -51,6 +51,9 @@ function decodeName(value: string | null) {
   }
   return v.replace(/&#?x?[0-9a-f]*$/i, '').replace(/#&\s*$/, '').trim();
 }
+const STOP = new Set(['של', 'עם', 'על', 'את', 'או', 'גם', 'כל', 'בכל', 'לכל', 'אני', 'מחפש', 'מחפשים', 'קבוצה', 'קבוצות', 'קבוצת', 'וואטסאפ', 'הארץ', 'בארץ', 'ישראל', 'בישראל', 'רק', 'אזור', 'באזור']);
+/** Older results saved the whole request as one keyword; it is shown as separate words. */
+const splitTerm = (term: string) => term.split(' ').length <= 3 ? [term] : term.replace(/[,.;:!?()׳']/g, ' ').replace(/(?<![א-ת])["״]|["״](?![א-ת])/g, ' ').split(/\s+/).map(w => (w.length > 3 && /^ו[א-ת]/.test(w) && !STOP.has(w) ? w.slice(1) : w)).filter(w => w.length >= 2 && !STOP.has(w));
 const sameName = (a: string, b: string) => { const n = (v: string) => v.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase(); return !!n(a) && n(a) === n(b); };
 /** How long to look for the group in the user's WhatsApp before asking. */
 const JOIN_CHECK_MS = 3 * 60_000;
@@ -135,8 +138,8 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   const readDetails = useServerFn(getPersonalWaGroupDetails);
   const [now, setNow] = useState(() => Date.now());
   // Every opened invitation is checked once on arrival; recent ones keep being checked every 10 seconds.
-  const checking = (list.data ?? []).filter(s => s.status === 'opened');
-  const recent = checking.some(s => s.opened_at && now - Date.parse(s.opened_at) < JOIN_CHECK_MS);
+  const checking = (list.data ?? []).filter(s => s.status === 'opened' || (s.status === 'joined' && !s.member_count));
+  const recent = checking.some(s => s.status === 'opened' && s.opened_at && now - Date.parse(s.opened_at) < JOIN_CHECK_MS);
   useQuery({ queryKey: ['wa-group-discoveries-joined', workspace, checking.map(s => s.id).join(',')], enabled: checking.length > 0, refetchInterval: recent ? 10_000 : false, retry: false, queryFn: async () => {
     setNow(Date.now());
     const groups = await readGroups({ data: { workspace } }).catch(() => []);
@@ -147,8 +150,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
       const details = await readDetails({ data: { workspace, ids: [match.id] } }).catch(() => []);
       const members = details[0]?.members ?? undefined;
       await call({ action: 'mark', workspace, id: s.id, status: 'joined', ...(members ? { member_count: members } : {}) }).catch(() => null);
-      toast.success(`הצטרפת לקבוצה ${name}`);
-      onJoined?.();
+      if (s.status === 'opened') { toast.success(`הצטרפת לקבוצה ${name}`); onJoined?.(); }
     }
     void qc.invalidateQueries({ queryKey: key });
     return groups.length;
@@ -201,7 +203,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     const name = title && !/^[\d\s+()-]+$/.test(title) ? title : 'קבוצת וואטסאפ';
     const chosen = picked.includes(s.id);
     const phone = phoneOf(s.title, s.source_title);
-    const saved = s.keywords ?? [];
+    const saved = [...new Set((s.keywords ?? []).flatMap(splitTerm))];
     const words = drafts[s.id] ?? saved;
     const edited = !!drafts[s.id] && (words.length !== saved.length || words.some(w => !saved.includes(w)));
     const checkingJoin = s.status === 'opened' && !!s.opened_at && now - Date.parse(s.opened_at) < JOIN_CHECK_MS;
