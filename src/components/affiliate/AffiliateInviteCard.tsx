@@ -79,12 +79,13 @@ export function AffiliateInviteCard() {
         </div>
         <div className="space-y-1">
           <p className="text-sm text-muted-foreground">לחבר שמצטרף</p>
-          <p className="text-4xl font-extrabold text-success"><bdi>{friendTotal.toLocaleString('en-US')}</bdi></p>
+          <p className="text-4xl font-extrabold text-success"><bdi>{bonus.friend_credits.toLocaleString('en-US')}</bdi></p>
           <p className="text-base">קרדיטים לארנק</p>
+          {welcome > 0 && <p className="text-sm font-semibold text-success"><bdi dir="ltr">+{welcome.toLocaleString('en-US')}</bdi> קרדיטים מענק הצטרפות</p>}
         </div>
       </div>
       <div className="space-y-3">
-        <p className="text-center text-base leading-relaxed">הקרדיטים נכנסים לארנק ברגע שהחבר מצטרף.</p>
+        <p className="text-center text-base leading-relaxed">הקרדיטים נכנסים לארנק אחרי שמספר רישיון התיווך של החבר אומת והוא נכנס למערכת עם קוד אימות.</p>
         {isError && <div role="alert" className="text-center text-sm text-destructive">לא ניתן לטעון את ההזמנות כרגע. <Button variant="ghost" size="sm" onClick={() => void refetch()}><RefreshCw className="h-4 w-4" />נסה שוב</Button></div>}
       </div>
       {!!data?.total && <div className="grid grid-cols-2 gap-2 text-center">

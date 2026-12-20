@@ -15,11 +15,12 @@ vi.mock('sonner', () => ({ toast: { success: vi.fn(), error: vi.fn() } }));
 
 describe('dual-win invitations', () => {
   beforeEach(() => vi.restoreAllMocks());
-  it('shows 50 for the inviter and 50 for the friend (invite bonus plus welcome gift), paid on joining', () => {
+  it('shows 50 for the inviter and 25 plus the welcome gift for the friend, paid after license and OTP', () => {
     render(<AffiliateInviteCard />);
-    expect(screen.getAllByText('50')).toHaveLength(2);
+    expect(screen.getAllByText('50')).toHaveLength(1);
+    expect(screen.getByText('25')).toBeInTheDocument();
     expect(screen.getAllByText('קרדיטים לארנק')).toHaveLength(2);
-    expect(screen.getByText('הקרדיטים נכנסים לארנק ברגע שהחבר מצטרף.')).toBeInTheDocument();
+    expect(screen.getByText('הקרדיטים נכנסים לארנק אחרי שמספר רישיון התיווך של החבר אומת והוא נכנס למערכת עם קוד אימות.')).toBeInTheDocument();
     expect(screen.queryByText(/50%|Pro|₪15/)).not.toBeInTheDocument();
   });
   it('shows the masculine inviter label by default with no link field', () => {
