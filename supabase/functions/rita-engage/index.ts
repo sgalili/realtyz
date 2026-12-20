@@ -9,7 +9,7 @@ import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { LOGIN_CTA_LABEL, LOGIN_CUE, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
-reportDeployed('rita-engage', '2026-12-20b');
+reportDeployed('rita-engage', '2026-12-20c');
 
 const OFFICIAL = '972537983832';
 // A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
@@ -224,6 +224,12 @@ Deno.serve(async req => {
   const ids = items.map(i => i.user_id);
   const { data: profiles } = await admin.from('profiles').select('id,full_name,gender,phone,is_suspended').in('id', ids);
   const byId = new Map((profiles ?? []).map(p => [p.id, p]));
+  // Whoever answered "no" or asked for removal gets no reminder, from any screen or schedule.
+  const [{ data: optedJ }, { data: optedE }] = await Promise.all([
+    admin.from('broker_outreach_journeys').select('broker_id').in('broker_id', ids).not('opted_out_at', 'is', null),
+    admin.from('broker_outreach_events').select('broker_id').in('broker_id', ids).eq('kind', 'opt_out'),
+  ]);
+  const declined = new Set([...(optedJ ?? []), ...(optedE ?? [])].map(r => r.broker_id as string));
   // Who wrote to Rita on WhatsApp in the last 24 hours (free text is allowed only then), and their WhatsApp session.
   const { data: sessions } = await admin.from('rita_live_sessions').select('id,user_id').in('user_id', ids).eq('channel', 'whatsapp');
   const sessionOf = new Map((sessions ?? []).map(s => [s.user_id as string, s.id as string]));
@@ -312,6 +318,7 @@ Deno.serve(async req => {
     const by = callerId ?? due[index]?.created_by ?? null;
     const p = byId.get(it.user_id); const line = tidy(it.text ?? '');
     if (!p || !line || p.is_suspended) { results.push({ user_id: it.user_id, app: false, whatsapp: 'skipped' }); continue; }
+    if (declined.has(p.id)) { results.push({ user_id: it.user_id, app: false, whatsapp: 'declined', error: 'המשתמש ענה שאינו מעוניין' }); continue; }
     const name = firstNameOf(p.full_name);
     const channel = due[index]?.via ?? via;
     const sender = oneLine(parsed.data.sender ?? '').slice(0, 40);

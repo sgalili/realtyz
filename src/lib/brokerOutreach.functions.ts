@@ -7,6 +7,7 @@ import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBroke
 import { brokerVoiceChoice } from './brokerVoiceChoice';
 import { scopeBrokerRun } from './brokerJourneyRun';
 import { canRestoreAcceptedBrokerInvitation } from '../../supabase/functions/_shared/brokerInvitationJourney';
+import { isDeclineText } from '../../supabase/functions/_shared/waOptOut';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -178,6 +179,12 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
   if(ce)throw ce;
   if(contacts?.length!==1)return {handled:false};
   const contact=contacts[0];if(!contact||contact.broker_id!==contact.workspace_owner_id)return {handled:false};
+  // A plain "no" (or a removal word) stops every automatic reminder and Rita's flow for this broker.
+  if(!maybeAuto&&isDeclineText(input.text)){
+    const {error:declineError}=await admin.rpc('mark_broker_declined_reply' as never,{_broker:contact.broker_id,_message:input.messageId,_text:input.text.slice(0,500)} as never);
+    if(declineError)console.error('[broker-reminder] decline mark failed',declineError.message);
+    else return {handled:true};
+  }
   const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:input.phone,_message:input.messageId});
   if(prepareError)throw prepareError;
   let {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();

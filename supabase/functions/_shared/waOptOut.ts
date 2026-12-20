@@ -9,6 +9,13 @@ export function isOptOutText(text: string | null | undefined): boolean {
   return t.length > 0 && t.length <= 30 && OPT_OUT.test(t);
 }
 
+/** A short "no" to an invitation or a reminder: removal words plus a plain no. Automatic reminders stop for it. */
+const DECLINE = /^(?:לא|לא תודה|תודה לא|לא צריך|לא צריכה|לא רוצה|אין צורך|לא מעוניין כרגע|לא מעוניינת כרגע|לא רלוונטי לי|לא בשבילי|no|no thanks)$/i;
+export function isDeclineText(text: string | null | undefined): boolean {
+  const t = String(text ?? '').replace(/[\u200e\u200f\u202a-\u202e]/g, '').replace(/[.,!?\s]+/g, ' ').trim();
+  return isOptOutText(text) || (t.length > 0 && t.length <= 30 && DECLINE.test(t));
+}
+
 /** The removal line every campaign message to a private contact carries, unless the text already offers removal. */
 export const OPT_OUT_FOOTER = 'להסרה מקבלת הודעות, השיבו "הסרה"';
 export function withOptOutFooter(message: string): string {
