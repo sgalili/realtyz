@@ -194,7 +194,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const allIds = useMemo(() => rawAccounts.map(a => a.id), [rawAccounts]);
   const pulse = useUsersPulse(allIds);
   // The last message in each user's chat with Rita (either side), shown as the card's status line with its date and time.
-  const lastChat = useQuery({ queryKey: ['super-admin-users-last-rita-message', allIds.length], enabled: allIds.length > 0, staleTime: 60000, queryFn: async () => {
+  const lastChat = useQuery({ queryKey: ['super-admin-users-last-rita-message', allIds.length], enabled: allIds.length > 0, staleTime: 30000, refetchInterval: 60000, queryFn: async () => {
     const out = new Map<string, { role: string; content: string; created_at: string }>();
     for (let i = 0; i < allIds.length; i += 400) {
       const { data, error } = await (supabase.rpc as any)('super_admin_users_last_rita_message', { _ids: allIds.slice(i, i + 400) });
@@ -487,7 +487,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       metadata: { source: 'super_admin_user_note', kind, target_user_id: account.id, lead_id: leadId },
     });
     if (error) throw error;
-  }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind === 'note') { void qc.invalidateQueries({ queryKey: ['property-notes'] }); setAddFor(f => f && { ...f, text: '' }); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
+  }, onSuccess: (_d, v) => { void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] }); if (v.kind !== 'note') void qc.invalidateQueries({ queryKey: ['super-admin-users-last-rita-message'] }); if (v.kind === 'note') { void qc.invalidateQueries({ queryKey: ['property-notes'] }); setAddFor(f => f && { ...f, text: '' }); toast.success('ההערה נשמרה'); } }, onError: () => toast.error('השמירה נכשלה. נסו שוב.') });
 
   // Open tasks I set on each user (linked by user id, or by the user's lead card in my CRM), soonest first.
   type OpenItem = { id: string; kind: 'task' | 'call' | 'note'; text: string; at: string };
@@ -1017,14 +1017,17 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 {/* One line: the status, what happened in the account, and when (the time is shown once). */}
                 {(() => { const queued = s === 'waiting' ? scheduledInvites.data?.get(a.id) : undefined; const invited = s === 'waiting' && (lastNudge || !notInvited(a.id)); const delivery = invited && !queued ? inviteDelivery.data?.get(a.id) : undefined;
                   const when = queued ?? (invited ? [invitedAtOf?.(a.id), lastNudge?.created_at].filter(Boolean).sort().pop() : undefined) ?? (s === 'waiting' ? undefined : new Date(liveAt(a)).toISOString());
+                  // The card's time is always the latest thing that happened: Rita's last message, the invitation's delivery, or a reminder I just sent.
+                  const shownAt = [chat?.created_at, delivery?.at, when, lastNudge?.created_at].filter((x): x is string => !!x).reduce<string | undefined>((m, x) => !m || Date.parse(x) > Date.parse(m) ? x : m, undefined);
+                  const nudgeLatest = !!lastNudge && (!chat || Date.parse(lastNudge.created_at) > Date.parse(chat.created_at));
                   return <>
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
                 <span className="mt-1 block">
                 <span className="block max-h-12 overflow-hidden break-words text-right text-xs leading-6 text-foreground/80" title={chatLine || stage}>
-                {(chat?.created_at ?? delivery?.at ?? when) && <span className="float-left ms-2 inline-flex items-center gap-1 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">
+                {shownAt && <span className="float-left ms-2 mt-2.5 inline-flex items-center gap-1 whitespace-nowrap text-[11px] leading-6 tabular-nums text-muted-foreground">
                   {/* Whenever our message is the last one, WhatsApp's ticks before the time: one V sent, two delivered, two blue read. */}
-                  {(() => { const ours = chat ? chat.role !== 'user' : !!delivery; const d = inviteDelivery.data?.get(a.id); const fresh = d && (!chat || Date.parse(d.at) >= Date.parse(chat.created_at) - 60_000) ? d.status : null; const tick = !ours ? null : (fresh ?? (chat ? 'sent' : null)); return tick ? <span className="inline-flex [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={tick} /></span> : null; })()}
-                  {statusWhen(chat?.created_at ?? delivery?.at ?? when!)}
+                  {(() => { const ours = nudgeLatest || (chat ? chat.role !== 'user' : !!delivery); const ref = nudgeLatest ? lastNudge!.created_at : chat?.created_at; const d = inviteDelivery.data?.get(a.id); const fresh = d && (!ref || Date.parse(d.at) >= Date.parse(ref) - 60_000) ? d.status : null; const tick = !ours ? null : (fresh ?? (chat || nudgeLatest ? 'sent' : null)); return tick ? <span className="inline-flex [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={tick} /></span> : null; })()}
+                  {statusWhen(shownAt)}
                 </span>}
                   {/* The status itself is the name's color; only a paused account or an invitation keeps a small pill. */}
                   {(a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
