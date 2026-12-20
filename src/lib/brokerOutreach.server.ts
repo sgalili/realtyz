@@ -11,7 +11,7 @@ import { isSimulationOpeningText } from '../../supabase/functions/_shared/simula
 import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
-import { loadBrokerRitaContext, generateBrokerRitaScript } from './brokerRitaContext.server';
+import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText } from './brokerRitaContext.server';
 import { scopeBrokerRun, isCurrentBrokerRun } from './brokerJourneyRun';
 import { readBrokerLinkPermission } from './brokerLinkPermission.server';
 
@@ -569,6 +569,29 @@ export async function sendBrokerPostCall(admin: Admin, context: {id?:string;crea
   }
   if(context.id){const {error:jobError}=await admin.from('broker_outreach_recovery_jobs').update({status:'accepted',last_error:null,updated_at:new Date().toISOString()}).eq('job_key',`post-call:${context.id}`);if(jobError)throw jobError;}
   return true;
+}
+
+/** The resume button when nothing in the fixed sequence is due: Rita writes the next message herself, from the conversation so far. */
+export async function sendBrokerConversationFollowup(admin: Admin, j: Record<string,any> & { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string) {
+  const {data:session,error:sessionError}=await admin.from('rita_live_sessions').select('id').eq('user_id',j.broker_id).eq('phone',phone).eq('channel','whatsapp').maybeSingle();
+  if(sessionError)throw sessionError;
+  if(!session)return null; // No live chat yet: the caller keeps waiting for the broker's permission.
+  const {data:rows,error}=await admin.from('rita_live_messages').select('id,role,content,created_at').eq('session_id',session.id).order('created_at',{ascending:false}).limit(30);
+  if(error)throw error;
+  const transcript=(rows??[]).filter(m=>m.role==='user'||m.role==='assistant'||m.role==='admin').reverse();
+  const lastUser=[...transcript].reverse().find(m=>m.role==='user');
+  // Free text on the official line only inside 24 hours from the broker's last message.
+  if(!lastUser||Date.parse(lastUser.created_at)<Date.now()-24*3600_000)throw new Error('עברו 24 שעות מההודעה האחרונה של המתווך; אפשר לפנות שוב רק בתבנית מאושרת');
+  const {data:blocked}=await admin.rpc('contact_send_blocked' as never,{_phone:phone,_user:j.broker_id,_allow_reply:true} as never);
+  if(blocked===true)throw new Error('המתווך ביקש הסרה מרשימת התפוצה; לא נשלחה הודעה');
+  const aiKey=process.env['LOVABLE_API_KEY'];if(!aiKey)throw new Error('מנוע הנוסח של ריטה אינו זמין');
+  const context=await loadBrokerRitaContext(admin,j.broker_id);
+  const message=stripHebrewNiqqud(await generateBrokerFollowupText(context,transcript,aiKey));
+  const last=transcript.at(-1);
+  // One follow-up per point in the conversation: a second click before anything new happens sends nothing again.
+  const messageId=await orderedRitaSend(admin,{flow:`broker-continue:${j.broker_id}:${last?.id??'start'}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
+  await outreachEvent(admin,j.broker_id,'conversation_followup_sent',{message_id:messageId});
+  return messageId;
 }
 
 /** Per-message idempotent text reply for a signed-in broker's unrecognized WhatsApp message. */
