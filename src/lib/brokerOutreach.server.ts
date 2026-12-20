@@ -5,7 +5,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -592,6 +592,19 @@ export async function sendBrokerConversationFollowup(admin: Admin, j: Record<str
   const messageId=await orderedRitaSend(admin,{flow:`broker-continue:${j.broker_id}:${last?.id??'start'}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
   await outreachEvent(admin,j.broker_id,'conversation_followup_sent',{message_id:messageId});
   return messageId;
+}
+
+/** A question in the middle of the invitation: Rita answers it first (never a bare "do you want the link?"), then asks about the link. */
+export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,any> & { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string, messageId: string, text: string) {
+  const aiKey=process.env['LOVABLE_API_KEY'];if(!aiKey)return null;
+  const {data:session}=await admin.from('rita_live_sessions').select('id').eq('user_id',j.broker_id).eq('phone',phone).eq('channel','whatsapp').maybeSingle();
+  const {data:rows}=session?await admin.from('rita_live_messages').select('role,content').eq('session_id',session.id).order('created_at',{ascending:false}).limit(30):{data:[]};
+  const transcript=(rows??[]).filter(m=>m.role==='user'||m.role==='assistant').reverse();
+  if(transcript.at(-1)?.content!==text)transcript.push({role:'user',content:text});
+  const [context,{data:profile}]=await Promise.all([loadBrokerRitaContext(admin,j.broker_id),admin.from('profiles').select('gender').eq('id',j.broker_id).maybeSingle()]);
+  const answer=stripHebrewNiqqud(await generateBrokerFollowupText(context,transcript,aiKey,true));
+  const message=`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`;
+  return orderedRitaSend(admin,{flow:`broker-question:${j.broker_id}:${messageId}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
 }
 
 /** Reply to a "no" or a removal word: one message per kind per broker, on the official line, inside the window the broker just opened. */

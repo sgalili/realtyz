@@ -89,6 +89,14 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   if (blocks?.length) { await finish({ state: 'failed', error_code: 'visitor_ai_paused' }); return true; }
   const key = Deno.env.get('LOVABLE_API_KEY');
   if (!key) { await finish({ state: 'failed', error_code: 'ai_configuration_missing' }); return true; }
+  // Several messages in a row get one combined answer: wait a moment and leave the reply to the newest message,
+  // whose history then shows every earlier question that is still unanswered.
+  await new Promise((resolve) => setTimeout(resolve, 6000));
+  const { data: own } = await admin.from('visitor_whatsapp_messages').select('created_at').eq('message_id', input.messageId).eq('phone', input.phone).maybeSingle();
+  if (own?.created_at) {
+    const { data: newer } = await admin.from('visitor_whatsapp_messages').select('message_id').eq('phone', input.phone).gt('created_at', own.created_at).limit(1);
+    if (newer?.length) { await finish({ state: 'sent', error_code: 'merged_into_next' }); return true; }
+  }
   try {
     const { data: rows, error: historyError } = await admin.from('visitor_whatsapp_messages')
       .select('content, reply').eq('phone', input.phone).order('created_at', { ascending: false }).limit(12);
@@ -97,7 +105,7 @@ export async function handleVisitorWhatsApp(admin: any, input: {
       { role: 'user' as const, content: row.content },
       ...(row.reply ? [{ role: 'assistant' as const, content: stripStrayReplyPrefix(row.reply) }] : []),
     ]);
-    const knownBroker = brokerOnly ? await knownBrokerContext(admin, input.phone) : '';
+    const knownBroker = await knownBrokerContext(admin, input.phone);
     // Brokers get the shared app map and the team's learned answers; confusion or a repeated question goes to the Super Admin bell.
     const brokerGuide = brokerOnly ? `\n${ritaAppGuideBlock()}\n${await ritaLearnedAnswersBlock(admin)}` : '';
     if (brokerOnly) {
@@ -117,12 +125,29 @@ export async function handleVisitorWhatsApp(admin: any, input: {
   }
   return true;
 }
+/** The broker behind a WhatsApp number: the profile phone in any format, else the WhatsApp number we saved for them, else their Rita chat. */
+async function brokerByAnyPhone(admin: any, phone: string): Promise<{ id: string; full_name: string | null } | null> {
+  const tail = String(phone ?? '').replace(/\D/g, '').slice(-9);
+  if (tail.length < 9) return null;
+  const variants = [`0${tail}`, `972${tail}`, `+972${tail}`, `0${tail.slice(0, 2)}-${tail.slice(2)}`];
+  const one = async (ids: string[]) => {
+    const unique = [...new Set(ids.filter(Boolean))];
+    if (unique.length !== 1) return null;
+    const { data } = await admin.from('profiles').select('id,full_name').eq('id', unique[0]).maybeSingle();
+    return data ?? null;
+  };
+  const { data: byPhone } = await admin.from('profiles').select('id').in('phone', variants).limit(3);
+  const p1 = await one((byPhone ?? []).map((r: { id: string }) => r.id)); if (p1) return p1;
+  const { data: byWa } = await admin.from('broker_whatsapp_contacts').select('broker_id').in('whatsapp_phone', variants).limit(3);
+  const p2 = await one((byWa ?? []).map((r: { broker_id: string }) => r.broker_id)); if (p2) return p2;
+  const { data: bySession } = await admin.from('rita_live_sessions').select('user_id').in('phone', variants).not('user_id', 'is', null).limit(3);
+  return one((bySession ?? []).map((r: { user_id: string }) => r.user_id));
+}
 /** A registered broker writing to the official number: Rita must not treat them as a new contact. Counts, role and onboarding step only. */
 async function knownBrokerContext(admin: any, phone: string): Promise<string> {
   try {
-    const { data: profiles, error } = await admin.from('profiles').select('id,full_name').eq('phone', phone).limit(2);
-    if (error || profiles?.length !== 1) return '';
-    const profile = profiles[0];
+    const profile = await brokerByAnyPhone(admin, phone);
+    if (!profile) return '';
     const [{ count }, roles, onboarding] = await Promise.all([
       admin.from('listings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', profile.id).is('canonical_duplicate_of', null),
       admin.from('user_roles').select('role').eq('user_id', profile.id),
