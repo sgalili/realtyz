@@ -1,9 +1,8 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Search, Send, Trash2, Users, X } from 'lucide-react';
+import { Loader2, Plus, RefreshCw, Search, Send, Trash2, Users, X } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
 import { getPersonalWaGroupDetails, getPersonalWaGroups } from '@/lib/personalWhatsAppCampaign.functions';
-import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
@@ -12,7 +11,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type Suggestion = { id: string; invite_code: string; opened_at: string | null; source_title: string | null; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
+type Suggestion = { id: string; invite_code: string; opened_at: string | null; source_title: string | null; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; keywords: string[] | null; keyword_fit: Record<string, number> | null; search_query: string | null; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
 type SearchQuota = { limit: number | null; remaining: number | null; availableAt: string | null };
 
 /** Scores from Rita: 60 and up fits the request clearly; 30 to 59 may fit. */
@@ -41,10 +40,16 @@ function useTypingExample(active: boolean) {
   return text;
 }
 
-/** Older saved names may still hold HTML character codes; they are shown as the letters themselves. */
+/** Saved names may still hold HTML character codes (even encoded twice); they are shown as the letters, and a code cut off at the end is dropped. */
 function decodeName(value: string | null) {
   if (!value) return value;
-  return value.replace(/&#x([0-9a-f]+);?/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);?/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&quot;/g, '"').replace(/&amp;/g, '&').replace(/&#039;|&apos;/g, "'");
+  let v = value;
+  for (let i = 0; i < 3; i++) {
+    const next = v.replace(/&amp;/g, '&').replace(/&#x([0-9a-f]+);?/gi, (_, h) => { const n = parseInt(h, 16); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }).replace(/&#(\d+);?/g, (_, d) => { const n = Number(d); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }).replace(/&quot;/g, '"').replace(/&#039;|&apos;/g, "'");
+    if (next === v) break;
+    v = next;
+  }
+  return v.replace(/&#?x?[0-9a-f]*$/i, '').replace(/#&\s*$/, '').trim();
 }
 const sameName = (a: string, b: string) => { const n = (v: string) => v.normalize('NFKC').replace(/[^\p{L}\p{N}]+/gu, '').toLowerCase(); return !!n(a) && n(a) === n(b); };
 /** How long to look for the group in the user's WhatsApp before asking. */
@@ -76,6 +81,22 @@ function GroupPhoto({ src, name }: { src: string | null; name: string }) {
     : <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-sm font-semibold text-muted-foreground">{name.trim().slice(0, 2) || <Users className="h-5 w-5" />}</span>;
 }
 
+/** Keyword tags of one result: how much the group fits each keyword, removable, with a plus to add more for the next search. */
+function KeywordTags({ words, fit, onChange }: { words: string[]; fit: Record<string, number>; onChange: (words: string[]) => void }) {
+  const [adding, setAdding] = useState(false);
+  const [text, setText] = useState('');
+  const add = () => { const w = text.trim().slice(0, 60); if (w.length >= 2 && !words.includes(w)) onChange([...words, w].slice(0, 8)); setText(''); setAdding(false); };
+  return <div className="flex flex-wrap items-center gap-1.5" onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
+    {words.map(w => <span key={w} className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-0.5 pe-1 ps-2 text-xs">
+      <span>{w}</span>{fit[w] !== undefined && <span className="font-semibold tabular-nums text-success">{fit[w]}%</span>}
+      {words.length > 1 && <button type="button" aria-label={`הסרת מילת המפתח ${w}`} className="rounded-full p-0.5 text-muted-foreground hover:bg-muted" onClick={() => onChange(words.filter(x => x !== w))}><X className="h-3 w-3" /></button>}
+    </span>)}
+    {adding
+      ? <input autoFocus value={text} maxLength={60} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') { setText(''); setAdding(false); } }} onBlur={add} placeholder="מילת מפתח או תיאור" aria-label="הוספת מילת מפתח" className="h-6 w-36 rounded-full border border-success/50 bg-background px-2 text-xs outline-none" />
+      : <button type="button" aria-label="הוספת מילת מפתח" title="הוספת מילת מפתח" className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-dashed border-success/60 text-success" onClick={() => setAdding(true)}><Plus className="h-3.5 w-3.5" /></button>}
+  </div>;
+}
+
 /**
  * Finding public WhatsApp groups from a free text request. Rita turns it into keywords, reads each invitation's
  * name and photo, and splits the results into best matches and ones that may fit. The user joins in their own WhatsApp.
@@ -98,7 +119,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   }, [quota.data?.availableAt, workspace, qc]);
   const canSearch = !!quota.data && quota.data.remaining !== 0 && !quota.isError;
   const list = useQuery({ queryKey: key, queryFn: async () => {
-    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,opened_at,source_title,title,reason,description,member_count,photo_url,score,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
+    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,opened_at,source_title,title,reason,description,member_count,photo_url,score,keywords,keyword_fit,search_query,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
     if (error) throw error;
     return (data ?? []) as Suggestion[];
   } });
@@ -135,9 +156,11 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   useEffect(() => { if (!(list.data ?? []).some(s => s.status === 'opened')) return; const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(t); }, [list.data]);
   const [focused, setFocused] = useState(false);
   const example = useTypingExample(!query && !focused);
+  // Keywords edited on a result card, per card, until the next search.
+  const [drafts, setDrafts] = useState<Record<string, string[]>>({});
   const find = useMutation({
-    mutationFn: () => call<{ found: number; suggested: number }>({ action: 'search', workspace, query: query.trim() }),
-    onSuccess: r => { toast.success(r.suggested ? `נמצאו ${r.suggested} קבוצות` : r.found ? 'נמצאו קבוצות, אבל אף אחת לא מתאימה מספיק. נסו לנסח אחרת' : 'לא נמצאו קבוצות ציבוריות. נסו לנסח אחרת'); void qc.invalidateQueries({ queryKey: key }); },
+    mutationFn: (again?: { query: string; keywords: string[] }) => call<{ found: number; suggested: number }>({ action: 'search', workspace, ...(again ?? { query: query.trim() }) }),
+    onSuccess: r => { setDrafts({}); toast.success(r.suggested ? `נמצאו ${r.suggested} קבוצות` : r.found ? 'נמצאו קבוצות, אבל אף אחת לא מתאימה מספיק. נסו לנסח אחרת' : 'לא נמצאו קבוצות ציבוריות. נסו לנסח אחרת'); void qc.invalidateQueries({ queryKey: key }); },
     onError: (e: Error) => toast.error(e.message),
     onSettled: () => { void qc.invalidateQueries({ queryKey: quotaKey }); },
   });
@@ -171,12 +194,19 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   const holdStart = (id: string) => { press.current = window.setTimeout(() => { setSelecting(true); setPicked(values => values.includes(id) ? values : [...values, id]); press.current = null; }, 500); };
   const holdEnd = () => { if (press.current) { window.clearTimeout(press.current); press.current = null; } };
 
+  const viewGroup = (s: Suggestion) => window.open(`https://chat.whatsapp.com/${s.invite_code}`, '_blank', 'noopener,noreferrer');
   const card = (s: Suggestion) => {
     // Older suggestions may carry a phone number as their name, which says nothing about the group.
     const title = decodeName(s.title);
     const name = title && !/^[\d\s+()-]+$/.test(title) ? title : 'קבוצת וואטסאפ';
     const chosen = picked.includes(s.id);
     const phone = phoneOf(s.title, s.source_title);
+    const saved = s.keywords ?? [];
+    const words = drafts[s.id] ?? saved;
+    const edited = !!drafts[s.id] && (words.length !== saved.length || words.some(w => !saved.includes(w)));
+    const checkingJoin = s.status === 'opened' && !!s.opened_at && now - Date.parse(s.opened_at) < JOIN_CHECK_MS;
+    // Tapping the photo, the name or the text opens the group in WhatsApp (outside selection).
+    const view = (e: React.MouseEvent) => { if (selecting) return; e.stopPropagation(); viewGroup(s); };
     return <li key={s.id}
       className={cn('select-none rounded-xl bg-muted/50 p-3 text-sm', chosen && 'ring-2 ring-success/60')}
       onPointerDown={() => holdStart(s.id)} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}
@@ -184,30 +214,55 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
       onClick={() => { if (selecting) toggle(s.id); }}>
       <div className="flex items-start gap-3">
         {selecting && <Checkbox className="mt-3" checked={chosen} aria-label={`בחירת ${name}`} onClick={e => e.stopPropagation()} onCheckedChange={() => toggle(s.id)} />}
-        <GroupPhoto src={s.photo_url} name={name} />
-        <div className="min-w-0 flex-1">
-          <p className="font-semibold">{name}</p>
-          {phone && <p dir="ltr" className="text-end text-xs tabular-nums text-muted-foreground">{phone}</p>}
-          {s.description && <p className="text-xs text-foreground/80">{decodeName(s.description)}</p>}
-          {s.score < BEST && s.reason && !s.reason.startsWith('נמצא קישור') && <p className="text-xs text-muted-foreground">{s.reason}</p>}
-        </div>
+        <button type="button" className="flex shrink-0 flex-col items-center gap-0.5" aria-label={`פתיחת הקבוצה ${name} בוואטסאפ`} onClick={view}>
+          <GroupPhoto src={s.photo_url} name={name} />
+          {s.member_count ? <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground" title="חברים בקבוצה"><Users className="h-3 w-3" aria-hidden /><span className="tabular-nums">{s.member_count.toLocaleString('he-IL')}</span></span> : null}
+        </button>
+        <button type="button" className="min-w-0 flex-1 text-right" onClick={view}>
+          <span className="block font-semibold">{name}</span>
+          {phone && <span dir="ltr" className="block text-end text-xs tabular-nums text-muted-foreground">{phone}</span>}
+          <span className="block text-xs font-semibold tabular-nums text-success">{s.score}% התאמה</span>
+        </button>
         {!selecting && <div className="flex shrink-0 items-center gap-1">
-          {s.member_count ? <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground" title="חברים בקבוצה"><Users className="h-3.5 w-3.5" aria-hidden /><span className="tabular-nums">{s.member_count.toLocaleString('he-IL')}</span></span> : null}
-          <button type="button" className="rounded-full p-1 hover:bg-muted" aria-label={`צפייה בקבוצה ${name} בוואטסאפ`} title="צפייה בקבוצה בוואטסאפ" onClick={e => { e.stopPropagation(); window.open(`https://chat.whatsapp.com/${s.invite_code}`, '_blank', 'noopener,noreferrer'); }}><WhatsAppIcon className="h-[18px] w-[18px] text-[#25D366]" /></button>
-          <button type="button" className="rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="הסרת ההצעה" title="הסרה" onClick={() => mark.mutate({ id: s.id, status: 'dismissed' })}><X className="h-4 w-4" /></button>
+          {s.status !== 'opened' && <Button size="sm" className="h-7 !bg-success px-2.5 text-xs !text-white hover:!bg-success/90" onClick={e => { e.stopPropagation(); void join(s); }}>הצטרפות לקבוצה</Button>}
+          <button type="button" className="rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="הסרת ההצעה" title="הסרה" onClick={e => { e.stopPropagation(); mark.mutate({ id: s.id, status: 'dismissed' }); }}><X className="h-4 w-4" /></button>
         </div>}
       </div>
-      {!selecting && <div className="mt-2 flex items-center justify-end gap-2">
-        {s.status === 'opened' && s.opened_at && now - Date.parse(s.opened_at) < JOIN_CHECK_MS
-          ? <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground"><Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden />בודקת אם ההצטרפות הושלמה…</span>
-          : s.status === 'opened'
-          ? <><span className="min-w-0 flex-1 text-xs">לא מצאתי את הקבוצה בוואטסאפ שלך. הצטרפת?</span>
-              <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => mark.mutate({ id: s.id, status: 'suggested' })}>עוד לא</Button>
-              <Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => mark.mutate({ id: s.id, status: 'joined' })}>הצטרפתי</Button></>
-          : <Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" onClick={() => void join(s)}>הצטרפות לקבוצה</Button>}
+      {(s.description || (s.score < BEST && s.reason && !s.reason.startsWith('נמצא קישור'))) && <button type="button" className="mt-1.5 block w-full text-right" onClick={view}>
+        {s.description && <span className="block text-xs text-foreground/80">{decodeName(s.description)}</span>}
+        {s.score < BEST && s.reason && !s.reason.startsWith('נמצא קישור') && <span className="block text-xs text-muted-foreground">{s.reason}</span>}
+      </button>}
+      {!selecting && words.length > 0 && <div className="mt-2 space-y-2">
+        <KeywordTags words={words} fit={s.keyword_fit ?? {}} onChange={list => setDrafts(d => ({ ...d, [s.id]: list }))} />
+        {edited && <Button size="sm" className="h-7 gap-1 !bg-success px-2.5 text-xs !text-white hover:!bg-success/90" disabled={find.isPending || !canSearch} onClick={e => { e.stopPropagation(); find.mutate({ query: s.search_query || words.join(' '), keywords: words }); }}>{find.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <RefreshCw className="h-3.5 w-3.5" />}חיפוש מחדש</Button>}
+      </div>}
+      {!selecting && s.status === 'opened' && <div className="mt-2 flex items-center justify-end gap-2" onClick={e => e.stopPropagation()}>
+        <span className="flex min-w-0 flex-1 items-center gap-1.5 text-xs text-muted-foreground">{checkingJoin ? <><Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" aria-hidden />בודקת אם ההצטרפות הושלמה…</> : 'לא מצאתי את הקבוצה בוואטסאפ שלך. הצטרפת?'}</span>
+        <Button size="sm" variant="ghost" className="h-7 px-2 text-xs" onClick={() => mark.mutate({ id: s.id, status: 'suggested' })}>לא הצטרפתי</Button>
+        <Button size="sm" className="h-7 !bg-success px-2.5 text-xs !text-white hover:!bg-success/90" onClick={() => mark.mutate({ id: s.id, status: 'joined' })}>הצטרפתי</Button>
       </div>}
     </li>;
   };
+  // The results fill the screen down to its bottom and scroll on their own; where they were is kept between visits.
+  const resultsRef = useRef<HTMLDivElement>(null);
+  const scrollKey = `wa-discover-scroll:${workspace}`;
+  useLayoutEffect(() => {
+    const el = resultsRef.current;
+    if (!el || !inline) return;
+    const fit = () => { const top = el.getBoundingClientRect().top + (el.closest('main')?.scrollTop ?? window.scrollY); const view = window.visualViewport?.height ?? window.innerHeight; el.style.height = `${Math.max(320, view - Math.min(top, view * 0.55) - 8)}px`; };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => window.removeEventListener('resize', fit);
+  }, [inline]);
+  const restored = useRef(false);
+  useEffect(() => {
+    const el = resultsRef.current;
+    if (!el || restored.current || !list.data) return;
+    restored.current = true;
+    const y = Number(window.localStorage.getItem(scrollKey) ?? 0);
+    if (y > 0) el.scrollTop = y;
+  }, [list.data, scrollKey]);
+  const saveScroll = (e: React.UIEvent<HTMLDivElement>) => { try { window.localStorage.setItem(scrollKey, String(Math.round(e.currentTarget.scrollTop))); } catch { /* private mode */ } };
   const next = joinQueue[0];
 
   return <section dir="rtl" aria-label="מציאת קבוצות חדשות" className={inline ? 'space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3' : 'space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm'}>
@@ -215,17 +270,17 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     <p className="text-sm text-muted-foreground">ריטה מחפשת קבוצות ציבוריות לפי התיאור שלכם, כולל אזור או כל פרט אחר. ההצטרפות בלחיצה, מהוואטסאפ האישי שלכם.</p>
     <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1">
-        <Input value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending && canSearch) find.mutate(); }} placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים" className="h-12 text-base placeholder:text-muted-foreground/50" />
+        <Input value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending && canSearch) find.mutate(undefined); }} placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים" className="h-12 text-base placeholder:text-muted-foreground/50" />
       </div>
-      <button type="button" aria-label={find.isPending ? 'מחפשת' : 'חיפוש קבוצות'} title="חיפוש" disabled={query.trim().length < 2 || find.isPending || !canSearch} onClick={() => find.mutate()}
-        className={cn('inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white transition', query.trim().length >= 2 ? 'bg-[#25D366] hover:bg-[#1ebe5b]' : 'bg-[#25D366]/40')}>
+      <button type="button" aria-label={find.isPending ? 'מחפשת' : 'חיפוש קבוצות'} title="חיפוש" disabled={query.trim().length < 2 || find.isPending || !canSearch} onClick={() => find.mutate(undefined)}
+        className={cn('inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition', query.trim().length >= 2 ? '!bg-success !text-white hover:!bg-success/90' : '!bg-muted !text-muted-foreground')}>
         {find.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Send className="h-5 w-5 -scale-x-100" aria-hidden />}
       </button>
     </div>
     <div role="status" className="text-xs text-muted-foreground tabular-nums">
       {quota.isError ? <button type="button" onClick={() => void quota.refetch()}>טעינת המכסה מחדש</button>
-        : quota.data ? quota.data.limit === null ? 'ללא הגבלת חיפושים'
-          : <>נותרו {quota.data.remaining} מתוך {quota.data.limit} חיפושים ב־24 שעות{quota.data.remaining === 0 && quota.data.availableAt && <> · חיפוש נוסף ב־{new Date(quota.data.availableAt).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</>}</>
+        : quota.data ? quota.data.limit === null ? 'ללא הגבלת חיפושים (סופר אדמין)'
+          : <>אפשר {quota.data.limit} חיפושים ביום · נותרו <b className="text-foreground">{quota.data.remaining}</b>{quota.data.remaining === 0 && quota.data.availableAt && <> · חיפוש נוסף ב {new Date(quota.data.availableAt).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</>}</>
         : 'בודקת מכסת חיפושים…'}
     </div>
     {next && <div className="flex items-center gap-2 rounded-xl border border-success/40 bg-background p-2 text-sm">
@@ -233,6 +288,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
       <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setJoinQueue([])}>הפסקה</Button>
       <Button size="sm" className="h-8 bg-success px-3 text-xs text-success-foreground hover:bg-success/90" onClick={() => void join(next).then(ok => { if (ok) setJoinQueue(q => q.slice(1)); else setJoinQueue([]); })}>פתיחה</Button>
     </div>}
+    <div ref={resultsRef} onScroll={saveScroll} className={cn('space-y-3', inline && 'overflow-y-auto overscroll-contain')}>
     {selecting && <div className="sticky top-0 z-10 flex items-center gap-2 rounded-xl border bg-background p-2 shadow-sm">
       <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="יציאה מבחירה" onClick={stopSelecting}><X className="h-4 w-4" /></Button>
       <span className="min-w-0 flex-1 text-sm">נבחרו {picked.length}</span>
@@ -242,5 +298,6 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     {best.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">הכי מתאימות ({best.length})</h3><ul className="space-y-2">{best.map(card)}</ul></div>}
     {maybe.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold text-muted-foreground">אולי יתאימו ({maybe.length})</h3><ul className="space-y-2">{maybe.map(card)}</ul></div>}
     {open.length > 1 && !selecting && <p className="text-xs text-muted-foreground">לחיצה ארוכה על כרטיס לבחירה מרובה.</p>}
+    </div>
   </section>;
 }

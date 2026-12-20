@@ -27,11 +27,20 @@ export function discoveryQueries(keywords: string[], area: string): string[] {
   ];
 }
 
-const decode = (v: string) => v.replace(/&#x([0-9a-f]+);/gi, (_, h) => String.fromCodePoint(parseInt(h, 16))).replace(/&#(\d+);/g, (_, d) => String.fromCodePoint(Number(d))).replace(/&amp;/g, '&').replace(/&quot;/g, '"').replace(/&#39;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').trim();
+/** HTML codes in a page title, decoded even when encoded twice; a code cut off at the end is dropped. */
+export const decodeEntities = (value: string) => {
+  let v = value;
+  for (let i = 0; i < 3; i++) {
+    const next = v.replace(/&amp;/g, '&').replace(/&#x([0-9a-f]+);?/gi, (_, h) => { const n = parseInt(h, 16); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }).replace(/&#(\d+);?/g, (_, d) => { const n = Number(d); return n > 0 && n < 0x110000 ? String.fromCodePoint(n) : ''; }).replace(/&quot;/g, '"').replace(/&#39;|&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
+    if (next === v) break;
+    v = next;
+  }
+  return v.replace(/&#?x?[0-9a-f]*$/i, '').replace(/#&\s*$/, '').trim();
+};
 const meta = (html: string, prop: string) => {
-  const a = html.match(new RegExp(`<meta[^>]+property=["']${prop}["'][^>]+content=["']([^"']*)["']`, 'i'))?.[1];
-  const b = html.match(new RegExp(`<meta[^>]+content=["']([^"']*)["'][^>]+property=["']${prop}["']`, 'i'))?.[1];
-  return decode(a ?? b ?? '');
+  const tag = html.match(new RegExp(`<meta[^>]*property=["']${prop}["'][^>]*>`, 'i'))?.[0] ?? '';
+  const content = tag.match(/content="([^"]*)"/i)?.[1] ?? tag.match(/content='([^']*)'/i)?.[1] ?? '';
+  return decodeEntities(content);
 };
 const GENERIC = /^(whatsapp( group invite)?|הזמנה לקבוצה ב?וואטסאפ|)$/i;
 

@@ -84,6 +84,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220290000_wa_group_discovery', what: 'מציאת קבוצות וואטסאפ ציבוריות לפי מילות מפתח, הצעות של ריטה והצטרפות בלחיצה' },
   { name: '20261220300000_wa_group_discovery_details', what: 'פרטי קבוצות שנמצאו: שם, תמונה, תיאור ומספר חברים, וחיפוש חופשי' },
   { name: '20261220310000_undelivered_recheck_complete', what: 'הודעה שלא נמסרה (גם של ריטה): בדיקה ביד 2, מספר חדש מתעדכן בכל מקום ונשלח שוב, בלי מספר חדש עובר לארכיון' },
+  { name: '20261220320000_wa_group_discovery_keyword_fit', what: 'איתור קבוצות: אחוז התאמה של כל קבוצה לכל מילת מפתח' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -130,7 +131,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'admin-broker-invitation', rev: '2026-12-20b' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20a' },
   { name: 'scheduled-post-dispatcher', rev: '2026-12-20b' },
-  { name: 'wa-group-discovery', rev: '2026-12-20d' },
+  { name: 'wa-group-discovery', rev: '2026-12-20f' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {
