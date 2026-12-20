@@ -4075,6 +4075,13 @@
       "when": 1797742714570,
       "tag": "0580_run_pending_broker_wa_recheck_priority_and_live_stop",
       "breakpoints": true
+    },
+    {
+      "idx": 581,
+      "version": "7",
+      "when": 1797742715570,
+      "tag": "0581_terms_acceptance",
+      "breakpoints": true
     }
   ]
 }

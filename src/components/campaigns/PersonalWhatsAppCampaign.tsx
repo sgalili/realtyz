@@ -18,6 +18,7 @@ import { WaRecipientHeader, WaSelectionFilterChips, type WaSelectionFilter } fro
 import { generatePersonalWaVariations } from '@/lib/personalWaVariations.functions';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
+import { OPT_OUT_FOOTER } from '../../../supabase/functions/_shared/waOptOut';
 import { Checkbox } from '@/components/ui/checkbox';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { readPersonalWaSnapshot, writePersonalWaSnapshot } from '@/lib/personalWaSnapshots';
@@ -637,7 +638,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       {step === 0 && audienceUi}
       {step === 1 && source && (kind === 'status' ? storyAudienceUi : recipientsUi)}
       <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker recordedContentReady={!!media?.mime.startsWith('audio/')} key={`${draftKey}:${pickerReset}`} optionSettings={<CampaignFollowupControls value={followup.value} onChange={followup.change} />} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={mode => { setContentChoice(mode); setStep(3); }} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
-      
+      {/* Anti spam law: every private campaign message offers removal; a "הסרה" reply stops future campaigns to that contact. */}
+      {(step === 2 || step === 3) && kind === 'contact' && !!(message.trim() || media) && !/הסרה/.test(message) && <p className="text-xs text-muted-foreground">בסוף ההודעה תתווסף השורה: {OPT_OUT_FOOTER}</p>}
       {summaryVisible && (kind === 'group' || kind === 'status') && !!(message.trim() || media) && <div className="space-y-3 rounded-md border border-border p-3">
         <div className="flex items-center justify-between gap-3">
           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${repeatOpen ? 'rotate-180' : ''}`} /></button>

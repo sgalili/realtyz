@@ -2,6 +2,7 @@ import { Link } from '@/lib/router-compat';
 import { useWhiteLabel } from '@/hooks/useWhiteLabel';
 import { LegalPageLayout, LegalSection } from '@/components/public/LegalPageLayout';
 import { PersonalWhatsAppTermsSection } from './PersonalWhatsAppLegal';
+import { PlatformProtectionsTerms } from './PlatformProtections';
 import { PERSONAL_WA_MONTHLY_ILS, PERSONAL_WA_TRIAL_DAYS, PERSONAL_WA_TRIAL_MESSAGES } from '@/lib/personalWhatsAppTrialPolicy';
 
 /**
@@ -47,8 +48,9 @@ export function BrokersTerms({ embedded = false }: { embedded?: boolean }) {
     <LegalSection title="8. פרטיות, זמינות ואחריות">
       <p>עיבוד המידע מתואר במדיניות הפרטיות. ננקטים אמצעי אבטחה ובידוד, אך אין מערכת חסינה לחלוטין. ייתכנו תקלות ותחזוקה. במידה המותרת בדין, TORAFF אינה אחראית לנזק עקיף או לאובדן עסקה.</p>
     </LegalSection>
-    <LegalSection title="9. סיום שימוש, שינויים ויצירת קשר">
-      <p>אפשר להפסיק את השימוש ולבקש מחיקת חשבון בכלים הזמינים. עדכונים מהותיים יפורסמו בנוסח מתוארך. הדין הישראלי חל. <Contact /></p>
+    <PlatformProtectionsTerms start={9} />
+    <LegalSection title="14. סיום שימוש, שינויים ויצירת קשר">
+      <p>אפשר להפסיק את השימוש ולבקש מחיקת חשבון בכלים הזמינים. TORAFF רשאית להגביל או לסגור חשבון בשל הפרת תנאים, שימוש לרעה, סיכון אבטחה או אי תשלום, עם הסבר כשניתן. עדכונים מהותיים יפורסמו בנוסח מתוארך, והמשך שימוש אחריהם מהווה הסכמה להם. הכניסה למערכת מהווה אישור של תנאים אלה ושל מדיניות הפרטיות. הדין הישראלי חל, וסמכות השיפוט הבלעדית נתונה לבתי המשפט המוסמכים בתל אביב יפו. <Contact /></p>
     </LegalSection>
   </LegalPageLayout>;
 }

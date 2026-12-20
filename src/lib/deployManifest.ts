@@ -75,6 +75,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220190000_broker_wa_recheck_one', what: 'בדיקה חוזרת ביד2 למשתמש אחד מהכרטיס, כשההודעה אליו לא נמסרה' },
   { name: '20261220210000_broker_wa_recheck_one_priority', what: 'בדיקה חוזרת ביד2 מהכרטיס קופצת לראש תור הסריקה, והכפתור מציג את מצבה' },
   { name: '20261220220000_broker_wa_recheck_live_stop', what: 'בדיקה ביד2: שורת מצב חי (מי נבדק, מה קורה ועד מתי) וכפתור עצירה' },
+  { name: '20261220230000_terms_acceptance', what: 'תיעוד אישור תנאי השימוש והפרטיות בכניסה (גרסה ושעה בפרופיל)' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -108,7 +109,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'task-suggest', rev: '2026-12-19a' },
   { name: 'elevenlabs-call-webhook', rev: '2026-12-19a' },
   { name: 'broker-gender-guess', rev: '2026-12-18a' },
-  { name: 'greenapi-webhook', rev: '2026-12-19a' },
+  { name: 'greenapi-webhook', rev: '2026-12-20a' },
   { name: 'send-whatsapp', rev: '2026-12-20d' },
   { name: 'notify-agent', rev: '2026-12-18b' },
   { name: 'book-property-tour', rev: '2026-12-18a' },

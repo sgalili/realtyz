@@ -2,6 +2,7 @@ import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useWhiteLabel } from '@/hooks/useWhiteLabel';
 import { LegalPageLayout, LegalSection } from '@/components/public/LegalPageLayout';
 import { PersonalWhatsAppPrivacySection } from '@/components/legal/PersonalWhatsAppLegal';
+import { PlatformProtectionsPrivacy } from '@/components/legal/PlatformProtections';
 
 export default function PrivacyPolicy() {
   const { masterBrand } = useWhiteLabel();
@@ -44,6 +45,7 @@ export default function PrivacyPolicy() {
       <p>מידע נשמר כל עוד הוא נדרש למטרה שלשמה נאסף. מחיקת חשבון או ליד כפופה להרשאות ולאימות; ייתכן שמירה מוגבלת של תיעוד חשבונאי, עסקאות, אבטחה, גיבויים ומחלוקות לתקופות הנדרשות לפי דין.</p>
       <p>מחיקה מהמערכת אינה מבטיחה מחיקת תוכן שפורסם או נמסר לצד חיצוני; ניתן לפנות לגורם הרלוונטי. אין לשמור מידע עודף ללא צורך.</p>
     </LegalSection>
+    <PlatformProtectionsPrivacy />
     <LegalSection title="9. זכויות ופניות">
       <p>{brokersOnly ? 'בכפוף לדין ניתן לבקש עיון, תיקון, מחיקה ומימוש זכויות נוספות. אם מסרתם פרטים למתווך או למשרד המשתמש במערכת, ניתן לפנות אליהם; נסייע בהתאם לאחריותנו ולהרשאות. ייתכן שנבקש אימות זהות כדי להגן על פרטיותכם.' : 'בכפוף לדין ניתן לבקש עיון, תיקון, מחיקה ומימוש זכויות נוספות. אם מסרתם פרטים למפרסם המשתמש במערכת, ניתן לפנות אליו; נסייע בהתאם לאחריותנו ולהרשאות. ייתכן שנבקש אימות זהות כדי להגן על פרטיותכם.'}</p>
       {masterBrand?.public_email && <p>לפניות פרטיות: <a className="text-primary underline" href={`mailto:${masterBrand.public_email}`}>{masterBrand.public_email}</a>.</p>}

@@ -1,4 +1,5 @@
 import { classifyHebrewName } from '@/lib/hebrewNameGender';
+import { markTermsSeen } from '@/lib/termsAcceptance';
 import { readWebOtp } from '@/lib/webOtp';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/integrations/supabase/client';
@@ -86,6 +87,7 @@ const Auth = () => {
     return () => window.clearTimeout(timer);
   }, [resendSeconds]);
   const sendCode = async (event?: React.FormEvent) => {
+    markTermsSeen();
     event?.preventDefault();
     if (!ready || !mobile.success || loading || resendSeconds > 0) return;
     setLoading(true);
@@ -173,6 +175,7 @@ const Auth = () => {
             {signup && <div role="group" aria-label="מגדר" className="flex min-w-0 gap-1">{[['male', 'גבר', User], ['female', 'אישה', UserRound]].map(([value, label, Icon]) => <Button key={value as string} type="button" variant={gender === value ? 'default' : 'outline'} aria-pressed={gender === value} className="h-12 min-w-0 flex-1 gap-1 px-2 text-lg font-normal" onClick={() => { genderTouched.current = true; setGender(value as string); }}><Icon className="h-5 w-5 shrink-0" />{label as string}</Button>)}</div>}
           </div>
           {(ready || brokersOnly) && <Button type="submit" disabled={loading || !ready} className={`h-12 w-full text-xl font-bold ${brokersOnly ? 'broker-auth-submit' : ''}`}>{loading ? 'שולח...' : invitedBroker ? 'שלחו לי קוד בוואטסאפ' : 'שלחו לי קוד ב-SMS'}</Button>}
+          {(ready || brokersOnly) && <p className="text-center text-xs leading-5 text-muted-foreground">בכניסה אני מאשר את <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-2">תנאי השימוש</a> ואת <a href="/privacy-policy" target="_blank" rel="noopener" className="underline underline-offset-2">מדיניות הפרטיות</a></p>}
         </form>}
         {failure && <div className="mt-4 space-y-3"><p role="alert" className="text-center text-sm text-destructive">{failure}</p><OtpFailureActions disabled={loading || (codeSent && (needsNewCode || attempts >= 3) && resendSeconds > 0)} retryLabel={codeSent && (needsNewCode || attempts >= 3) ? resendSeconds > 0 ? `קוד חדש בעוד ${resendSeconds}` : 'בקשת קוד חדש' : 'ניסיון נוסף'} onRetry={() => { if (codeSent && !needsNewCode && attempts < 3) { setFailure(null); setOtp(''); } else void sendCode(); }} /></div>}
       </div>

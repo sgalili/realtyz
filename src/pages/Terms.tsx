@@ -5,6 +5,7 @@ import { useWhiteLabel } from '@/hooks/useWhiteLabel';
 import { LegalPageLayout, LegalSection } from '@/components/public/LegalPageLayout';
 import UnlicensedPartnerCommissionNote from '@/components/public/UnlicensedPartnerCommissionNote';
 import { PersonalWhatsAppTermsSection } from '@/components/legal/PersonalWhatsAppLegal';
+import { PlatformProtectionsTerms } from '@/components/legal/PlatformProtections';
 
 export default function Terms({ embedded = false }: { embedded?: boolean }) {
   const brokersOnly = useBrokersOnly();
@@ -69,9 +70,10 @@ export default function Terms({ embedded = false }: { embedded?: boolean }) {
       <p>ייתכנו תקלות, תחזוקה ושינויים אצל ספקים. במידה המותרת בדין, TORAFF אינה אחראית לנזק עקיף או לאובדן עסקה הנובעים מתוכן לא מאומת או מאירוע שאינו בשליטתה. אין בהגבלה זו פטור מאחריות שאינה ניתנת להגבלה על פי דין.</p>
       <p>במקרה של תביעה הנובעת מתוכן או שימוש בלתי מורשים שלכם, עשויה להידרש השתתפותכם בטיפול ובהוצאות הסבירות, בכפוף לדין, להודעה ולאפשרות להתייחס לטענה.</p>
     </LegalSection>
-    <LegalSection title="11. סיום שימוש, שינויים ויצירת קשר">
+    <PlatformProtectionsTerms start={11} />
+    <LegalSection title="16. סיום שימוש, שינויים ויצירת קשר">
       <p>אפשר להפסיק שימוש ולבקש מחיקת חשבון בכלים הזמינים. מידע שחובה לשמור, תיעוד כספי וחומר הדרוש לבירור מחלוקת עשויים להישמר לפי הדין ומדיניות הפרטיות. ניתן להגביל חשבון בשל שימוש לרעה, סיכון אבטחה או אי תשלום, עם הסבר כשניתן.</p>
-      <p>עדכונים מהותיים יפורסמו בנוסח מתוארך ויובאו לידיעה באופן מתאים. הדין הישראלי חל, והדיון יהיה בבית המשפט המוסמך לפי הדין. {masterBrand?.public_email && <>לפניות: <a className="text-primary underline" href={`mailto:${masterBrand.public_email}`}>{masterBrand.public_email}</a>.</>}</p>
+      <p>עדכונים מהותיים יפורסמו בנוסח מתוארך ויובאו לידיעה באופן מתאים. הכניסה למערכת מהווה אישור של תנאים אלה ושל מדיניות הפרטיות. הדין הישראלי חל, וסמכות השיפוט הבלעדית נתונה לבתי המשפט המוסמכים בתל אביב יפו. {masterBrand?.public_email && <>לפניות: <a className="text-primary underline" href={`mailto:${masterBrand.public_email}`}>{masterBrand.public_email}</a>.</>}</p>
     </LegalSection>
   </LegalPageLayout>;
 }
