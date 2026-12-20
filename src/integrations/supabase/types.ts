@@ -18340,6 +18340,15 @@ export type Database = {
           user_id: string
         }[]
       }
+      super_admin_broker_reply_signals: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          broker_id: string
+          messages: number
+          negative: boolean
+          positive: boolean
+        }[]
+      }
       super_admin_broker_wa_rechecked: {
         Args: Record<PropertyKey, never>
         Returns: {
