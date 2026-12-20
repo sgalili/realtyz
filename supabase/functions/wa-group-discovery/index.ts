@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminClient, requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, discoverySearchQuota, DISCOVERY_OPENS_PER_DAY, cleanSearchTerms, fallbackTerms } from '../_shared/waGroupDiscovery.ts';
-reportDeployed('wa-group-discovery', '2026-12-20g');
+reportDeployed('wa-group-discovery', '2026-12-20h');
 
 // Finds public WhatsApp groups by the user's keywords and suggests them. It never joins a group by itself:
 // the user taps to open each invitation in their own WhatsApp, a few a day, so their number is not put at risk.
@@ -153,13 +153,13 @@ Deno.serve(async req => {
       const { error } = await admin.from('wa_group_discoveries').upsert(rows, { onConflict: 'workspace_owner_id,invite_code' });
       if (error) return json({ error: 'שמירת ההצעות נכשלה' }, 500);
     }
-    return json({ found: candidates.length, suggested: rows.length, keywords });
+    return json({ found: candidates.length, known: decided.size, suggested: rows.length, keywords, area });
   }
 
   if (input.action === 'enrich') {
     // Names and photos for suggestions saved without them, and fresh photos for older ones (WhatsApp photo links expire).
     const stale = new Date(Date.now() - 4 * 24 * 3600_000).toISOString();
-    const { data: rows } = await admin.from('wa_group_discoveries').select('id,invite_code,title').eq('workspace_owner_id', input.workspace).in('status', ['suggested', 'opened', 'joined']).or(`photo_url.is.null,updated_at.lt.${stale}`).order('score', { ascending: false }).limit(30);
+    const { data: rows } = await admin.from('wa_group_discoveries').select('id,invite_code,title').eq('workspace_owner_id', input.workspace).in('status', ['suggested', 'opened', 'joined']).or(`photo_url.is.null,updated_at.lt.${stale},title.like.*&#*`).order('score', { ascending: false }).limit(30);
     const pages = await Promise.all((rows ?? []).map(r => invitePage(r.invite_code)));
     let updated = 0;
     for (const [i, r] of (rows ?? []).entries()) {

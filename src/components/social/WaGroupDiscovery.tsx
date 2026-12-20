@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Plus, RefreshCw, Search, Send, Trash2, Users, X } from 'lucide-react';
+import { Loader2, Mic, Plus, RefreshCw, Search, Send, Square, Trash2, Users, X } from 'lucide-react';
+import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { useServerFn } from '@tanstack/react-start';
 import { getPersonalWaGroupDetails, getPersonalWaGroups } from '@/lib/personalWhatsAppCampaign.functions';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
@@ -9,7 +10,6 @@ import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 
 type Suggestion = { id: string; invite_code: string; opened_at: string | null; source_title: string | null; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; keywords: string[] | null; keyword_fit: Record<string, number> | null; search_query: string | null; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
 type SearchQuota = { limit: number | null; remaining: number | null; availableAt: string | null };
@@ -127,7 +127,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     return (data ?? []) as Suggestion[];
   } });
   // Suggestions saved without a name or photo get them from their invitation page, once per visit.
-  const needsDetails = (list.data ?? []).some(s => !s.photo_url);
+  const needsDetails = (list.data ?? []).some(s => !s.photo_url || (s.title ?? '').includes('&#'));
   useQuery({ queryKey: ['wa-group-discoveries-enrich', workspace], enabled: needsDetails, staleTime: Infinity, retry: false, queryFn: async () => {
     const r = await call<{ updated: number }>({ action: 'enrich', workspace }).catch(() => ({ updated: 0 }));
     if (r.updated) void qc.invalidateQueries({ queryKey: key });
@@ -157,13 +157,26 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   } });
   useEffect(() => { if (!(list.data ?? []).some(s => s.status === 'opened')) return; const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(t); }, [list.data]);
   const [focused, setFocused] = useState(false);
+  // The field grows with its text so every line shows.
+  const fieldRef = useRef<HTMLTextAreaElement>(null);
+  useLayoutEffect(() => { const el = fieldRef.current; if (!el) return; el.style.height = 'auto'; el.style.height = `${el.scrollHeight + 2}px`; }, [query]);
+  const voice = useVoiceRecorder({ onTranscript: text => setQuery(q => (q.trim() ? `${q.trim()} ${text}` : text).slice(0, 300)), onError: m => toast.error(m) });
   const example = useTypingExample(!query && !focused);
   // Keywords edited on a result card, per card, until the next search.
   const [drafts, setDrafts] = useState<Record<string, string[]>>({});
+  // What the last search did, shown in the panel itself (a toast alone is easy to miss).
+  const [outcome, setOutcome] = useState<{ ok: boolean; text: string; keywords?: string[] } | null>(null);
   const find = useMutation({
-    mutationFn: (again?: { query: string; keywords: string[] }) => call<{ found: number; suggested: number }>({ action: 'search', workspace, ...(again ?? { query: query.trim() }) }),
-    onSuccess: r => { setDrafts({}); toast.success(r.suggested ? `נמצאו ${r.suggested} קבוצות` : r.found ? 'נמצאו קבוצות, אבל אף אחת לא מתאימה מספיק. נסו לנסח אחרת' : 'לא נמצאו קבוצות ציבוריות. נסו לנסח אחרת'); void qc.invalidateQueries({ queryKey: key }); },
-    onError: (e: Error) => toast.error(e.message),
+    mutationFn: (again?: { query: string; keywords: string[] }) => call<{ found: number; known?: number; suggested: number; keywords?: string[]; area?: string }>({ action: 'search', workspace, ...(again ?? { query: query.trim() }) }),
+    onMutate: () => setOutcome(null),
+    onSuccess: r => { setDrafts({});
+      const words = [...(r.keywords ?? [])];
+      setOutcome(r.suggested
+        ? { ok: true, text: `נמצאו ${r.suggested} קבוצות מתאימות. הן מופיעות למטה.`, keywords: words }
+        : r.found
+          ? { ok: false, text: r.known && r.known >= r.found ? 'נמצאו רק קבוצות שכבר טיפלת בהן. נסו לנסח אחרת או להוסיף מילות מפתח.' : `נמצאו ${r.found} קישורים, אבל אף קבוצה לא מתאימה מספיק. נסו לנסח אחרת.`, keywords: words }
+          : { ok: false, text: 'לא נמצאו קבוצות ציבוריות לחיפוש הזה. נסו לנסח אחרת או מילות מפתח אחרות.', keywords: words }); toast.success(r.suggested ? `נמצאו ${r.suggested} קבוצות` : r.found ? 'נמצאו קבוצות, אבל אף אחת לא מתאימה מספיק. נסו לנסח אחרת' : 'לא נמצאו קבוצות ציבוריות. נסו לנסח אחרת'); void qc.invalidateQueries({ queryKey: key }); },
+    onError: (e: Error) => { setOutcome({ ok: false, text: e.message === 'הפעולה נכשלה' ? 'החיפוש לא הושלם. נסו שוב בעוד רגע.' : e.message }); toast.error(e.message); },
     onSettled: () => { void qc.invalidateQueries({ queryKey: quotaKey }); },
   });
   const mark = useMutation({
@@ -270,9 +283,16 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   return <section dir="rtl" aria-label="מציאת קבוצות חדשות" className={inline ? 'space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3' : 'space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm'}>
     {!inline && <div className="flex items-center gap-2"><Search className="h-5 w-5 text-emerald-700" aria-hidden /><h2 className="text-lg font-semibold">מציאת קבוצות וואטסאפ חדשות</h2></div>}
     <p className="text-sm text-muted-foreground">ריטה מחפשת קבוצות ציבוריות לפי התיאור שלכם, כולל אזור או כל פרט אחר. ההצטרפות בלחיצה, מהוואטסאפ האישי שלכם.</p>
-    <div className="flex items-center gap-2">
-      <div className="min-w-0 flex-1">
-        <Input value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending && canSearch) find.mutate(undefined); }} placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים" className="h-12 text-base placeholder:text-muted-foreground/50" />
+    <div className="flex items-end gap-2">
+      <div className="relative min-w-0 flex-1">
+        <textarea ref={fieldRef} rows={1} value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (query.trim().length >= 2 && !find.isPending && canSearch) find.mutate(undefined); } }}
+          placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים"
+          className="block min-h-12 w-full resize-none overflow-hidden rounded-md border border-input bg-background py-3 pe-11 ps-3 text-base leading-6 outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring" />
+        <button type="button" aria-label={voice.isRecording ? 'עצירת ההקלטה' : 'הקלטה לטקסט'} title={voice.isRecording ? 'עצירה' : 'דיבור לטקסט'} disabled={voice.isTranscribing || voice.isStarting}
+          onClick={() => void voice.toggle()} className={cn('absolute bottom-2 end-2 inline-flex h-8 w-8 items-center justify-center rounded-full', voice.isRecording ? 'bg-destructive/10 text-destructive' : 'text-slate-600 hover:bg-muted')}>
+          {voice.isTranscribing || voice.isStarting ? <Loader2 className="h-5 w-5 animate-spin" /> : voice.isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
+        </button>
       </div>
       <button type="button" aria-label={find.isPending ? 'מחפשת' : 'חיפוש קבוצות'} title="חיפוש" disabled={query.trim().length < 2 || find.isPending || !canSearch} onClick={() => find.mutate(undefined)}
         className={cn('inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition', query.trim().length >= 2 ? '!bg-success !text-white hover:!bg-success/90' : '!bg-muted !text-muted-foreground')}>
@@ -285,6 +305,11 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
           : <>אפשר {quota.data.limit} חיפושים ביום · נותרו <b className="text-foreground">{quota.data.remaining}</b>{quota.data.remaining === 0 && quota.data.availableAt && <> · חיפוש נוסף ב {new Date(quota.data.availableAt).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</>}</>
         : 'בודקת מכסת חיפושים…'}
     </div>
+    {find.isPending && <p role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />ריטה מזקקת מילות מפתח ומחפשת קבוצות. זה לוקח עד דקה…</p>}
+    {!find.isPending && outcome && <div role="status" className={cn('space-y-1.5 rounded-lg border px-3 py-2 text-sm', outcome.ok ? 'border-success/40 bg-success/5' : 'border-amber-300 bg-amber-50 text-amber-900')}>
+      <div className="flex items-start gap-2"><span className="min-w-0 flex-1">{outcome.text}</span><button type="button" aria-label="סגירה" className="rounded-full p-0.5 text-muted-foreground hover:bg-muted" onClick={() => setOutcome(null)}><X className="h-3.5 w-3.5" /></button></div>
+      {outcome.keywords && outcome.keywords.length > 0 && <p className="text-xs text-muted-foreground">מילות המפתח שחיפשתי: {outcome.keywords.join(' · ')}</p>}
+    </div>}
     {next && <div className="flex items-center gap-2 rounded-xl border border-success/40 bg-background p-2 text-sm">
       <span className="min-w-0 flex-1 truncate">הצטרפות {joinQueue.length > 1 ? `(נותרו ${joinQueue.length})` : ''}: {next.title || 'קבוצת וואטסאפ'}</span>
       <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setJoinQueue([])}>הפסקה</Button>
