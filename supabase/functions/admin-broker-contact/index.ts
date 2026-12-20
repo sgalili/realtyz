@@ -9,6 +9,7 @@ import { readAllRows } from '../_shared/readAllRows.ts';
 import { drainBrokerAvatars } from '../_shared/brokerAvatarRuntime.ts';
 import { scannerGreen } from '../_shared/brokerScannerRuntime.ts';
 import { brokerInvitationPhone } from '../_shared/brokerInvitationTemplate.ts';
+import { contactReadFetch } from '../_shared/contactReadFetch.ts';
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list'), scope: z.enum(['pending','sent']).optional() }),
@@ -30,8 +31,10 @@ const realEmail = (e?: string | null) => !!e && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.tes
 const handleRequest = async (req: Request, signal?: AbortSignal): Promise<Response> => {
   const readStarted = Date.now();
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  const caller = await requireCaller(req, ['user']); if (caller instanceof Response) return caller;
-  const admin = adminClient();
+  const fetcher = signal ? contactReadFetch(signal) : undefined;
+  const caller = await requireCaller(req, ['user'], fetcher); if (caller instanceof Response) return caller;
+  console.info('[admin-broker-contact] caller verified', { elapsed_ms: Date.now() - readStarted });
+  const admin = adminClient(fetcher);
   if (caller.kind !== 'user' || !await isSuperAdmin(caller.userId, admin)) return json({ error: 'forbidden' }, 403);
   const parsed = schema.safeParse(await req.json().catch(() => null)); if (!parsed.success) return json({ error: 'invalid_input' }, 400);
   const input = parsed.data;

@@ -17,7 +17,7 @@ const call = <T,>(body: Record<string, unknown>) => brokerWhatsAppRequest<T>('ad
 
 export function useInviteQueue() {
   const gate = useSuperAdminGate();
-  return useQuery({ queryKey: ['broker-invite-queue', gate.uid], enabled: gate.enabled, retry: false, refetchOnWindowFocus: false, staleTime: 0, refetchInterval: q => ((q.state.data as { items: QueueItem[] } | undefined)?.items ?? []).some(i => i.status === 'queued' || i.status === 'waiting_wa' || i.status === 'sending') ? 1000 : 30000, queryFn: () => call<{ items: QueueItem[] }>({ action: 'queue_list' }) });
+  return useQuery({ queryKey: ['broker-invite-queue', gate.uid], enabled: gate.enabled, retry: false, refetchOnWindowFocus: false, refetchOnMount: false, staleTime: 5000, refetchInterval: q => q.state.status === 'error' ? false : ((q.state.data as { items: QueueItem[] } | undefined)?.items ?? []).some(i => i.status === 'queued' || i.status === 'waiting_wa' || i.status === 'sending') ? 5000 : 30000, queryFn: () => call<{ items: QueueItem[] }>({ action: 'queue_list' }) });
 }
 
 export function BrokerInviteBatchMenu() {
@@ -50,8 +50,8 @@ export function BrokerInviteBatchMenu() {
     <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild>
       <Button size="icon" variant="ghost" className="relative h-8 w-7 shrink-0" aria-label="בחירה מרוכזת לשליחת הזמנות" title="בחירה מרוכזת לשליחת הזמנות"><Layers className="h-4 w-4" />{active > 0 && <span className="absolute -top-1 -start-1.5 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-lead-whatsapp px-1 text-[10px] font-bold leading-none tabular-nums text-white" aria-label={`${active} ממתינים לשליחה`}>{active}</span>}</Button>
     </DropdownMenuTrigger><DropdownMenuContent align="start" className="max-w-[calc(100vw-1rem)]">
-      <DropdownMenuItem onSelect={() => open('whatsapp')}><MessageCircle className="me-2 h-4 w-4 text-lead-whatsapp" />מחסנית WhatsApp אוטומטית{waVerified != null && <span className="ms-1 text-muted-foreground">({waVerified} אומתו ביד2)</span>}</DropdownMenuItem>
-      <DropdownMenuItem onSelect={() => open('email')}><Mail className="me-2 h-4 w-4" />מחסנית מייל הבאה</DropdownMenuItem>
+      <DropdownMenuItem disabled={queue.isPending || queue.isError} onSelect={() => open('whatsapp')}><MessageCircle className="me-2 h-4 w-4 text-lead-whatsapp" />מחסנית WhatsApp אוטומטית{waVerified != null && <span className="ms-1 text-muted-foreground">({waVerified} אומתו ביד2)</span>}</DropdownMenuItem>
+      <DropdownMenuItem disabled={queue.isPending || queue.isError} onSelect={() => open('email')}><Mail className="me-2 h-4 w-4" />מחסנית מייל הבאה</DropdownMenuItem>
       <DropdownMenuSeparator />
       {queue.isError && <><DropdownMenuItem disabled>לא ניתן לטעון את תור ההזמנות כרגע</DropdownMenuItem><DropdownMenuItem onSelect={() => void queue.refetch()}>ניסיון טעינה נוסף</DropdownMenuItem></>}
       <DropdownMenuItem onSelect={() => setTracking(true)}><ListChecks className="me-2 h-4 w-4" />מעקב שליחות ({items.filter(i => i.status !== 'returned').length})</DropdownMenuItem>

@@ -1,0 +1,46 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { contactReadFetch } from '../../supabase/functions/_shared/contactReadFetch';
+
+afterEach(() => vi.useRealTimers());
+it('recovers a stalled authorization GET once within the contact deadline', async () => {
+  vi.useFakeTimers();
+  const transport = vi.fn<typeof fetch>()
+    .mockImplementationOnce((_input, init) => new Promise((_resolve, reject) => {
+      init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+    }))
+    .mockResolvedValueOnce(new Response('{}'));
+  const work = contactReadFetch(new AbortController().signal, transport)('https://example.test/auth');
+  await vi.advanceTimersByTimeAsync(8000);
+  expect((await work).status).toBe(200);
+  expect(transport).toHaveBeenCalledTimes(2);
+});
+it('never retries a POST, including an RPC or mutation', async () => {
+  const transport = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline'));
+  await expect(contactReadFetch(new AbortController().signal, transport)('https://example.test/rpc', { method: 'POST' })).rejects.toThrow('offline');
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+it('cancels authorization with the parent request without another attempt', async () => {
+  const parent = new AbortController();
+  const transport = vi.fn<typeof fetch>().mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  }));
+  const work = contactReadFetch(parent.signal, transport)('https://example.test/auth');
+  parent.abort();
+  await expect(work).rejects.toMatchObject({ name: 'AbortError' });
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+it.each([401, 403])('preserves rejected authorization %s without retrying', async status => {
+  const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response('{}', { status }));
+  expect((await contactReadFetch(new AbortController().signal, transport)('https://example.test/auth')).status).toBe(status);
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+it('bounds a repeated GET failure to two attempts', async () => {
+  const transport = vi.fn<typeof fetch>().mockRejectedValue(new TypeError('offline'));
+  await expect(contactReadFetch(new AbortController().signal, transport)('https://example.test/auth')).rejects.toThrow('offline');
+  expect(transport).toHaveBeenCalledTimes(2);
+});
+it('recovers a temporary GET response without treating denied access as success', async () => {
+  const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{}', { status: 503 })).mockResolvedValueOnce(new Response('{}', { status: 403 }));
+  expect((await contactReadFetch(new AbortController().signal, transport)('https://example.test/auth')).status).toBe(403);
+  expect(transport).toHaveBeenCalledTimes(2);
+});

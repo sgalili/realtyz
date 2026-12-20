@@ -1,3 +1,7 @@
+## Contact queue deadline recurrence December 20
+- [x] Added request-local bounded authorization/data transport with one GET recovery only, parent cancellation and unchanged mutation dispatch. Queue errors stop polling, retain explicit refresh and disable batch entry until data recovers.
+- [x] Thirty-five focused tests passed; contact handler deployed, unauthorized read rejected with 401. Signed-in desktop/mobile loaded all 184 queue rows with 200 and verified simulated deadline, disabled batch entry and explicit recovery without page errors, sends or data changes. Build OK; UI changes await publication.
+
 ## Broker invitation duplicate response December 18
 - [x] Handle existing send claims as read-only status recovery, preserving caller/recipient/template binding and blocking unresolved resends.
 - [x] Invitation function deployed; live read-only receipt returned 200 with saved acceptance. Forty focused tests passed; signed-in desktop/mobile verified inline unresolved status, disabled resend and one status read without blank screens or real messages.

@@ -27,9 +27,10 @@ function safeEqual(a: string, b: string): boolean {
   return diff === 0;
 }
 
-export function adminClient(): SupabaseClient {
+export function adminClient(fetcher?: typeof fetch): SupabaseClient {
   return createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
+    ...(fetcher ? { global: { fetch: fetcher } } : {}),
   });
 }
 
@@ -56,17 +57,19 @@ export async function isCronCall(req: Request): Promise<boolean> {
   }
 }
 
-export async function userFromRequest(req: Request): Promise<{ userId: string; token: string } | null> {
+export async function userFromRequest(req: Request, fetcher?: typeof fetch): Promise<{ userId: string; token: string } | null> {
   const token = bearer(req);
   if (!token || token.split(".").length !== 3) return null;
   const client = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_ANON_KEY")!, {
     auth: { persistSession: false, autoRefreshToken: false },
+    ...(fetcher ? { global: { fetch: fetcher } } : {}),
   });
   const { data, error } = await client.auth.getClaims(token);
   const sub = data?.claims?.sub;
   if (error || !sub || data?.claims?.role !== "authenticated") return null;
   // View-only demo accounts may never trigger server actions (sends, charges, AI, imports).
-  const { data: demo } = await adminClient().from("demo_view_accounts").select("user_id").eq("user_id", String(sub)).maybeSingle();
+  const { data: demo, error: demoError } = await adminClient(fetcher).from("demo_view_accounts").select("user_id").eq("user_id", String(sub)).maybeSingle();
+  if (fetcher && demoError) throw demoError;
   if (demo) return null;
   return { userId: String(sub), token };
 }
@@ -75,11 +78,12 @@ export async function userFromRequest(req: Request): Promise<{ userId: string; t
 export async function requireCaller(
   req: Request,
   allow: Array<Caller["kind"]>,
+  fetcher?: typeof fetch,
 ): Promise<Caller | Response> {
   if (allow.includes("service") && isServiceCall(req)) return { kind: "service" };
   if (allow.includes("cron") && (await isCronCall(req))) return { kind: "cron" };
   if (allow.includes("user")) {
-    const u = await userFromRequest(req);
+    const u = await userFromRequest(req, fetcher);
     if (u) return { kind: "user", ...u };
   }
   return denied(401);
