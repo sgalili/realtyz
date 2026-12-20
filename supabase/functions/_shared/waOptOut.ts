@@ -16,6 +16,12 @@ export function isDeclineText(text: string | null | undefined): boolean {
   return isOptOutText(text) || (t.length > 0 && t.length <= 30 && DECLINE.test(t));
 }
 
+/** Same words as SQL is_removal_request: these put the broker on the removal list; any other "no" only stops reminders. */
+const REMOVAL = /(הסר|להסיר|תסיר|הסירו|תורידו אותי|הורידו אותי|תפסיק|הפסיקו|אל תשלח|לא לשלוח|stop|unsubscribe)/i;
+export function isRemovalRequestText(text: string | null | undefined): boolean {
+  return REMOVAL.test(String(text ?? ''));
+}
+
 /** The removal line every campaign message to a private contact carries, unless the text already offers removal. */
 export const OPT_OUT_FOOTER = 'להסרה מקבלת הודעות, השיבו "הסרה"';
 export function withOptOutFooter(message: string): string {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BROKER_CALL_DELAY_MS, BROKER_DEMO_MAX_SECONDS, canOverrideDemoCall, outreachReply, brokerVoiceIntro, brokerPostInviteContext, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, invitedBrokerDemoCall, shortBrokerDemoCall, brokerLoginLinkPendingAck, brokerDemoCallQuestion } from './brokerOutreachPolicy';
+import { BROKER_CALL_DELAY_MS, BROKER_DEMO_MAX_SECONDS, canOverrideDemoCall, outreachReply, brokerVoiceIntro, brokerPostInviteContext, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, invitedBrokerDemoCall, shortBrokerDemoCall, brokerLoginLinkPendingAck, brokerDemoCallQuestion, brokerDeclineFarewell, brokerRemovalConfirmation } from './brokerOutreachPolicy';
+import { isRemovalRequestText } from '../../supabase/functions/_shared/waOptOut';
 import { brokerVoiceChoice } from './brokerVoiceChoice';
 import { brokerReplyContext, shouldRecoverBrokerInvitationHandoff } from '../../supabase/functions/_shared/brokerOutreachReply';
 import { canRestoreAcceptedBrokerInvitation, canAttachAcceptedInvitationToJourney } from '../../supabase/functions/_shared/brokerInvitationJourney';
@@ -129,5 +130,21 @@ describe('first reply with a link button',()=>{
     expect(brokerPostInviteText('יואב',null,8,true,true,true)).toContain('איתור קונים ומוכרים');
     expect(BROKER_LINK_BUTTON_TITLE.length).toBeLessThanOrEqual(20);
     expect(brokerVoiceChoice(BROKER_LINK_BUTTON_TITLE)).toBe('accept');
+  });
+});
+
+describe('reply to a broker who declined', () => {
+  it('thanks, promises no more reminders and offers removal, without dashes', () => {
+    const text = brokerDeclineFarewell('דנה כהן', 'female');
+    expect(text).toContain('תודה רבה על התשובה דנה');
+    expect(text).toContain('לא נשלח לך יותר תזכורות');
+    expect(text).toContain('תרצי');
+    expect(text).toContain('"הסר"');
+    expect(text).not.toMatch(/[\u2010-\u2015\u05BE-]/);
+  });
+  it('confirms removal in one short line', () => expect(brokerRemovalConfirmation('male')).toContain('לא נפנה אליך יותר'));
+  it('a removal word is told apart from a plain no', () => {
+    expect(isRemovalRequestText('הסר')).toBe(true);
+    expect(isRemovalRequestText('לא תודה')).toBe(false);
   });
 });

@@ -5,7 +5,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -591,6 +591,20 @@ export async function sendBrokerConversationFollowup(admin: Admin, j: Record<str
   // One follow-up per point in the conversation: a second click before anything new happens sends nothing again.
   const messageId=await orderedRitaSend(admin,{flow:`broker-continue:${j.broker_id}:${last?.id??'start'}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
   await outreachEvent(admin,j.broker_id,'conversation_followup_sent',{message_id:messageId});
+  return messageId;
+}
+
+/** Reply to a "no" or a removal word: one message per kind per broker, on the official line, inside the window the broker just opened. */
+export async function sendBrokerDeclineReply(admin: Admin, brokerId: string, phone: string, removal: boolean) {
+  const [{data:profile,error},{data:j,error:je}]=await Promise.all([
+    admin.from('profiles').select('full_name,gender').eq('id',brokerId).maybeSingle(),
+    admin.from('broker_outreach_journeys').select('created_by,outreach_message_id').eq('broker_id',brokerId).maybeSingle(),
+  ]);
+  if(error)throw error;if(je)throw je;
+  const owner=j?.created_by??brokerId;
+  const message=removal?brokerRemovalConfirmation(profile?.gender):brokerDeclineFarewell(profile?.full_name,profile?.gender);
+  const messageId=await orderedRitaSend(admin,{flow:`broker-decline:${brokerId}:${removal?'removed':'farewell'}`,step:'text',phone,owner,payload:invitationPayload(brokerId,j?.outreach_message_id??null,{phone_number:phone,message})},payload=>officialOutreachSend(admin,owner,payload));
+  await outreachEvent(admin,brokerId,removal?'removal_confirmed':'decline_farewell_sent',{message_id:messageId});
   return messageId;
 }
 
