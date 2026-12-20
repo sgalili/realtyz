@@ -6,12 +6,13 @@ import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, personalWelcomeText, welcomeText } from '../_shared/welcomeWhatsApp.ts';
 
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-20i');
+reportDeployed('welcome-whatsapp', '2026-12-20j');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -181,6 +182,7 @@ Deno.serve(async req => {
   for (const p of targets.slice(0, 20)) {
     const phone = intlPhone(p.phone)!;
     const name = firstNameOf(p.full_name);
+    if (await contactBlocked(admin, phone, { userId: p.id })) continue;
     if (green) {
       // From the Super Admin's personal WhatsApp: Rita's full welcome as a regular message.
       const { error: claimed } = await admin.from('welcome_whatsapp_sends').insert({ user_id: p.id, status: 'sending', via: 'personal' });

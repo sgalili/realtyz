@@ -9,11 +9,12 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 import { RITA_APP_SCREENS, ritaAppUrl } from '../_shared/ritaAppMap.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { consentQuestion, inSendingHours, officialSendFrom, type PushWindow } from '../_shared/ritaPushPrefs.ts';
-reportDeployed('rita-window-nudge', '2026-12-20d');
+reportDeployed('rita-window-nudge', '2026-12-20e');
 
 const schema = z.object({
   action: z.enum(['run', 'status', 'settings']),
@@ -174,6 +175,7 @@ Deno.serve(async req => {
     ]);
     const phone = intlPhone(String(s.phone ?? profile?.phone ?? ''));
     if (!profile || profile.is_suspended || !phone) { await admin.from('rita_window_nudges').update({ status: 'skipped', reason: 'no_phone_or_suspended' }).eq('anchor_message_id', anchor); results.push({ user_id: userId, status: 'skipped' }); continue; }
+    if (await contactBlocked(admin, phone, { userId })) { await admin.from('rita_window_nudges').update({ status: 'skipped', reason: 'removal_request' }).eq('anchor_message_id', anchor); results.push({ user_id: userId, status: 'skipped' }); continue; }
     const open = [drafts ? `${drafts} טיוטות של ריטה מחכות לאישור שלו` : '', overdue ? `${overdue} מטלות שהגיע זמנן ועוד פתוחות` : ''].filter(Boolean).join(', ');
     const d = await decide(firstNameOf(profile.full_name), profile.gender === 'female', ((history ?? []) as Msg[]).reverse(), open, signer, prefsOf.get(userId)?.topics);
     if (!d.nudge) { await admin.from('rita_window_nudges').update({ status: 'skipped', reason: d.reason }).eq('anchor_message_id', anchor); results.push({ user_id: userId, status: 'skipped' }); continue; }

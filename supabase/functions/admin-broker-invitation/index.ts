@@ -10,8 +10,9 @@ import { canAttachAcceptedInvitationToJourney } from '../_shared/brokerInvitatio
 import { resolveBrokerTemplateApproval, type BrokerTemplateState } from '../_shared/brokerTemplateApproval.ts';
 import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 
-reportDeployed('admin-broker-invitation', '2026-12-20b');
+reportDeployed('admin-broker-invitation', '2026-12-20c');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -236,6 +237,7 @@ Deno.serve(async req => {
     const phone = useSavedWhatsApp ? recipient?.phone : invitationTargetPhone(null, contact?.phone ?? null, broker.phone, false);
     if (isBrokerRecipient && !phone) return json({ error: 'חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.' }, 409);
     if (!phone) return json({ error: 'חסר מספר נייד תקין למתווך' }, 400);
+    if (await contactBlocked(admin, phone, { userId: broker.id })) return json({ success: false, status: 'skipped', reason: 'removal_request', error: SUPPRESSED_ERROR });
     // Approval/contact lookups can take time; recheck lifecycle immediately before claiming.
     invitationState = await readInvitationState(broker.id);
     if (invitationState.blocked) return json({ success: false, status: 'skipped', ...invitationState.blocked });
