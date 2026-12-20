@@ -18,7 +18,11 @@ export function messageFailureReason(metadata: unknown): string {
   const first = (errors[0] && typeof errors[0] === 'object' ? errors[0] : {}) as Record<string, unknown>;
   const code = Number(first.code ?? 0);
   if (code === 131047) return 'עברו יותר מ24 שעות מההודעה האחרונה של הנמען. נדרשת תבנית מאושרת לפתיחת שיחה מחדש.';
-  if (code === 131026) return 'וואטסאפ לא הצליח למסור את ההודעה למספר הזה. יש לבדוק שהמספר פעיל וזמין לקבלת הודעות.';
+  // Meta gives 131026 for a number that blocked the business, cannot get messages from businesses, or has no WhatsApp.
+  // When earlier messages to the same number were delivered, the number is active and the cause is on the recipient's side.
+  if (code === 131026) return 'Meta לא מסרה את ההודעה למספר הזה. הסיבות השכיחות: הנמען חסם את המספר הרשמי, או שהוא לא מקבל הודעות מעסקים. אם הודעות קודמות אליו נמסרו, המספר פעיל, ושליחה חוזרת מהמספר הרשמי כנראה תיכשל שוב.';
+  if (code === 130472) return 'Meta לא שלחה את ההודעה כי המספר הזה נכלל בניסוי של Meta שמגביל הודעות שיווקיות. שליחה חוזרת מהמספר הרשמי תיכשל גם היא.';
+  if (code === 131049) return 'Meta עצרה את ההודעה כי הנמען קיבל לאחרונה הרבה הודעות שיווקיות מעסקים. אפשר לנסות שוב בעוד יום או יומיים.';
   if (code === 131042) return 'השליחה נעצרה בגלל בעיה באמצעי התשלום של חשבון וואטסאפ העסקי.';
   if (code === 131031) return 'חשבון וואטסאפ העסקי מוגבל כרגע. יש לבדוק את מצב החשבון.';
   const raw = String(value.error ?? first.message ?? first.title ?? '').trim();
