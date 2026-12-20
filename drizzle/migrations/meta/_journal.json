@@ -4138,6 +4138,13 @@
       "when": 1797746148864,
       "tag": "0589_invite_queue_cloud_wa_only",
       "breakpoints": true
+    },
+    {
+      "idx": 590,
+      "version": "7",
+      "when": 1797746978202,
+      "tag": "0590_wa_group_discovery",
+      "breakpoints": true
     }
   ]
 }
