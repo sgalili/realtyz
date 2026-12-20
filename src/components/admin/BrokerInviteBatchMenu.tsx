@@ -45,7 +45,7 @@ function useQueueRunner(items: QueueItem[] | undefined) {
       await call({ action: 'queue_mark', id: next.id, status, ...(error ? { error } : {}) }).catch(() => undefined);
       await new Promise(r => setTimeout(r, 2500));
       busy.current = false;
-      ['broker-invite-queue', 'broker-contact-queue', 'broker-contact-history', 'broker-sent-brokers'].forEach(k => void qc.invalidateQueries({ queryKey: [k] }));
+      ['broker-invite-queue', 'broker-contact-queue', 'broker-contact-history', 'broker-sent-brokers', 'broker-onboarding', 'admin-invite-delivery', 'super-admin-users-last-rita-message'].forEach(k => void qc.invalidateQueries({ queryKey: [k] }));
     })();
   }, [items, qc]);
 }

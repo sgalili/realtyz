@@ -4,7 +4,8 @@ import { SwipeDismiss, markSeen, wasSeen } from './SwipeDismiss';
 import { SearchReveal } from '@/components/ui/search-reveal';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { UserActivityFeed } from './UserActivityFeed';
-import { flushSync } from 'react-dom';
+import { createPortal, flushSync } from 'react-dom';
+import { useInviteQueue } from '@/components/admin/BrokerInviteBatchMenu';
 import { Fragment, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode, type PointerEvent as RPointerEvent, type MouseEvent as RMouseEvent, type TouchEvent as RTouchEvent } from 'react';
 import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
@@ -217,6 +218,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const allAccounts = useMemo(() => loginFilter === 'all' ? rawAccounts : rawAccounts.filter(a => !!signedInOf(a) === (loginFilter === 'yes')), [rawAccounts, loginFilter, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const live = useMemo(() => allAccounts.filter(a => !a.archived_at), [allAccounts]);
   const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at), [allAccounts]);
+  // The scanner bar leaves a place for the archive icon; find it once it is on the page.
+  const [archiveSlot, setArchiveSlot] = useState<HTMLElement | null>(null);
+  useEffect(() => {
+    const find = () => { const el = document.querySelector<HTMLElement>('[data-users-archive-slot]'); setArchiveSlot(prev => (prev === el ? prev : el)); };
+    find();
+    let raf = 0;
+    const mo = new MutationObserver(() => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; find(); }); });
+    mo.observe(document.body, { childList: true, subtree: true });
+    return () => { mo.disconnect(); if (raf) cancelAnimationFrame(raf); };
+  }, []);
   const waiting = live.filter(isWaiting);
   const accounts = useMemo(() => live.filter(a => !isWaiting(a)), [live, isImported, pulse]); // eslint-disable-line react-hooks/exhaustive-deps
   const [archiveView, setArchiveView] = useSessionState<boolean>('admin-users:archive', false, (v): v is boolean => typeof v === 'boolean');
@@ -780,7 +791,10 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   } });
   // Waiting tab: the ones we invited most recently come first (by the latest invitation or reminder),
   // then invitations queued to go out, and only then everyone still waiting for a first invitation.
-  const invitedAt = (a: CommandAccount) => Math.max(Date.parse(invitedAtOf?.(a.id) ?? '') || 0, Date.parse((notes.data?.[a.id] ?? []).find(n => n.kind === 'nudge')?.created_at ?? '') || 0);
+  // Invitations sent (or about to be sent) from the stack count right away, before the onboarding record refreshes.
+  const inviteQueue = useInviteQueue();
+  const queuedAt = useMemo(() => { const m = new Map<string, number>(); for (const q of inviteQueue.data?.items ?? []) if (['queued', 'sending', 'sent'].includes(q.status)) m.set(q.broker_id, Math.max(m.get(q.broker_id) ?? 0, Date.parse(q.updated_at || q.created_at) || 0)); return m; }, [inviteQueue.data]);
+  const invitedAt = (a: CommandAccount) => Math.max(Date.parse(invitedAtOf?.(a.id) ?? '') || 0, Date.parse((notes.data?.[a.id] ?? []).find(n => n.kind === 'nudge')?.created_at ?? '') || 0, queuedAt.get(a.id) ?? 0);
   const waitingRank = (a: CommandAccount) => invitedAt(a) ? 0 : scheduledInvites.data?.get(a.id) ? 1 : 2;
   if (tab === 'waiting' && !searching && !archiveView) visible.sort((x, y) => waitingRank(x.a) - waitingRank(y.a) || invitedAt(y.a) - invitedAt(x.a) || liveAt(y.a) - liveAt(x.a));
   else visible.sort((x, y) => liveAt(y.a) - liveAt(x.a));
@@ -952,9 +966,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     {belowTabs}
     <SelectionSlot />
     <BulkModeProgress />
-    {archived.length > 0 && <div className="flex items-center justify-end">
-      <Button variant={archiveView ? 'secondary' : 'outline'} size="sm" className="shrink-0 gap-1" aria-pressed={archiveView} title="משתמשים בארכיון" onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" />ארכיון {archived.length}</Button>
-    </div>}
+    {/* The archive is one icon in the scanner bar, between importing brokers and sorting. */}
+    {archived.length > 0 && archiveSlot && createPortal(<Button size="icon" variant="ghost" className={`h-8 w-7 ${archiveView ? 'text-primary' : 'text-muted-foreground'}`} aria-pressed={archiveView} aria-label={`משתמשים בארכיון (${archived.length})`} title={`משתמשים בארכיון (${archived.length})`} onClick={() => { onTabChange?.(); setArchiveView(v => !v); setOpenId(null); }}><Archive className="h-4 w-4" /></Button>, archiveSlot)}
     {!visible.length && <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>}
     {view === 'list' ? <div ref={listRef} className="relative [&_.app-table-scroll]:max-h-[var(--users-table-max)] [&_.app-table-scroll]:overscroll-y-auto" style={{ ['--users-table-max' as string]: `${fit.max}px`, scrollMarginTop: `${fit.top}px` }}>
       {listView()}
