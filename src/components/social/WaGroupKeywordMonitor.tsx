@@ -15,6 +15,7 @@ import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { MonitorAutomationButton } from './MonitorAutomationButton';
 import { toast } from 'sonner';
 import { WaMonitorConversations } from './WaMonitorConversations';
+import { WaGroupDiscovery } from './WaGroupDiscovery';
 import { MonitoringRuleForm, type MonitoringFormValue } from './MonitoringRuleForm';
 import { MonitorList } from './MonitorList';
 import { SCAN_DAYS } from './MonitorSettings';
@@ -105,6 +106,7 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
     <MonitoringRuleForm key={`new:${formVersion}`} monitors={monitorList} groups={groupOptions} loading={groups.isLoading} error={groups.isError} onRefresh={() => void groups.refetch()} onSave={submit} onCancel={reset} />
     {q.isError && <p role="alert" className="text-base text-destructive">{/[\u0590-\u05FF]/.test((q.error as Error)?.message ?? '') ? `${(q.error as Error).message}.` : 'טעינת הניטורים נכשלה.'} <Button variant="link" onClick={refresh}>נסו שוב</Button></p>}
     {orphans.length > 0 && <section className="space-y-3"><h2 className="text-lg font-semibold">הודעות מניטורים שנמחקו ({orphans.length})</h2><div className="grid items-start gap-3 lg:grid-cols-2">{orphans.map(f => <FindingCard key={`${f.id}:${f.draft_version}:${f.status}`} finding={f} workspace={workspace} paused={paused || !!q.data?.paused} onDone={refresh} />)}</div></section>}
+    <WaGroupDiscovery workspace={workspace} />
     <WaMonitorConversations paused={paused || !!q.data?.paused} />
     <Dialog open={!!remove} onOpenChange={open => { if (!open) setRemove(null); }}><DialogContent dir="rtl"><DialogHeader><DialogTitle>מחיקת ניטור</DialogTitle></DialogHeader><p className="text-base">למחוק את הניטור? הממצאים יישמרו.</p><div className="flex justify-between"><Button variant="destructive" onClick={() => { if (!remove) return; void change({ data: { workspace, id: remove.id, remove: true } }).then(() => { setRemove(null); refresh(); }).catch((e: Error) => toast.error(e.message)); }}>מחיקה</Button><Button variant="secondary" onClick={() => setRemove(null)}>ביטול</Button></div></DialogContent></Dialog>
   </section>;
