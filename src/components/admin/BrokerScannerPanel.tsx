@@ -96,11 +96,13 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const canReconnect = !(active && ready) && s.pause_reason !== 'scanner_phone_is_broker_contact' && !!status.data?.credentials_ready;
   // Only the numbers of what runs now: the Yad2 check, else the discovery run, else brokers in the scan right now.
   const bp = status.data?.batch_progress;
+  const ov = status.data?.overview;
   const batchLive = !!bp && bp.total > 0 && bp.done < bp.total;
-  const liveCount = recheckLeft > 0 ? `${recheckRows.length - recheckLeft}/${recheckRows.length}` : batchLive ? `${bp!.done}/${bp!.total}` : scanning > 0 ? String(scanning) : null;
+  const liveCount = recheckLeft > 0 ? `${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` : batchLive ? `${bp!.done} מתוך ${bp!.total}` : scanning > 0 ? (ov && ov.total > 0 ? `${ov.done} מתוך ${ov.total}` : String(scanning)) : null;
+  // While something runs, the plus turns into a spinner that turns for 3 seconds every 10 seconds.
   const running = [
     recheckLeft > 0 && { key: 'yad2', title: 'בדיקה ועדכון ביד 2', text: `נבדקו ${recheckRows.length - recheckLeft} מתוך ${recheckRows.length}` },
-    (batchLive || scanning > 0) && { key: 'scan', title: 'סריקת מספרי וואטסאפ', text: [batchLive ? `${bp!.done} מתוך ${bp!.total}` : '', scanning > 0 ? `${scanning} בסריקה עכשיו` : ''].filter(Boolean).join(' · ') },
+    (batchLive || scanning > 0) && { key: 'scan', title: 'סריקת מספרי וואטסאפ', text: [batchLive ? `${bp!.done} מתוך ${bp!.total}` : '', scanning > 0 ? `${ov && ov.total > 0 ? `נסרקו ${ov.done} מתוך ${ov.total}, ` : ''}${scanning} בסריקה עכשיו` : ''].filter(Boolean).join(' · ') },
     importProgress && { key: 'import', title: 'ייבוא מתווכים ויזמים', text: `${importProgress.done} מתוך ${importProgress.total}` },
   ].filter(Boolean) as { key: string; title: string; text: string }[];
   const disconnected = !ready || !active;
@@ -114,8 +116,8 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
         {/* The plus opens the scanner menu below; stopped, it becomes the unplugged icon that reconnects. */}
         <span className="inline-flex items-center gap-1">
           {disconnected && !act.isPending ? <Button size="icon" variant="ghost" className="h-8 w-7" aria-label="הקו מנותק. לחיצה מחברת מחדש וממשיכה מאותה נקודה" title="הקו מנותק. לחיצה מחברת מחדש וממשיכה מאותה נקודה" onClick={() => act.mutate({ action: 'resume' })}><Unplug className="h-4 w-4 text-destructive" /></Button>
-            : <Button size="icon" variant="ghost" className="h-8 w-7 bg-transparent text-lead-whatsapp shadow-none hover:bg-transparent hover:text-lead-whatsapp" aria-expanded={open} aria-label={open ? 'סגירת תפריט סריקת וואטסאפ' : 'פתיחת תפריט סריקת וואטסאפ'} title="סריקת וואטסאפ" disabled={act.isPending} onClick={() => setOpen(o => !o)}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Plus className={`h-5 w-5 transition-transform ${open ? 'rotate-45' : ''}`} />}</Button>}
-          {liveCount && <button type="button" className="shrink-0 tabular-nums text-xs font-semibold text-success" dir="ltr" aria-expanded={open} title="הפעולה שרצה עכשיו. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{liveCount}</button>}
+            : <Button size="icon" variant="ghost" className="h-8 w-7 bg-transparent text-lead-whatsapp shadow-none hover:bg-transparent hover:text-lead-whatsapp" aria-expanded={open} aria-label={open ? 'סגירת תפריט סריקת וואטסאפ' : 'פתיחת תפריט סריקת וואטסאפ'} title="סריקת וואטסאפ" disabled={act.isPending} onClick={() => setOpen(o => !o)}>{act.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : liveCount && !open ? <Loader2 className="h-5 w-5 animate-spin-burst" aria-hidden /> : <Plus className={`h-5 w-5 transition-transform ${open ? 'rotate-45' : ''}`} />}</Button>}
+          {liveCount && <button type="button" className="shrink-0 whitespace-nowrap tabular-nums text-xs font-semibold text-success" aria-expanded={open} title="הפעולה שרצה עכשיו. לחיצה לפרטים" onClick={() => setOpen(o => !o)}>{liveCount}</button>}
         </span>
         {/* Hidden while nothing waits for license verification. */}
         {redCount !== 0 && <span className="inline-flex items-center gap-0 [&>button]:h-8 [&>button]:w-7"><BulkBrokerRegistryRecheck onProgress={() => undefined} /><span role="status" className="tabular-nums text-xs text-muted-foreground" dir="ltr" title="ממתינים לאימות רישיון, מגן אדום">{redCount ?? '…'}</span></span>}
