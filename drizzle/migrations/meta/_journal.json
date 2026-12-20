@@ -4159,6 +4159,13 @@
       "when": 1797749577502,
       "tag": "0592_wa_group_discovery_details",
       "breakpoints": true
+    },
+    {
+      "idx": 593,
+      "version": "7",
+      "when": 1797750760250,
+      "tag": "0593_run_pending_wa_group_discovery_details",
+      "breakpoints": true
     }
   ]
 }

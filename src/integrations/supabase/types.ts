@@ -14131,14 +14131,18 @@ export type Database = {
       wa_group_discoveries: {
         Row: {
           created_at: string
+          description: string | null
           found_by: string
           id: string
           invite_code: string
           joined_at: string | null
           keywords: string[]
+          member_count: number | null
           opened_at: string | null
+          photo_url: string | null
           reason: string | null
           score: number
+          search_query: string | null
           source_title: string | null
           source_url: string | null
           status: string
@@ -14149,14 +14153,18 @@ export type Database = {
         ComputedFields: never
         Insert: {
           created_at?: string
+          description?: string | null
           found_by: string
           id?: string
           invite_code: string
           joined_at?: string | null
           keywords?: string[]
+          member_count?: number | null
           opened_at?: string | null
+          photo_url?: string | null
           reason?: string | null
           score?: number
+          search_query?: string | null
           source_title?: string | null
           source_url?: string | null
           status?: string
@@ -14166,14 +14174,18 @@ export type Database = {
         }
         Update: {
           created_at?: string
+          description?: string | null
           found_by?: string
           id?: string
           invite_code?: string
           joined_at?: string | null
           keywords?: string[]
+          member_count?: number | null
           opened_at?: string | null
+          photo_url?: string | null
           reason?: string | null
           score?: number
+          search_query?: string | null
           source_title?: string | null
           source_url?: string | null
           status?: string
