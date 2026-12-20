@@ -83,6 +83,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220280000_invite_queue_cloud_wa_only', what: 'מחסנית ההזמנות נשלחת מהענן גם כשהדף סגור; וואטסאפ רק ממספר שנמצא ביד2, לעולם לא מהטלפון בפרופיל' },
   { name: '20261220290000_wa_group_discovery', what: 'מציאת קבוצות וואטסאפ ציבוריות לפי מילות מפתח, הצעות של ריטה והצטרפות בלחיצה' },
   { name: '20261220300000_wa_group_discovery_details', what: 'פרטי קבוצות שנמצאו: שם, תמונה, תיאור ומספר חברים, וחיפוש חופשי' },
+  { name: '20261220310000_undelivered_recheck_complete', what: 'הודעה שלא נמסרה (גם של ריטה): בדיקה ביד 2, מספר חדש מתעדכן בכל מקום ונשלח שוב, בלי מספר חדש עובר לארכיון' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
