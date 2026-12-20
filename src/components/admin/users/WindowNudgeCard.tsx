@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { Clock } from 'lucide-react';
+import { Clock, ChevronDown } from 'lucide-react';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { ritaIdentityFor } from '@/lib/ritaIdentity';
 import { supabase } from '@/integrations/supabase/client';
@@ -52,16 +52,18 @@ export function useWindowNudge({ sync = false }: { sync?: boolean } = {}) {
 export function WindowNudgeSettings() {
   const { status, s, busy, error, run } = useWindowNudge();
   const [confirm, setConfirm] = useState(false);
+  // Collapsed by default: only the title, the status and the switch.
+  const [expanded, setExpanded] = useState(false);
   if (status.isError) return null;
   const personal = s?.via === 'personal';
   return <section className="space-y-3 rounded-lg border border-border p-3 text-right" aria-label="פנייה לפני סגירת החלון">
     <div className="flex items-center gap-2">
       <Clock className="h-4 w-4 shrink-0 text-green-600" aria-hidden />
-      <h3 className="flex-1 text-sm font-bold">פנייה לפני סגירת החלון</h3>
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="flex flex-1 items-center gap-1 text-right text-sm font-bold">פנייה לפני סגירת החלון<ChevronDown aria-hidden className={cn('h-4 w-4 text-muted-foreground transition-transform', expanded && 'rotate-180')} /></button>
       {s && <span className={cn('text-xs font-semibold', s.enabled ? 'text-green-600' : 'text-destructive')}>{s.enabled ? 'פועלת' : 'כבויה'}</span>}
       <Switch checked={!!s?.enabled} disabled={busy || !s} aria-label="הפעלת פנייה לפני סגירת החלון" onCheckedChange={v => v ? setConfirm(true) : void run({ action: 'settings', enabled: false })} />
     </div>
-    {s && <div className="space-y-3 text-sm">
+    {s && (expanded || confirm) && <div className="space-y-3 text-sm">
       {confirm && <div className="rounded-xl border border-success/50 bg-background p-2.5">
         <p className="text-sm font-semibold">להפעיל את הפנייה לפני סגירת החלון?</p>
         <p className="mb-2 text-xs text-muted-foreground">{personal ? `הודעה אחת מהוואטסאפ האישי שלך, ${afterLabel(s.after_hours ?? 24)} בלי תגובה מהמשתמש, ואחריה שאלה נפרדת אם זה בסדר לפנות.` : 'ריטה תשלח הודעה אחת בוואטסאפ למשתמשים שהחלון שלהם עומד להיסגר, בשעות הפעילות בלבד.'}</p>

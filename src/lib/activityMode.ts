@@ -18,7 +18,7 @@ export const ACTIVITY_MODE_LABELS: Record<ActivityMode, string> = {
 };
 export const ACTIVITY_MODE_HINTS: Record<ActivityMode, string> = {
   alert: "לטיפול ידני",
-  semi: "טיוטה לאישור שלי",
+  semi: "טיוטה לאישור",
   auto: "מענה אוטומטי",
 };
 export const ACTIVITY_IDENTITY_LABELS: Record<ActivityIdentity, string> = {

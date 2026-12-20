@@ -33,7 +33,7 @@ export function UsersAutomationButton() {
       onClick={() => setOpen(true)}
     >
       <span data-rita-avatar-state={mode === 'off' ? 'inactive' : mode} className="inline-flex p-[10px] -m-[10px]">
-        <RitaAutomationIcon mode={mode} size={32} />
+        <RitaAutomationIcon mode={mode} size={28} />
       </span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>
@@ -43,10 +43,15 @@ export function UsersAutomationButton() {
           <DialogDescription>מצב ריטה, פנייה לפני סגירת החלון והודעת ברוכים הבאים</DialogDescription>
         </DialogHeader>
         <div className="min-h-0 space-y-4 overflow-y-auto px-4 pb-4 pe-5 pt-14 sm:px-6 sm:pb-6 sm:pe-7">
+          <div className="space-y-1">
+            <h2 className="text-base font-bold">איך ריטה עונה למשתמשים בוואטסאפ</h2>
+            <p className="text-xs leading-relaxed text-muted-foreground">התראה בלבד: אתה עונה בעצמך. חצי אוטומט: ריטה מכינה טיוטה ואתה מאשר. אוטומטי: ריטה עונה לבד. בחצי אוטומט ובאוטומטי בוחרים אם היא עונה בשמך או בשם ריטה.</p>
+          </div>
           <RitaModeSelector className="w-full [&_button]:flex-1" value={mode} disabled={isUpdating} label="מצב ריטה בשיחות עם המשתמשים"
             onChange={next => update(workspaceModePatch(next)).then(() => setError(null), e => { setError(e instanceof Error ? e.message : 'השמירה נכשלה'); })} />
           {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
-          <p className="text-xs text-muted-foreground">אפשר לשנות לכל משתמש לחוד מהאייקון בפינה השמאלית התחתונה של הכרטיס שלו.</p>
+          <p className="text-xs text-muted-foreground">זו ברירת המחדל לכל המשתמשים. למשתמש מסוים משנים מהאייקון בפינה השמאלית התחתונה של הכרטיס שלו.</p>
+          <h2 className="pt-1 text-sm font-bold text-muted-foreground">הודעות אוטומטיות</h2>
           <WindowNudgeSettings />
           <WelcomeWhatsAppSettings />
         </div>

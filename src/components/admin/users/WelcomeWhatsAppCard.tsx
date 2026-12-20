@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { ChevronDown } from 'lucide-react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,8 @@ async function call(body: Record<string, unknown>) {
 export function WelcomeWhatsAppSettings() {
   const qc = useQueryClient();
   const [confirm, setConfirm] = useState(false);
+  // Collapsed by default: only the title, the status and the switch.
+  const [expanded, setExpanded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [viaDraft, setViaDraft] = useState<'personal' | 'official' | null>(null);
@@ -45,11 +48,11 @@ export function WelcomeWhatsAppSettings() {
   return <section className="space-y-3 rounded-lg border border-border p-3 text-right" aria-label="הודעת ברוכים הבאים">
     <div className="flex items-center gap-2">
       <WhatsAppIcon className="h-4 w-4 shrink-0 text-green-600" />
-      <h3 className="flex-1 text-sm font-bold">הודעת ברוכים הבאים</h3>
+      <button type="button" aria-expanded={expanded} onClick={() => setExpanded(v => !v)} className="flex flex-1 items-center gap-1 text-right text-sm font-bold">הודעת ברוכים הבאים<ChevronDown aria-hidden className={cn('h-4 w-4 text-muted-foreground transition-transform', expanded && 'rotate-180')} /></button>
       {s && <span className={cn('text-xs font-semibold', s.enabled ? 'text-green-600' : 'text-destructive')}>{s.enabled ? 'פועלת' : 'כבויה'}</span>}
       <Switch checked={!!s?.enabled} disabled={busy || !s} aria-label="הפעלת הודעת ברוכים הבאים" onCheckedChange={v => v ? setConfirm(true) : void run({ action: 'settings', enabled: false })} />
     </div>
-    {s && <div className="space-y-3 text-sm">
+    {s && (expanded || confirm) && <div className="space-y-3 text-sm">
       {confirm && <div className="rounded-xl border border-success/50 bg-background p-2.5">
         <p className="text-sm font-semibold">להפעיל את הודעת ברוכים הבאים?</p>
         <p className="mb-2 text-xs text-muted-foreground">{`ריטה תשלח את ההודעה ${via === 'personal' ? 'מהוואטסאפ האישי שלך' : 'מהוואטסאפ הרשמי'} לכל נרשם חדש, ${s.waiting} ממתינים כרגע מהשבוע האחרון.`}</p>
