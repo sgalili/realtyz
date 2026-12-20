@@ -4337,6 +4337,49 @@ export type Database = {
           },
         ]
       }
+      contact_suppressions: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          lift_confirmation: string | null
+          lifted_at: string | null
+          lifted_by: string | null
+          phone: string
+          phone_key: string
+          reason: string
+          source_message_id: string | null
+          source_text: string | null
+          user_id: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          lift_confirmation?: string | null
+          lifted_at?: string | null
+          lifted_by?: string | null
+          phone: string
+          phone_key: string
+          reason?: string
+          source_message_id?: string | null
+          source_text?: string | null
+          user_id?: string | null
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          lift_confirmation?: string | null
+          lifted_at?: string | null
+          lifted_by?: string | null
+          phone?: string
+          phone_key?: string
+          reason?: string
+          source_message_id?: string | null
+          source_text?: string | null
+          user_id?: string | null
+        }
+        Relationships: []
+      }
       credit_conversion_settings: {
         Row: {
           credits_per_ils: number
@@ -15154,6 +15197,10 @@ export type Database = {
           rita_mode: string
         }[]
       }
+      admin_lift_contact_suppression: {
+        Args: { _confirmation: string; _user: string }
+        Returns: number
+      }
       admin_link_referral: {
         Args: { _referred: string; _referrer: string }
         Returns: Json
@@ -16083,6 +16130,11 @@ export type Database = {
       }
       consume_visitor_rita_quota: {
         Args: { p_client: string }
+        Returns: boolean
+      }
+      contact_phone_key: { Args: { _phone: string }; Returns: string }
+      contact_send_blocked: {
+        Args: { _allow_reply?: boolean; _phone: string; _user?: string }
         Returns: boolean
       }
       continue_group_post_jobs: {
@@ -17305,6 +17357,7 @@ export type Database = {
       is_demo_viewer: { Args: { _uid: string }; Returns: boolean }
       is_junior_agent: { Args: { _user_id: string }; Returns: boolean }
       is_on_trial_plan: { Args: { _user_id: string }; Returns: boolean }
+      is_removal_request: { Args: { _text: string }; Returns: boolean }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
       is_trial_active: { Args: { _user_id: string }; Returns: boolean }
       is_user_banned: { Args: { _u: string }; Returns: boolean }
@@ -18414,6 +18467,17 @@ export type Database = {
           personal_wa: boolean
           user_id: string
         }[]
+      }
+      suppress_contact: {
+        Args: {
+          _at?: string
+          _message: string
+          _phone: string
+          _reason: string
+          _text: string
+          _user: string
+        }
+        Returns: boolean
       }
       suspend_unverified_broker_roles: {
         Args: Record<PropertyKey, never>

@@ -4208,6 +4208,13 @@
       "when": 1797757236321,
       "tag": "0599_contact_suppression_list",
       "breakpoints": true
+    },
+    {
+      "idx": 600,
+      "version": "7",
+      "when": 1797759087928,
+      "tag": "0600_run_pending_contact_suppression_list",
+      "breakpoints": true
     }
   ]
 }
