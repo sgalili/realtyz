@@ -13,6 +13,7 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
 type Suggestion = { id: string; invite_code: string; opened_at: string | null; source_title: string | null; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
+type SearchQuota = { limit: number | null; remaining: number | null; availableAt: string | null };
 
 /** Scores from Rita: 60 and up fits the request clearly; 30 to 59 may fit. */
 const BEST = 60;
@@ -88,6 +89,14 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   const [joinQueue, setJoinQueue] = useState<Suggestion[]>([]);
   const press = useRef<number | null>(null);
   const key = ['wa-group-discoveries', workspace];
+  const quotaKey = ['wa-group-search-quota', workspace];
+  const quota = useQuery({ queryKey: quotaKey, queryFn: () => call<SearchQuota>({ action: 'quota', workspace }), retry: false, refetchInterval: 60_000 });
+  useEffect(() => {
+    if (!quota.data?.availableAt) return;
+    const timer = window.setTimeout(() => { void qc.invalidateQueries({ queryKey: quotaKey }); }, Math.max(0, Date.parse(quota.data.availableAt) - Date.now()) + 1000);
+    return () => window.clearTimeout(timer);
+  }, [quota.data?.availableAt, workspace, qc]);
+  const canSearch = !!quota.data && quota.data.remaining !== 0 && !quota.isError;
   const list = useQuery({ queryKey: key, queryFn: async () => {
     const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,opened_at,source_title,title,reason,description,member_count,photo_url,score,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
     if (error) throw error;
@@ -130,6 +139,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     mutationFn: () => call<{ found: number; suggested: number }>({ action: 'search', workspace, query: query.trim() }),
     onSuccess: r => { toast.success(r.suggested ? `נמצאו ${r.suggested} קבוצות` : r.found ? 'נמצאו קבוצות, אבל אף אחת לא מתאימה מספיק. נסו לנסח אחרת' : 'לא נמצאו קבוצות ציבוריות. נסו לנסח אחרת'); void qc.invalidateQueries({ queryKey: key }); },
     onError: (e: Error) => toast.error(e.message),
+    onSettled: () => { void qc.invalidateQueries({ queryKey: quotaKey }); },
   });
   const mark = useMutation({
     mutationFn: (v: { id: string; status: 'joined' | 'dismissed' | 'suggested' }) => call({ action: 'mark', workspace, ...v }),
@@ -205,12 +215,18 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     <p className="text-sm text-muted-foreground">ריטה מחפשת קבוצות ציבוריות לפי התיאור שלכם, כולל אזור או כל פרט אחר. ההצטרפות בלחיצה, מהוואטסאפ האישי שלכם.</p>
     <div className="flex items-center gap-2">
       <div className="min-w-0 flex-1">
-        <Input value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending) find.mutate(); }} placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים" className="h-12 text-base placeholder:text-muted-foreground/50" />
+        <Input value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending && canSearch) find.mutate(); }} placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים" className="h-12 text-base placeholder:text-muted-foreground/50" />
       </div>
-      <button type="button" aria-label={find.isPending ? 'מחפשת' : 'חיפוש קבוצות'} title="חיפוש" disabled={query.trim().length < 2 || find.isPending} onClick={() => find.mutate()}
+      <button type="button" aria-label={find.isPending ? 'מחפשת' : 'חיפוש קבוצות'} title="חיפוש" disabled={query.trim().length < 2 || find.isPending || !canSearch} onClick={() => find.mutate()}
         className={cn('inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full text-white transition', query.trim().length >= 2 ? 'bg-[#25D366] hover:bg-[#1ebe5b]' : 'bg-[#25D366]/40')}>
         {find.isPending ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden /> : <Send className="h-5 w-5 -scale-x-100" aria-hidden />}
       </button>
+    </div>
+    <div role="status" className="text-xs text-muted-foreground tabular-nums">
+      {quota.isError ? <button type="button" onClick={() => void quota.refetch()}>טעינת המכסה מחדש</button>
+        : quota.data ? quota.data.limit === null ? 'ללא הגבלת חיפושים'
+          : <>נותרו {quota.data.remaining} מתוך {quota.data.limit} חיפושים ב־24 שעות{quota.data.remaining === 0 && quota.data.availableAt && <> · חיפוש נוסף ב־{new Date(quota.data.availableAt).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}</>}</>
+        : 'בודקת מכסת חיפושים…'}
     </div>
     {next && <div className="flex items-center gap-2 rounded-xl border border-success/40 bg-background p-2 text-sm">
       <span className="min-w-0 flex-1 truncate">הצטרפות {joinQueue.length > 1 ? `(נותרו ${joinQueue.length})` : ''}: {next.title || 'קבוצת וואטסאפ'}</span>

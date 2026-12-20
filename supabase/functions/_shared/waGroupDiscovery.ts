@@ -49,3 +49,12 @@ export function parseInvitePage(html: string): { name: string | null; photo: str
 
 export const DISCOVERY_SEARCHES_PER_DAY = 5;
 export const DISCOVERY_OPENS_PER_DAY = 10;
+
+export function discoverySearchQuota(unlimited: boolean, used: number, oldest: string | null) {
+  return {
+    limit: unlimited ? null : DISCOVERY_SEARCHES_PER_DAY,
+    remaining: unlimited ? null : Math.max(0, DISCOVERY_SEARCHES_PER_DAY - used),
+    availableAt: !unlimited && used >= DISCOVERY_SEARCHES_PER_DAY && oldest
+      ? new Date(Date.parse(oldest) + 24 * 3600_000).toISOString() : null,
+  };
+}

@@ -1,9 +1,10 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
+import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminClient, requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, DISCOVERY_SEARCHES_PER_DAY, DISCOVERY_OPENS_PER_DAY } from '../_shared/waGroupDiscovery.ts';
-reportDeployed('wa-group-discovery', '2026-12-20d');
+import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, discoverySearchQuota, DISCOVERY_OPENS_PER_DAY } from '../_shared/waGroupDiscovery.ts';
+reportDeployed('wa-group-discovery', '2026-12-20e');
 
 // Finds public WhatsApp groups by the user's keywords and suggests them. It never joins a group by itself:
 // the user taps to open each invitation in their own WhatsApp, a few a day, so their number is not put at risk.
@@ -12,6 +13,7 @@ const LOVABLE_API_KEY = Deno.env.get('LOVABLE_API_KEY');
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 
 const schema = z.discriminatedUnion('action', [
+  z.object({ action: z.literal('quota'), workspace: z.string().uuid() }),
   z.object({ action: z.literal('search'), workspace: z.string().uuid(), query: z.string().trim().min(2).max(300) }),
   z.object({ action: z.literal('enrich'), workspace: z.string().uuid() }),
   z.object({ action: z.literal('open'), workspace: z.string().uuid(), id: z.string().uuid() }),
@@ -94,6 +96,7 @@ Deno.serve(async req => {
   try { parsed = schema.safeParse(await req.json()); } catch { return json({ error: 'Invalid JSON' }, 400); }
   if (!parsed.success) return json({ error: 'בקשה לא תקינה' }, 400);
   const input = parsed.data;
+  if (who.kind !== 'user') return json({ error: 'אין הרשאה' }, 403);
   const admin = adminClient();
   if (!await canAccessWorkspace(who.userId, input.workspace, admin)) return json({ error: 'אין הרשאה למרחב העבודה הזה' }, 403);
   const since = new Date(Date.now() - 24 * 3600_000).toISOString();
@@ -102,11 +105,27 @@ Deno.serve(async req => {
     return count ?? 0;
   };
 
-  if (input.action === 'search') {
+  if (input.action === 'quota' || input.action === 'search') {
+    const caller = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_ANON_KEY')!, {
+      global: { headers: { Authorization: `Bearer ${who.token}` } }, auth: { persistSession: false },
+    });
+    const { data: unlimited, error: roleError } = await caller.rpc('has_role', { _user_id: who.userId, _role: 'super_admin' });
+    if (roleError) return json({ error: 'לא ניתן לבדוק את מכסת החיפושים כרגע' }, 503);
+    const usage = unlimited ? { count: 0, data: [], error: null } : await admin.from('wa_group_discovery_log')
+      .select('created_at', { count: 'exact' }).eq('workspace_owner_id', input.workspace).eq('kind', 'search')
+      .or('detail->>unlimited.is.null,detail->>unlimited.eq.false').gte('created_at', since)
+      .order('created_at', { ascending: true }).limit(1);
+    if (usage.error) return json({ error: 'לא ניתן לטעון את מכסת החיפושים כרגע' }, 503);
+    const quota = discoverySearchQuota(unlimited === true, usage.count ?? 0, usage.data?.[0]?.created_at ?? null);
+    if (input.action === 'quota') return json(quota);
+    if (quota.remaining === 0) return json({ error: 'מכסת החיפושים נוצלה. אפשר לחפש שוב כשהמכסה מתחדשת.', ...quota }, 429);
     if (!FIRECRAWL_API_KEY) return json({ error: 'החיפוש באינטרנט לא מוגדר כרגע' }, 503);
-    if (await countToday('search') >= DISCOVERY_SEARCHES_PER_DAY) return json({ error: `אפשר עד ${DISCOVERY_SEARCHES_PER_DAY} חיפושים ביום. נסו שוב מחר.` }, 429);
+    const { error: logError } = await admin.from('wa_group_discovery_log').insert({ workspace_owner_id: input.workspace, user_id: who.userId, kind: 'search', detail: { query: input.query, unlimited: unlimited === true } });
+    if (logError) return json({ error: 'לא ניתן להתחיל חיפוש כרגע' }, 503);
+  }
+
+  if (input.action === 'search') {
     const { keywords, area } = await plan(input.query);
-    await admin.from('wa_group_discovery_log').insert({ workspace_owner_id: input.workspace, user_id: who.userId, kind: 'search', detail: { query: input.query, keywords, area } });
     const hits = (await Promise.all(discoveryQueries(keywords, area).map(search))).flat();
     const seen = new Set<string>();
     const candidates: Candidate[] = [];
