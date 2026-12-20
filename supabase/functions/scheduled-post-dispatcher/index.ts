@@ -41,7 +41,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-20a');
+reportDeployed('scheduled-post-dispatcher', '2026-12-20b');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -306,6 +306,52 @@ Deno.serve(async (req) => {
       if (!ok) err = String(body.error ?? body.reason ?? body.status ?? response.status).slice(0, 300);
     } catch (e) { err = e instanceof Error ? e.message.slice(0, 300) : 'failed'; }
     await admin.from('broker_wa_audit_samples').update({ auto_resend_status: ok ? 'sent' : 'failed', auto_resend_error: ok ? null : err, auto_resend_at: new Date().toISOString() }).eq('id', r.id).eq('auto_resend_status', 'sending');
+  }
+  // The invitation stack runs here every minute, whether or not any screen is open, until every queued item is sent.
+  // Each item goes through the same official invitation functions and checks, in the name of the Super Admin who queued it.
+  {
+    const { error: prepError } = await admin.rpc('prepare_broker_invite_queue' as never);
+    if (prepError) console.error('[invite-queue-prepare]', prepError.message);
+    const started = Date.now();
+    const sendOne = async (fn: string, payload: Record<string, unknown>) => {
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/${fn}`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE}`, apikey: SERVICE },
+        body: JSON.stringify(payload), signal: AbortSignal.timeout(40000),
+      });
+      return { response, body: await response.json().catch(() => ({})) as Record<string, any> };
+    };
+    const mark = (id: string, status: string, error: string | null) => admin.from('broker_invite_queue').update({ status, error, updated_at: new Date().toISOString() }).eq('id', id).eq('status', 'sending');
+    const { data: waItems, error: waClaimError } = await admin.rpc('claim_broker_invite_queue' as never, { _channel: 'whatsapp', _limit: 25 } as never);
+    if (waClaimError) console.error('[invite-queue-claim]', waClaimError.message);
+    const waList = (waItems ?? []) as { id: string; broker_id: string; created_by: string }[];
+    for (const [i, it] of waList.entries()) {
+      // Time guard: whatever is left goes back to the line for the next minute.
+      if (Date.now() - started > 100_000) { await admin.from('broker_invite_queue').update({ status: 'queued', updated_at: new Date().toISOString() }).in('id', waList.slice(i).map(x => x.id)).eq('status', 'sending'); break; }
+      let status = 'failed'; let err: string | null = null;
+      try {
+        const { response, body } = await sendOne('admin-broker-invitation', { action: 'send', broker_id: it.broker_id, request_id: it.id, consent: true, demo: false, attachment_id: null, use_discovered_whatsapp: false, as_user: it.created_by, queue_item: it.id });
+        if (response.ok && body.success === true) status = 'sent';
+        else if (body.status === 'skipped' || body.status === 'duplicate') { status = body.status === 'duplicate' ? 'sent' : 'skipped'; err = String(body.error ?? body.reason ?? '').slice(0, 280) || null; }
+        else err = String(body.error ?? body.reason ?? response.status).slice(0, 280);
+        // Meta's pace or daily limit: back to the line and stop this minute; the next minute continues.
+        if (status === 'failed' && /131048|130429|131056|rate|limit|throughput/i.test(err ?? '')) {
+          await admin.from('broker_invite_queue').update({ status: 'queued', error: null, updated_at: new Date().toISOString() }).in('id', waList.slice(i).map(x => x.id)).eq('status', 'sending');
+          break;
+        }
+      } catch (e) { err = e instanceof Error ? e.message.slice(0, 280) : 'failed'; }
+      await mark(it.id, status, err);
+    }
+    const { data: mailItems, error: mailClaimError } = await admin.rpc('claim_broker_invite_queue' as never, { _channel: 'email', _limit: 10 } as never);
+    if (mailClaimError) console.error('[invite-queue-claim-email]', mailClaimError.message);
+    for (const it of (mailItems ?? []) as { id: string; broker_id: string; created_by: string }[]) {
+      let status = 'failed'; let err: string | null = null;
+      try {
+        const { body } = await sendOne('admin-broker-email-invitation', { action: 'send_batch', broker_id: it.broker_id, as_user: it.created_by, queue_item: it.id });
+        const r = (body.results ?? [])[0] as { status?: string; error?: string } | undefined;
+        status = r?.status === 'sent' ? 'sent' : r?.status === 'skipped' ? 'skipped' : 'failed'; err = r?.error ? String(r.error).slice(0, 280) : (body.error ? String(body.error).slice(0, 280) : null);
+      } catch (e) { err = e instanceof Error ? e.message.slice(0, 280) : 'failed'; }
+      await mark(it.id, status, err);
+    }
   }
   // Reuse this existing minute tick; invitations never add a permanent timer.
   // Only newly queued ElevenLabs journeys qualify; historical provider IDs are not replayed.

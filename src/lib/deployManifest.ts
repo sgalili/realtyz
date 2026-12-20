@@ -80,6 +80,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220250000_stop_nonresponse_reminders', what: 'עצירת התזכורת האוטומטית של 24 שעות למתווכים שלא ענו להזמנה (חוק הספאם)' },
   { name: '20261220260000_invite_undelivered_auto_recheck', what: 'הזמנה שלא נמסרה: בדיקה מיידית ביד2, אותו מספר לארכיון, מספר חדש מתעדכן וההזמנה נשלחת שוב' },
   { name: '20261220270000_broker_decline_stops_reminders', what: 'מתווך שענה "לא" או ביקש הסרה: כל התזכורות האוטומטיות נעצרות, כולל מי שכבר ענה כך' },
+  { name: '20261220280000_invite_queue_cloud_wa_only', what: 'מחסנית ההזמנות נשלחת מהענן גם כשהדף סגור; וואטסאפ רק ממספר שנמצא ביד2, לעולם לא מהטלפון בפרופיל' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -123,8 +124,9 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'homely-leads', rev: '2026-12-18a' },
   { name: 'homely-search', rev: '2026-12-18a' },
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
-  { name: 'admin-broker-invitation', rev: '2026-12-20a' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-20a' },
+  { name: 'admin-broker-invitation', rev: '2026-12-20b' },
+  { name: 'admin-broker-email-invitation', rev: '2026-12-20a' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-20b' },
 );
 
 export function lovablePrompt(migrations: string[], functions: string[]) {

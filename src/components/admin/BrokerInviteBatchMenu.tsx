@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Layers, ListChecks, Mail, MessageCircle } from 'lucide-react';
 import { toast } from 'sonner';
@@ -9,7 +9,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
-import { brokerWhatsAppRequest, BrokerInvitationSkipped } from '@/lib/brokerWhatsAppRequest';
+import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
 
@@ -20,41 +20,10 @@ export function useInviteQueue() {
   return useQuery({ queryKey: ['broker-invite-queue', gate.uid], enabled: gate.enabled, retry: false, refetchOnWindowFocus: false, staleTime: 15000, refetchInterval: 30000, queryFn: () => call<{ items: QueueItem[] }>({ action: 'queue_list' }) });
 }
 
-/** Sends queued invitations one by one through the existing official flows while this screen is open. */
-function useQueueRunner(items: QueueItem[] | undefined) {
-  const qc = useQueryClient();
-  const busy = useRef(false);
-  useEffect(() => {
-    const next = items?.find(i => i.status === 'queued');
-    if (!next || busy.current) return;
-    busy.current = true;
-    void (async () => {
-      let status: 'sent' | 'failed' | 'skipped' = 'failed'; let error: string | undefined;
-      try {
-        await call({ action: 'queue_mark', id: next.id, status: 'sending' });
-        if (next.channel === 'whatsapp') {
-          await brokerWhatsAppRequest('admin-broker-invitation', { action: 'send', broker_id: next.broker_id, request_id: next.id, consent: true, demo: false, attachment_id: null, use_discovered_whatsapp: false });
-          status = 'sent';
-        } else {
-          const { data, error: e } = await supabase.functions.invoke('admin-broker-email-invitation', { body: { action: 'send_batch', broker_id: next.broker_id } });
-          if (e) throw e;
-          const r = (data as { results?: { status: string; error?: string }[] })?.results?.[0];
-          status = r?.status === 'sent' ? 'sent' : r?.status === 'skipped' ? 'skipped' : 'failed'; error = r?.error;
-        }
-      } catch (e) { if (e instanceof BrokerInvitationSkipped) status = 'skipped'; error = e instanceof Error ? e.message.slice(0, 280) : 'failed'; }
-      await call({ action: 'queue_mark', id: next.id, status, ...(error ? { error } : {}) }).catch(() => undefined);
-      await new Promise(r => setTimeout(r, 2500));
-      busy.current = false;
-      ['broker-invite-queue', 'broker-contact-queue', 'broker-contact-history', 'broker-sent-brokers', 'broker-onboarding', 'admin-invite-delivery', 'super-admin-users-last-rita-message'].forEach(k => void qc.invalidateQueries({ queryKey: [k] }));
-    })();
-  }, [items, qc]);
-}
-
 export function BrokerInviteBatchMenu() {
   const qc = useQueryClient();
   const queue = useInviteQueue();
   const pending = usePendingInvitations();
-  useQueueRunner(queue.data?.items);
   const [channel, setChannel] = useState<QueueChannel | null>(null);
   const [tracking, setTracking] = useState(false);
   const [count, setCount] = useState('10');
@@ -67,11 +36,11 @@ export function BrokerInviteBatchMenu() {
   const verifiedOf = (list: { user_id: string }[]) => rechecked.data ? list.filter(b => rechecked.data!.has(b.user_id)).length : null;
   const waVerified = verifiedOf(waEligible);
   const ordered = channel === 'whatsapp' && rechecked.data ? [...eligible.filter(b => rechecked.data!.has(b.user_id)), ...eligible.filter(b => !rechecked.data!.has(b.user_id))] : eligible;
-  const active = items.filter(i => i.status === 'queued' || i.status === 'sending').length;
+  const active = items.filter(i => i.status === 'queued' || i.status === 'waiting_wa' || i.status === 'sending').length;
   const countValue = Number(count);
   const countValid = count.trim() !== '' && Number.isInteger(countValue) && countValue >= 1 && countValue <= Math.min(200, Math.max(1, eligible.length));
   const add = useMutation({ mutationFn: (ids: string[]) => call<{ added: number }>({ action: 'queue_add', channel, broker_ids: ids }), onSuccess: d => {
-    toast.success(d.added ? `${d.added} נוספו לתור ויישלחו ברצף` : 'לא נמצאו חשבונות מתאימים חדשים');
+    toast.success(d.added ? `${d.added} נוספו לתור ויישלחו מהענן ברצף, גם אם הדף ייסגר` : 'לא נמצאו חשבונות מתאימים חדשים');
     setChannel(null); setConfirmed(false);
     void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] });
   }, onError: (e: Error) => toast.error(e.message) });

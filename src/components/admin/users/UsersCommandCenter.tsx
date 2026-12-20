@@ -799,7 +799,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   // then invitations queued to go out, and only then everyone still waiting for a first invitation.
   // Invitations sent (or about to be sent) from the stack count right away, before the onboarding record refreshes.
   const inviteQueue = useInviteQueue();
-  const queuedAt = useMemo(() => { const m = new Map<string, number>(); for (const q of inviteQueue.data?.items ?? []) if (['queued', 'sending', 'sent'].includes(q.status)) m.set(q.broker_id, Math.max(m.get(q.broker_id) ?? 0, Date.parse(q.updated_at || q.created_at) || 0)); return m; }, [inviteQueue.data]);
+  const queuedAt = useMemo(() => { const m = new Map<string, number>(); for (const q of inviteQueue.data?.items ?? []) if (['queued', 'waiting_wa', 'sending', 'sent'].includes(q.status)) m.set(q.broker_id, Math.max(m.get(q.broker_id) ?? 0, Date.parse(q.updated_at || q.created_at) || 0)); return m; }, [inviteQueue.data]);
   const invitedAt = (a: CommandAccount) => Math.max(Date.parse(invitedAtOf?.(a.id) ?? '') || 0, Date.parse((notes.data?.[a.id] ?? []).find(n => n.kind === 'nudge')?.created_at ?? '') || 0, queuedAt.get(a.id) ?? 0);
   const waitingRank = (a: CommandAccount) => invitedAt(a) ? 0 : scheduledInvites.data?.get(a.id) ? 1 : 2;
   if (tab === 'waiting' && !searching && !archiveView) visible.sort((x, y) => waitingRank(x.a) - waitingRank(y.a) || invitedAt(y.a) - invitedAt(x.a) || liveAt(y.a) - liveAt(x.a));
@@ -878,7 +878,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   });
   const ensureUserLead = async (a: CommandAccount, name: string) => {
     if (!user?.id || !a.phone) throw new Error('no_phone');
-    const { data, error } = await supabase.from('leads').insert({ full_name: name, phone_number: a.phone, workspace_owner_id: user.id, assigned_to: user.id, status: 'new', lead_stage: 'new' } as never).select('id').single();
+    // The WhatsApp field holds only the number found in a Yad2 chat (or saved by hand), never a copy of the phone.
+    const { data: wa } = await supabase.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', a.id).eq('workspace_owner_id', a.id).maybeSingle();
+    const { data, error } = await supabase.from('leads').insert({ full_name: name, phone_number: a.phone, workspace_owner_id: user.id, assigned_to: user.id, status: 'new', lead_stage: 'new', ...(wa?.whatsapp_phone ? { preferences: { whatsapp_number: wa.whatsapp_phone } } : {}) } as never).select('id').single();
     if (error) throw error;
     await userLeads.refetch();
     return (data as { id: string }).id;
@@ -893,9 +895,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   async function openLeadCard(a: CommandAccount) {
     const tail = String(a.phone ?? '').replace(/\D/g, '').slice(-9);
     if (!user?.id || tail.length < 9) return;
-    const { data } = await supabase.from('leads').select('id, phone_number').eq('workspace_owner_id', user.id).ilike('phone_number', `%${tail.slice(-4)}`).order('created_at', { ascending: true }).limit(50);
-    const lead = ((data ?? []) as { id: string; phone_number: string | null }[]).find(l => String(l.phone_number ?? '').replace(/\D/g, '').slice(-9) === tail);
+    const [{ data }, { data: wa }] = await Promise.all([
+      supabase.from('leads').select('id, phone_number, preferences').eq('workspace_owner_id', user.id).ilike('phone_number', `%${tail.slice(-4)}`).order('created_at', { ascending: true }).limit(50),
+      supabase.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', a.id).eq('workspace_owner_id', a.id).maybeSingle(),
+    ]);
+    const lead = ((data ?? []) as { id: string; phone_number: string | null; preferences: Record<string, unknown> | null }[]).find(l => String(l.phone_number ?? '').replace(/\D/g, '').slice(-9) === tail);
     if (!lead) return;
+    // Keep the card's WhatsApp field on the real number found in Yad2.
+    if (wa?.whatsapp_phone && lead.preferences?.['whatsapp_number'] !== wa.whatsapp_phone) {
+      await supabase.from('leads').update({ preferences: { ...(lead.preferences ?? {}), whatsapp_number: wa.whatsapp_phone } } as never).eq('id', lead.id);
+    }
     setOpenId(a.id);
     navigate(`/lead-crm/${lead.id}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
   }
