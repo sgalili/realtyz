@@ -9,7 +9,7 @@ import { useSessionState } from '@/hooks/useSessionState';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSessionHidden } from '@/hooks/useSessionHidden';
-import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, IdCard, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, Wallet } from 'lucide-react';
+import { ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, Eye, X as CloseIcon, LayoutGrid, List, Activity, Ban, ChevronDown, PackageOpen, CircleCheck, Home, LogIn, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -27,7 +27,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { markSignupsSeen, readSignupsSeenAt } from '@/lib/adminSignupsSeen';
-import { Face, SignupDetails } from './RecentSignupsSummary';
+import { Face } from './RecentSignupsSummary';
 import { UserTimeline, useUserConversation, shownText } from './UserConversation';
 import { UserNudgeDialog, NEXT_STEP_LABEL, stepLine, joinReminderText, joinReminderLine, type NextStep, type NudgeStatus } from './UserNudgeDialog';
 import { PendingBrokerToolbar } from '@/components/admin/BrokerContactQueueCard';
@@ -45,12 +45,13 @@ type TabKey = StatusKey | 'all';
 const DAY = 86400000;
 /** Invitations treat an account that never signed in like a stuck one. */
 const nudgeOf = (s: StatusKey): NudgeStatus => s === 'waiting' ? 'stuck' : s;
-const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edge: string }> = {
-  waiting: { label: 'ממתין', chip: 'bg-muted text-muted-foreground', ring: 'ring-muted-foreground', edge: 'border-s-muted-foreground' },
-  new: { label: 'חדש', chip: 'bg-rita-semi/10 text-rita-semi', ring: 'ring-rita-semi', edge: 'border-s-rita-semi' },
-  active: { label: 'פעיל', chip: 'bg-success/15 text-success', ring: 'ring-success', edge: 'border-s-success' },
-  dormant: { label: 'רדום', chip: 'bg-warning/15 text-warning', ring: 'ring-warning', edge: 'border-s-warning' },
-  stuck: { label: 'תקוע', chip: 'bg-destructive/10 text-destructive', ring: 'ring-destructive', edge: 'border-s-destructive' },
+/** name: the card shows the status by the color of the full name (no pill): green active, dark yellow dormant, red stuck, orange new, black waiting. */
+const STATUS: Record<StatusKey, { label: string; chip: string; ring: string; edge: string; name: string }> = {
+  waiting: { label: 'ממתין', chip: 'bg-muted text-muted-foreground', ring: 'ring-muted-foreground', edge: 'border-s-muted-foreground', name: 'text-foreground' },
+  new: { label: 'חדש', chip: 'bg-rita-semi/10 text-rita-semi', ring: 'ring-rita-semi', edge: 'border-s-rita-semi', name: 'text-[#f97316]' },
+  active: { label: 'פעיל', chip: 'bg-success/15 text-success', ring: 'ring-success', edge: 'border-s-success', name: 'text-[#16a34a]' },
+  dormant: { label: 'רדום', chip: 'bg-warning/15 text-warning', ring: 'ring-warning', edge: 'border-s-warning', name: 'text-[#ca8a04]' },
+  stuck: { label: 'תקוע', chip: 'bg-destructive/10 text-destructive', ring: 'ring-destructive', edge: 'border-s-destructive', name: 'text-[#dc2626]' },
 };
 const TABS: { key: TabKey; label: string; tile: string }[] = [
   { key: 'all', label: 'כולם', tile: 'text-foreground bg-muted/60 border-border' },
@@ -130,7 +131,7 @@ export function statusWhen(iso: string, now = new Date()) {
   return `${at.toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' })} ${time}`;
 }
 
-export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onOpenCrm, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
+export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all', isImported, notInvited, invitedAtOf, sourceOf, onOpenImports, roleLabel, officeOf, listingsOf, importedListingsOf, buyersOf, balanceOf, onActivity, onEdit, onDelete, canDelete, onToggleSuspend, renderControls, selecting, selected, onToggleSelect, onLongPressSelect, onVisibleIds, onTabChange, searching = false, searchOpen = false, searchSlot, belowTabs, quietLines, factsRef, licenseOf, renderLicensePanel }: {
   /** Filled with a reader of each account's status and a short summary of its activity, for Rita's personal invitations. */
   factsRef?: { current: ((id: string) => { status: string; facts: string; line?: string; fixed?: string }) | null };
   /** A quiet line right under the tabs that scrolls away with the page. */
@@ -493,7 +494,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <button type="button" className={`${iconBtn} bg-amber-500/15 text-amber-600`} title="הוספת הערה" aria-label={`הערה על ${name}`} onClick={() => setNote({ account: a, text: '' })}><StickyNote className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-primary/10 text-primary`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><LogIn className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-violet-500/15 text-violet-600`} title="מעקב פעילות" aria-label={`מעקב פעילות של ${name}`} onClick={() => onActivity(a)}><Activity className="h-4 w-4" /></button>
-            <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="כרטיס CRM" aria-label={`כרטיס CRM של ${name}`} onClick={() => openCrm(a)}><IdCard className="h-4 w-4" /></button>
             <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>
             <DropdownMenu>
               <DropdownMenuTrigger asChild><button type="button" className={`${iconBtn} ms-auto text-muted-foreground hover:bg-muted`} title="עוד" aria-label={`עוד פעולות עבור ${name}`}><MoreVertical className="h-4 w-4" /></button></DropdownMenuTrigger>
@@ -523,7 +523,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   };
   const details = (a: CommandAccount) => {
     const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
-    const signedIn = signedInOf(a);
     const myNotes = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'note');
     const sent = (notes.data?.[a.id] ?? []).filter(n => n.kind === 'nudge');
     return <div className="border-t border-border/60">
@@ -531,8 +530,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             {myNotes.length > 0 && <ul className="mx-3 mt-3 space-y-1 rounded-lg bg-amber-500/10 p-2 text-xs">
               {myNotes.slice(0, 3).map((n, i) => <li key={i} className="flex gap-2"><StickyNote className="mt-0.5 h-3 w-3 shrink-0 text-amber-600" aria-hidden /><span className="min-w-0 flex-1 whitespace-pre-line break-words">{n.content}</span><span className="shrink-0 text-muted-foreground">{ago(n.created_at)}</span></li>)}
             </ul>}
-            <SignupDetails account={{ ...a, last_sign_in_at: signedIn ?? undefined }} name={name} office={officeOf(a.id)} role={roleLabel(a.id)} counts={{ listings_count: ownListings(a.id), imported_count: importedListings(a.id), buyers_count: buyersOf(a.id) }} onOpenCrm={() => openCrm(a)}
-              timeline={<UserTimeline userId={a.id} contact={{ name, avatar: a.avatar_url ?? null }} notes={sent} className="max-h-[28rem]" />} />
+            {/* No personal details block here: the timeline follows the controls directly. */}
+            <div className="px-3 pb-3 pt-3"><UserTimeline userId={a.id} contact={{ name, avatar: a.avatar_url ?? null }} notes={sent} className="max-h-[28rem]" /></div>
           </div>;
   };
   const listView = () => <Table>
@@ -777,12 +776,16 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     setOpenId(a.id);
     navigate(`/super-admin?section=rita-chats&user=${encodeURIComponent(a.id)}`, { state: { returnTo: window.location.pathname + window.location.search } });
   }
-  /** The user's client card in my CRM (never their own profile). The card stays open here, so the back arrow returns to it. */
-  function openCrm(a: CommandAccount) {
+  /** The photo or the name: the user's personal lead card in my own CRM (my workspace, same last 9 phone digits).
+   *  The card is kept open here and the hero back arrow returns to it at the same scroll. No lead: nothing happens, none is created. */
+  async function openLeadCard(a: CommandAccount) {
+    const tail = String(a.phone ?? '').replace(/\D/g, '').slice(-9);
+    if (!user?.id || tail.length < 9) return;
+    const { data } = await supabase.from('leads').select('id, phone_number').eq('workspace_owner_id', user.id).ilike('phone_number', `%${tail.slice(-4)}`).order('created_at', { ascending: true }).limit(50);
+    const lead = ((data ?? []) as { id: string; phone_number: string | null }[]).find(l => String(l.phone_number ?? '').replace(/\D/g, '').slice(-9) === tail);
+    if (!lead) return;
     setOpenId(a.id);
-    const id = leadOf(a.phone)?.id;
-    if (id) { navigate(`/lead-crm/${id}`, { state: { crmReturnTo: window.location.pathname + window.location.search } }); return; }
-    onOpenCrm(a);
+    navigate(`/lead-crm/${lead.id}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
   }
   const leadOf = (phone: string | null | undefined) => { const d = String(phone ?? '').replace(/\D/g, ''); return userLeads.data?.get(d.startsWith('0') ? `972${d.slice(1)}` : d) ?? null; };
   // The user's own profile decides the wording; with no gender saved there, the male form.
@@ -907,18 +910,20 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <span className="absolute left-1 top-[11px] z-10"><LeadRitaModeBadge key={leadOf(a.phone)?.id ?? `u-${a.id}`} leadId={leadOf(a.phone)?.id} leadName={leadOf(a.phone)?.full_name ?? name} leadMode={leadOf(a.phone)?.rita_mode} leadAutopilot={leadOf(a.phone)?.ai_autopilot} ensureLead={() => ensureUserLead(a, name)} iconSize={30} className="h-10 w-10 [&_[data-rita-mode-dot]]:!h-[17px] [&_[data-rita-mode-dot]]:!w-[17px]" /></span>
             {selecting && <SelectBox label={`בחירת ${name}`} checked={selected.includes(a.id)} onChange={() => onToggleSelect(a.id)} />}
             <button type="button" aria-expanded={open} aria-label={`${open ? 'סגירת' : 'פתיחת'} הכרטיס של ${name}`} className="flex min-w-0 flex-1 items-start gap-2 text-right" onClick={() => tapCard(a, open)}>
-              <span className="flex shrink-0 flex-col items-center gap-[6px]"><span role="link" tabIndex={0} title={`כרטיס ה CRM של ${name}`} aria-label={`כרטיס ה CRM של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); openCrm(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); openCrm(a); } }} className="block shrink-0 cursor-pointer rounded-full"><Face account={a} /></span>
+              <span className="flex shrink-0 flex-col items-center gap-[6px]"><span role="link" tabIndex={0} title={`כרטיס הלקוח של ${name}`} aria-label={`כרטיס הלקוח של ${name}`} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); void openLeadCard(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); void openLeadCard(a); } }} className="block shrink-0 cursor-pointer rounded-full"><Face account={a} /></span>
               <ChevronDown aria-hidden className={`pointer-events-none block h-4 w-4 text-muted-foreground transition-transform duration-200 ${open ? 'rotate-180' : ''}`} /></span>
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-1.5">
                   {isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}
                   {licenseOf?.(a.id) && <LicenseShield state={licenseOf(a.id)!} onOpen={() => setLicenseOpenId(id => id === a.id ? null : a.id)} />}
-                  {/* No role label: the name gets the room. Only a Super Admin stands out, by a red name. */}
-                  <span role="link" onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); openCrm(a); }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${/סופר/.test(roleLabel(a.id)) ? 'text-destructive' : ''}`} title={`כרטיס ה CRM של ${name}`}>{name}</span>
+                  {/* No role label and no status pill: the name gets the room, and its color is the status. */}
+                  <span role="link" tabIndex={0} onClick={e => { if (selecting || press.current?.fired) return; e.stopPropagation(); void openLeadCard(a); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); e.preventDefault(); void openLeadCard(a); } }} className={`min-w-0 cursor-pointer truncate text-sm font-bold hover:underline ${st.name}`} title={st.label} aria-label={`${name}, ${st.label}`}>{name}</span>
                   {!genderSaved[a.id] && !a.gender && <span role="radiogroup" aria-label="מגדר" className="flex shrink-0" onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <span key={g} role="radio" aria-checked={false} tabIndex={0} aria-label={label} title={label} className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base hover:bg-accent ${g === 'male' ? 'text-gender-male' : 'text-gender-female'} ${saveGender.isPending ? 'pointer-events-none opacity-50' : ''}`} onClick={e => { e.stopPropagation(); saveGender.mutate({ a, g }); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); saveGender.mutate({ a, g }); } }}>{icon}</span>)}</span>}
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
                     <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
+                    {/* Buyers and renters in their own counter; sellers and landlords are covered by the listings (house). */}
+                    {buyersOf(a.id) > 0 && <span className="flex items-center gap-0.5" title="קונים ושוכרים" aria-label={`${buyersOf(a.id)} קונים ושוכרים`}>{buyersOf(a.id)}<UserIcon className="h-3 w-3" aria-hidden /></span>}
                     <span className="flex items-center gap-0.5" title="הודעות עם ריטה" aria-label={`${pulse.messagesOf(a.id)} הודעות עם ריטה`}>{pulse.messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
                   </span>
                 </span>
@@ -929,7 +934,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 {/* A long status goes on to a second full line under the name, and only then ends with dots (the rest is in the open card). */}
                 <span className="mt-1 flex items-end gap-2">
                 <span className={`min-w-0 flex-1 text-right text-xs leading-6 text-foreground/80 ${open ? "block break-words" : "line-clamp-3"}`} title={chatLine || stage}>
-                  <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : invited ? 'נשלחה הזמנה' : st.label}</span>
+                  {/* The status itself is the name's color; only a paused account or an invitation keeps a small pill. */}
+                  {(a.is_suspended || queued || invited) && <span className={`me-1.5 inline-block rounded-full px-2 py-0.5 align-middle text-[11px] font-bold leading-4 ${invited && !a.is_suspended ? 'bg-success/15 text-success' : st.chip}`}>{a.is_suspended ? 'מושהה' : queued ? 'הזמנה מתוזמנת' : 'נשלחה הזמנה'}</span>}
                   {!chatLine && invited && !queued && !a.is_suspended && delivery && <span className="me-1.5 inline-block align-middle text-muted-foreground [&_svg]:h-3.5 [&_svg]:w-3.5"><Ticks status={delivery.status} /></span>}
                   {/* The last line of the chat with Rita, whoever wrote it, in place of the action summary. */}
                   {(chatLine || stageShort) && <span className="me-1.5">{chatLine || stageShort}</span>}
