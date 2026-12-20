@@ -1,6 +1,7 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("ai-agent", "2026-12-20c");
+import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
+reportDeployed("ai-agent", "2026-12-20d");
 import { transcribeAudioBytes } from "../_shared/ritaInboundMedia.ts";
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
@@ -2357,7 +2358,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 
     const aiData = await aiResponse.json();
     const aiMessage = aiData.choices?.[0]?.message ?? {};
-    const rawContent = String(aiMessage.content ?? "").trim();
+    const rawContent = stripStrayReplyPrefix(String(aiMessage.content ?? "")).trim();
 
     const webLookups = nativeToolArguments(aiMessage.tool_calls, "web_lookup");
     if (webLookups.length > 0 && !clientWriteTurn) {

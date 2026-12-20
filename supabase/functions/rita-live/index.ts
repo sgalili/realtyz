@@ -5,8 +5,9 @@ import { z } from 'npm:zod@3';
 import { adminClient, isSuperAdmin } from '../_shared/authz.ts';
 import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaChatMedia.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 
-reportDeployed('rita-live', '2026-12-19a');
+reportDeployed('rita-live', '2026-12-20d');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -187,6 +188,7 @@ Deno.serve(async req => {
     if (error) { ({ data: session } = await find()); if (!session) return json({ error: 'create_failed' }, 500); }
     else { session = data; created = true; }
   }
+  if (input.role === 'assistant') input.content = stripStrayReplyPrefix(input.content);
   if (input.role === 'assistant' && session!.mode === 'human') return json({ ok: true, mode: 'human' });
   const now = new Date().toISOString();
   // The same message logged twice (a retry, two open tabs, a double tap) is kept once, so the chat and the history never show it twice.

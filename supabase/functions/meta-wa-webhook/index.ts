@@ -31,8 +31,9 @@ import { orderedRitaSend } from '../_shared/ritaOpeningFlow.ts';
 import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
+import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
 import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
-reportDeployed("meta-wa-webhook", "2026-12-20c");
+reportDeployed("meta-wa-webhook", "2026-12-20d");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -50,7 +51,7 @@ type Cfg = Record<string, unknown>;
 async function sendOfficialText(admin: any, cfg: OfficialWa, to: string, body: string, fallbackId: string): Promise<void> {
   const res = await fetch(`https://graph.facebook.com/${cfg.api_version}/${cfg.phone_number_id}/messages`, {
     method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token}`, 'Content-Type': 'application/json' },
-    body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body } }),
+    body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body: stripStrayReplyPrefix(body) } }),
     signal: AbortSignal.timeout(15000),
   }).catch(() => null);
   if (res && !res.ok) console.warn('[meta-wa-webhook] official text rejected', res.status);

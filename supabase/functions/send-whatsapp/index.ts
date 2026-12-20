@@ -1,5 +1,6 @@
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("send-whatsapp", "2026-12-18a");
+import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
+reportDeployed("send-whatsapp", "2026-12-20d");
 import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
 import { missingTemplateValues } from "../_shared/templateComponentsCheck.ts";
 /**
@@ -1051,7 +1052,9 @@ Deno.serve(async (req) => {
     // Compliance: append the "AI-assisted content" disclosure footer when
     // requested by the caller. We do this AFTER body validation but BEFORE
     // dispatching, so the lead sees the same text we audit.
-    let outboundMessage = parsed.data.message ?? parsed.data.body ?? null;
+    // A free text never opens with a bare status circle (the model copied it from Rita's benefit list).
+    const cleanOutbound = (v: string | null | undefined) => (v && !parsed.data.template_id ? stripStrayReplyPrefix(v) : v ?? null);
+    let outboundMessage = cleanOutbound(parsed.data.message ?? parsed.data.body ?? null);
     // System-authored dynamic slots only. Never modify approved fixed template text.
     if (bearer === SERVICE_ROLE_KEY && outboundMessage?.includes('{{gender:') && !parsed.data.template_id) {
       const normalizedRecipient = normalizePhone(rawPhone);
@@ -1069,7 +1072,7 @@ Deno.serve(async (req) => {
       outboundMessage = r.text;
       disclosureAppended = r.appended;
     }
-    if (parsed.data.ai_assisted && outboundMessage !== (parsed.data.message ?? parsed.data.body)) return json({ success: false, error: 'התוכן השתנה לאחר האישור. נדרש אישור חדש לתוכן המלא' }, 409);
+    if (parsed.data.ai_assisted && outboundMessage !== cleanOutbound(parsed.data.message ?? parsed.data.body)) return json({ success: false, error: 'התוכן השתנה לאחר האישור. נדרש אישור חדש לתוכן המלא' }, 409);
 
     // Template dispatch. When the caller didn't pre-build `components`, we
     // look up the approved template body from the synced cache and map the
