@@ -16,6 +16,7 @@ import { requireCaller } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { enforceSingleEmojis, ensureLeadingEmojiBullets, EMOJI_BULLET_LAW, RICH_TEMPLATE_CONTRACT } from "../_shared/emoji.ts";
+import { reportDeployed } from '../_shared/deployMark.ts';
 import { ensureMandatoryComment } from "../_shared/mandatoryComment.ts";
 
 // HARD posting window: nothing is ever published before 09:00 or after 21:00.
@@ -40,6 +41,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
+reportDeployed('scheduled-post-dispatcher', '2026-12-20a');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -285,6 +287,25 @@ Deno.serve(async (req) => {
       });
       if (!response.ok) console.error('[broker-followup-dispatch]', response.status);
     } catch (error) { console.error('[broker-followup-dispatch]', error instanceof Error ? error.message : 'Request failed'); }
+  }
+  // Undelivered invitation, re-checked in Yad2 with a new number: send the invitation again once, through the same
+  // official invitation function and its checks, in the name of the Super Admin who sent the first one.
+  const { data: resends, error: resendError } = await admin.rpc('claim_broker_wa_auto_resends', { _limit: 5 });
+  if (resendError) console.error('[auto-resend-claim]', resendError.message);
+  for (const r of (resends ?? []) as { id: string; broker_id: string; auto_actor: string | null }[]) {
+    let ok = false; let err = '';
+    try {
+      if (!r.auto_actor) throw new Error('missing sender');
+      const response = await fetch(`${SUPABASE_URL}/functions/v1/admin-broker-invitation`, {
+        method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE}`, apikey: SERVICE },
+        body: JSON.stringify({ action: 'send', broker_id: r.broker_id, request_id: r.id, consent: true, demo: false, attachment_id: null, use_discovered_whatsapp: false, as_user: r.auto_actor, auto_sample: r.id }),
+        signal: AbortSignal.timeout(40000),
+      });
+      const body = await response.json().catch(() => ({})) as { success?: boolean; status?: string; error?: string; reason?: string };
+      ok = response.ok && body.success === true;
+      if (!ok) err = String(body.error ?? body.reason ?? body.status ?? response.status).slice(0, 300);
+    } catch (e) { err = e instanceof Error ? e.message.slice(0, 300) : 'failed'; }
+    await admin.from('broker_wa_audit_samples').update({ auto_resend_status: ok ? 'sent' : 'failed', auto_resend_error: ok ? null : err, auto_resend_at: new Date().toISOString() }).eq('id', r.id).eq('auto_resend_status', 'sending');
   }
   // Reuse this existing minute tick; invitations never add a permanent timer.
   // Only newly queued ElevenLabs journeys qualify; historical provider IDs are not replayed.

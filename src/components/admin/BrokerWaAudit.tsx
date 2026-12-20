@@ -13,7 +13,7 @@ import type { ContactBroker } from './BrokerContactQueueCard';
 import { BrokerWaReplyName } from './BrokerWaReplyName';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
-type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null; invite_reset_at?: string | null; reply_deadline?: string | null; send_reserved_at?: string | null; created_at?: string | null };
+type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null; invite_reset_at?: string | null; reply_deadline?: string | null; send_reserved_at?: string | null; created_at?: string | null; auto?: boolean | null; auto_outcome?: string | null; auto_resend_status?: string | null };
 type Verdict = 'ok' | 'review' | 'mismatch' | 'duplicate' | 'no_reply' | 'manual' | 'profile';
 
 const verdictLabels: Record<Verdict, string> = {
@@ -163,6 +163,7 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
           <b>{r.full_name || 'מתווך ללא שם'}</b>
           <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.fixed_at && r.found_phone ? r.found_phone : r.saved_phone)}</span>
           <span className={`text-xs ${r.fixed_at ? 'text-sky-600' : r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.fixed_at ? <>עודכן ממספר <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span>{r.invite_reset_at ? ', הוחזר לממתינים' : ''}</> : sampleLabel(r)}</span>
+          {r.auto && autoLabel(r) && <span className={`text-xs ${r.auto_resend_status === 'failed' ? 'text-destructive' : 'text-muted-foreground'}`}>{autoLabel(r)}</span>}
           <BrokerWaReplyName brokerId={r.broker_id} />
           {r.result === 'mismatch' && !r.fixed_at && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
         </>;
@@ -231,6 +232,14 @@ function BulkFixNumbers({ rows }: { rows: { brokerId: string; phone: string }[] 
   </div>;
 }
 
+/** What the automatic rule did after an undelivered invitation. */
+function autoLabel(r: SampleRow) {
+  if (r.auto_outcome === 'archived') return 'הזמנה שלא נמסרה, אותו מספר: הועבר לארכיון';
+  if (r.auto_resend_status === 'sent') return 'ההזמנה נשלחה שוב למספר החדש';
+  if (r.auto_resend_status === 'failed') return 'השליחה החוזרת נכשלה';
+  if (r.auto_resend_status === 'pending' || r.auto_resend_status === 'sending') return 'שולחת שוב את ההזמנה';
+  return 'בדיקה אוטומטית אחרי הזמנה שלא נמסרה';
+}
 function isWaiting(status: string) { return ['pending_source', 'reading_source', 'ready', 'sending', 'awaiting_reply'].includes(status); }
 function sampleLabel(r: SampleRow) {
   if (r.result === 'match') return r.name_ok === false ? 'תואם, השם לא הופיע בתשובה' : 'תואם';
