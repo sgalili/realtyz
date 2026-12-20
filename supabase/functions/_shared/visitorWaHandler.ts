@@ -4,6 +4,7 @@ import { VISITOR_WA_PROMPT } from './visitorWaPrompt.ts';
 import { brokerIntroduction, newBrokerContactOpening, readRitaPlatformMode, RITA_BROKER_KNOWLEDGE, RITA_BROKER_RESPONSE_RULES } from './ritaBrokerMessaging.ts';
 import { sendRitaOpening, orderedRitaSend } from './ritaOpeningFlow.ts';
 import { isPersonalWaSetupRequest, personalWaSetupReply } from './personalWaOnboarding.ts';
+import { stripStrayReplyPrefix } from './ritaReplyClean.ts';
 
 /** Only called after a verified Meta signature or service-only internal dispatch. */
 export async function isVisitorWhatsApp(admin: any, phone: string, text: string): Promise<boolean> {
@@ -91,13 +92,13 @@ export async function handleVisitorWhatsApp(admin: any, input: {
     if (historyError) throw new Error('visitor_history_failed');
     const messages = (rows ?? []).reverse().flatMap((row: { content: string; reply?: string }) => [
       { role: 'user' as const, content: row.content },
-      ...(row.reply ? [{ role: 'assistant' as const, content: row.reply }] : []),
+      ...(row.reply ? [{ role: 'assistant' as const, content: stripStrayReplyPrefix(row.reply) }] : []),
     ]);
     const knownBroker = brokerOnly ? await knownBrokerContext(admin, input.phone) : '';
     const call = createResponsesCall(request ?? new Request('https://toraff.co.il'), {
       baseURL: 'https://ai.gateway.lovable.dev/v1', apiKey: key, model: 'openai/gpt-6-astra',
     }, messages, brokerOnly ? `${RITA_BROKER_KNOWLEDGE}\n${RITA_BROKER_RESPONSE_RULES}\nהיסטוריית השיחה ציבורית בלבד, ללא מידע פרטי או כלי ביצוע. אין להבטיח שהקלטה נשלחה ללא תוצאת שליחה אמיתית. לאחר אישור נפרד לקישור ניתן למסור את קישור הכניסה הציבורי https://toraff.co.il/auth בלבד; אין להמציא קישור אישי או חשבון.${knownBroker}` : VISITOR_WA_PROMPT);
-    const reply = (await call.text()).trim();
+    const reply = stripStrayReplyPrefix(await call.text()).trim();
     if (!reply) { await finish({ state: 'failed', error_code: 'empty_or_refused_response' }); return true; }
     await sendReply(reply);
   } catch (error) {

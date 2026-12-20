@@ -72,14 +72,16 @@ type Who = 'rita' | 'self';
 const firstName = (name: string | null | undefined) => (name ?? '').trim().split(/\s+/)[0] ?? '';
 
 /**
- * Our protocol for an account we opened and invited, who has not signed in yet: the same reminder Rita sends by herself
- * to brokers who did not answer the invitation. Never "you signed up", because they did not sign up on their own.
+ * Our protocol for an account we opened and invited, who has not signed in yet: the next step (sign in) and why.
+ * Never "you signed up", because they did not sign up on their own. Rita's automatic non responder reminder is the
+ * approved Meta template in brokerReminderTemplates.ts, which keeps its approved wording until a new version is approved.
  */
 export function joinReminderLine(account: NudgeAccount, aboutRita = false) {
   const g = (m: string, w: string) => (account.gender === 'female' ? w : m);
+  // The next step itself, with a short why. No offer of a recording first.
   return aboutRita
-    ? `שמתי לב שעוד לא הספקת להמשיך את ההצטרפות שלך ל TORAFF. ${g('מוכן', 'מוכנה')} שריטה תשלח לך הודעה מוקלטת קצרה עם הדגמה, ותראה לך איך זה עובד עבורך?`
-    : `שמתי לב שעוד לא הספקת להמשיך את ההצטרפות שלך. ${g('מוכן', 'מוכנה')} שאשלח לך הודעה מוקלטת קצרה להדגמה ולהראות איך זה עובד עבורך?`;
+    ? `שמתי לב שעוד לא הספקת להמשיך את ההצטרפות שלך ל TORAFF. הצעד הבא הוא להיכנס לחשבון שכבר פתחנו לך, כי משם ריטה מתחילה לענות ללקוחות שלך ולפרסם את הנכסים שלך, ו${g('אתה רק מאשר', 'את רק מאשרת')}. הכניסה לוקחת דקה, עם קוד שמגיע לטלפון הזה.`
+    : `שמתי לב שעוד לא הספקת להמשיך את ההצטרפות שלך. הצעד הבא הוא להיכנס לחשבון שכבר פתחנו לך, כי משם אני מתחילה לענות ללקוחות שלך ולפרסם את הנכסים שלך, ו${g('אתה רק מאשר', 'את רק מאשרת')}. הכניסה לוקחת דקה, עם קוד שמגיע לטלפון הזה.`;
 }
 export function joinReminderText(account: NudgeAccount, who: Who, channel: Channel, adminFirst: string) {
   const hi = `היי ${firstName(account.full_name)}`.trim();
@@ -257,9 +259,9 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const preview = free ? text : checkinReady && (oneLine(line) || !body.includes('{{2}}')) ? body.replace('{{1}}', name).replace('{{2}}', oneLine(line)) : '';
   const blocked = !phone || !preview.trim() || (channel === 'official' && windowOpen.isLoading);
 
-  // A message that asks to sign in carries a login button (official, free text) or the login link as its last lines (my WhatsApp).
+  // A message that asks to sign in (and the join reminder, whose next step is signing in) carries a login button (official, free text) or the login link as its last lines (my WhatsApp).
   // Both are tracked short links, made once per open, so we know if the user clicked and what followed.
-  const wantsLogin = !invite && !target?.reminder && (free ? text : line).includes(LOGIN_CUE);
+  const wantsLogin = !invite && (!!target?.reminder || (free ? text : line).includes(LOGIN_CUE));
   // The link to Rita is shown as a button under the bubble, and goes out as its own last line.
   const linkLabel = who === 'rita' ? 'להמשך איתי בוואטסאפ הרשמי' : 'לשיחה עם ריטה';
   const hasLink = channel === 'personal' && withLink && !invite && !target?.reminder && !!target?.step && !wantsLogin;

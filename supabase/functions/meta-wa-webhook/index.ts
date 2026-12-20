@@ -13,7 +13,8 @@
  * Every event patches the matching `wa_providers` (WBA) row so the UI reflects
  * authorization immediately, and roadblocks are written to integration_error_logs.
  */
-import { markWhatsAppRead, nextDeliveryStatus, officialWa, storeInboundMedia } from "../_shared/ritaChatMedia.ts";
+import { fetchWaMedia, markWhatsAppRead, nextDeliveryStatus, officialWa, storeMediaBytes, type OfficialWa } from "../_shared/ritaChatMedia.ts";
+import { inboundMediaNode, mediaAckText, mediaFailText, mediaMessageText, readMediaContent } from "../_shared/ritaInboundMedia.ts";
 import { isSimulationOpeningText } from "../_shared/simulationOpening.ts";
 import { verifyMetaSignature } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
@@ -31,7 +32,7 @@ import { hasPropertyIdentity } from '../_shared/visitorWhatsAppPolicy.ts';
 import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
-reportDeployed("meta-wa-webhook", "2026-12-19e");
+reportDeployed("meta-wa-webhook", "2026-12-20a");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -43,6 +44,20 @@ const json = (body: Record<string, unknown>, status = 200) =>
 declare const EdgeRuntime: { waitUntil(work: Promise<unknown>): void };
 
 type Cfg = Record<string, unknown>;
+
+/** A short free text from the official number inside the open 24 hours, kept in Rita's transcript. */
+// deno-lint-ignore no-explicit-any
+async function sendOfficialText(admin: any, cfg: OfficialWa, to: string, body: string, fallbackId: string): Promise<void> {
+  const res = await fetch(`https://graph.facebook.com/${cfg.api_version}/${cfg.phone_number_id}/messages`, {
+    method: 'POST', headers: { Authorization: `Bearer ${cfg.access_token}`, 'Content-Type': 'application/json' },
+    body: JSON.stringify({ messaging_product: 'whatsapp', to, type: 'text', text: { body } }),
+    signal: AbortSignal.timeout(15000),
+  }).catch(() => null);
+  if (res && !res.ok) console.warn('[meta-wa-webhook] official text rejected', res.status);
+  const sent = res?.ok ? await res.json().catch(() => null) : null;
+  const { error } = await admin.rpc('record_rita_whatsapp_message', { _phone: to, _role: 'assistant', _content: body, _external_id: String(sent?.messages?.[0]?.id ?? fallbackId), _kind: 'text' });
+  if (error) console.error('[rita-transcript] official text', error.message);
+}
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -72,6 +87,9 @@ Deno.serve(async (req) => {
   const supabaseUrl = Deno.env.get("SUPABASE_URL")!;
   const serviceRoleKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
   const admin = createClient(supabaseUrl, serviceRoleKey, { auth: { persistSession: false } });
+  // The official number's credentials are read once per delivery.
+  let waCfgOnce: Promise<OfficialWa | null> | null = null;
+  const getWa = () => (waCfgOnce ??= officialWa(admin));
 
   let payload: any = null;
   try {
@@ -208,12 +226,14 @@ Deno.serve(async (req) => {
           }
 
 
-          for (const m of msgs) {
+          // deno-lint-ignore no-explicit-any
+          const handleOne = async (m: any) => {
+            let mediaFailNotice: (() => Promise<void>) | null = null;
             try {
               const from = String(m?.from ?? "").replace(/\D/g, "");
               if (!from) {
                 console.error('[meta-wa-webhook] sender_missing', { message_id: String(m?.id ?? ''), phone_number_id: phoneNumberId });
-                continue;
+                return;
               }
               // Every actual inbound message cancels a non-responder reminder, before any routing or slow work.
               const {error:reminderError}=await admin.rpc('note_broker_outreach_inbound',{_phone:from,_message:String(m?.id??'')});
@@ -226,21 +246,35 @@ Deno.serve(async (req) => {
                 if(prepareError)throw prepareError;
               }
               // Invited brokers' replies join their WhatsApp transcript in Rita's chats (unknown numbers are ignored server-side).
-              {const shown=replyText||m?.image?.caption||m?.video?.caption||m?.document?.caption||(m?.type==='audio'?'🎤 הודעה קולית':m?.type?`[${String(m.type)}]`:'');
+              {const shown=replyText||m?.image?.caption||m?.video?.caption||m?.document?.caption||({image:'📷 תמונה',document:'📄 קובץ',audio:'🎤 הודעה קולית',voice:'🎤 הודעה קולית',video:'🎬 סרטון',sticker:'🙂 מדבקה'} as Record<string,string>)[String(m?.type??'')]||(m?.type?`[${String(m.type)}]`:'');
               if(shown){const {error:logError}=await admin.rpc('record_rita_whatsapp_message',{_phone:from,_role:'user',_content:String(shown),_external_id:String(m?.id??''),_kind:'inbound'});if(logError)console.error('[rita-transcript] inbound',logError.message);}}
-              // Rita has seen it (blue ticks for the sender), and an attachment in her chats is kept so it can be shown.
-              {const waCfg=await officialWa(admin);const inboundId=String(m?.id??'');
-              if(waCfg&&inboundId){await markWhatsAppRead(waCfg,inboundId,!!replyText);
-                const node=['image','video','audio','document','sticker'].map(t=>m?.[t]).find(n=>n?.id);
-                if(node){const {data:ritaInbound}=await admin.from('rita_live_messages').select('id').eq('external_id',inboundId).maybeSingle();
-                  if(ritaInbound){const media=await storeInboundMedia(admin,waCfg,String(node.id),inboundId,String(node.mime_type??''),String(node.filename??''));if(media)await admin.from('rita_live_messages').update({media}).eq('id',ritaInbound.id);}}}}
+              // Rita has seen it (blue ticks and "typing" for the sender), without holding up the reply.
+              const waCfg=await getWa();const inboundId=String(m?.id??'');
+              const media=inboundMediaNode(m);
+              if(waCfg&&inboundId)EdgeRuntime.waitUntil(markWhatsAppRead(waCfg,inboundId,!!replyText||!!media));
+              // A file: Rita says at once that it arrived, keeps it for her chats, reads it, and answers like any message.
+              let mediaText:string|null=null;let mediaContent:string|null=null;
+              if(media){
+                const [{data:ritaInbound},{data:visitorSession}]=await Promise.all([
+                  admin.from('rita_live_messages').select('id').eq('external_id',inboundId).maybeSingle(),
+                  admin.from('visitor_whatsapp_sessions').select('phone').eq('phone',from).maybeSingle(),
+                ]);
+                // Only Rita's own conversations get her voice; a workspace's client is answered by that workspace's settings.
+                if((ritaInbound||visitorSession)&&waCfg&&media.kind!=='sticker'){
+                  await sendOfficialText(admin,waCfg,from,mediaAckText(media.kind),`media-ack-${inboundId}`);
+                  EdgeRuntime.waitUntil(markWhatsAppRead(waCfg,inboundId,true));
+                  mediaFailNotice=()=>sendOfficialText(admin,waCfg,from,mediaFailText(media.kind),`media-fail-${inboundId}`);
+                }
+                const file=waCfg?await fetchWaMedia(waCfg,media.id,media.mime):null;
+                if(file&&ritaInbound){const stored=await storeMediaBytes(admin,file,inboundId,media.name);if(stored)await admin.from('rita_live_messages').update({media:stored}).eq('id',ritaInbound.id);}
+                mediaContent=file?await readMediaContent({kind:media.kind,bytes:file.bytes,mime:file.mime}):null;
+                mediaText=mediaMessageText({kind:media.kind,name:media.name,caption:media.caption,content:mediaContent});
+                console.log('[rita-media] inbound file',{kind:media.kind,downloaded:Boolean(file),read:Boolean(mediaContent),rita:Boolean(ritaInbound||visitorSession)});
+              }
               // An answer about Rita's proactive follow-ups ("כן", "הפסק", "הגדרות", the menu numbers) is handled here and goes no further.
               if(replyText){const prefs=await handlePushPrefsMessage(admin,from,'official',replyText).catch(e=>{console.error('[rita-push-prefs] official',String(e));return null;});
-                if(prefs){const waCfg=await officialWa(admin);
-                  if(waCfg){const res=await fetch(`https://graph.facebook.com/${waCfg.api_version}/${waCfg.phone_number_id}/messages`,{method:'POST',headers:{Authorization:`Bearer ${waCfg.access_token}`,'Content-Type':'application/json'},body:JSON.stringify({messaging_product:'whatsapp',to:from,type:'text',text:{body:prefs.reply}}),signal:AbortSignal.timeout(20000)}).catch(()=>null);
-                    const sent=res?.ok?await res.json().catch(()=>null):null;
-                    await admin.rpc('record_rita_whatsapp_message',{_phone:from,_role:'assistant',_content:prefs.reply,_external_id:String(sent?.messages?.[0]?.id??`push-prefs-${String(m?.id??'')}`),_kind:'text'});}
-                  continue;}}
+                if(prefs){if(waCfg)await sendOfficialText(admin,waCfg,from,prefs.reply,`push-prefs-${String(m?.id??'')}`);
+                  return;}}
               // Admin rehearsal uses the existing verified handoff, never creates broker records.
               if(replyText&&!hasPropertyIdentity(replyText)){
                 const {data:simulationProfiles,error:simulationProfileError}=await admin.from('profiles').select('id').eq('phone',from).limit(10);
@@ -280,7 +314,7 @@ Deno.serve(async (req) => {
                       if(/"handled"\s*:\s*false/.test(body))return fallback('simulation_not_handled');
                     }).catch(error=>fallback(String(error)));
                     EdgeRuntime.waitUntil(work);
-                    continue;
+                    return;
                   }
                 }
               }
@@ -336,20 +370,20 @@ Deno.serve(async (req) => {
                       }catch(fallbackError){console.error('[broker-outreach-handoff] fallback failed',{reason:String(fallbackError),message_id:messageId});}
                     });
                     EdgeRuntime.waitUntil(work);
-                    continue;
+                    return;
                   }
                 }
               }
 
               // Public contact conversations never enter tenant routing or private CRM tools.
-              const visitorText = String(m?.text?.body ?? '');
+              const visitorText = String(m?.text?.body ?? '') || mediaText || '';
               if (visitorText && await isVisitorWhatsApp(admin, from, visitorText)) {
                 const work = handleVisitorWhatsApp(admin, {
                   phone: from, text: visitorText, messageId: String(m?.id ?? ''), officialPhoneNumberId: phoneNumberId,
                   name: contacts.find((c: any) => String(c?.wa_id ?? '').replace(/\D/g, '') === from)?.profile?.name,
                 }).catch(() => console.error('[meta-wa-webhook] public visitor processing failed'));
                 EdgeRuntime.waitUntil(work);
-                continue;
+                return;
               }
 
               // Rita answers the official number around the clock: a text from a number no workspace
@@ -360,7 +394,7 @@ Deno.serve(async (req) => {
                   name: contacts.find((c: any) => String(c?.wa_id ?? '').replace(/\D/g, '') === from)?.profile?.name,
                 }).catch(() => console.error('[meta-wa-webhook] new contact processing failed'));
                 EdgeRuntime.waitUntil(work);
-                continue;
+                return;
               }
 
               // Multi-tenant context routing: the official number is shared by
@@ -406,8 +440,8 @@ Deno.serve(async (req) => {
               // Audio/voice messages carry no text, so the AI leg would skip
               // them. Transcribe them first (Lovable AI STT) and treat the
               // transcript as a normal inbound text message.
-              let transcript: string | null = null;
-              if (type === "audio" || type === "voice") {
+              let transcript: string | null = media?.kind === "audio" ? mediaContent : null;
+              if ((type === "audio" || type === "voice") && !transcript && !mediaText) {
                 const mediaId = String(m?.audio?.id ?? m?.voice?.id ?? "");
                 transcript = await transcribeWaVoiceNote(admin, {
                   mediaId,
@@ -416,7 +450,8 @@ Deno.serve(async (req) => {
                   language: "he",
                 });
               }
-              const content = transcript ?? baseContent;
+              // A file Rita read (or could not open) is answered like a typed message.
+              const content = transcript ?? mediaText ?? baseContent;
 
 
               // 1. Ensure a CRM lead exists for this sender.
@@ -499,7 +534,8 @@ Deno.serve(async (req) => {
                   // thread (and the AI) reads them like any other message.
                   transcribed_audio: Boolean(transcript),
                   transcript_source: transcript ? "lovable_ai_stt" : null,
-                  original_content: transcript ? baseContent : null,
+                  original_content: transcript || mediaText ? baseContent : null,
+                  media_read: media ? Boolean(mediaContent) : null,
                   // Inbound rows carry an explicit status so the chat window can
                   // render delivery state consistently with outbound bubbles.
                   status: "received",
@@ -518,7 +554,7 @@ Deno.serve(async (req) => {
               // send-whatsapp → official Meta Cloud API number.
               // A transcribed voice note behaves exactly like an inbound text message.
               const isTextLike =
-                ["text", "button", "interactive"].includes(type) || Boolean(transcript);
+                ["text", "button", "interactive"].includes(type) || Boolean(transcript) || Boolean(mediaText);
               if (!isTextLike || !String(content).trim() || String(content).startsWith("[")) {
                 console.log("[autopilot] skipped non-text inbound", {
                   type,
@@ -577,6 +613,7 @@ Deno.serve(async (req) => {
                 console.log("[autopilot] dispatching AI leg", traceCtx);
 
                 const startedAt = Date.now();
+                const failNotice = mediaFailNotice;
                 const trigger = (async () => {
                   try {
                     const r = await fetch(`${supabaseUrl}/functions/v1/whatsapp-webhook`, {
@@ -614,10 +651,13 @@ Deno.serve(async (req) => {
                         errorMessage: `AI autopilot produced no reply (${outcome || "unknown"})`,
                         context: { ...traceCtx, status: r.status, elapsedMs, response: raw.slice(0, 800) },
                       });
+                      // A file Rita already said she is checking still gets an honest line when no answer came out.
+                      if (failNotice && (!r.ok || outcome === "empty_ai_reply")) await failNotice().catch(() => undefined);
                     }
                   } catch (e) {
                     const msg = e instanceof Error ? e.message : String(e);
                     console.error("[autopilot] AI leg dispatch failed", msg);
+                    if (failNotice) await failNotice().catch(() => undefined);
                     await logIntegrationError({
                       integration: "whatsapp",
                       functionName: "meta-wa-webhook",
@@ -647,6 +687,8 @@ Deno.serve(async (req) => {
             } catch (inner) {
               const msg = inner instanceof Error ? inner.message : String(inner);
               console.error("[meta-wa-webhook] message handling error", msg);
+              // A file is never left without an answer: a short honest line, and the chat goes on.
+              if (mediaFailNotice) await mediaFailNotice().catch(() => undefined);
               await logIntegrationError({
                 integration: "whatsapp",
                 functionName: "meta-wa-webhook",
@@ -655,6 +697,11 @@ Deno.serve(async (req) => {
               });
             }
 
+          };
+          for (const m of msgs) {
+            // A file is acknowledged at once and read in the background, so Meta gets its 200 right away.
+            if (inboundMediaNode(m)) EdgeRuntime.waitUntil(handleOne(m));
+            else await handleOne(m);
           }
           continue;
         }
