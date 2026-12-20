@@ -1,6 +1,8 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Loader2, Search, Sparkles, Trash2, Users, X } from 'lucide-react';
+import { Loader2, Search, Trash2, Users, X } from 'lucide-react';
+import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
+import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { Checkbox } from '@/components/ui/checkbox';
 import { cn } from '@/lib/utils';
 import { toast } from 'sonner';
@@ -8,10 +10,42 @@ import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 
-type Suggestion = { id: string; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
+type Suggestion = { id: string; invite_code: string; source_title: string | null; title: string | null; reason: string | null; description: string | null; member_count: number | null; photo_url: string | null; score: number; status: 'suggested' | 'opened' | 'joined' | 'dismissed' };
 
 /** Scores from Rita: 60 and up fits the request clearly; 30 to 59 may fit. */
 const BEST = 60;
+
+const EXAMPLES = ['דירות להשכרה בתל אביב', 'מתווכים וסוכני נדל״ן באזור השרון', 'משקיעי נדל״ן בצפון', 'דירות למכירה בירושלים', 'שיתופי פעולה בין מתווכים'];
+
+/** Placeholder that types an example, erases it and types the next. */
+function useTypingExample(active: boolean) {
+  const [text, setText] = useState('');
+  useEffect(() => {
+    if (!active) return;
+    let example = 0, length = 0, deleting = false, timer = 0;
+    const tick = () => {
+      const word = EXAMPLES[example]!;
+      length += deleting ? -1 : 1;
+      setText(word.slice(0, length));
+      let wait = deleting ? 35 : 75;
+      if (!deleting && length >= word.length) { deleting = true; wait = 1600; }
+      else if (deleting && length <= 0) { deleting = false; example = (example + 1) % EXAMPLES.length; wait = 400; }
+      timer = window.setTimeout(tick, wait);
+    };
+    timer = window.setTimeout(tick, 400);
+    return () => window.clearTimeout(timer);
+  }, [active]);
+  return text;
+}
+
+/** A phone number from the place the group was found (usually its manager's), shown under the name. */
+function phoneOf(...values: (string | null)[]) {
+  for (const v of values) {
+    const m = v?.match(/(?:\+?972[\s-]?|0)5\d(?:[\s-]?\d){7}/);
+    if (m) { const digits = m[0].replace(/\D/g, '').replace(/^972/, '0'); return formatPhoneDisplay(digits); }
+  }
+  return null;
+}
 
 const call = async <T,>(body: Record<string, unknown>): Promise<T> => {
   const { data, error } = await supabase.functions.invoke('wa-group-discovery', { body });
@@ -44,10 +78,19 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   const press = useRef<number | null>(null);
   const key = ['wa-group-discoveries', workspace];
   const list = useQuery({ queryKey: key, queryFn: async () => {
-    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,title,reason,description,member_count,photo_url,score,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
+    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,source_title,title,reason,description,member_count,photo_url,score,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
     if (error) throw error;
     return (data ?? []) as Suggestion[];
   } });
+  // Suggestions saved without a name or photo get them from their invitation page, once per visit.
+  const needsDetails = (list.data ?? []).some(s => !s.photo_url);
+  useQuery({ queryKey: ['wa-group-discoveries-enrich', workspace], enabled: needsDetails, staleTime: Infinity, retry: false, queryFn: async () => {
+    const r = await call<{ updated: number }>({ action: 'enrich', workspace }).catch(() => ({ updated: 0 }));
+    if (r.updated) void qc.invalidateQueries({ queryKey: key });
+    return r;
+  } });
+  const [focused, setFocused] = useState(false);
+  const example = useTypingExample(!query && !focused);
   const find = useMutation({
     mutationFn: () => call<{ found: number; suggested: number }>({ action: 'search', workspace, query: query.trim() }),
     onSuccess: r => { toast.success(r.suggested ? `נמצאו ${r.suggested} קבוצות` : r.found ? 'נמצאו קבוצות, אבל אף אחת לא מתאימה מספיק. נסו לנסח אחרת' : 'לא נמצאו קבוצות ציבוריות. נסו לנסח אחרת'); void qc.invalidateQueries({ queryKey: key }); },
@@ -88,6 +131,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     // Older suggestions may carry a phone number as their name, which says nothing about the group.
     const name = s.title && !/^[\d\s+()-]+$/.test(s.title) ? s.title : 'קבוצת וואטסאפ';
     const chosen = picked.includes(s.id);
+    const phone = phoneOf(s.title, s.source_title);
     return <li key={s.id}
       className={cn('select-none rounded-xl bg-muted/50 p-3 text-sm', chosen && 'ring-2 ring-success/60')}
       onPointerDown={() => holdStart(s.id)} onPointerUp={holdEnd} onPointerLeave={holdEnd} onPointerCancel={holdEnd}
@@ -98,11 +142,15 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
         <GroupPhoto src={s.photo_url} name={name} />
         <div className="min-w-0 flex-1">
           <p className="font-semibold">{name}</p>
-          {s.member_count ? <p className="flex items-center gap-1 text-xs text-muted-foreground"><Users className="h-3.5 w-3.5" aria-hidden /><span className="tabular-nums">{s.member_count.toLocaleString('he-IL')}</span> חברים</p> : null}
+          {phone && <p dir="ltr" className="text-end text-xs tabular-nums text-muted-foreground">{phone}</p>}
           {s.description && <p className="text-xs text-foreground/80">{s.description}</p>}
           {s.score < BEST && s.reason && !s.reason.startsWith('נמצא קישור') && <p className="text-xs text-muted-foreground">{s.reason}</p>}
         </div>
-        {!selecting && <button type="button" className="shrink-0 rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="הסרת ההצעה" title="הסרה" onClick={() => mark.mutate({ id: s.id, status: 'dismissed' })}><X className="h-4 w-4" /></button>}
+        {!selecting && <div className="flex shrink-0 items-center gap-1">
+          {s.member_count ? <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground" title="חברים בקבוצה"><Users className="h-3.5 w-3.5" aria-hidden /><span className="tabular-nums">{s.member_count.toLocaleString('he-IL')}</span></span> : null}
+          <button type="button" className="rounded-full p-1 hover:bg-muted" aria-label={`צפייה בקבוצה ${name} בוואטסאפ`} title="צפייה בקבוצה בוואטסאפ" onClick={e => { e.stopPropagation(); window.open(`https://chat.whatsapp.com/${s.invite_code}`, '_blank', 'noopener,noreferrer'); }}><WhatsAppIcon className="h-[18px] w-[18px] text-[#25D366]" /></button>
+          <button type="button" className="rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="הסרת ההצעה" title="הסרה" onClick={() => mark.mutate({ id: s.id, status: 'dismissed' })}><X className="h-4 w-4" /></button>
+        </div>}
       </div>
       {!selecting && <div className="mt-2 flex items-center justify-end gap-2">
         {s.status === 'opened'
@@ -119,9 +167,8 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     {!inline && <div className="flex items-center gap-2"><Search className="h-5 w-5 text-emerald-700" aria-hidden /><h2 className="text-lg font-semibold">מציאת קבוצות וואטסאפ חדשות</h2></div>}
     <p className="text-sm text-muted-foreground">ריטה מחפשת קבוצות ציבוריות לפי התיאור שלכם, כולל אזור או כל פרט אחר. ההצטרפות בלחיצה, מהוואטסאפ האישי שלכם.</p>
     <div className="flex items-center gap-2">
-      <div className="relative min-w-0 flex-1">
-        <Sparkles className="pointer-events-none absolute right-3 top-1/2 h-5 w-5 -translate-y-1/2 text-primary" aria-hidden />
-        <Input value={query} maxLength={300} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending) find.mutate(); }} placeholder="מה מחפשים? לדוגמה: דירות להשכרה בתל אביב" aria-label="תיאור הקבוצות שמחפשים" className="h-12 pr-10 text-base" />
+      <div className="min-w-0 flex-1">
+        <Input value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)} onKeyDown={e => { if (e.key === 'Enter' && query.trim().length >= 2 && !find.isPending) find.mutate(); }} placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים" className="h-12 text-base placeholder:text-muted-foreground/50" />
       </div>
       <Button className="h-12 shrink-0 bg-success text-success-foreground hover:bg-success/90" disabled={query.trim().length < 2 || find.isPending} onClick={() => find.mutate()}>
         {find.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden /> : <Search className="h-4 w-4" aria-hidden />}{find.isPending ? 'מחפשת…' : 'חיפוש'}
