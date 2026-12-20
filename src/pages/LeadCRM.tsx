@@ -1102,15 +1102,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     staleTime: 0,
     refetchInterval: 20_000,
   });
-  const nothingToSearch = !isDemoMode && realTotalFetched && realTotalCount === 0;
-  // Nothing to search yet: the hero magnifier (emptyKey "leads") is hidden.
-  useReportHeroSearchEmpty('leads', realTotalFetched ? nothingToSearch : undefined);
-  useEffect(() => {
-    nothingToSearchRef.current = nothingToSearch;
-    if (nothingToSearch) setSearchOpen(false);
-    window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: nothingToSearch ? false : searchOpen, available: !nothingToSearch } }));
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [nothingToSearch]);
   const uniqueCities = isDemoMode
     ? [...new Set([...demoVoters.map((v) => v.city).filter(Boolean), ...(filterOptions?.cities ?? [])])]
     : filterOptions?.cities ?? [];
@@ -1213,6 +1204,17 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     });
   }, [leads, profileFilter]);
   const listEmpty = !isLoading && filtered?.length === 0;
+  // Nothing to search in the list on screen (the account, or only this tab or type, with no filter set): the magnifier hides.
+  const noListFilter = !search && interestFilter === 'all' && cityFilter === 'all' && statusFilter === 'all' && profileFilter === 'all';
+  const nothingToSearch = (!isDemoMode && realTotalFetched && realTotalCount === 0) || (listEmpty && noListFilter);
+  // Nothing to search yet: the hero magnifier (emptyKey "leads") is hidden.
+  useReportHeroSearchEmpty('leads', realTotalFetched || isDemoMode ? nothingToSearch : undefined);
+  useEffect(() => {
+    nothingToSearchRef.current = nothingToSearch;
+    if (nothingToSearch) setSearchOpen(false);
+    window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: nothingToSearch ? false : searchOpen, available: !nothingToSearch } }));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [nothingToSearch]);
   const { data: timelineCounts } = useLeadTimelineCounts(lockedKind ? (filtered ?? []).map((l: any) => l.id) : []);
 
   const getScoreColor = (score: number | null) => {
