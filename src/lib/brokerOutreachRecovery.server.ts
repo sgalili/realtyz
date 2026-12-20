@@ -6,7 +6,8 @@ import { readBrokerLinkPermission } from './brokerLinkPermission.server';
 import { scopeBrokerRun } from './brokerJourneyRun';
 import { orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { normalizeRitaGender } from './ritaVoice';
-import { verifiedBrokerReminderTemplate, type BrokerReminderMetaTemplate } from './brokerReminderTemplates';
+import { brokerReminderV2Name, verifiedBrokerReminderTemplate, verifiedBrokerReminderV2, type BrokerReminderMetaTemplate } from './brokerReminderTemplates';
+import { createTrackedLink } from '../../supabase/functions/_shared/trackedLink';
 
 type Job = Database['public']['Tables']['broker_outreach_recovery_jobs']['Row'];
 class TemplateApprovalRequired extends Error {}
@@ -50,8 +51,7 @@ async function sendNonresponseReminder(admin: RitaAdmin, job: Job) {
   if (!allowed) { await saveJob(admin, job, { status: 'cancelled' }); return; }
   const { data: settings, error: settingsError } = await admin.from('platform_system_settings').select('broker_nonresponse_template_name').eq('id', true).single();
   if (settingsError) throw settingsError;
-  const name = settings.broker_nonresponse_template_name;
-  if (!name) throw new TemplateApprovalRequired('No approved 24-hour reminder template is configured');
+  const configured = settings.broker_nonresponse_template_name;
   if (!job.sender_owner_id || !job.phone) throw new Error('Missing authorized invitation sender or personal WhatsApp number');
   const { data: role, error: roleError } = await admin.from('user_roles').select('user_id').eq('user_id', job.sender_owner_id).eq('role', 'super_admin').maybeSingle();
   if (roleError) throw roleError;
@@ -65,22 +65,35 @@ async function sendNonresponseReminder(admin: RitaAdmin, job: Job) {
   const token = String(process.env['META_WA_ACCESS_TOKEN'] ?? config['access_token'] ?? '');
   const version = String(config['api_version'] ?? 'v25.0');
   if (!/^\d+$/.test(waba) || !/^\d+$/.test(number) || !/^v\d+\.0$/.test(version) || !token) throw new Error('Official WhatsApp account is unavailable');
-  const check = await fetch(`https://graph.facebook.com/${version}/${waba}/message_templates?name=${encodeURIComponent(name)}&fields=name,status,language,components&limit=100`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
-  if (!check.ok) throw new TemplateApprovalRequired(`Meta approval check failed (${check.status})`);
-  const result = await check.json() as { data?: BrokerReminderMetaTemplate[] };
+  // Both the configured v1 and this gender's v2, read by exact name.
+  const { data: who } = await admin.from('profiles').select('gender').eq('id', job.workspace_owner_id).single();
+  const names = [...new Set([configured, brokerReminderV2Name(normalizeRitaGender(who?.gender))].filter(Boolean) as string[])];
+  const found: BrokerReminderMetaTemplate[] = [];
+  for (const n of names) {
+    const check = await fetch(`https://graph.facebook.com/${version}/${waba}/message_templates?name=${encodeURIComponent(n)}&fields=name,status,language,components&limit=100`, { headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10_000) });
+    if (!check.ok) throw new TemplateApprovalRequired(`Meta approval check failed (${check.status})`);
+    found.push(...((await check.json() as { data?: BrokerReminderMetaTemplate[] }).data ?? []));
+  }
+  const result = { data: found };
   const { data: profile, error: profileError } = await admin.from('profiles').select('full_name,gender').eq('id', job.workspace_owner_id).single();
   const { data: onboarding, error: onboardingError } = await admin.from('admin_broker_onboarding').select('invitation_link_token').eq('user_id', job.workspace_owner_id).single();
   if (profileError || onboardingError) throw profileError ?? onboardingError;
   if (!profile || !onboarding?.invitation_link_token) throw new TemplateApprovalRequired('An authorized recipient and invitation link are required');
   const gender = normalizeRitaGender(profile.gender);
-  if (!verifiedBrokerReminderTemplate(result.data ?? [], name, gender)) throw new TemplateApprovalRequired('Reminder template is not approved with the matching recipient-gender wording');
+  // v2 (sign in next, with a login button) once Meta approves it; until then the configured v1.
+  const v2 = verifiedBrokerReminderV2(result.data ?? [], gender);
+  const name = v2 ? brokerReminderV2Name(gender) : configured;
+  if (!name) throw new TemplateApprovalRequired('No approved 24-hour reminder template is configured');
+  if (!v2 && !verifiedBrokerReminderTemplate(result.data ?? [], name, gender)) throw new TemplateApprovalRequired('Reminder template is not approved with the matching recipient-gender wording');
+  const loginCode = v2 ? (await createTrackedLink(admin as never, { path: '/auth', source: 'reminder_v2', userId: job.workspace_owner_id })).split('/l/')[1] ?? '' : '';
+  if (v2 && !loginCode) throw new Error('Tracked login link could not be created');
   const { data: stillAllowed, error: recheckError } = await admin.rpc('broker_nonresponse_job_eligible', { _key: job.job_key });
   if (recheckError) throw recheckError;
   if (!stillAllowed) { await saveJob(admin, job, { status: 'cancelled' }); return; }
   const messageId = await orderedRitaSend(admin, { flow: job.job_key, step: 'text', phone: job.phone, owner: job.sender_owner_id, payload: {} }, async () => {
     const response = await fetch(`https://graph.facebook.com/${version}/${number}/messages`, {
       method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ messaging_product: 'whatsapp', to: job.phone, type: 'template', template: { name, language: { code: 'he' }, components: [{ type: 'body', parameters: [{ type: 'text', text: profile.full_name?.trim().split(/\s+/)[0] || (gender === 'female' ? 'חברה' : 'חבר') }] }] } }), signal: AbortSignal.timeout(15_000),
+      body: JSON.stringify({ messaging_product: 'whatsapp', to: job.phone, type: 'template', template: { name, language: { code: 'he' }, components: [{ type: 'body', parameters: [{ type: 'text', text: profile.full_name?.trim().split(/\s+/)[0] || (gender === 'female' ? 'חברה' : 'חבר') }] }, ...(v2 ? [{ type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: decodeURIComponent(loginCode) }] }] : [])] } }), signal: AbortSignal.timeout(15_000),
     });
     if (!response.ok) throw new Error(`Reminder send requires review (${response.status})`);
     const body = await response.json() as { messages?: { id?: string }[] };

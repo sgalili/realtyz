@@ -11,14 +11,14 @@ import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELC
 
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-20f');
+reportDeployed('welcome-whatsapp', '2026-12-20g');
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
 const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
 const CHECKIN_LINE = 'שמחה שהצטרפת! אני עונה ללקוחות שלך בוואטסאפ, מנטרת קבוצות, מפרסמת לפייסבוק ומתאימה נכסים ללידים. הכי מהיר להתחיל: לכתוב לי כאן "תעלי את הנכסים שלי".';
 
 const schema = z.object({
-  action: z.enum(['run', 'status', 'register', 'settings']),
+  action: z.enum(['run', 'status', 'register', 'register_reminder', 'settings']),
   enabled: z.boolean().optional(),
   delay_minutes: z.number().int().min(0).max(1440).optional(),
   via: z.enum(['personal', 'official']).optional(),
@@ -88,6 +88,25 @@ Deno.serve(async req => {
     } catch (e) { return json({ error: e instanceof Error ? e.message : 'הרישום נכשל' }, 502); }
   }
 
+  // Broker 24 hour reminder v2 (sign in, with a tracked login button). Mirrors src/lib/brokerReminderTemplates.ts.
+  const REMINDER_V2_BODY = 'היי {{1}}, כאן ריטה מצוות TORAFF. שמתי לב שעוד לא נכנסת לחשבון שפתחנו לך. הנכסים שלך כבר מחכים שם, ונשאר רק להיכנס ולראות. נכנסים בלחיצה למטה.';
+  const reminderName = (g: 'male' | 'female') => `toraff_broker_nonresponse_${g}_v2`;
+  if (input.action === 'register_reminder') {
+    try {
+      const out: Record<string, string> = {};
+      for (const g of ['male', 'female'] as const) {
+        const now = await statusOf(reminderName(g));
+        if (now !== 'NOT_REGISTERED') { out[g] = now; continue; }
+        const t = await call(`${cfg!.waba_id}/message_templates`, { name: reminderName(g), language: 'he', category: 'MARKETING', components: [
+          { type: 'BODY', text: REMINDER_V2_BODY, example: { body_text: [[g === 'female' ? 'ישראלה' : 'ישראל']] } },
+          { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'כניסה למערכת', url: 'https://toraff.co.il/l/{{1}}', example: ['https://toraff.co.il/l/abc123def'] }] },
+        ] });
+        out[g] = t.status ?? 'PENDING';
+      }
+      return json({ status: out.male, statuses: out });
+    } catch (e) { return json({ error: e instanceof Error ? e.message : 'הרישום נכשל' }, 502); }
+  }
+
   // On the official number: the welcome template once Meta approves it, until then Rita's approved check in template.
   const checkinApproved = async (): Promise<boolean> => {
     if (!waReady) return false;
@@ -122,10 +141,10 @@ Deno.serve(async req => {
   if (input.action === 'status') {
     const { count } = await admin.from('welcome_whatsapp_sends').select('user_id', { count: 'exact', head: true }).eq('status', 'sent');
     const { data: recent } = await admin.from('welcome_whatsapp_sends').select('user_id,status,via,error,created_at').order('created_at', { ascending: false }).limit(20);
-    const [template, checkin, green, next] = await Promise.all([templateStatus(), checkinApproved(), personalCreds(caller.kind === 'user' ? caller.userId : null), statusOf(WELCOME_TEMPLATE_NAME)]);
+    const [template, checkin, green, next, reminder] = await Promise.all([templateStatus(), checkinApproved(), personalCreds(caller.kind === 'user' ? caller.userId : null), statusOf(WELCOME_TEMPLATE_NAME), statusOf(reminderName('male'))]);
     // What goes out on the official number now: only an approved template, never one still waiting for Meta.
     const official = template === 'APPROVED' ? { kind: 'welcome', body: WELCOME_BODY } : checkin ? { kind: 'checkin', body: `היי {{1}}, כאן ריטה מצוות TORAFF.\n\n${CHECKIN_LINE}\n\nאפשר לענות לי כאן בכל שאלה, אני זמינה בשבילך.` } : null;
-    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, next_template: next, body: PERSONAL_WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
+    return json({ enabled: settings?.enabled ?? false, delay_minutes: delay, via, personal_ready: !!green, official, template, next_template: next, reminder_template: reminder, body: PERSONAL_WELCOME_BODY, waiting: candidates.length, sent: count ?? 0, recent: recent ?? [] });
   }
 
   // run

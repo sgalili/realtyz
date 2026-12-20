@@ -12,6 +12,36 @@ export const BROKER_REMINDER_DRAFTS = {
   },
 } as const;
 
+/** v2: the next step is signing in (no recorded message offer), with a tracked login button under the text. */
+export const BROKER_REMINDER_V2 = {
+  male: { language: 'he', body: 'היי {{1}}, כאן ריטה מצוות TORAFF. שמתי לב שעוד לא נכנסת לחשבון שפתחנו לך. הנכסים שלך כבר מחכים שם, ונשאר רק להיכנס ולראות. נכנסים בלחיצה למטה.' },
+  female: { language: 'he', body: 'היי {{1}}, כאן ריטה מצוות TORAFF. שמתי לב שעוד לא נכנסת לחשבון שפתחנו לך. הנכסים שלך כבר מחכים שם, ונשאר רק להיכנס ולראות. נכנסים בלחיצה למטה.' },
+} as const;
+export const BROKER_REMINDER_V2_BUTTON = { text: 'כניסה למערכת', url: 'https://toraff.co.il/l/{{1}}', example: 'abc123def' } as const;
+export const brokerReminderV2Name = (gender: unknown) => `toraff_broker_nonresponse_${normalizeRitaGender(gender)}_v2`;
+
+/** Request body to submit v2 to Meta for one gender. */
+export function prepareBrokerReminderV2Submission(gender: unknown) {
+  const resolved = normalizeRitaGender(gender);
+  const draft = BROKER_REMINDER_V2[resolved];
+  return {
+    name: brokerReminderV2Name(resolved), language: draft.language, category: 'MARKETING',
+    components: [
+      { type: 'BODY', text: draft.body, example: { body_text: [[resolved === 'female' ? 'ישראלה' : 'ישראל']] } },
+      { type: 'BUTTONS', buttons: [{ type: 'URL', text: BROKER_REMINDER_V2_BUTTON.text, url: BROKER_REMINDER_V2_BUTTON.url, example: [`https://toraff.co.il/l/${BROKER_REMINDER_V2_BUTTON.example}`] }] },
+    ],
+  };
+}
+
+/** The approved v2 for this gender, with exactly the body and the one login URL button. */
+export function verifiedBrokerReminderV2(templates: BrokerReminderMetaTemplate[], gender: RitaGender) {
+  const name = brokerReminderV2Name(gender);
+  const draft = BROKER_REMINDER_V2[gender];
+  return templates.find(t => t.name === name && t.status === 'APPROVED' && t.language === draft.language
+    && t.components?.length === 2 && t.components[0]?.type === 'BODY' && t.components[0]?.text === draft.body
+    && t.components[1]?.type === 'BUTTONS');
+}
+
 export function brokerReminderDraft(gender: unknown) {
   return BROKER_REMINDER_DRAFTS[normalizeRitaGender(gender)];
 }
