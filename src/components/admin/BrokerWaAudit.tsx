@@ -13,7 +13,7 @@ import type { ContactBroker } from './BrokerContactQueueCard';
 import { BrokerWaReplyName } from './BrokerWaReplyName';
 
 type AuditRow = { broker_id: string; full_name: string | null; whatsapp_phone: string; source: string; reply_text: string | null; reply_phone: string | null; verdict: Verdict; dup_count: number };
-type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null };
+type SampleRow = { broker_id: string; full_name: string | null; saved_phone: string; found_phone: string | null; result: 'match' | 'mismatch' | 'no_phone' | null; name_ok: boolean | null; job_status: string; reply_text: string | null; fixed_at?: string | null; invite_reset_at?: string | null };
 type Verdict = 'ok' | 'review' | 'mismatch' | 'duplicate' | 'no_reply' | 'manual' | 'profile';
 
 const verdictLabels: Record<Verdict, string> = {
@@ -81,8 +81,11 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
     try { localStorage.setItem(COUNT_KEY, String(next)); } catch { /* private mode */ }
   };
   // The next brokers in the WhatsApp invitation stack, in the exact order the stack sends (same list and filter as the batch menu).
+  // Which brokers to check: the next ones in the stack, or the latest invited ones (a new number sends them back to waiting).
+  const [mode, setMode] = useState<'next' | 'invited'>('next');
   const start = useMutation({
     mutationFn: async () => {
+      if (mode === 'invited') { const { data, error } = await rpc('start_broker_wa_recheck_invited', { _count: count }); if (error) throw error; return data as NextResult; }
       const pending = await qc.fetchQuery({ queryKey: ['broker-contact-queue', gate.uid], staleTime: 60_000, queryFn: () => brokerWhatsAppRequest<{ brokers: ContactBroker[] }>('admin-broker-contact', { action: 'list' }) });
       const queue = await qc.fetchQuery({ queryKey: ['broker-invite-queue', gate.uid], staleTime: 15_000, queryFn: () => brokerWhatsAppRequest<{ items: QueueItem[] }>('admin-broker-contact', { action: 'queue_list' }) });
       const ids = batchCandidates(pending.brokers ?? [], 'whatsapp', queue.items ?? []).map(b => b.user_id);
@@ -92,9 +95,10 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
     onSuccess: data => {
       setConfirming(false);
       if (!data.ok) { toast.error('קו הסריקה לא פעיל כרגע'); return; }
+      if (!data.count && mode === 'invited') { toast.error(data.busy ? 'המוזמנים האחרונים כבר בבדיקה' : 'לא נמצאו מוזמנים אחרונים עם מודעה ביד2 לבדיקה'); return; }
       if (!data.count) { toast.error(data.fresh ? 'כל המתווכים הבאים במחסנית כבר נבדקו לאחרונה' : 'לא נמצאו במחסנית מתווכים עם מודעה נוספת ביד2 לבדיקה'); return; }
       const notes = [data.fresh ? `${data.fresh} דולגו כי נבדקו לאחרונה` : '', data.unusable ? `${data.unusable} בלי מודעה נוספת לבדיקה` : ''].filter(Boolean).join(', ');
-      toast.success(`נכנסו לתור ${data.count} הבאים במחסנית${notes ? `. ${notes}` : ''}`);
+      toast.success(`נכנסו לתור ${data.count} ${mode === 'invited' ? 'מהמוזמנים האחרונים' : 'הבאים במחסנית'}${notes ? `. ${notes}` : ''}`);
       void qc.invalidateQueries({ queryKey: ['broker-wa-audit-sample'] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -112,11 +116,16 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
   return <div className="space-y-2 border-t pt-2 text-sm">
     <div className="flex flex-wrap items-center gap-2">
       <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex items-center gap-1.5 font-semibold"><ShieldCheck className="h-4 w-4 text-muted-foreground" />בדיקה ביד2{s.length > 0 && <span className="text-xs font-normal tabular-nums text-muted-foreground">({s.length - sCount.waiting}/{s.length})</span>}</button>
-      {!confirming ? <span className="flex items-center gap-1.5">
+      {!confirming ? <span className="flex flex-wrap items-center gap-1.5">
+          <span role="radiogroup" aria-label="את מי לבדוק" className="flex rounded-full bg-muted p-0.5 text-xs">
+            {([['next', 'הבאים במחסנית'], ['invited', 'המוזמנים האחרונים']] as const).map(([v, t]) => <button key={v} type="button" role="radio" aria-checked={mode === v} onClick={() => setMode(v)} className={`rounded-full px-2.5 py-1 ${mode === v ? 'bg-background font-semibold text-foreground shadow-sm' : 'text-muted-foreground'}`}>{t}</button>)}
+          </span>
           <Input type="number" inputMode="numeric" min={1} max={200} aria-label="כמה מתווכים לבדוק (עד 200)" title="כמה מתווכים לבדוק (עד 200)" className="h-8 w-16 px-1.5 text-center tabular-nums" value={countText} onChange={e => setCount(e.target.value)} onBlur={() => setCountText(String(count))} />
           <Button size="sm" className="btn-green-3d h-8" disabled={!scannerActive || start.isPending || sCount.waiting > 0} title={!scannerActive ? 'קו הסריקה צריך להיות פעיל' : sCount.waiting > 0 ? 'בדיקה פועלת. אפשר להתחיל חדשה כשהיא תסתיים' : 'הבאים בתור במחסנית הזמנות הוואטסאפ'} onClick={() => setConfirming(true)}>התחלה</Button>
         </span>
-        : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מתווך הבא' : `${count} הבאים`} במחסנית ההזמנות שלא נבדקו לאחרונה, אחד אחרי השני. מספר חדש ודאי יחליף את המספר בכרטיס.</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `התחלת בדיקה של ${label}`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
+        : <span className="flex flex-wrap items-center gap-2"><span className="text-xs">{mode === 'invited'
+          ? <>הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מוזמן האחרון' : `${count} המוזמנים האחרונים`} שעוד לא נכנסו, אחד אחרי השני. מספר חדש ודאי יחליף את המספר בכרטיס, וההזמנה הקודמת תתבטל והמתווך יחזור לממתינים להזמנה מחדש מהמחסנית.</>
+          : <>הפניות יישלחו רק מקו הסריקה, ל{count === 1 ? 'מתווך הבא' : `${count} הבאים`} במחסנית ההזמנות שלא נבדקו לאחרונה, אחד אחרי השני. מספר חדש ודאי יחליף את המספר בכרטיס.</>}</span><Button size="sm" className="btn-green-3d" disabled={start.isPending} onClick={() => start.mutate()}>{start.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : `התחלת בדיקה של ${label}`}</Button><Button size="sm" variant="ghost" onClick={() => setConfirming(false)}>ביטול</Button></span>}
       <ChevronDown aria-hidden onClick={() => setOpen(v => !v)} className={`ms-auto h-4 w-4 cursor-pointer text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} />
     </div>
     {!scannerActive && blockedReason && <p className="text-xs text-destructive">{blockedReason}</p>}
@@ -128,7 +137,7 @@ export function BrokerWaAudit({ scannerActive, blockedReason, scannerPhone }: { 
           {s.filter(r => r.result === 'mismatch' && !r.fixed_at).concat(s.filter(r => !(r.result === 'mismatch' && !r.fixed_at))).map(r => <li key={r.broker_id} className="flex flex-wrap items-center gap-2 rounded-md bg-background/60 p-1.5">
             <b>{r.full_name || 'מתווך ללא שם'}</b>
             <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.fixed_at && r.found_phone ? r.found_phone : r.saved_phone)}</span>
-            <span className={`text-xs ${r.fixed_at ? 'text-sky-600' : r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.fixed_at ? <>עודכן ממספר <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span></> : sampleLabel(r)}</span>
+            <span className={`text-xs ${r.fixed_at ? 'text-sky-600' : r.result === 'match' ? 'text-lead-whatsapp' : r.result === 'mismatch' ? 'text-destructive' : 'text-muted-foreground'}`}>{r.fixed_at ? <>עודכן ממספר <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.saved_phone)}</span>{r.invite_reset_at ? ', הוחזר לממתינים' : ''}</> : sampleLabel(r)}</span>
             <BrokerWaReplyName brokerId={r.broker_id} />
             {r.result === 'mismatch' && !r.fixed_at && r.found_phone && <><span className="text-xs">ביד2 עכשיו: <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(r.found_phone)}</span></span><FixNumber brokerId={r.broker_id} phone={r.found_phone} /></>}
           </li>)}
