@@ -11,10 +11,10 @@ function BigTile({ tile, onOpen }: { tile: Tile; onOpen: (to: string) => void })
   const Icon = tile.icon;
   return (
     <button type="button" onClick={() => onOpen(tile.to)} title={tile.hint}
-      className="group flex min-w-0 flex-col items-center gap-1.5 rounded-2xl bg-background px-2 pb-3 pt-4 text-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      <Icon className={`h-8 w-8 ${tile.color}`} strokeWidth={1.8} />
-      <span className={`text-2xl font-extrabold leading-none tabular-nums ${tile.color}`}>{fmt(tile.count)}</span>
-      <span className="text-sm font-bold">{tile.label}</span>
+      className="group flex min-w-0 flex-col items-center gap-1 rounded-2xl bg-background px-1 pb-2.5 pt-3 sm:gap-1.5 sm:px-2 sm:pb-3 sm:pt-4 text-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      <Icon className={`h-6 w-6 sm:h-8 sm:w-8 ${tile.color}`} strokeWidth={1.8} />
+      <span className={`text-xl font-extrabold leading-none tabular-nums sm:text-2xl ${tile.color}`}>{fmt(tile.count)}</span>
+      <span className="max-w-full truncate text-xs font-bold sm:text-sm">{tile.label}</span>
     </button>
   );
 }
@@ -35,7 +35,7 @@ function Group({ title, tiles, quiet, onOpen }: { title: string; tiles: Tile[]; 
   return (
     <section aria-label={title} className="min-w-0 space-y-2">
       <h2 className="text-start text-sm font-bold opacity-90">{title}</h2>
-      <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
+      <div className={`grid gap-1.5 sm:gap-2 ${shown.length >= 4 ? 'grid-cols-4' : shown.length === 3 ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>
         {shown.map(tile => <BigTile key={tile.key} tile={tile} onOpen={onOpen} />)}
       </div>
       {chips.length > 0 && <div className="flex flex-wrap gap-1.5">{chips.map(q => <QuietChip key={q.label} label={q.label} onOpen={() => setOpened(v => [...v, q.label])} />)}</div>}
