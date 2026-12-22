@@ -99,6 +99,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261222300000_super_admin_rita_mode_sync', what: 'מצב ריטה זהה בכל חשבונות הסופר אדמין: לכל איש קשר ובכפתור ריטה בהירו' },
   { name: '20261222400000_broker_link_nudge_call', what: 'ריטה מתקשרת למתווך 3 דקות אחרי כפתור החשבון אם עוד לא נכנס (א עד ה, 9:00 עד 20:00)' },
   { name: '20261222500000_rita_stall_followups', what: 'ריטה ממשיכה שיחה שנעצרה: אחרי 4 שעות, יום ושלושה ימים, עד תשובה, סירוב או הסרה' },
+  { name: '20261222600000_my_share_short_link', what: 'כל מתווך יוצר קישור מקוצר ונמדד לנכס שהוא שולח ללקוח' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
