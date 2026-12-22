@@ -11,7 +11,7 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
 import PropertyGallerySlider from '@/components/public/PropertyGallerySlider';
 import PropertyContactActions from '@/components/public/PropertyContactActions';
-import { AssignListingToClients, PROPERTY_ASSIGN_EVENT } from '@/components/properties/AssignListingToClients';
+import { PROPERTY_ASSIGN_EVENT } from '@/components/properties/AssignListingToClients';
 import { useFoundListings } from '@/hooks/useFoundListings';
 import { OwnerListingActions, PROPERTY_EDIT_INLINE_EVENT } from '@/components/properties/PropertyRowActions';
 import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
@@ -231,7 +231,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                         {open && localId && editingId === localId
                           ? <EditPropertyDialog inline open property={{ ...raw, id: localId } as never} onOpenChange={value => { if (!value) setEditingId(null); }} onSaved={() => { setEditingId(null); onEdited?.(); }} />
                           : open && (localId
-                          ? <ExpandedPropertyDetails underToolbar={editingId !== localId && foundListings?.ids.has(localId) ? <AssignListingToClients listingId={localId} /> : undefined} gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
+                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
                       </div>
                     </AnimatedExpansion>

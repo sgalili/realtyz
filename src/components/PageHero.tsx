@@ -598,6 +598,7 @@ export function PageHero() {
     // A properties page under a client type (?view=properties) is titled and counted as properties only.
     : categoryCountKey && searchParams.get('view') === 'properties' ? (categoryCountKey === 'sellers' ? `נכסים למכירה (${sidebarCounts?.sellers ?? 0})` : categoryCountKey === 'landlords' ? `נכסים להשכרה (${sidebarCounts?.landlords ?? 0})` : `נכסים (${(sidebarCounts?.sellers ?? 0) + (sidebarCounts?.landlords ?? 0)})`)
     : categoryCountKey ? `${displayTitle} (${clientTypeCountLabel(categoryCountKey === 'clients' ? 'all' : categoryCountKey === 'sellers' ? 'seller' : categoryCountKey === 'buyers' ? 'buyer' : categoryCountKey === 'landlords' ? 'landlord' : 'renter', sidebarCounts)})`
+    : location.pathname.startsWith('/properties/found') ? `${displayTitle} (${sidebarCounts?.foundListings ?? 0})`
     : typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
   const [inboxSearchOpen, setInboxSearchOpen] = React.useState(false);
   const inboxSection = searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads';
@@ -800,7 +801,7 @@ export function PageHero() {
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
-            ) : clientPageKind || location.pathname.startsWith('/clients/all') ? (
+            ) : clientPageKind || location.pathname.startsWith('/clients/all') || location.pathname.startsWith('/properties/found') ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
@@ -820,7 +821,7 @@ export function PageHero() {
                       <span dir="ltr" className="ms-auto tabular-nums">({clientTypeCountLabel(kind, sidebarCounts)})</span>
                     </DropdownMenuItem>
                   ))}
-                  <DropdownMenuItem onSelect={() => navigate('/properties/found')} className="text-base">
+                  <DropdownMenuItem onSelect={() => navigate('/properties/found')} className={cn('text-base', location.pathname.startsWith('/properties/found') && 'font-bold')}>
                     <span>נכסים שמצאתי</span>
                     <span dir="ltr" className="ms-auto tabular-nums">({sidebarCounts?.foundListings ?? 0})</span>
                   </DropdownMenuItem>
