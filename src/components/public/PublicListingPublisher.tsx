@@ -872,7 +872,11 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
       setReviewMode(true); setExpandedStep('step-2');
       try { await saveDraft(next, [], []); } catch { /* best effort */ }
       void saveToMyProperties({ ...src, source_url: sourceUrl }, u?.listing_id ?? null);
-    } catch (e) { setPublishError(e instanceof Error ? e.message : 'לא ניתן לייבא את המודעה'); }
+    } catch (e) {
+      const msg = e instanceof Error ? e.message : '';
+      // Technical scraper failures (English, URLs, provider codes) never reach the broker as is.
+      setPublishError(msg && /[\u0590-\u05ff]/.test(msg) && !/https?:\/\//.test(msg) ? msg : 'הייבוא מיד2 לא זמין כרגע. אפשר לנסות שוב בעוד כמה דקות, או להמשיך ולמלא את הפרטים ידנית.');
+    }
     finally { importInFlight.current = false; setImporting(false); }
   };
 

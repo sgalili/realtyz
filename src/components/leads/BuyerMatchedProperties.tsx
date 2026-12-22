@@ -103,6 +103,32 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   useEffect(() => { setExtraMatches([]);setExpanded(null); }, [job?.id]);
   const latestMatches = [...firstMatches,...extraMatches];
   const matches = mergeBuyerSearchHistory(latestMatches, earlier.map(savedJob => (Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]));
+  // Earlier imports from these matches (before they were kept on the client): link them once, so they show in "נכסים ששמרתי ללקוח".
+  const matchUrls = [...new Set(matches.filter(p => p.source === 'yad2' && p.url).map(p => p.url as string))].sort().join('|');
+  useEffect(() => {
+    if (!matchUrls || !workspaceId) return;
+    let cancelled = false;
+    void (async () => {
+      const urls = matchUrls.split('|');
+      const found: { id: string; source_url: string }[] = [];
+      for (let i = 0; i < urls.length; i += 100) {
+        const { data: rows } = await (supabase.from('listings') as any).select('id,source_url')
+          .eq('workspace_owner_id', workspaceId).in('source_url', urls.slice(i, i + 100))
+          .is('extracted_from_lead_id', null).is('canonical_duplicate_of', null);
+        found.push(...((rows ?? []) as { id: string; source_url: string }[]));
+      }
+      if (cancelled || !found.length) return;
+      const { data: owned } = await (supabase.from('lead_listings') as any).select('listing_id').in('listing_id', found.map(f => f.id)).neq('relation', 'matched');
+      const ownedIds = new Set(((owned ?? []) as { listing_id: string }[]).map(o => o.listing_id));
+      const rows = found.filter(f => !ownedIds.has(f.id)).map(f => ({ lead_id:leadId,listing_id:f.id,relation:'matched' }));
+      if (!rows.length || cancelled) return;
+      await (supabase.from('lead_listings') as any).upsert(rows,{ onConflict:'lead_id,listing_id',ignoreDuplicates:true });
+      const byUrl = new Map(found.map(f => [f.source_url, f.id]));
+      setImported(current => { const next = { ...current }; matches.forEach(p => { const id = p.url ? byUrl.get(p.url) : undefined; if (id) next[propertyKey(p)] = id; }); return next; });
+      void queryClient.invalidateQueries({ queryKey:['client-saved-listings',leadId] });
+    })().catch(() => {});
+    return () => { cancelled = true; };
+  }, [matchUrls, workspaceId, leadId]); // eslint-disable-line react-hooks/exhaustive-deps
   const latestTotal = Math.max(job?.matched_count ?? 0,latestMatches.length);
   const lastChecked = job && !active ? new Date(String((job as Record<string, unknown>)['updated_at'] ?? job.created_at)) : null;
   const loadMore = async () => {
