@@ -1,45 +1,9 @@
 import { useState, type ComponentType } from 'react';
-import { TERMINAL_LISTING_STATUSES } from '@/lib/publicationSettings';
-import { useQuery } from '@tanstack/react-query';
 import { Bell, Building2, ChevronDown, Home, KeyRound, Megaphone, MessageSquare, Search, UserRound, UserSearch, Users, Wallet } from 'lucide-react';
-import { supabase } from '@/integrations/supabase/client';
-import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { useNavigate } from '@/lib/router-compat';
 
 type Tile = { key: string; icon: ComponentType<{ className?: string; strokeWidth?: number }>; label: string; hint: string; to: string; color: string; count: number | undefined };
-
-/** Imported ads (Yad2) that no seller or landlord owns: flats the broker found or kept for buyers. */
-function useFoundListingsCount() {
-  const activeWorkspaceId = useActiveWorkspaceOwnerId();
-  return useQuery({
-    queryKey: ['dashboard-found-listings', activeWorkspaceId],
-    enabled: !!activeWorkspaceId,
-    staleTime: 60_000,
-    queryFn: async () => {
-      const ids: string[] = [];
-      for (let from = 0; ; from += 1000) {
-        const { data, error } = await (supabase.from('listings') as any)
-          .select('id')
-          .eq('workspace_owner_id', activeWorkspaceId)
-          .ilike('source', '%yad2%')
-          .is('extracted_from_lead_id', null)
-          .is('canonical_duplicate_of', null)
-          .not('status', 'in', `(${TERMINAL_LISTING_STATUSES.join(',')})`)
-          .range(from, from + 999);
-        if (error) throw error;
-        ids.push(...((data ?? []) as { id: string }[]).map(r => r.id));
-        if (!data || data.length < 1000) break;
-      }
-      const owned = new Set<string>();
-      for (let i = 0; i < ids.length; i += 200) {
-        const { data } = await (supabase.from('lead_listings') as any).select('listing_id').in('listing_id', ids.slice(i, i + 200)).neq('relation', 'matched');
-        ((data ?? []) as { listing_id: string }[]).forEach(r => owned.add(r.listing_id));
-      }
-      return ids.filter(id => !owned.has(id)).length;
-    },
-  });
-}
 
 const fmt = (n: number | undefined) => (n === undefined ? '·' : n.toLocaleString('he-IL'));
 
@@ -87,12 +51,12 @@ function Group({ title, tiles, quiet, onOpen }: { title: string; tiles: Tile[]; 
 export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefined; credits: number | undefined }) {
   const navigate = useNavigate();
   const { data: c } = useSidebarCounts();
-  const { data: found } = useFoundListingsCount();
+  const found = c?.foundListings;
   const open = (to: string) => navigate(to);
 
   const saleProps: Tile = { key: 'sale', icon: Building2, label: 'נכסים למכירה', hint: 'כל הנכסים למכירה במשרד', to: '/clients/sellers?view=properties', color: 'text-success', count: c?.sellers };
   const rentProps: Tile = { key: 'rent', icon: KeyRound, label: 'נכסים להשכרה', hint: 'כל הנכסים להשכרה במשרד', to: '/clients/landlords?view=properties', color: 'text-sale', count: c?.landlords };
-  const foundProps: Tile = { key: 'found', icon: Search, label: 'נכסים שמצאתי', hint: 'מודעות שייבאת מיד2 בלי בעלים: דירות שראית או ששמרת עבור קונים', to: '/properties', color: 'text-primary', count: found };
+  const foundProps: Tile = { key: 'found', icon: Search, label: 'נכסים שמצאתי', hint: 'מודעות שייבאת מיד2 בלי בעלים: דירות שראית או ששמרת עבור קונים', to: '/properties/found', color: 'text-primary', count: found };
   const buyers: Tile = { key: 'buyers', icon: UserSearch, label: 'קונים', hint: 'לקוחות שמחפשים לקנות', to: '/clients/buyers', color: 'text-deal-blue', count: c?.buyers };
   const sellers: Tile = { key: 'sellers', icon: Home, label: 'מוכרים', hint: 'בעלי נכסים למכירה', to: '/clients/sellers?view=clients', color: 'text-success', count: c?.sellerClients };
   const renters: Tile = { key: 'renters', icon: Users, label: 'שוכרים', hint: 'לקוחות שמחפשים לשכור', to: '/clients/renters', color: 'text-sale', count: c?.renters };

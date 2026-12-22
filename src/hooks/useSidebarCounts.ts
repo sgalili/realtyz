@@ -1,4 +1,5 @@
 import { TERMINAL_LISTING_STATUSES } from '@/lib/publicationSettings';
+import { fetchFoundListings } from '@/hooks/useFoundListings';
 import { useQuery } from '@tanstack/react-query';
 import { supabase } from '@/lib/supabaseClient';
 import { useAuth } from '@/hooks/useAuth';
@@ -22,7 +23,7 @@ export function useSidebarCounts() {
     refetchOnWindowFocus: true,
     refetchInterval: 20_000,
     queryFn: async () => {
-      const empty = { sellers: 0, buyers: 0, landlords: 0, renters: 0, clients: 0, sellerClients: 0, landlordClients: 0, leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0, signatures: 0 };
+      const empty = { foundListings: 0, sellers: 0, buyers: 0, landlords: 0, renters: 0, clients: 0, sellerClients: 0, landlordClients: 0, leads: 0, listings: 0, chats: 0, deals: 0, campaigns: 0, tasks: 0, sharedListings: 0, invitations: 0, projects: 0, signatures: 0 };
       const { data, error } = await (supabase as any).rpc('get_sidebar_counts', { _ws: workspaceOwnerId });
       if (error || !data) throw error ?? new Error('inventory_counts_unavailable');
 
@@ -71,6 +72,7 @@ export function useSidebarCounts() {
           .order('created_at', { ascending: false })
           .range(from, to)).catch(() => [] as { wa_batch: string | null }[]),
       ]);
+      const found = await fetchFoundListings(workspaceOwnerId ?? '').catch(() => null);
       const campaignTotals = campaignHeaderCounts(campaignRows, personalWaRows, countPersistedCampaignCards);
       // Scheduled campaigns of each channel (not yet sent), one per launch.
       const scheduledKeys: Record<string, Set<string>> = {};
@@ -84,9 +86,10 @@ export function useSidebarCounts() {
       return {
         ...empty,
         ...(data as Record<string, number>),
-        sellers,
+        sellers: Math.max(0, sellers - (found?.sale ?? 0)),
         buyers,
-        landlords,
+        landlords: Math.max(0, landlords - (found?.rent ?? 0)),
+        foundListings: found?.total ?? 0,
         renters,
         clients,
         sellerClients,

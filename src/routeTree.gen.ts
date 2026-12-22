@@ -120,6 +120,7 @@ import { Route as PartnerPostsRouteImport } from './routes/partner/posts'
 import { Route as PortalTokenRouteImport } from './routes/portal/$token'
 import { Route as PropertiesIndexRouteImport } from './routes/properties/index'
 import { Route as PropertiesIdRouteImport } from './routes/properties/$id'
+import { Route as PropertiesFoundRouteImport } from './routes/properties/found'
 import { Route as RSlugRouteImport } from './routes/r/$slug'
 import { Route as RefCodeRouteImport } from './routes/ref/$code'
 import { Route as SettingsBrandingRouteImport } from './routes/settings/branding'
@@ -718,6 +719,11 @@ const PropertiesIdRoute = PropertiesIdRouteImport.update({
   path: '/properties/$id',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PropertiesFoundRoute = PropertiesFoundRouteImport.update({
+  id: '/properties/found',
+  path: '/properties/found',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const RSlugRoute = RSlugRouteImport.update({
   id: '/r/$slug',
   path: '/r/$slug',
@@ -1054,6 +1060,7 @@ export interface FileRoutesByFullPath {
   '/partner/posts': typeof PartnerPostsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/properties/$id': typeof PropertiesIdRoute
+  '/properties/found': typeof PropertiesFoundRoute
   '/r/$slug': typeof RSlugRoute
   '/ref/$code': typeof RefCodeRoute
   '/settings/branding': typeof SettingsBrandingRoute
@@ -1209,6 +1216,7 @@ export interface FileRoutesByTo {
   '/partner/posts': typeof PartnerPostsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/properties/$id': typeof PropertiesIdRoute
+  '/properties/found': typeof PropertiesFoundRoute
   '/r/$slug': typeof RSlugRoute
   '/ref/$code': typeof RefCodeRoute
   '/settings/branding': typeof SettingsBrandingRoute
@@ -1365,6 +1373,7 @@ export interface FileRoutesById {
   '/partner/posts': typeof PartnerPostsRoute
   '/portal/$token': typeof PortalTokenRoute
   '/properties/$id': typeof PropertiesIdRoute
+  '/properties/found': typeof PropertiesFoundRoute
   '/r/$slug': typeof RSlugRoute
   '/ref/$code': typeof RefCodeRoute
   '/settings/branding': typeof SettingsBrandingRoute
@@ -1522,6 +1531,7 @@ export interface FileRouteTypes {
     | '/partner/posts'
     | '/portal/$token'
     | '/properties/$id'
+    | '/properties/found'
     | '/r/$slug'
     | '/ref/$code'
     | '/settings/branding'
@@ -1677,6 +1687,7 @@ export interface FileRouteTypes {
     | '/partner/posts'
     | '/portal/$token'
     | '/properties/$id'
+    | '/properties/found'
     | '/r/$slug'
     | '/ref/$code'
     | '/settings/branding'
@@ -1832,6 +1843,7 @@ export interface FileRouteTypes {
     | '/partner/posts'
     | '/portal/$token'
     | '/properties/$id'
+    | '/properties/found'
     | '/r/$slug'
     | '/ref/$code'
     | '/settings/branding'
@@ -1988,6 +2000,7 @@ export interface RootRouteChildren {
   PartnerPostsRoute: typeof PartnerPostsRoute
   PortalTokenRoute: typeof PortalTokenRoute
   PropertiesIdRoute: typeof PropertiesIdRoute
+  PropertiesFoundRoute: typeof PropertiesFoundRoute
   RSlugRoute: typeof RSlugRoute
   RefCodeRoute: typeof RefCodeRoute
   SettingsBrandingRoute: typeof SettingsBrandingRoute
@@ -2815,6 +2828,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof PropertiesIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/properties/found': {
+      id: '/properties/found'
+      path: '/properties/found'
+      fullPath: '/properties/found'
+      preLoaderRoute: typeof PropertiesFoundRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/r/$slug': {
       id: '/r/$slug'
       path: '/r/$slug'
@@ -3220,6 +3240,7 @@ const rootRouteChildren: RootRouteChildren = {
   PartnerPostsRoute: PartnerPostsRoute,
   PortalTokenRoute: PortalTokenRoute,
   PropertiesIdRoute: PropertiesIdRoute,
+  PropertiesFoundRoute: PropertiesFoundRoute,
   RSlugRoute: RSlugRoute,
   RefCodeRoute: RefCodeRoute,
   SettingsBrandingRoute: SettingsBrandingRoute,
