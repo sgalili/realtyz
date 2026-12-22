@@ -1,5 +1,5 @@
-import { useState, type ComponentType } from 'react';
-import { Bell, ChevronDown, Megaphone, MessageSquare, Wallet } from 'lucide-react';
+import { useState, type ComponentType, useEffect } from 'react';
+import { Bell, ChevronDown, Megaphone, MessageSquare, Wallet, Activity } from 'lucide-react';
 import { ENTITY_ICONS } from '@/lib/entityIcons';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { useNavigate } from '@/lib/router-compat';
@@ -87,6 +87,8 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
         <Group title="נכסים" entity="properties" tiles={propertyTiles} quiet={propertyQuiet} onOpen={open} />
         <Group title="לקוחות" entity="clients" tiles={clientTiles} quiet={clientQuiet} onOpen={open} />
       </div>
+      <section aria-label="פעילות" className="space-y-2">
+      <h2 className="flex items-center justify-center gap-1.5 text-center text-base font-bold text-destructive"><Activity className="h-5 w-5" aria-hidden />פעילות</h2>
       <div className="grid grid-cols-4 gap-2">
         {small.map(({ key, icon: Icon, label, hint, to, color, count }) => (
           <button key={key} type="button" onClick={() => open(to)} title={hint} className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-border/70 bg-background px-1 pb-1.5 pt-2 text-foreground shadow-sm transition hover:bg-background">
@@ -99,6 +101,27 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
           </button>
         ))}
       </div>
+      </section>
+      <ScrollHint />
     </div>
+  );
+}
+
+/** A thin down chevron at the bottom centre while the page sits at its top: there is more below. */
+function ScrollHint() {
+  const [top, setTop] = useState(true);
+  useEffect(() => {
+    const check = () => setTop(window.scrollY < 8 && document.documentElement.scrollHeight > window.innerHeight + 40);
+    check();
+    window.addEventListener('scroll', check, { passive: true });
+    window.addEventListener('resize', check);
+    return () => { window.removeEventListener('scroll', check); window.removeEventListener('resize', check); };
+  }, []);
+  if (!top) return null;
+  return (
+    <button type="button" aria-label="גלילה למטה" onClick={() => window.scrollBy({ top: Math.round(window.innerHeight * 0.7), behavior: 'smooth' })}
+      className="fixed bottom-4 left-1/2 z-30 -translate-x-1/2 rounded-full p-1 text-muted-foreground/80">
+      <ChevronDown className="dashboard-scroll-hint h-8 w-8" strokeWidth={1.75} aria-hidden />
+    </button>
   );
 }
