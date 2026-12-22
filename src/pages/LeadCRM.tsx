@@ -36,7 +36,7 @@ function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:s
   const preferences = lead.preferences ?? {};
   const kind = resolveBuyerLeadKind(preferences['lead_kind'], lead.lead_category, lockedKind) ?? String(lockedKind ?? preferences['lead_kind'] ?? lead.lead_category ?? '');
   if (!brokersOnly || !['buyer','renter','seller','landlord','trader'].includes(kind)) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} leadCity={lead.city ?? null} matchingOnly={kind === 'buyer' || kind === 'renter'} {...(lead.address !== undefined ? { address:lead.address } : {})} /><ClientLinkedProperties key={`linked:${lead.id}`} leadId={lead.id} kind={kind} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} leadCity={lead.city ?? null} matchingOnly={kind === 'buyer' || kind === 'renter'} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -2938,6 +2938,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           )}
                          </div>
                          {/* Property relation — link any number of properties to this contact */}
+                         {/* Properties assigned to this client (from the properties pages, found properties or a match), each a collapsed card that opens in one tap. */}
+                         {!(isPropertyContact && listingsEnabled && !(brokersOnlyMode && isSeeker)) && <ClientLinkedProperties key={`linked:${selectedVoter.id}`} leadId={selectedVoter.id} kind={leadKind} />}
                          {isPropertyContact && listingsEnabled && !(brokersOnlyMode && isSeeker) && (
                            <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
                              <LinkedPropertiesField leadId={(selectedVoter as any).id} />
