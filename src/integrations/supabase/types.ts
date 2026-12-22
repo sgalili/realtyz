@@ -17656,6 +17656,15 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: string
       }
+      my_short_link_stats: {
+        Args: { _code: string }
+        Returns: {
+          clicks: number
+          first_click: string
+          last_click: string
+          signed_in: number
+        }[]
+      }
       my_yad2_import_gap: { Args: { _owner: string }; Returns: Json }
       my_yad2_project_gap: { Args: { _owner: string }; Returns: Json }
       note_broker_outreach_inbound: {
