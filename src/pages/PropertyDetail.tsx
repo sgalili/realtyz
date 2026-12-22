@@ -771,7 +771,7 @@ export default function PropertyDetail() {
         deal_type: form.deal_type || null,
         listing_type: form.deal_type || null,
         source_url: form.source_url || null,
-        ...(advertiserEdit ? { advertiser_override: { office_name: advertiserEdit.office_name.trim(), broker_name: advertiserEdit.broker_name.trim(), license: advertiserEdit.license.trim(), logo_url: advertiserEdit.logo_url, exclusive: advertiserEdit.exclusive ?? ((data?.meta as any)?.advertiser_override?.exclusive === true) } } : {}),
+        ...(advertiserEdit ? { advertiser_override: { office_name: advertiserEdit.office_name.trim(), broker_name: advertiserEdit.broker_name.trim(), license: advertiserEdit.license.trim(), logo_url: advertiserEdit.logo_url, ...(advertiserEdit.broker_avatar_url !== undefined ? { broker_avatar_url: advertiserEdit.broker_avatar_url } : {}), exclusive: advertiserEdit.exclusive ?? ((data?.meta as any)?.advertiser_override?.exclusive === true) } } : {}),
       };
 
       const manualFeatures = form.features_text
