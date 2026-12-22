@@ -82,7 +82,7 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
                 {linkId && <button type="button" aria-label="ביטול השיוך" title="ביטול השיוך (הנכס נשאר במאגר)" aria-expanded={confirmKey === k} onClick={() => setConfirmKey(confirmKey === k ? null : k)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-destructive hover:bg-destructive/10"><X className="h-5 w-5" /></button>}
               </div>
               {linkId && confirmKey === k && <div role="alertdialog" aria-label="הסרת השיוך" className="mx-2 mb-2 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
-                <p className="text-sm font-semibold">להסיר את השיוך של הנכס ללקוח הזה? הנכס עצמו נשאר במאגר.</p>
+                <p className="text-sm font-semibold">לבטל את השיוך של הנכס ללקוח הזה? רק השיוך יבוטל, הנכס עצמו נשאר שמור {listingOrigin(l) === 'מנכסים שמצאתי' ? 'בנכסים שמצאתי' : 'בנכסי המשרד'}.</p>
                 <div className="flex justify-end gap-2">
                   <Button type="button" size="sm" variant="outline" onClick={() => setConfirmKey(null)}>ביטול</Button>
                   <Button type="button" size="sm" variant="destructive" onClick={() => { setConfirmKey(null); if (openKey === k) setOpenKey(null); void unlink(linkId); }}>הסרת השיוך</Button>

@@ -8,6 +8,7 @@ import { useNavigate } from '@/lib/router-compat';
 import { Activity, ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2 , UserPlus } from 'lucide-react';
 import { ListingActivityDialog } from './ListingActivityDialog';
 import { useFoundListings } from '@/hooks/useFoundListings';
+import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
 import { requestAssignToClient } from '@/components/properties/AssignListingToClients';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
@@ -122,6 +123,13 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
   const [navIntent, setNavIntent] = useState<NavigationIntent | null>(null);
   const { data: foundListings } = useFoundListings();
   const isFound = !!foundListings?.ids.has(listingId);
+  // How many clients this found property is assigned to: the same number the open card's tools show.
+  const { data: assignedCount = 0 } = useQuery({
+    queryKey: ['property-tool-badges', listingId, 'clients'],
+    enabled: swipe && isFound,
+    staleTime: 30_000,
+    queryFn: async () => (await (supabase.from('lead_listings') as any).select('id', { count: 'exact', head: true }).eq('listing_id', listingId)).count ?? 0,
+  });
 
   const { isSuperAdmin } = useUserRole();
   const { data: raw } = useQuery({
@@ -156,7 +164,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
         <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => setShareOpen(true)} className={`${tile} order-2 text-primary`}><Share2 /></button>
         {/* A found property: assigning it to a client takes the heart's place; the heart moves into the menu. */}
         {isFound
-          ? <button type="button" title="שיוך ללקוח" aria-label="שיוך ללקוח" onClick={() => requestAssignToClient(listingId)} className={`${tile} order-4 text-[hsl(var(--sale))]`}><UserPlus /></button>
+          ? <button type="button" title="שיוך ללקוח" aria-label={assignedCount ? `שיוך ללקוח, משויך ל־${assignedCount}` : 'שיוך ללקוח'} onClick={() => requestAssignToClient(listingId)} className={`${tile} order-4 text-[hsl(var(--sale))]`}><span className="relative inline-flex"><UserPlus />{assignedCount > 0 && <ToolCountBadge count={assignedCount} />}</span></button>
           : <button type="button" aria-pressed={fav} title={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} aria-label={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} onClick={() => void toggleFavorite(listingId)} className={`${tile} order-4 text-destructive`}><Heart className={fav ? 'fill-current' : ''} /></button>}
       </>}
       <DropdownMenu onOpenChange={onMenuOpenChange}>

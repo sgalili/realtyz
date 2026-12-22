@@ -203,7 +203,8 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
               const title = publicAdTitle(card);
               const open = expandedId === result.key;
               const localId = result.localId;
-              const toggle = () => setExpandedId(open ? null : result.key);
+              // Opening a row also slides its side buttons away, so the open card starts clean.
+              const toggle = () => { if (!open) conceal(); setExpandedId(open ? null : result.key); };
               const raw = (result.raw ?? {}) as Record<string, unknown>;
               const live = isLive(raw);
               return [

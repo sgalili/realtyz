@@ -207,11 +207,22 @@ export function AssignedClientsHeading({ listingId }: { listingId: string }) {
       return ((data ?? []) as { id: string; lead: Client | null }[]).filter(r => r.lead);
     },
   });
+  // The X asks first, in place: only the link to this client goes, the property stays under found properties.
+  const [confirmId, setConfirmId] = useState<string | null>(null);
   if (!assigned.length) return <>שיוך ללקוח</>;
   const remove = async (id: string, leadId: string) => {
     await (supabase.from('lead_listings') as any).delete().eq('id', id);
     [key, ['property-tool-badges', listingId], ['client-saved-listings', leadId], ['client-linked-properties', leadId]].forEach(k => void queryClient.invalidateQueries({ queryKey: k }));
   };
+  const pending = assigned.find(r => r.id === confirmId);
+  if (pending) return <span role="alertdialog" aria-label="אישור ביטול השיוך" className="flex min-w-0 flex-1 flex-col gap-2 whitespace-normal rounded-lg border border-destructive/30 bg-destructive/5 p-2.5 text-sm" onClick={e => e.stopPropagation()}>
+    <span className="font-bold">לבטל את השיוך של {pending.lead!.full_name || 'הלקוח'} לנכס?</span>
+    <span className="font-normal text-muted-foreground">רק השיוך ללקוח יבוטל. הנכס עצמו נשאר שמור בנכסים שמצאתי.</span>
+    <span className="flex justify-end gap-2">
+      <button type="button" onClick={() => setConfirmId(null)} className="h-9 rounded-lg border border-border bg-background px-3 font-semibold">חזרה</button>
+      <button type="button" onClick={() => { setConfirmId(null); void remove(pending.id, pending.lead!.id); }} className="h-9 rounded-lg bg-destructive px-3 font-semibold text-destructive-foreground">ביטול השיוך</button>
+    </span>
+  </span>;
   return <span className="flex min-w-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap">
     <span className="shrink-0">שיוך:</span>
     {assigned.map(({ id, lead }) => <span key={id} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-0.5 pe-0.5 ps-0.5 text-sm font-semibold">
@@ -220,7 +231,7 @@ export function AssignedClientsHeading({ listingId }: { listingId: string }) {
       {lead!.profile_picture_url ? <img src={lead!.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-background" />}
       {lead!.full_name || phone(lead!.phone_number) || 'לקוח'}
       </button>
-      <button type="button" aria-label={`ביטול השיוך של ${lead!.full_name || 'הלקוח'}`} title="ביטול השיוך" onClick={e => { e.stopPropagation(); void remove(id, lead!.id); }} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-background"><X className="h-3.5 w-3.5" /></button>
+      <button type="button" aria-label={`ביטול השיוך של ${lead!.full_name || 'הלקוח'}`} title="ביטול השיוך" onClick={e => { e.stopPropagation(); setConfirmId(id); }} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-destructive hover:bg-background"><X className="h-4 w-4" /></button>
     </span>)}
   </span>;
 }

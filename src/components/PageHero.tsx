@@ -598,7 +598,7 @@ export function PageHero() {
     ? `${tasksTab ? TASK_TAB_LABELS[tasksTab] ?? 'מטלות' : 'כל המטלות'}${typeof tasksTitleCount === 'number' ? ` (${tasksTitleCount})` : ''}`
     : location.pathname.startsWith('/feedback') ? (searchParams.get('topic') ?? 'משוב כללי')
     // A properties page under a client type (?view=properties) is titled and counted as properties only.
-    : categoryCountKey && searchParams.get('view') === 'properties' ? (categoryCountKey === 'sellers' ? `נכסים למכירה (${sidebarCounts?.sellers ?? 0})` : categoryCountKey === 'landlords' ? `נכסים להשכרה (${sidebarCounts?.landlords ?? 0})` : `נכסים (${(sidebarCounts?.sellers ?? 0) + (sidebarCounts?.landlords ?? 0)})`)
+    : categoryCountKey && searchParams.get('view') === 'properties' ? (categoryCountKey === 'sellers' ? `נכסים למכירה (${sidebarCounts?.sellers ?? 0})` : categoryCountKey === 'landlords' ? `נכסים להשכרה (${sidebarCounts?.landlords ?? 0})` : `נכסים (${(sidebarCounts?.sellers ?? 0) + (sidebarCounts?.landlords ?? 0) + (sidebarCounts?.foundListings ?? 0)})`)
     : categoryCountKey ? `${displayTitle} (${clientTypeCountLabel(categoryCountKey === 'clients' ? 'all' : categoryCountKey === 'sellers' ? 'seller' : categoryCountKey === 'buyers' ? 'buyer' : categoryCountKey === 'landlords' ? 'landlord' : 'renter', sidebarCounts)})`
     : location.pathname.startsWith('/properties/found') ? `${displayTitle} (${sidebarCounts?.foundListings ?? 0})`
     : typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
