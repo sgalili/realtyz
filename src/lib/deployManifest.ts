@@ -119,7 +119,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'public-listings-board', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-22c' },
-  { name: 'yad2-unlocker', rev: '2026-12-22a' },
+  { name: 'yad2-unlocker', rev: '2026-12-22b' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'public-lead-gate', rev: '2026-12-22c' },
   { name: 'super-admin-delete-users', rev: '2026-12-20a' },
