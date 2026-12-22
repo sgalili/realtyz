@@ -3,7 +3,11 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Activity, ExternalLink, Handshake, Megaphone, MousePointerClick, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
+import { Activity, ExternalLink, Handshake, Heart, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useListingFavorites } from '@/hooks/useListingFavorites';
+import { RotateFirstTwoPhotosAction } from '@/components/admin/RotateFirstTwoPhotosAction';
+import { sourceYad2Url } from '@/lib/yad2Ad';
 import { AssignListingToClients, PROPERTY_ASSIGN_EVENT, takePendingAssign } from './AssignListingToClients';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -53,6 +57,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   const brokersOnly = useBrokersOnly();
   const navigate = useNavigate();
   const del = useDeleteListings();
+  const { isFavorite, toggleFavorite } = useListingFavorites();
   const [tool, setTool] = useState<Tool | null>(null);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -122,8 +127,20 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         {button('campaign', 'matching', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
         {button('contact', 'scan', 'כפתורי פנייה בנכס', <MousePointerClick className={icon} strokeWidth={1.8} />, () => toggle('contact'))}
         {!brokersOnly && button(null, 'signature', affiliateActive ? 'שיווק שותפים פעיל' : 'הגדרת שיווק שותפים', <Handshake className={cn(icon, affiliateActive && 'text-success')} strokeWidth={1.8} />, () => setRewardOpen(true))}
-        {onOpenNewPage && button(null, 'rita', 'פתיחה בעמוד מלא', <ExternalLink className={icon} strokeWidth={1.8} />, onOpenNewPage)}
-        {button('delete', 'ritaOff', 'מחיקת הנכס', <Trash2 className={cn(icon, tool !== 'delete' && 'text-destructive')} strokeWidth={1.8} />, () => toggle('delete'))}
+        {/* Everything that has no button in this row: favorites, the full page, the original ad, photo order and deleting. */}
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <button type="button" aria-label="אפשרויות נוספות" title="אפשרויות נוספות" className={cn(cardToolButtonClass('rita', tool === 'delete'))}><MoreVertical className={icon} strokeWidth={2} /></button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end" className="w-56" onClick={event => event.stopPropagation()}>
+            <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void toggleFavorite(listingId)}><Heart className={cn('h-4 w-4 text-destructive', isFavorite(listingId) && 'fill-current')} />{isFavorite(listingId) ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}</DropdownMenuItem>
+            {onOpenNewPage && <DropdownMenuItem className="gap-2 text-sm" onSelect={onOpenNewPage}><ExternalLink className="h-4 w-4" />פתיחה בעמוד מלא</DropdownMenuItem>}
+            {sourceYad2Url(row) && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => window.open(sourceYad2Url(row)!, '_blank', 'noopener,noreferrer')}><ExternalLink className="h-4 w-4" />המודעה המקורית ביד 2</DropdownMenuItem>}
+            <RotateFirstTwoPhotosAction scope={{ type: 'listing', listingId, label: title }} onCompleted={() => setReloadKey(key => key + 1)} />
+            <DropdownMenuSeparator />
+            <DropdownMenuItem className="gap-2 text-sm text-destructive focus:text-destructive" onSelect={() => setTool('delete')}><Trash2 className="h-4 w-4" />מחיקת הנכס</DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
       </div>
     </div>
 
