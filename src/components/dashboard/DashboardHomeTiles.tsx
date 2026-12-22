@@ -33,7 +33,7 @@ function useFoundListingsCount() {
       }
       const owned = new Set<string>();
       for (let i = 0; i < ids.length; i += 200) {
-        const { data } = await (supabase.from('lead_listings') as any).select('listing_id').in('listing_id', ids.slice(i, i + 200));
+        const { data } = await (supabase.from('lead_listings') as any).select('listing_id').in('listing_id', ids.slice(i, i + 200)).neq('relation', 'matched');
         ((data ?? []) as { listing_id: string }[]).forEach(r => owned.add(r.listing_id));
       }
       return ids.filter(id => !owned.has(id)).length;

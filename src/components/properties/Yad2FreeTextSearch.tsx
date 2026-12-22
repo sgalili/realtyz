@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Loader2, Search, ImageOff } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -12,8 +12,8 @@ type Row = {
 };
 
 /** Free-text Yad2 search through the existing Bright Data scraper (yad2-unlocker, native AI search, preview only). */
-export function Yad2FreeTextSearch({ onImport, importing }: { onImport: (url: string) => void; importing: boolean }) {
-  const [query, setQuery] = useState('');
+export function Yad2FreeTextSearch({ onImport, importing, initialQuery = '' }: { onImport: (url: string) => void; importing: boolean; initialQuery?: string }) {
+  const [query, setQuery] = useState(initialQuery);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null);
@@ -34,6 +34,9 @@ export function Yad2FreeTextSearch({ onImport, importing }: { onImport: (url: st
     } finally { setBusy(false); }
   };
 
+  // Text passed over from the link field searches right away.
+  useEffect(() => { if (initialQuery.trim().length >= 3) void run(); }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
   const publisherName = (r: Row) => {
     const p = (r.publisher ?? {}) as Record<string, unknown>;
     return [r.owner_name, p['agency_name'] ?? p['agencyName'] ?? p['office_name']].filter(Boolean).map(String).filter((v, i, a) => a.indexOf(v) === i).join(' · ');
@@ -44,7 +47,7 @@ export function Yad2FreeTextSearch({ onImport, importing }: { onImport: (url: st
       <Textarea aria-label="חיפוש חופשי ביד2" value={query} onChange={e => setQuery(e.target.value)} maxLength={300}
         onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void run(); } }}
         placeholder="לדוגמה: 4 חדרים ברחוב סוקולוב הרצליה, קומה גבוהה, מרפסת שמש, נוף לים, עד 4 מיליון" className="min-h-20 text-[16px]" />
-      <Button type="button" className="w-full gap-2" disabled={busy || query.trim().length < 3} onClick={() => void run()}>
+      <Button type="button" className="h-11 w-full gap-2 bg-success text-base font-bold text-success-foreground hover:bg-success/90" disabled={busy || query.trim().length < 3} onClick={() => void run()}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}{busy ? 'מחפש ביד2…' : 'חיפוש ביד2'}
       </Button>
       {error && <p role="alert" className="text-sm text-destructive">{error}</p>}

@@ -43,7 +43,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, Film, HelpCircle, ImagePlus, Info, LayoutGrid, Loader2, Pencil, Trophy, X } from 'lucide-react';
+import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, Film, HelpCircle, ImagePlus, Info, LayoutGrid, Loader2, Pencil, Search, Trophy, X } from 'lucide-react';
 import { ClipboardList as LeadFormIcon, Phone as LeadPhoneIcon } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -223,6 +223,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const pendingAuthPublish = useRef<{ fields: PublicListingDraftFields; files: File[]; videos: File[] } | null>(null);
   // Which sub-option of the minimalist create-ad screen is expanded.
   const [yad2Mode, setYad2Mode] = useState<'url' | 'search'>('url');
+  // Text typed in the link field that is not a Yad2 link becomes a free search.
+  const [yad2Seed, setYad2Seed] = useState('');
   const [importOption, setImportOption] = useState<'yad2' | 'mine' | null>(null);
   const [fields, setFields] = useState<PublicListingDraftFields>(EMPTY_PUBLIC_LISTING_DRAFT);
   const brokersOnlyImport = useBrokersOnly();
@@ -966,9 +968,9 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                         <button type="button" role="tab" aria-selected={yad2Mode === 'url'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'url' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('url')}>קישור למודעה</button>
                         <button type="button" role="tab" aria-selected={yad2Mode === 'search'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'search' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('search')}>חיפוש חופשי ביד2</button>
                       </div>
-                      {yad2Mode === 'search' ? <Yad2FreeTextSearch importing={importing} onImport={url => { setImportOption('yad2'); setImportUrl(url); void importYad2(url); }} /> : <>
+                      {yad2Mode === 'search' ? <Yad2FreeTextSearch key={yad2Seed} initialQuery={yad2Seed} importing={importing} onImport={url => { setImportOption('yad2'); setImportUrl(url); void importYad2(url); }} /> : <>
                       <Input id="yad2-import-url" dir="ltr" type="url" placeholder="https://www.yad2.co.il/item/..." className="text-[16px] placeholder:text-muted-foreground/35" value={importUrl} onChange={e => { setImportOption('yad2'); setImportUrl(cleanYad2Paste(e.target.value)); }} onFocus={e => e.currentTarget.select()} onPaste={e => { e.preventDefault(); setImportOption('yad2'); const pasted = e.clipboardData.getData('text').trim(); setImportUrl(pasted.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*yad2\.co\.il\/[^\s<>]+/i)?.[0] ?? pasted); setPublishError(''); }} />
-                      {isYad2ItemUrl(importUrl) && !importing && <Button type="button" className="w-full" onClick={() => void importYad2(importUrl.trim())}>יבוא המודעה</Button>}</>}
+                      {!importing && <Button type="button" className="h-11 w-full gap-2 bg-success text-base font-bold text-success-foreground hover:bg-success/90" disabled={!importUrl.trim()} onClick={() => { const v = importUrl.trim(); if (isYad2ItemUrl(v)) void importYad2(v); else { setYad2Seed(v); setYad2Mode('search'); } }}>{importUrl.trim() && !isYad2ItemUrl(importUrl) ? <><Search className="h-4 w-4" />חיפוש ביד2</> : 'יבוא המודעה'}</Button>}</>}
                       {importing && <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{importStage}</div>}
                     </CollapsibleCard>
                   )}
