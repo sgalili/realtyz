@@ -66,7 +66,10 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     ],
     value: ({ card, result }, id) => id === 'publish' ? (isLive(result.raw) ? 1 : 0) : id === 'price' ? card.price ?? null : id === 'rooms' ? card.rooms ?? null : id === 'sqm' ? card.sqm ?? null : id === 'floor' ? card.floor ?? null : id === 'address' ? publicAdTitle(card) : null,
   });
-  const [expandedId, setExpandedId] = useState<string | null>(null);
+  // The open property survives a refresh and a return to the page (per page address), until the broker closes it.
+  const openStoreKey = typeof window !== 'undefined' ? `board-open:${window.location.pathname}${window.location.search}` : '';
+  const [expandedId, setExpandedId] = useState<string | null>(() => { try { return openStoreKey ? window.sessionStorage.getItem(openStoreKey) : null; } catch { return null; } });
+  useEffect(() => { try { if (!openStoreKey) return; if (expandedId) window.sessionStorage.setItem(openStoreKey, expandedId); else window.sessionStorage.removeItem(openStoreKey); } catch { /* storage unavailable */ } }, [expandedId, openStoreKey]);
   // Editing happens inside the open card: the edit buttons ask the board first.
   const [editingId, setEditingId] = useState<string | null>(null);
   useEffect(() => {
