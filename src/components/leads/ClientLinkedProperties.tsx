@@ -69,7 +69,7 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
           return (
             <li key={k} className="overflow-clip rounded-lg border border-border bg-card">
               {/* Open, the row pins under the client's tools and stays there until the card is collapsed. */}
-              <div data-linked-head={open || undefined} className={`flex items-center gap-2 p-2 ${open ? 'sticky z-30 rounded-t-lg bg-card' : ''}`}>
+              <div data-linked-head={open || undefined} className={`relative flex items-center gap-2 p-2 pe-10 ${open ? 'sticky z-30 rounded-t-lg bg-card' : ''}`}>
                 <button type="button" aria-expanded={open} onClick={() => setOpenKey(open ? null : k)} className="flex min-w-0 flex-1 items-center gap-2 text-start">
                   {img ? <img src={img} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="h-12 w-12 shrink-0 rounded-md bg-muted" />}
                   <span className="min-w-0 flex-1">
@@ -77,9 +77,9 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
                     <span className="block truncate text-sm font-semibold text-foreground">{title}</span>
                     {price && <span className={`block text-sm font-bold ${l.deal_type === 'rent' ? 'text-sale' : 'text-success'}`}>{price}</span>}
                   </span>
-                  <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
+                  <ChevronDown className={`absolute bottom-1.5 left-2 h-6 w-6 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
-                {linkId && <button type="button" aria-label="ביטול השיוך" title="ביטול השיוך (הנכס נשאר במאגר)" aria-expanded={confirmKey === k} onClick={() => setConfirmKey(confirmKey === k ? null : k)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-destructive hover:bg-destructive/10"><X className="h-5 w-5" /></button>}
+                {linkId && <button type="button" aria-label="ביטול השיוך" title="ביטול השיוך (הנכס נשאר במאגר)" aria-expanded={confirmKey === k} onClick={() => setConfirmKey(confirmKey === k ? null : k)} className="absolute left-1 top-1 inline-flex h-8 w-8 items-center justify-center rounded-full text-destructive hover:bg-destructive/10"><X className="h-5 w-5" /></button>}
               </div>
               {linkId && confirmKey === k && <div role="alertdialog" aria-label="הסרת השיוך" className="mx-2 mb-2 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
                 <p className="text-sm font-semibold">לבטל את השיוך של הנכס ללקוח הזה? רק השיוך יבוטל, הנכס עצמו נשאר שמור {listingOrigin(l) === 'מנכסים שמצאתי' ? 'בנכסים שמצאתי' : 'בנכסי המשרד'}.</p>

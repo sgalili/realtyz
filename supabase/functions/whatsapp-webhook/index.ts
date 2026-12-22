@@ -57,7 +57,7 @@ import {
 } from "../_shared/brokerRecruitment.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed("whatsapp-webhook", "2026-12-22c");
+reportDeployed("whatsapp-webhook", "2026-12-23a");
 import { splitRitaChoices, splitRitaLink, whatsappChoicesFallbackText, whatsappCtaFallbackText, type WhatsAppCta } from "../_shared/whatsappCta.ts";
 
 const corsHeaders = {
