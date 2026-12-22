@@ -226,14 +226,13 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                 <tr key={`${result.key}-x`} className="bg-muted/10">
                   <td colSpan={visible.length + 2} className="p-0">
                     <FixedTablePanel>
-                    <AnimatedExpansion open={open} autoReveal={false} duration={0.55}>
+                    <AnimatedExpansion open={open} autoReveal={false} natural>
                       <div className="sticky right-0 min-w-0 space-y-3 p-3 lg:p-5" style={wrapWidth ? { width: wrapWidth } : undefined}>
                         {open && localId && editingId === localId
                           ? <EditPropertyDialog inline open property={{ ...raw, id: localId } as never} onOpenChange={value => { if (!value) setEditingId(null); }} onSaved={() => { setEditingId(null); onEdited?.(); }} />
                           : open && (localId
-                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
+                          ? <ExpandedPropertyDetails underToolbar={editingId !== localId && foundListings?.ids.has(localId) ? <AssignListingToClients listingId={localId} /> : undefined} gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
-                        {open && localId && editingId !== localId && foundListings?.ids.has(localId) && <AssignListingToClients listingId={localId} />}
                       </div>
                     </AnimatedExpansion>
                     {open && localId && editingId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions showShare={false} formAsButton compact className="sticky bottom-0 z-20 mx-3 border-t border-border bg-card py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:mx-5" style={wrapWidth ? { width: `calc(${wrapWidth}px - 24px)` } : undefined} />}
