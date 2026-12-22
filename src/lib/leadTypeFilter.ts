@@ -1,3 +1,4 @@
+import { factsFromDescription } from '../../supabase/functions/_shared/descriptionFacts';
 // Shared "lead type + lead value" filter used by every partner screen.
 //
 // A property offers a lead type only when the publisher priced that tier:
@@ -176,6 +177,12 @@ export function rowHasFeature(row: Record<string, unknown>, featureKey: string):
       const list = bag[listKey];
       if (Array.isArray(list) && list.some(item => typeof item === 'string' && def.text.test(item))) return true;
     }
+  }
+  // The seller's free text counts too ("חניה בטאבו", "ממ״ד"), never a negated mention ("ללא מעלית").
+  const text = [row.long_description, row.description, row.short_description].filter(v => typeof v === 'string').join('\n');
+  if (text) {
+    const facts = factsFromDescription(text).features;
+    if (def.keys.some(key => facts[key] === true)) return true;
   }
   return false;
 }

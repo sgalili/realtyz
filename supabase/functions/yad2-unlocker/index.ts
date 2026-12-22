@@ -19,6 +19,11 @@ import { createClient } from "npm:@supabase/supabase-js@2.49.4";
 import * as cheerio from "npm:cheerio@1.0.0-rc.12";
 import puppeteer from "npm:puppeteer-core@22.15.0";
 import { isBoilerplateDescription } from "../_shared/descriptionFilter.ts";
+import { factsFromDescription, mergeDescriptionFacts } from "../_shared/descriptionFacts.ts";
+/** Every imported ad: what its free text says becomes structured values too. */
+function withDescriptionFacts<T extends Record<string, any>>(row: T): T {
+  return mergeDescriptionFacts(row as any, factsFromDescription(row.long_description, row.description, row.short_description)) as T;
+}
 import { extractYad2Publisher, extractYad2PublisherHtml } from "../_shared/yad2Publisher.ts";
 import { agencyUrl, isAgencyProfileUrl, parseAgencies, parseAgencyProfile } from '../_shared/yad2Agencies.ts';
 import { classifyListingMedia, matchesAdvertiser } from "../_shared/listingMediaVision.ts";
@@ -29,7 +34,7 @@ import { WEB_UNLOCKER_ZONE, unlockerRequestOptions, rotationDiagnostics } from '
 import { IMPORT_DISCOVERY_BUDGET_MS } from '../_shared/importScanPolicy.ts';
 import { BUYER_FEED_BUDGET_MS, shouldEnrichSearchGallery } from '../_shared/buyerSearchPolicy.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("yad2-unlocker", "2026-12-22a");
+reportDeployed("yad2-unlocker", "2026-12-22b");
 const paceProvider = createProviderPacer();
 let providerRateLimit: ProviderRateLimitError | null = null;
 
@@ -1900,6 +1905,8 @@ async function mirrorPhotos(admin: any, keyPrefix: string, urls: string[]): Prom
 }
 
 async function saveListing(admin: any, workspaceOwnerId: string, row: Scraped, retry = false, fetchedAt: string | null = new Date().toISOString()): Promise<{ id: string; updated: boolean }> {
+  // The seller's free text completes the structured fields (rooms, size, floor, features).
+  row = withDescriptionFacts(row);
   await traceGalleryPublisher(row);
   const { data: existing } = await admin
     .from("listings").select("id, slug, media_photos, source_metadata, asking_price, description, attributes").eq("workspace_owner_id", workspaceOwnerId).eq("source", "yad2").eq("external_id", row.external_id).limit(1).maybeSingle();
@@ -2044,6 +2051,7 @@ async function saveListing(admin: any, workspaceOwnerId: string, row: Scraped, r
 // written only by the twice-daily scheduled run and read by everybody else.
 
 async function saveMarketListing(admin: any, row: Scraped & Record<string, any>) {
+  row = withDescriptionFacts(row);
   await traceGalleryPublisher(row);
   const payload: Record<string, unknown> = {
     source: "yad2",
