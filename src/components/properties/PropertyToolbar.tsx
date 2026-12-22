@@ -119,12 +119,12 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   // display:contents lets the toolbar stick for the whole expanded card, not only inside this wrapper; it sits 8px closer to the title.
   return <div dir="rtl" className="contents" onClick={event => event.stopPropagation()}>
     <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="flex h-10 w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto whitespace-nowrap sm:max-w-xl sm:gap-3">
+      <div className="-my-1.5 flex h-[52px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto py-1.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
         {button('activity', 'rita', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
         {button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'chats', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button(null, 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
-        {button('campaign', 'matching', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
+        {button('campaign', 'campaign', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
         {button('contact', 'scan', 'כפתורי פנייה בנכס', <MousePointerClick className={icon} strokeWidth={1.8} />, () => toggle('contact'))}
         {!brokersOnly && button(null, 'signature', affiliateActive ? 'שיווק שותפים פעיל' : 'הגדרת שיווק שותפים', <Handshake className={cn(icon, affiliateActive && 'text-success')} strokeWidth={1.8} />, () => setRewardOpen(true))}
         {/* Everything that has no button in this row: favorites, the full page, the original ad, photo order and deleting. */}
@@ -154,7 +154,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     {tool === 'share' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="chats" icon={<Share2 className={icon} strokeWidth={1.8} />} title="שיתוף הנכס" onClose={() => setTool(null)}>
       <PropertyShareMenu results={[row]} inline hidePublish onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
-    {tool === 'campaign' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="matching" icon={<Megaphone className={icon} strokeWidth={1.8} />} title="קמפיין לנכס" onClose={() => setTool(null)}>
+    {tool === 'campaign' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="campaign" icon={<Megaphone className={icon} strokeWidth={1.8} />} title="קמפיין לנכס" onClose={() => setTool(null)}>
       <div className="p-3">
         <Select onValueChange={value => { const option = PROPERTY_CAMPAIGN_OPTIONS.find(item => item.key === value); if (option) navigate(`/campaigns?tab=${option.channel === 'facebook' || option.channel === 'instagram' ? 'create' : 'broadcast'}&channel=${option.channel}${'wa' in option ? `&wa=${option.wa}` : ''}&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: { ...returnState(), returnTo: window.location.pathname + window.location.search } }); }}>
           <SelectTrigger aria-label="סוג הקמפיין" className="h-12 text-base"><SelectValue placeholder="בחירת סוג הקמפיין" /></SelectTrigger>

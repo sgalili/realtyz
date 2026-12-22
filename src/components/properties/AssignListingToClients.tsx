@@ -4,7 +4,6 @@ import { History, Plus, UserSearch, X } from 'lucide-react';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
-import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { matchesSearch } from '@/lib/searchMatch';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
@@ -61,6 +60,11 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
   const [q, setQ] = useState('');
   const [focused, setFocused] = useState(false);
   const [creating, setCreating] = useState(false);
+  // Clients picked from the list wait as chips in the search field until the green confirm assigns them all.
+  const [picked, setPicked] = useState<Client[]>([]);
+  const [saving, setSaving] = useState(false);
+  const inputRef = useRef<HTMLInputElement>(null);
+  useEffect(() => { setPicked([]); }, [kind]);
   const [recent, setRecent] = useState<string[]>([]);
   useEffect(() => { setRecent(readRecent(ws, kind)); }, [ws, kind]);
   const remember = (term: string) => {
@@ -94,8 +98,8 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
   const assignedIds = new Set(assigned.map(a => a.lead!.id));
   const options = useMemo(() => {
     const t = q.trim().toLowerCase();
-    return clients.filter(c => !assignedIds.has(c.id) && (!t || matchesSearch(t, [c.full_name, c.phone_number], [c.phone_number])));
-  }, [clients, q, assigned]); // eslint-disable-line react-hooks/exhaustive-deps
+    return clients.filter(c => !assignedIds.has(c.id) && !picked.some(p => p.id === c.id) && (!t || matchesSearch(t, [c.full_name, c.phone_number], [c.phone_number])));
+  }, [clients, q, assigned, picked]); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = (leadId: string) => {
     void queryClient.invalidateQueries({ queryKey: key });
     void queryClient.invalidateQueries({ queryKey: ['property-tool-badges', listingId] });
@@ -113,6 +117,16 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
     if (q.trim()) remember(q);
     setQ(''); refresh(c.id);
   };
+  const pick = (c: Client) => {
+    if (q.trim()) remember(q);
+    setPicked(list => [...list, c]); setQ(''); setFocused(false); inputRef.current?.blur();
+  };
+  const confirmPicked = async () => {
+    if (!picked.length || saving) return;
+    setSaving(true);
+    try { for (const c of picked) await add(c); setPicked([]); } finally { setSaving(false); }
+  };
+  const reopen = () => { setFocused(true); inputRef.current?.focus(); };
   const remove = async (id: string, leadId: string) => {
     await (supabase.from('lead_listings') as any).delete().eq('id', id);
     refresh(leadId);
@@ -139,8 +153,17 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
             onCreated={lead => { setCreating(false); void queryClient.invalidateQueries({ queryKey: ['assign-client-options', ws, kind] }); void add({ id: lead.id, full_name: lead.full_name, phone_number: lead.phone_number, profile_picture_url: null, lead_category: kind }); }} />
         </div> : <>
         <div className="flex items-center gap-2">
-          <Input autoFocus value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { if (q.trim()) remember(q); }} placeholder={`חיפוש ${kindLabel[kind]} לפי שם או טלפון`} aria-label="חיפוש לקוח לשיוך" className="h-10 text-[16px]" />
-          {!inline && <button type="button" aria-label="סגירה" onClick={() => { setAdding(false); setFocused(false); setQ(''); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
+          {/* The field holds the picked clients; a tap on its empty part opens the list again. */}
+          <div onClick={reopen} className="flex min-h-10 min-w-0 flex-1 cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-background px-1.5 py-1 focus-within:ring-2 focus-within:ring-ring">
+            {picked.map(c => <span key={c.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pe-0.5 ps-0.5 text-sm" onClick={e => e.stopPropagation()}>
+              {c.profile_picture_url ? <img src={c.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-background" />}
+              <span className="truncate font-semibold">{c.full_name || phone(c.phone_number) || 'לקוח'}</span>
+              <button type="button" aria-label={`הסרת ${c.full_name || 'הלקוח'} מהבחירה`} onClick={() => setPicked(list => list.filter(x => x.id !== c.id))} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-background"><X className="h-3.5 w-3.5" /></button>
+            </span>)}
+            <input ref={inputRef} autoFocus={!picked.length} value={q} onChange={e => { setQ(e.target.value); setFocused(true); }} onFocus={() => setFocused(true)} onBlur={() => { if (q.trim()) remember(q); }} placeholder={picked.length ? '' : `חיפוש ${kindLabel[kind]} לפי שם או טלפון`} aria-label="חיפוש לקוח לשיוך" className="h-8 min-w-[6rem] flex-1 bg-transparent px-1.5 text-[16px] outline-none placeholder:text-muted-foreground" />
+          </div>
+          {picked.length > 0 && <Button type="button" variant="success" disabled={saving} onClick={() => void confirmPicked()} className="h-10 shrink-0 gap-1 px-3 font-bold">ביצוע שיוך ({picked.length.toLocaleString('he-IL')})</Button>}
+          {!inline && <button type="button" aria-label="סגירה" onClick={() => { setAdding(false); setFocused(false); setQ(''); setPicked([]); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
         </div>
         {(focused || q) && <div className="max-h-80 overflow-y-auto rounded-md bg-background shadow-sm">
           {/* The last searches of this client type, each removable. */}
@@ -151,7 +174,7 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
             </li>)}
           </ul>}
           <ul aria-label={pluralLabel[kind]} className="divide-y divide-border">
-          {options.map(c => <li key={c.id}><button type="button" onClick={() => void add(c)} className="flex w-full items-center gap-2 px-2 py-2 text-start hover:bg-muted/50">
+          {options.map(c => <li key={c.id}><button type="button" onClick={() => pick(c)} className="flex w-full items-center gap-2 px-2 py-2 text-start hover:bg-muted/50">
             {c.profile_picture_url ? <img src={c.profile_picture_url} alt="" className="h-8 w-8 rounded-full object-cover" /> : <span className="h-8 w-8 rounded-full bg-muted" />}
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-semibold">{c.full_name || 'ללא שם'}</span><span className="block text-xs text-muted-foreground" dir="ltr">{phone(c.phone_number)}</span></span>
             <Plus className="h-4 w-4 shrink-0 text-success" />
