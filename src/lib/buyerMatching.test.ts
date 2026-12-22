@@ -18,6 +18,20 @@ describe('ranked automatic buyer matching',() => {
     expect(buyerPropertyMatches({budget_max:3000000},{...property,price:null})).toBe(false);
     expect(buyerPropertyMatches({property_type:'apartment'},{...property,property_type:''})).toBe(true);
   });
+  it('hides land and purchase rights unless the client asked for land',() => {
+    const land = {...property,property_type:"קב' רכישה/ זכות לנכס",price:653200,attributes:{}};
+    expect(buyerPropertyScore({city:'הרצליה',rooms_min:4,rooms_max:5},land).eligible).toBe(false);
+    expect(buyerPropertyScore({city:'הרצליה',property_type:'מגרש'},{...land,property_type:'מגרש'}).eligible).toBe(true);
+  });
+  it('a requested safe room hides listings with only a shelter or no safe room stated',() => {
+    const shelterOnly = {...property,attributes:{parking:true},description:'מקלט במרחק 27 מ׳'};
+    expect(buyerPropertyScore({mamad:true},shelterOnly).eligible).toBe(false);
+    expect(buyerPropertyScore({mamad:true},{...shelterOnly,description:'דירה עם ממ"ד'}).eligible).toBe(true);
+    expect(buyerPropertyScore({mamad:true},property).eligible).toBe(true);
+  });
+  it('a price under the requested range is not shown',() => {
+    expect(buyerPropertyScore({budget_min:2000000,budget_max:3000000},{...property,price:653200}).eligible).toBe(false);
+  });
   it('supports multiple areas without treating a listing in another city as a match',() => {
     expect(buyerPropertyMatches({cities:['הרצליה','רעננה']},property)).toBe(true);
     expect(buyerPropertyMatches({cities:['נתניה','רעננה']},property)).toBe(false);
