@@ -307,6 +307,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/inbox/, title: "צ׳אטים" },
   { match: /^\/communication/, title: "צ׳אטים" },
   { match: /^\/deal-room/, title: "עסקאות" },
+  { match: /^\/properties\/found/, title: "נכסים שמצאתי" },
   { match: /^\/properties\/[^/]+/, title: "פרטי נכס" },
   { match: /^\/properties/, title: "ניהול נכסים" },
   { match: /^\/automations/, title: "סטודיו אוטומציות" },
@@ -389,7 +390,7 @@ export function PageHero() {
   const isProfilePage = location.pathname.startsWith('/profile');
   const isPostsPage = location.pathname.startsWith("/campaigns") || location.pathname.startsWith("/posts");
   const isMonitoringPage = location.pathname.startsWith('/monitoring');
-  const isPropertyDetail = /^\/properties\/[^/]+/.test(location.pathname);
+  const isPropertyDetail = /^\/properties\/[^/]+/.test(location.pathname) && !location.pathname.startsWith("/properties/found");
   const isCrmPage = location.pathname.startsWith("/lead-crm") || location.pathname.startsWith("/clients/");
   // A client card opened from a client-type list shows a hero back arrow to that list.
   const [clientCardOpen, setClientCardOpen] = React.useState(false);
