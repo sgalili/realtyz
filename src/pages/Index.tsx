@@ -13,6 +13,7 @@ import {
   Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet,
   UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig, MessageSquare } from 'lucide-react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
+import { DashboardHomeTiles } from '@/components/dashboard/DashboardHomeTiles';
 import { useTasksTotal } from '@/hooks/useTasksTotal';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import {
@@ -360,24 +361,9 @@ const RealEstateDashboard = () => {
       <div className="dashboard-hero relative overflow-hidden rounded-2xl px-5 py-6 text-center text-primary-foreground shadow-lg">
         <h1 className="text-2xl font-bold tracking-tight">לוח בקרה</h1>
         <p className="mt-1 text-sm opacity-90">
-          תמונת מצב חיה של הנכסים, הלידים והפעילות שלך
+          כל הנכסים והלקוחות שלך במקום אחד, בלחיצה
         </p>
-        <div className="mt-4 grid grid-cols-3 gap-2 sm:grid-cols-6">
-          {[
-            { icon: Bell, label: 'מטלות', to: '/command-center?tab=tasks&filter=open', tone: 'tasks-purple', count: tasksTotal },
-            { icon: Building2, label: 'הנכסים שלי', to: '/properties', tone: 'nav-properties', count: sidebarCounts?.listings },
-            { icon: UserSearch, label: 'קונים', to: '/clients/buyers', tone: 'nav-tasks', count: sidebarCounts?.buyers },
-            { icon: MessageSquare, label: 'צ׳אטים', to: '/inbox', tone: 'nav-chats', count: sidebarCounts?.chats },
-            { icon: Megaphone, label: 'קמפיינים', to: '/campaigns', tone: 'nav-posts', count: sidebarCounts?.campaigns },
-            { icon: Wallet, label: 'קרדיטים', to: '/wallet', tone: 'success', count: walletCredits },
-          ].map(({ icon: Icon, label, to, tone, count }) => (
-            <button key={to} type="button" onClick={() => navigate(to)} className="relative flex flex-col items-center gap-1.5 overflow-hidden rounded-2xl bg-background px-2 pb-3 pt-4 text-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring" style={{ borderTop: `4px solid hsl(var(--${tone}))` }}>
-              <Icon className="h-8 w-8" strokeWidth={1.8} style={{ color: `hsl(var(--${tone}))` }} aria-hidden />
-              <span className="text-2xl font-extrabold leading-none tabular-nums" style={{ color: `hsl(var(--${tone}))` }}>{count === undefined ? '·' : count.toLocaleString('he-IL')}</span>
-              <span className="text-xs font-bold">{label}</span>
-            </button>
-          ))}
-        </div>
+        <DashboardHomeTiles tasks={tasksTotal} credits={walletCredits} />
       </div>
 
 
