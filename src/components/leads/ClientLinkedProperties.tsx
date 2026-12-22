@@ -5,7 +5,7 @@ import { supabase } from '@/integrations/supabase/client';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
 
-type Listing = { id: string; property_title: string | null; address: string | null; city: string | null; asking_price: number | null; deal_type: string | null; image_url: string | null; media_photos: unknown };
+type Listing = { id: string; property_title: string | null; address: string | null; city: string | null; asking_price: number | null; deal_type: string | null; image_url: string | null; media_photos: unknown; source: string | null; extracted_from_lead_id: string | null };
 type Linked = { key: string; linkId: string | null; relation: string; listing: Listing };
 
 const photo = (l: Listing) => {
@@ -24,7 +24,9 @@ export function linkLabel(relation: string, kind: string): string {
   return 'משויך';
 }
 
-const COLS = 'id,property_title,address,city,asking_price,deal_type,image_url,media_photos';
+const COLS = 'id,property_title,address,city,asking_price,deal_type,image_url,media_photos,source,extracted_from_lead_id';
+/** Where the property came from, so the card says it was assigned from found properties or the office's own. */
+export const listingOrigin = (l: Pick<Listing, 'source' | 'extracted_from_lead_id'>) => (l.source ?? '').toLowerCase().includes('yad2') && !l.extracted_from_lead_id ? 'מנכסים שמצאתי' : 'מנכסי המשרד';
 
 /** Every property tied to this client, each opening in one tap to the same details as the properties page. Nothing is sent to the client. */
 export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind: string }) {
@@ -66,7 +68,7 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
                 <button type="button" aria-expanded={open} onClick={() => setOpenKey(open ? null : k)} className="flex min-w-0 flex-1 items-center gap-2 text-start">
                   {img ? <img src={img} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="h-12 w-12 shrink-0 rounded-md bg-muted" />}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs font-bold text-[hsl(var(--sale))]">{linkLabel(relation, kind)}</span>
+                    <span className="block text-xs font-bold text-[hsl(var(--sale))]">{linkLabel(relation, kind)} · {listingOrigin(l)}</span>
                     <span className="block truncate text-sm font-semibold text-foreground">{title}</span>
                     {price && <span className={`block text-sm font-bold ${l.deal_type === 'rent' ? 'text-sale' : 'text-success'}`}>{price}</span>}
                   </span>
