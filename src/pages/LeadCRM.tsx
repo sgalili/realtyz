@@ -2853,9 +2853,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       await saveLead({ preferences: { ...((current?.preferences ?? {}) as Record<string, unknown>), ...pref } });
                     };
 
+                    // A compact menu: closed it reads "<prefix>: <value>"; what the field means shows only inside the open menu.
                     const SelectCell = ({
-                      icon, label, value, options, onChange, hint,
-                    }: { icon: JSX.Element; label: string; value: string; options: { v: string; l: string }[]; onChange: (v: string) => void; hint?: string }) => {
+                      label, prefix, value, options, onChange, hint,
+                    }: { icon?: JSX.Element; label: string; prefix?: string; value: string; options: { v: string; l: string }[]; onChange: (v: string) => void; hint?: string }) => {
                       // If AI/DB value is not in the preset list, inject it at top so the
                       // dropdown actually shows the selected value instead of going blank.
                       // The injected label uses the global Hebrew dictionaries so legacy
@@ -2865,22 +2866,17 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       const mergedOptions = !value || hasMatch
                         ? options
                         : [{ v: value, l: dictLabel }, ...options];
+                      const chosen = mergedOptions.find((o) => o.v === value)?.l;
                       return (
-                        <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
-                          {/* The field name stays visible above the value; the hint says who updates it and what it drives. */}
-                          <div className="mb-1.5 text-xs font-bold text-slate-800">{label}</div>
-                          <InlineLabeledField icon={icon} label={label}>
-                            <Select value={value || undefined} onValueChange={onChange}>
-                              <SelectTrigger aria-label={label} className="h-8 text-sm font-semibold text-slate-900 bg-white">
-                                <SelectValue placeholder={label} />
-                              </SelectTrigger>
-                              <SelectContent>
-                                {mergedOptions.map((o) => <SelectItem key={o.v} value={o.v}>{o.l}</SelectItem>)}
-                              </SelectContent>
-                            </Select>
-                          </InlineLabeledField>
-                          {hint && <p className="mt-1.5 text-[11px] leading-snug text-slate-500">{hint}</p>}
-                        </div>
+                        <Select value={value || undefined} onValueChange={onChange}>
+                          <SelectTrigger aria-label={label} className="h-11 rounded-xl border-slate-200 bg-white text-sm text-slate-900">
+                            <SelectValue placeholder={label}>{chosen ? <span className="truncate"><span className="text-slate-500">{prefix ?? label}: </span><span className="font-semibold">{chosen}</span></span> : label}</SelectValue>
+                          </SelectTrigger>
+                          <SelectContent>
+                            {hint && <p className="max-w-72 px-2 pb-2 pt-1 text-[11px] leading-snug text-slate-500">{hint}</p>}
+                            {mergedOptions.map((o) => <SelectItem key={o.v} value={o.v}>{o.l}</SelectItem>)}
+                          </SelectContent>
+                        </Select>
                       );
                     };
 
@@ -2937,7 +2933,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           {isSeeker && (
                             <>
                               {!(leadKind === 'buyer' && brokersOnlyMode) && <NumberCell icon={<Wallet className="h-3.5 w-3.5 text-slate-700" />} label={leadKind === 'renter' || isRental ? 'שכר דירה מקסימלי' : 'תקציב מבוקש'} field="budget_max" suffix="₪" />}
-                              <SelectCell icon={<Compass className="h-3.5 w-3.5 text-slate-700" />} label="אזור ביקוש מועדף" hint="העיר או השכונה שהלקוח מחפש בה. נלקח מהדרישות, ואיתור הנכסים מחפש לפיו." value={area} options={areaOpts.map((c) => ({ v: c, l: c }))} onChange={(v) => saveLead({ neighborhood: v })} />
+                              <SelectCell icon={<Compass className="h-3.5 w-3.5 text-slate-700" />} label="אזור ביקוש מועדף" prefix="אזור" hint="העיר או השכונה שהלקוח מחפש בה. נלקח מהדרישות, ואיתור הנכסים מחפש לפיו." value={area} options={areaOpts.map((c) => ({ v: c, l: c }))} onChange={(v) => saveLead({ neighborhood: v })} />
                             </>
                           )}
                          </div>

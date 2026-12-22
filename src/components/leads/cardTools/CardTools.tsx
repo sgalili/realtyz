@@ -88,7 +88,7 @@ export function PersonPlusIcon({ className, ...props }: LucideProps) {
  * The panel a tool opens: drops in slowly with an elastic ease, shows the same logo as the toolbar,
  * and closes with an up arrow (or by tapping the tool again). Inner close buttons are hidden.
  */
-export function CardToolPanel({ tone, icon, title, onClose, children, stickyTop }: { tone: CardToolTone; icon: ReactNode; title: string; onClose: () => void; children: ReactNode; /** Keeps the title and the close button frozen under the sticky toolbar (its height) while the panel scrolls. */ stickyTop?: number }) {
+export function CardToolPanel({ tone, icon, title, heading, onClose, children, stickyTop }: { tone: CardToolTone; icon: ReactNode; title: string; /** Shown in place of the title text (it still names the panel for screen readers). */ heading?: ReactNode; onClose: () => void; children: ReactNode; /** Keeps the title and the close button frozen under the sticky toolbar (its height) while the panel scrolls. */ stickyTop?: number }) {
   const ref = useRef<HTMLElement>(null);
   // Opening a tool while scrolled down inserts the panel above the viewport (and scroll anchoring pushes it further up):
   // bring its top right under the sticky toolbar.
@@ -110,7 +110,7 @@ export function CardToolPanel({ tone, icon, title, onClose, children, stickyTop 
   return <section ref={ref} dir="rtl" aria-label={title} className={cn('crm-tool-panel relative z-20 rounded-xl border border-border bg-card shadow-lg', stickyTop === undefined && 'overflow-hidden')}>
     <header className={cn('flex items-center gap-2 border-b border-border px-3 py-2', stickyTop !== undefined && 'sticky z-20 rounded-t-xl bg-card')} style={stickyTop !== undefined ? { top: stickyTop } : undefined}>
       <span className={cn('inline-flex h-10 w-10 shrink-0 items-center justify-center', CARD_TOOL_TONES[tone].arrow)}>{icon}</span>
-      <h2 className="min-w-0 flex-1 truncate text-base font-bold">{title}</h2>
+      <h2 className="min-w-0 flex-1 truncate text-base font-bold">{heading ?? title}</h2>
       <button type="button" aria-label={`סגירת ${title}`} title="סגירה" onClick={onClose} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronUp className="h-6 w-6" /></button>
     </header>
     <div className="crm-tool-panel-body">{children}</div>

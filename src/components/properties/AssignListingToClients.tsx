@@ -126,7 +126,9 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
     setSaving(true);
     try { for (const c of picked) await add(c); setPicked([]); } finally { setSaving(false); }
   };
-  const reopen = () => { setFocused(true); inputRef.current?.focus(); };
+  // A tap on the field toggles the list (open, then closed); the cursor stays in the field, so typing always works and opens it.
+  const openAtPress = useRef(false);
+  const toggleList = () => { setFocused(!openAtPress.current); inputRef.current?.focus(); };
   const remove = async (id: string, leadId: string) => {
     await (supabase.from('lead_listings') as any).delete().eq('id', id);
     refresh(leadId);
@@ -137,7 +139,7 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
         <p className="flex items-center gap-1.5 text-sm font-bold"><UserSearch className="h-4 w-4 text-deal-blue" />{assigned.length ? `משויך ללקוחות (${assigned.length.toLocaleString('he-IL')})` : 'עדיין לא משויך ללקוחות'}</p>
         {!adding && <Button type="button" size="sm" variant="success" className="h-8 gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />שיוך ללקוח</Button>}
       </div>}
-      {assigned.length > 0 && <ul className="flex flex-wrap gap-1.5">
+      {!inline && assigned.length > 0 && <ul className="flex flex-wrap gap-1.5">
         {assigned.map(({ id, lead }) => <li key={id} className="inline-flex items-center gap-1.5 rounded-full bg-background py-1 pe-1 ps-1 text-sm shadow-sm">
           {lead!.profile_picture_url ? <img src={lead!.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-muted" />}
           <span className="font-semibold">{lead!.full_name || phone(lead!.phone_number) || 'לקוח'}</span>
@@ -154,18 +156,18 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
         </div> : <>
         <div className="flex items-center gap-2">
           {/* The field holds the picked clients; a tap on its empty part opens the list again. */}
-          <div onClick={reopen} className="flex min-h-10 min-w-0 flex-1 cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-background px-1.5 py-1 focus-within:ring-2 focus-within:ring-ring">
+          <div onPointerDown={() => { openAtPress.current = focused; }} onClick={toggleList} className="flex min-h-10 min-w-0 flex-1 cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-background px-1.5 py-1 focus-within:ring-2 focus-within:ring-ring">
             {picked.map(c => <span key={c.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pe-0.5 ps-0.5 text-sm" onClick={e => e.stopPropagation()}>
               {c.profile_picture_url ? <img src={c.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-background" />}
               <span className="truncate font-semibold">{c.full_name || phone(c.phone_number) || 'לקוח'}</span>
               <button type="button" aria-label={`הסרת ${c.full_name || 'הלקוח'} מהבחירה`} onClick={() => setPicked(list => list.filter(x => x.id !== c.id))} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-background"><X className="h-3.5 w-3.5" /></button>
             </span>)}
-            <input ref={inputRef} value={q} onChange={e => { setQ(e.target.value); setFocused(true); }} onFocus={() => setFocused(true)} onBlur={() => { if (q.trim()) remember(q); }} placeholder={picked.length ? '' : `חיפוש ${kindLabel[kind]} לפי שם או טלפון`} aria-label="חיפוש לקוח לשיוך" className="h-8 min-w-[6rem] flex-1 bg-transparent px-1.5 text-[16px] outline-none placeholder:text-muted-foreground" />
+            <input ref={inputRef} value={q} onChange={e => { setQ(e.target.value); setFocused(true); }} onBlur={() => { if (q.trim()) remember(q); }} placeholder={picked.length ? '' : `חיפוש ${kindLabel[kind]} לפי שם או טלפון`} aria-label="חיפוש לקוח לשיוך" className="h-8 min-w-[6rem] flex-1 bg-transparent px-1.5 text-[16px] outline-none placeholder:text-muted-foreground" />
           </div>
           {picked.length > 0 && <Button type="button" variant="success" disabled={saving} onClick={() => void confirmPicked()} className="h-10 shrink-0 gap-1 px-3 font-bold">ביצוע שיוך ({picked.length.toLocaleString('he-IL')})</Button>}
           {!inline && <button type="button" aria-label="סגירה" onClick={() => { setAdding(false); setFocused(false); setQ(''); setPicked([]); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
         </div>
-        {(focused || q) && <div className="max-h-80 overflow-y-auto rounded-md bg-background shadow-sm">
+        {focused && <div className="max-h-80 overflow-y-auto rounded-md bg-background shadow-sm">
           {/* The last searches of this client type, each removable. */}
           {!q.trim() && recent.length > 0 && <ul aria-label="חיפושים אחרונים" className="border-b border-border">
             {recent.map(term => <li key={term} className="flex items-center gap-2 px-2 py-1.5">
@@ -188,4 +190,32 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
       </div>}
     </div>
   );
+}
+
+/** The tool panel's title: "שיוך:" and a chip for each assigned client (photo, name, X), or the plain title when none. */
+export function AssignedClientsHeading({ listingId }: { listingId: string }) {
+  const queryClient = useQueryClient();
+  const key = ['listing-assigned-clients', listingId];
+  const { data: assigned = [] } = useQuery({
+    queryKey: key,
+    queryFn: async () => {
+      const { data, error } = await (supabase.from('lead_listings') as any)
+        .select('id, lead:leads(id,full_name,phone_number,profile_picture_url,lead_category)').eq('listing_id', listingId);
+      if (error) throw error;
+      return ((data ?? []) as { id: string; lead: Client | null }[]).filter(r => r.lead);
+    },
+  });
+  if (!assigned.length) return <>שיוך ללקוח</>;
+  const remove = async (id: string, leadId: string) => {
+    await (supabase.from('lead_listings') as any).delete().eq('id', id);
+    [key, ['property-tool-badges', listingId], ['client-saved-listings', leadId], ['client-linked-properties', leadId]].forEach(k => void queryClient.invalidateQueries({ queryKey: k }));
+  };
+  return <span className="flex min-w-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap">
+    <span className="shrink-0">שיוך:</span>
+    {assigned.map(({ id, lead }) => <span key={id} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-0.5 pe-0.5 ps-0.5 text-sm font-semibold">
+      {lead!.profile_picture_url ? <img src={lead!.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-background" />}
+      {lead!.full_name || phone(lead!.phone_number) || 'לקוח'}
+      <button type="button" aria-label={`ביטול השיוך של ${lead!.full_name || 'הלקוח'}`} title="ביטול השיוך" onClick={e => { e.stopPropagation(); void remove(id, lead!.id); }} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-background"><X className="h-3.5 w-3.5" /></button>
+    </span>)}
+  </span>;
 }

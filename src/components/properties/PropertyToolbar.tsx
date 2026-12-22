@@ -8,7 +8,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSepara
 import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { RotateFirstTwoPhotosAction } from '@/components/admin/RotateFirstTwoPhotosAction';
 import { sourceYad2Url } from '@/lib/yad2Ad';
-import { AssignListingToClients, PROPERTY_ASSIGN_EVENT, takePendingAssign } from './AssignListingToClients';
+import { AssignedClientsHeading, AssignListingToClients, PROPERTY_ASSIGN_EVENT, takePendingAssign } from './AssignListingToClients';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -148,7 +148,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
-    {tool === 'clients' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="signature" icon={<UserPlus className={icon} strokeWidth={1.8} />} title="שיוך ללקוח" onClose={() => setTool(null)}>
+    {tool === 'clients' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="signature" icon={<UserPlus className={icon} strokeWidth={1.8} />} title="שיוך ללקוח" heading={<AssignedClientsHeading listingId={listingId} />} onClose={() => setTool(null)}>
       <AssignListingToClients inline listingId={listingId} />
     </CardToolPanel>}
     {tool === 'share' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="chats" icon={<Share2 className={icon} strokeWidth={1.8} />} title="שיתוף הנכס" onClose={() => setTool(null)}>
