@@ -18,6 +18,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/lead-crm/, title: 'לידים' },
   { match: /^\/inbox/, title: 'תיבת הודעות' },
   { match: /^\/deal-room/, title: 'עסקאות' },
+  { match: /^\/properties\/found/, title: 'נכסים שמצאתי' },
   { match: /^\/properties\/[^/]+/, title: 'פרטי נכס' },
   { match: /^\/properties/, title: 'נכסים' },
   { match: /^\/automations/, title: 'סטודיו אוטומציות' },
