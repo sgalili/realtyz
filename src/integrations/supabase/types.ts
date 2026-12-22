@@ -15295,6 +15295,10 @@ export type Database = {
         Args: { _id: string; _note?: string }
         Returns: Json
       }
+      arm_broker_link_nudge_call: {
+        Args: { _broker: string }
+        Returns: boolean
+      }
       arm_rita_broker_demo: { Args: { _broker: string }; Returns: boolean }
       attribute_whatsapp_referral: {
         Args: { _name?: string; _phone: string; _ref: string }
@@ -15353,6 +15357,7 @@ export type Database = {
         Args: { _key: string }
         Returns: boolean
       }
+      broker_nudge_call_time: { Args: { _from: string }; Returns: string }
       broker_onboarding_status: { Args: { _broker: string }; Returns: Json }
       broker_wa_apply_yad2_number: {
         Args: {
