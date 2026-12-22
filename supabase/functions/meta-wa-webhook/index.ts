@@ -33,7 +33,7 @@ import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.t
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
 import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
-reportDeployed("meta-wa-webhook", "2026-12-20h");
+reportDeployed("meta-wa-webhook", "2026-12-22b");
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -579,6 +579,24 @@ Deno.serve(async (req) => {
                 } catch (wlEx) {
                   console.warn("[autopilot] whitelist lookup threw", wlEx);
                 }
+                // A registered broker (an invited broker after the first login, too) talks to his own Rita
+                // with his own permissions, never as a lead of the office that invited him.
+                let registeredBroker = false;
+                if (!isOwnerPhone) {
+                  try {
+                    const variants = [from, `+${from}`, from.replace(/^972/, "0")];
+                    const { data: people } = await admin.from("profiles").select("id").in("phone", variants).limit(5);
+                    const ids = (people ?? []).map((p: any) => p.id);
+                    if (ids.length) {
+                      const { data: roles } = await admin.from("user_roles").select("user_id").in("user_id", ids)
+                        .in("role", ["managing_broker", "lead_agent", "super_admin", "admin"]).limit(1);
+                      registeredBroker = Boolean(roles?.length);
+                    }
+                  } catch (rbEx) {
+                    console.warn("[autopilot] registered broker lookup threw", rbEx);
+                  }
+                  isOwnerPhone = registeredBroker;
+                }
 
                 // A client's message that implies a tour, a call or a reminder is prepared as a task for the broker's approval.
                 if (!isOwnerPhone && ownerId && leadId) {
@@ -588,8 +606,9 @@ Deno.serve(async (req) => {
                   }).catch((e) => console.error("[meta-wa-webhook] task_suggest_failed", String(e)));
                   (globalThis as any).EdgeRuntime?.waitUntil?.(job);
                 }
-                const mode = isOwnerPhone && !waCtx.listingId ? "owner_router" : "autopilot_only";
-                const forwardBody = isOwnerPhone && !waCtx.listingId
+                const ownerRoute = isOwnerPhone && (!waCtx.listingId || registeredBroker);
+                const mode = ownerRoute ? "owner_router" : "autopilot_only";
+                const forwardBody = ownerRoute
                   ? JSON.stringify(payload)
                   : JSON.stringify({
                       autopilot_only: true,

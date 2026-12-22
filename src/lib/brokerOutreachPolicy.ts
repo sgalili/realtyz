@@ -137,10 +137,11 @@ export function brokerPostCallMessages(gender: unknown): [string, string] {
 export function brokerPostCallSummary(gender: unknown, summary: string, loginLink: string, hasLoggedIn: boolean): string {
   const female = normalizeRitaGender(gender) === 'female';
   const points = summary.split(/\n+/).map(line => line.trim()).filter(Boolean).slice(0, 3).map(line => `• ${line.slice(0, 260)}`);
+  // Already signed in: no login link again, only the one concrete next step.
   const next = hasLoggedIn
-    ? `${female ? 'היכנסי' : 'היכנס'} לחשבון שלך והתחל${female ? 'י' : ''} לעבוד עם הנכסים והלידים שמחכים לך.`
-    : `${female ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום לחשבון וקוד האימות כדי להתחיל להשתמש בTORAFF.`;
-  return stripHebrewNiqqud(`שמחתי לשוחח איתך!\n\nסיכום שיחת ההדגמה:\n${points.length ? points.join('\n') : 'שיחת ההדגמה שלך עם ריטה הסתיימה.'}\n\nהצעד הבא:\n${next}\n${loginLink}`);
+    ? `לחבר את הוואטסאפ האישי שלך בסריקת קוד אחת, כדי שאענה ללקוחות שלך. רוצה שאסביר איך?`
+    : `${female ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום לחשבון וקוד האימות כדי להתחיל להשתמש בTORAFF.\n${loginLink}`;
+  return stripHebrewNiqqud(`שמחתי לשוחח איתך!\n\nסיכום שיחת ההדגמה:\n${points.length ? points.join('\n') : 'שיחת ההדגמה שלך עם ריטה הסתיימה.'}\n\nהצעד הבא:\n${next}`);
 }
 
 /** Mandatory WhatsApp after every completed Rita phone call: brief summary, warm word and sidebar reminder. */

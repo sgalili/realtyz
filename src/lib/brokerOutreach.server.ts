@@ -564,7 +564,9 @@ export async function sendBrokerPostCall(admin: Admin, context: {id?:string;crea
   const {data:onboarding,error:onboardingError}=await admin.from('admin_broker_onboarding').select('first_login_at,invitation_link_token').eq('user_id',context.workspace_owner_id).maybeSingle();
   if(onboardingError)throw onboardingError;
   const loginLink=onboarding?.invitation_link_token?shortInvitationLink(publicSiteOrigin(),onboarding.invitation_link_token):`${publicSiteOrigin()}/auth`;
-  messages[0]=brokerPostCallSummary(profile.gender,context.transcript_summary??'',loginLink,!!onboarding?.first_login_at);
+  const {data:signedIn}=await admin.from('broker_outreach_journeys').select('first_otp_login_at').eq('broker_id',context.workspace_owner_id).maybeSingle();
+  const loggedIn=!!onboarding?.first_login_at||!!signedIn?.first_otp_login_at;
+  messages[0]=brokerPostCallSummary(profile.gender,context.transcript_summary??'',loginLink,loggedIn);
   for(const [index,step] of (['thanks','menu'] as const).entries()){
     await orderedRitaSend(admin,{flow:`post-call:${context.conversation_id}`,step,phone,owner,payload:matched?invitationPayload(context.workspace_owner_id,journey?.outreach_message_id,{phone_number:phone,message:messages[index]}):{phone_number:phone,message:messages[index]}},payload=>officialOutreachSend(admin,owner,payload));
   }
