@@ -663,6 +663,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const returnLeadId = (routeLocation.state as { profileReturnLeadId?: string } | null)?.profileReturnLeadId;
   const [selectedVoterId, setSelectedVoterId] = useState<string | null>(embeddedLeadId ?? routeLeadId ?? returnLeadId ?? null);
   const listReturnLeadRef = useRef<string | null>(null);
+  // The client's pinned tools row: its height lets a property opened in the card pin right under it.
+  const crmToolsRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const el = crmToolsRef.current; if (!el || typeof ResizeObserver === 'undefined') return;
+    const set = () => document.documentElement.style.setProperty('--crm-tools-h', `${el.offsetHeight}px`);
+    set(); const ro = new ResizeObserver(set); ro.observe(el);
+    return () => { ro.disconnect(); document.documentElement.style.removeProperty('--crm-tools-h'); };
+  });
   const openLeadCard = (id: string) => { listReturnLeadRef.current = id; setSelectedVoterId(id); };
   const [timelineOpenKey, setTimelineOpenKey] = useState(0);
   // Event counter click: open the card, expand the full timeline and scroll to it.
@@ -2692,7 +2700,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             return (
               <>
                 <div ref={cardTopRef} aria-hidden="true" className="h-px" style={heroGapFix ? { marginTop: heroGapFix } : undefined} />
-                <div className="sticky top-0 z-30 bg-background" style={managedLeadOpen ? { top: 'var(--client-sticky-top, 0px)' } : undefined}>
+                <div ref={crmToolsRef} className="sticky top-0 z-30 bg-background" style={managedLeadOpen ? { top: 'var(--client-sticky-top, 0px)' } : undefined}>
                 <div className={`flex min-h-14 items-center justify-center pt-2 ${cardPanel ? 'pb-[22px]' : 'pb-[10px]'}`} role="toolbar" aria-label="פעולות לקוח">
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
@@ -2736,7 +2744,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         <CardToolButton tone="scan" active={cardPanel === 'whatsappScan'} label="סריקת וואטסאפ" title="ייבוא וסריקת שיחת הוואטסאפ מול הלקוח" onClick={() => setCardPanel(p => p === 'whatsappScan' ? null : 'whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton>
                         {selectedOwnerSide && <ClientMatchButton leadId={selectedVoter.id} inline open={cardPanel === 'clientMatching'} onOpenChange={open => setCardPanel(open ? 'clientMatching' : null)} />}
                         {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton>}
-                        {channels.some(item => item.key === 'whatsapp') && <CardToolButton tone="chats" active={cardPanel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${selectedVoter.full_name || 'הלקוח'}`} disabled={channels.find(item => item.key === 'whatsapp')?.disabled} onClick={() => setCardPanel(p => p === 'whatsapp' ? null : 'whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={cardPanel === 'whatsapp' ? 0 : clientUnread} /></CardToolButton>}
+                        {channels.some(item => item.key === 'whatsapp') && <CardToolButton tone="chats" active={cardPanel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${selectedVoter.full_name || 'הלקוח'}`} disabled={channels.find(item => item.key === 'whatsapp')?.disabled} onClick={() => setCardPanel(p => p === 'whatsapp' ? null : 'whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={(activeVoterMessages ?? []).length} /></CardToolButton>}
                       </div>
                     );
                   })()}

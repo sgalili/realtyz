@@ -2845,3 +2845,9 @@ body:has(tr[data-open-row]) [data-yad2-more] { display: none; }
 .board-head-sticky:has(tr[data-open-row]) { margin-top: -10px; }
 /* A tool panel's title in an open table property freezes under the pinned title row and tools, never over them. */
 .board-head-sticky .crm-tool-panel > header { top: calc(var(--board-head-h, 0px) + var(--open-row-h, 0px) + 52px) !important; }
+
+/* A property opened in a client's card: its row pins under the client's tools, its own tools under the row,
+   and a tool panel's title under both, so scrolling up never hides them while the card is open. */
+.client-linked-props [data-linked-head] { top: calc(var(--client-sticky-top, 0px) + var(--crm-tools-h, 0px)); }
+.client-linked-props [role="toolbar"][aria-label="כלי הנכס"] { top: calc(var(--client-sticky-top, 0px) + var(--crm-tools-h, 0px) + 64px); background: hsl(var(--card)); backdrop-filter: none; }
+.client-linked-props .crm-tool-panel > header { top: calc(var(--client-sticky-top, 0px) + var(--crm-tools-h, 0px) + 116px) !important; }
