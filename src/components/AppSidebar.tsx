@@ -65,7 +65,8 @@ import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
 import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu';
 import { Accessibility, ArrowLeft, ChevronDown, FileSignature } from 'lucide-react';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
-import { Megaphone as MyAdsIcon, Building2 as ClientsIcon, UserCog as BrokersIcon } from 'lucide-react';
+import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
+import { Megaphone as MyAdsIcon,  UserCog as BrokersIcon } from 'lucide-react';
 import { ContactMenu } from '@/components/sidebar/ContactMenu';
 
 
@@ -82,7 +83,7 @@ type NavItem = {
 const OUR_CLIENTS_ITEM: NavItem = {
   title: 'הלקוחות שלנו',
   url: '/our-clients',
-  icon: ClientsIcon,
+  icon: ENTITY_ICONS.clients.icon,
   iconColor: 'text-primary',
   badgeClass: 'bg-primary/10 text-primary ring-primary/20',
 };
@@ -98,7 +99,7 @@ const MY_ADS_ITEM: NavItem = {
 const ALL_CLIENTS_ITEM: NavItem = {
   title: 'לקוחות',
   url: '/clients/all',
-  icon: ClientsIcon,
+  icon: ENTITY_ICONS.clients.icon,
   iconColor: '!text-[hsl(var(--sale))]',
   badgeClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
   aliases: ['/clients/sellers', '/clients/buyers', '/clients/landlords', '/clients/renters'],
@@ -238,6 +239,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
   const location = useLocation();
   const navigate = useNavigate();
   const [clientsOpen, setClientsOpen] = useState<boolean | null>(null);
+  const [propertiesOpen, setPropertiesOpen] = useState<boolean | null>(null);
   const { user } = useAuth();
   const { roles, isSuperAdmin, isAffiliateOnly, isPropertyOwnerOnly, isPropertySeekerOnly, isDeveloper, loading: roleLoading, error: roleError } = useUserRole();
   const { settings } = useWhiteLabel();
@@ -316,12 +318,22 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
   }, [allNavItems, brokersOnly, brokerMenu, demo]);
   // A Super Admin sees "מתווכים" in red right after the clients entry, whichever workspace is active.
   const navItems = useMemo(() => {
-    if (!isSuperAdmin || !baseNavItems.length) return baseNavItems;
-    const at = baseNavItems.findIndex(i => i.url === '/clients/all');
-    const out = [...baseNavItems];
+    // Properties sit right after clients, as one group (sale, rent, found), like the dashboard.
+    const grouped = (() => {
+      const ci = baseNavItems.findIndex(i => i.url === '/clients/all');
+      if (ci < 0 || audience !== 'professional') return baseNavItems;
+      const existing = baseNavItems.find(i => i.url === '/properties');
+      const rest = baseNavItems.filter(i => i.url !== '/properties');
+      const group: NavItem = { ...(existing ?? { icon: Home, iconColor: '!text-[hsl(var(--success))]', badgeClass: '', aliases: [] }), title: 'נכסים', url: '/properties', icon: ENTITY_ICONS.properties.icon, aliases: ['/property', '/listings', '/properties/found'] } as NavItem;
+      rest.splice(rest.findIndex(i => i.url === '/clients/all') + 1, 0, group);
+      return rest;
+    })();
+    if (!isSuperAdmin || !grouped.length) return grouped;
+    const at = grouped.findIndex(i => i.url === '/properties' || i.url === '/clients/all');
+    const out = [...grouped];
     out.splice(at >= 0 ? at + 1 : out.length, 0, BROKERS_ITEM);
     return out;
-  }, [baseNavItems, isSuperAdmin]);
+  }, [baseNavItems, isSuperAdmin, audience]);
   // A new account (first 14 days) sees the general tour on every entry, whether it came by invitation or by signing up, until it presses "הבנתי".
   // Closing it with the X or a tap outside only hides it until the next entry.
   useEffect(() => {
@@ -490,25 +502,39 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
               {(brokersOnly && !user ? [] : navItems).map((item) => {
                 const active = isActive(item);
                 // Clients open a list: all clients and properties, then each client type, each with its count (clients/properties for owners).
-                if (item.url === '/clients/all') {
+                // Clients and properties open a short list, each entry with its own count, like the dashboard groups.
+                if (item.url === '/clients/all' || (item.url === '/properties' && audience === 'professional')) {
+                  const isClients = item.url === '/clients/all';
                   const shown = audience === 'professional' && !!counts;
-                  const label = (kind: Parameters<typeof clientTypeCountLabel>[0]) => shown ? `(${clientTypeCountLabel(kind, counts!).replace('/', ' / ')})` : null;
-                  const subs = [{ path: '/clients/all', title: 'כל הלקוחות והנכסים', kind: 'all' as const }, ...CLIENT_TYPE_NAVIGATION.map(t => ({ path: t.path, title: t.label, kind: t.kind }))];
-                  const open = clientsOpen ?? active;
+                  const subs: { path: string; title: string; count?: number; entity: EntityIconKey }[] = isClients ? [
+                    { path: '/clients/sellers?view=clients', title: 'מוכרים', entity: 'sellers' as EntityIconKey, count: counts?.sellerClients },
+                    { path: '/clients/buyers', title: 'קונים', entity: 'buyers' as EntityIconKey, count: counts?.buyers },
+                    { path: '/clients/landlords?view=clients', title: 'משכירים', entity: 'landlords' as EntityIconKey, count: counts?.landlordClients },
+                    { path: '/clients/renters', title: 'שוכרים', entity: 'renters' as EntityIconKey, count: counts?.renters },
+                  ] : [
+                    { path: '/clients/sellers?view=properties', title: 'נכסים למכירה', entity: 'saleProperties' as EntityIconKey, count: counts?.sellers },
+                    { path: '/clients/landlords?view=properties', title: 'נכסים להשכרה', entity: 'rentProperties' as EntityIconKey, count: counts?.landlords },
+                    { path: '/properties/found', title: 'נכסים שמצאתי', entity: 'foundProperties' as EntityIconKey, count: counts?.foundListings },
+                  ];
+                  const total = isClients ? (counts?.clients ?? subs.reduce((a, b) => a + (b.count ?? 0), 0)) : subs.reduce((a, b) => a + (b.count ?? 0), 0);
+                  const open = (isClients ? clientsOpen : propertiesOpen) ?? false;
+                  const setOpen = isClients ? setClientsOpen : setPropertiesOpen;
+                  const here = location.pathname + location.search;
                   return (
-                    <SidebarMenuItem key={item.title}>
+                    <SidebarMenuItem key={item.url}>
                       <SidebarMenuButton asChild isActive={active && collapsed}>
-                        <button type="button" aria-expanded={open} data-walkthrough-path={item.url} data-walkthrough-title={item.title.trim()} onClick={() => collapsed ? navigate(item.url, { state: { sidebarDirect: true } }) : setClientsOpen(!open)} className={`group flex w-full items-center gap-3 px-3 pl-8 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all ${tutorialHighlightPath === item.url || item.aliases?.includes(tutorialHighlightPath ?? '') ? 'realtyz-tutorial-nav-glow' : ''}`}>
+                        <button type="button" aria-expanded={open} data-walkthrough-path={item.url} data-walkthrough-title={item.title.trim()} onClick={() => collapsed ? navigate(subs[0].path, { state: { sidebarDirect: true } }) : setOpen(!open)} className={`group flex w-full items-center gap-3 px-3 pl-8 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all ${tutorialHighlightPath === item.url || item.aliases?.includes(tutorialHighlightPath ?? '') ? 'realtyz-tutorial-nav-glow' : ''}`}>
                           <item.icon className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
                           {!collapsed && <span className="flex items-center text-sm font-medium">{item.title}<ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden /></span>}
-                          {!collapsed && shown && <span className="ms-auto text-xs font-semibold leading-none text-muted-foreground">({formatCount(counts!.clients ?? 0)})</span>}
+                          {!collapsed && shown && <span className="ms-auto text-xs font-semibold leading-none text-muted-foreground">({formatCount(total)})</span>}
                         </button>
                       </SidebarMenuButton>
                       {!collapsed && open && <ul className="mt-0.5 space-y-0.5 border-s border-slate-200 ms-5 ps-2">
                         {subs.map(sub => <li key={sub.path}>
-                          <NavLink to={sub.path} state={{ sidebarDirect: true }} end onClick={handleNavClick} className="flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50" activeClassName="!bg-slate-100 !text-slate-900 font-semibold">
+                          <NavLink to={sub.path} state={{ sidebarDirect: true }} onClick={handleNavClick} className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50 ${here === sub.path ? '!bg-slate-100 !text-slate-900 font-semibold' : ''}`}>
+                            {(() => { const E = ENTITY_ICONS[sub.entity]; return <E.icon className={`h-3.5 w-3.5 shrink-0 ${E.color}`} aria-hidden />; })()}
                             <span>{sub.title}</span>
-                            {label(sub.kind) && <span className="ms-auto text-xs font-semibold leading-none tabular-nums text-muted-foreground" dir="ltr">{label(sub.kind)}</span>}
+                            {shown && <span className="ms-auto text-xs font-semibold leading-none tabular-nums text-muted-foreground">({formatCount(sub.count ?? 0)})</span>}
                           </NavLink>
                         </li>)}
                       </ul>}

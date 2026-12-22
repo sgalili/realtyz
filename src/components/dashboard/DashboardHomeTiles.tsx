@@ -1,5 +1,6 @@
 import { useState, type ComponentType } from 'react';
-import { Bell, Building2, ChevronDown, Home, KeyRound, Megaphone, MessageSquare, Search, UserRound, UserSearch, Users, Wallet } from 'lucide-react';
+import { Bell, ChevronDown, Megaphone, MessageSquare, Wallet } from 'lucide-react';
+import { ENTITY_ICONS } from '@/lib/entityIcons';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { useNavigate } from '@/lib/router-compat';
 
@@ -28,13 +29,13 @@ function QuietChip({ label, onOpen }: { label: string; onOpen: () => void }) {
   );
 }
 
-function Group({ title, tiles, quiet, onOpen }: { title: string; tiles: Tile[]; quiet: { label: string; tiles: Tile[] }[]; onOpen: (to: string) => void }) {
+function Group({ title, entity, tiles, quiet, onOpen }: { title: string; entity: 'clients' | 'properties'; tiles: Tile[]; quiet: { label: string; tiles: Tile[] }[]; onOpen: (to: string) => void }) {
   const [opened, setOpened] = useState<string[]>([]);
   const shown = [...tiles, ...quiet.filter(q => opened.includes(q.label)).flatMap(q => q.tiles)];
   const chips = quiet.filter(q => !opened.includes(q.label));
   return (
     <section aria-label={title} className="min-w-0 space-y-2">
-      <h2 className="text-start text-sm font-bold opacity-90">{title}</h2>
+      <h2 className="flex items-center gap-1.5 text-start text-sm font-bold opacity-90">{(() => { const E = ENTITY_ICONS[entity].icon; return <E className="h-4 w-4" aria-hidden />; })()}{title}</h2>
       <div className={`grid gap-1.5 sm:gap-2 ${shown.length >= 4 ? 'grid-cols-4' : shown.length === 3 ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>
         {shown.map(tile => <BigTile key={tile.key} tile={tile} onOpen={onOpen} />)}
       </div>
@@ -54,13 +55,13 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
   const found = c?.foundListings;
   const open = (to: string) => navigate(to);
 
-  const saleProps: Tile = { key: 'sale', icon: Building2, label: 'נכסים למכירה', hint: 'כל הנכסים למכירה במשרד', to: '/clients/sellers?view=properties', color: 'text-success', count: c?.sellers };
-  const rentProps: Tile = { key: 'rent', icon: KeyRound, label: 'נכסים להשכרה', hint: 'כל הנכסים להשכרה במשרד', to: '/clients/landlords?view=properties', color: 'text-sale', count: c?.landlords };
-  const foundProps: Tile = { key: 'found', icon: Search, label: 'נכסים שמצאתי', hint: 'מודעות שייבאת מיד2 בלי בעלים: דירות שראית או ששמרת עבור קונים', to: '/properties/found', color: 'text-primary', count: found };
-  const buyers: Tile = { key: 'buyers', icon: UserSearch, label: 'קונים', hint: 'לקוחות שמחפשים לקנות', to: '/clients/buyers', color: 'text-deal-blue', count: c?.buyers };
-  const sellers: Tile = { key: 'sellers', icon: Home, label: 'מוכרים', hint: 'בעלי נכסים למכירה', to: '/clients/sellers?view=clients', color: 'text-success', count: c?.sellerClients };
-  const renters: Tile = { key: 'renters', icon: Users, label: 'שוכרים', hint: 'לקוחות שמחפשים לשכור', to: '/clients/renters', color: 'text-sale', count: c?.renters };
-  const landlords: Tile = { key: 'landlords', icon: UserRound, label: 'משכירים', hint: 'בעלי נכסים להשכרה', to: '/clients/landlords?view=clients', color: 'text-warning', count: c?.landlordClients };
+  const saleProps: Tile = { key: 'sale', icon: ENTITY_ICONS.saleProperties.icon, label: 'נכסים למכירה', hint: 'כל הנכסים למכירה במשרד', to: '/clients/sellers?view=properties', color: ENTITY_ICONS.saleProperties.color, count: c?.sellers };
+  const rentProps: Tile = { key: 'rent', icon: ENTITY_ICONS.rentProperties.icon, label: 'נכסים להשכרה', hint: 'כל הנכסים להשכרה במשרד', to: '/clients/landlords?view=properties', color: ENTITY_ICONS.rentProperties.color, count: c?.landlords };
+  const foundProps: Tile = { key: 'found', icon: ENTITY_ICONS.foundProperties.icon, label: 'נכסים שמצאתי', hint: 'מודעות שייבאת מיד2 בלי בעלים: דירות שראית או ששמרת עבור קונים', to: '/properties/found', color: ENTITY_ICONS.foundProperties.color, count: found };
+  const buyers: Tile = { key: 'buyers', icon: ENTITY_ICONS.buyers.icon, label: 'קונים', hint: 'לקוחות שמחפשים לקנות', to: '/clients/buyers', color: ENTITY_ICONS.buyers.color, count: c?.buyers };
+  const sellers: Tile = { key: 'sellers', icon: ENTITY_ICONS.sellers.icon, label: 'מוכרים', hint: 'בעלי נכסים למכירה', to: '/clients/sellers?view=clients', color: ENTITY_ICONS.sellers.color, count: c?.sellerClients };
+  const renters: Tile = { key: 'renters', icon: ENTITY_ICONS.renters.icon, label: 'שוכרים', hint: 'לקוחות שמחפשים לשכור', to: '/clients/renters', color: ENTITY_ICONS.renters.color, count: c?.renters };
+  const landlords: Tile = { key: 'landlords', icon: ENTITY_ICONS.landlords.icon, label: 'משכירים', hint: 'בעלי נכסים להשכרה', to: '/clients/landlords?view=clients', color: ENTITY_ICONS.landlords.color, count: c?.landlordClients };
 
   // Until the counts arrive every tile shows, so nothing jumps in later.
   const loaded = !!c;
@@ -82,8 +83,8 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
   return (
     <div className="mt-4 space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
-        <Group title="נכסים" tiles={propertyTiles} quiet={propertyQuiet} onOpen={open} />
-        <Group title="לקוחות" tiles={clientTiles} quiet={clientQuiet} onOpen={open} />
+        <Group title="נכסים" entity="properties" tiles={propertyTiles} quiet={propertyQuiet} onOpen={open} />
+        <Group title="לקוחות" entity="clients" tiles={clientTiles} quiet={clientQuiet} onOpen={open} />
       </div>
       <div className="grid grid-cols-4 gap-2">
         {small.map(({ key, icon: Icon, label, hint, to, color, count }) => (

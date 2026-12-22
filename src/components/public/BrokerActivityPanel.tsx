@@ -1,4 +1,5 @@
 import { lazy } from 'react';
+import { ENTITY_ICONS } from '@/lib/entityIcons';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery } from '@tanstack/react-query';
 import { Building2, CalendarClock, MessageCircle, Megaphone, Users, MessageSquare } from 'lucide-react';
@@ -53,8 +54,8 @@ export function BrokerActivityShortcuts({ owner, onNavigate }: { owner: string; 
   const navigate = useNavigate();
   const counts = useBrokerActivityCounts(owner).data;
   const items = [
-    { icon: Building2, label: 'נכסים', value: counts?.listings, to: '/clients/all?view=properties' },
-    { icon: Users, label: 'קונים', value: counts?.leads, to: '/clients/buyers' },
+    { icon: ENTITY_ICONS.properties.icon, label: 'נכסים', value: counts?.listings, to: '/clients/all?view=properties' },
+    { icon: ENTITY_ICONS.buyers.icon, label: 'קונים', value: counts?.leads, to: '/clients/buyers' },
     { icon: MessageSquare, label: 'צ׳אטים', to: '/inbox' },
     { icon: Megaphone, label: 'קמפיינים', to: '/campaigns' },
     { icon: CalendarClock, label: 'סיורים ושיחות קרובים', value: counts?.meetings, to: '/command-center' },
