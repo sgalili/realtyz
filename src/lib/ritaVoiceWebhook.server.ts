@@ -265,7 +265,11 @@ export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Rec
       await requestHumanHandoff(admin, {
         key: `phone:${conversationId}`, channel: 'phone', workspaceOwnerId: context.workspace_owner_id ?? null, leadId: context.lead_id ?? null,
         name: fullName || null, phone: callerPhone || context.lead_phone || null, summary: bullets.join(' | '),
-        action: qualification.next_step ? `לחזור ללקוח בטלפון או בוואטסאפ. ${qualification.next_step}` : undefined,
+        action: [
+          'לחזור ללקוח בשיחה אנושית.',
+          text(collectionValue(collected['callback_preferred_time']), 200) ? `זמן נוח ללקוח: ${text(collectionValue(collected['callback_preferred_time']), 200)}.` : '',
+          qualification.next_step ? String(qualification.next_step) : '',
+        ].filter(Boolean).join(' '),
       });
     } catch (handoffError) {
       console.error('[rita-post-call] human handoff failed', { conversation_id: conversationId, reason: String((handoffError as { message?: unknown })?.message ?? handoffError) });
