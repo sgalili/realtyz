@@ -60,6 +60,7 @@ import { Button } from "@/components/ui/button";
 import { UsagePriceListButton } from '@/components/billing/UsagePriceListButton';
 import { AffiliateProgramHelp } from '@/components/affiliate/AffiliateProgramHelp';
 import { cn } from "@/lib/utils";
+import { ENTITY_ICONS, type EntityIconKey } from "@/lib/entityIcons";
 import { newCampaignSearch, campaignHeroCanCreate } from '@/lib/campaignEntry';
 import { campaignChannelFromSearch, campaignChannelListUrl, campaignChannelTitle } from '@/lib/campaignChannels';
 import { readReturn, type ReturnState } from "@/lib/returnNav";
@@ -76,6 +77,7 @@ import {
   DropdownMenuItem,
   DropdownMenuCheckboxItem,
   DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Dialog, DialogClose, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -810,21 +812,41 @@ export function PageHero() {
                     </button>
                   </h1>
                 </DropdownMenuTrigger>
-                <DropdownMenuContent align="center" className="border-0 shadow-lg">
-                  <DropdownMenuItem onSelect={() => navigate('/clients/all')} className={cn('text-base', location.pathname === '/clients/all' && 'font-bold')}>
-                    <span>כל הלקוחות</span>
-                    <span dir="ltr" className="ms-auto tabular-nums">({clientTypeCountLabel('all', sidebarCounts)})</span>
-                  </DropdownMenuItem>
-                  {CLIENT_TYPE_NAVIGATION.map(({ kind, label, path }) => (
-                    <DropdownMenuItem key={kind} onSelect={() => navigate(path)} className={cn('text-base', kind === clientPageKind && 'font-bold')}>
-                      <span>{label}</span>
-                      <span dir="ltr" className="ms-auto tabular-nums">({clientTypeCountLabel(kind, sidebarCounts)})</span>
-                    </DropdownMenuItem>
-                  ))}
-                  <DropdownMenuItem onSelect={() => navigate('/properties/found')} className={cn('text-base', location.pathname.startsWith('/properties/found') && 'font-bold')}>
-                    <span>נכסים שמצאתי</span>
-                    <span dir="ltr" className="ms-auto tabular-nums">({sidebarCounts?.foundListings ?? 0})</span>
-                  </DropdownMenuItem>
+                <DropdownMenuContent align="center" className="min-w-60 border-0 shadow-lg">
+                  {/* The same two groups, icons and colors as the side menu: clients and their types, then properties. */}
+                  {(() => {
+                    const view = searchParams.get('view');
+                    const here = (path: string) => { const [p, q] = path.split('?'); if (location.pathname !== p) return false; const want = new URLSearchParams(q ?? '').get('view'); return !want || want === (view ?? 'clients'); };
+                    const groups: { title: string; path: string; entity: EntityIconKey; count: number | undefined; subs: { title: string; path: string; entity: EntityIconKey; count: number | undefined }[] }[] = [
+                      { title: 'לקוחות', path: '/clients/all', entity: 'clients', count: sidebarCounts?.clients, subs: [
+                        { title: 'מוכרים', path: '/clients/sellers?view=clients', entity: 'sellers', count: sidebarCounts?.sellerClients },
+                        { title: 'קונים', path: '/clients/buyers', entity: 'buyers', count: sidebarCounts?.buyers },
+                        { title: 'משכירים', path: '/clients/landlords?view=clients', entity: 'landlords', count: sidebarCounts?.landlordClients },
+                        { title: 'שוכרים', path: '/clients/renters', entity: 'renters', count: sidebarCounts?.renters },
+                      ] },
+                      { title: 'נכסים', path: '/clients/sellers?view=properties', entity: 'properties', count: undefined, subs: [
+                        { title: 'נכסים למכירה', path: '/clients/sellers?view=properties', entity: 'saleProperties', count: sidebarCounts?.sellers },
+                        { title: 'נכסים להשכרה', path: '/clients/landlords?view=properties', entity: 'rentProperties', count: sidebarCounts?.landlords },
+                        { title: 'נכסים שמצאתי', path: '/properties/found', entity: 'foundProperties', count: sidebarCounts?.foundListings },
+                      ] },
+                    ];
+                    return groups.map((g, gi) => {
+                      const total = g.count ?? g.subs.reduce((a, b) => a + (b.count ?? 0), 0);
+                      const GE = ENTITY_ICONS[g.entity];
+                      return <div key={g.title}>
+                        {gi > 0 && <DropdownMenuSeparator />}
+                        <DropdownMenuItem onSelect={() => navigate(g.path)} className={cn('gap-2 text-base font-semibold', g.path === '/clients/all' && location.pathname === '/clients/all' && 'font-bold')}>
+                          <GE.icon className={cn('h-5 w-5 shrink-0', GE.color)} aria-hidden /><span>{g.title}</span>
+                          <span dir="ltr" className="ms-auto tabular-nums text-muted-foreground">({total.toLocaleString('he-IL')})</span>
+                        </DropdownMenuItem>
+                        {g.subs.map(sub => { const E = ENTITY_ICONS[sub.entity]; return (
+                          <DropdownMenuItem key={sub.path} onSelect={() => navigate(sub.path)} className={cn('gap-2 ps-7 text-base', here(sub.path) && 'font-bold')}>
+                            <E.icon className={cn('h-4 w-4 shrink-0', E.color)} aria-hidden /><span>{sub.title}</span>
+                            <span dir="ltr" className="ms-auto tabular-nums text-muted-foreground">({(sub.count ?? 0).toLocaleString('he-IL')})</span>
+                          </DropdownMenuItem>); })}
+                      </div>;
+                    });
+                  })()}
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (

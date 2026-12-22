@@ -101,6 +101,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261222500000_rita_stall_followups', what: 'ריטה ממשיכה שיחה שנעצרה: אחרי 4 שעות, יום ושלושה ימים, עד תשובה, סירוב או הסרה' },
   { name: '20261222600000_my_share_short_link', what: 'כל מתווך יוצר קישור מקוצר ונמדד לנכס שהוא שולח ללקוח' },
   { name: '20261223000000_lead_photos_and_placeholder_phones', what: 'תמונות לקוחות נשמרות אצלנו ומתרעננות; כרטיס כפול עם מספר מזויף (050 ואפסים) מתמזג ונמחק ולא נוצר שוב' },
+  { name: '20261223100000_rename_test_lead_shay', what: 'כרטיס הלקוח 054-6811841 במרחב של יהודה נקרא שי גלילי' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
