@@ -119,7 +119,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   // display:contents lets the toolbar stick for the whole expanded card, not only inside this wrapper; it sits 8px closer to the title.
   return <div dir="rtl" className="contents" onClick={event => event.stopPropagation()}>
     <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="-my-1.5 flex h-[52px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto py-1.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
+      <div className="-mb-3 -mt-1.5 flex h-[58px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto pb-3 pt-1.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
         {button('activity', 'rita', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
         {button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'chats', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}

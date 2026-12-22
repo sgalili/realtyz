@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useNavigate } from '@/lib/router-compat';
 import { History, Plus, UserSearch, X } from 'lucide-react';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import { supabase } from '@/integrations/supabase/client';
@@ -195,6 +196,7 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
 /** The tool panel's title: "שיוך:" and a chip for each assigned client (photo, name, X), or the plain title when none. */
 export function AssignedClientsHeading({ listingId }: { listingId: string }) {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
   const key = ['listing-assigned-clients', listingId];
   const { data: assigned = [] } = useQuery({
     queryKey: key,
@@ -213,8 +215,11 @@ export function AssignedClientsHeading({ listingId }: { listingId: string }) {
   return <span className="flex min-w-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap">
     <span className="shrink-0">שיוך:</span>
     {assigned.map(({ id, lead }) => <span key={id} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-0.5 pe-0.5 ps-0.5 text-sm font-semibold">
+      {/* A tap on the client opens their own card, where this property shows among the assigned properties. */}
+      <button type="button" aria-label={`מעבר לכרטיס של ${lead!.full_name || 'הלקוח'}`} onClick={e => { e.stopPropagation(); navigate(`/lead-crm/${lead!.id}`, { state: { returnTo: window.location.pathname + window.location.search } }); }} className="inline-flex items-center gap-1.5 rounded-full hover:underline">
       {lead!.profile_picture_url ? <img src={lead!.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-background" />}
       {lead!.full_name || phone(lead!.phone_number) || 'לקוח'}
+      </button>
       <button type="button" aria-label={`ביטול השיוך של ${lead!.full_name || 'הלקוח'}`} title="ביטול השיוך" onClick={e => { e.stopPropagation(); void remove(id, lead!.id); }} className="inline-flex h-6 w-6 items-center justify-center rounded-full text-muted-foreground hover:bg-background"><X className="h-3.5 w-3.5" /></button>
     </span>)}
   </span>;
