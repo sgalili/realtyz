@@ -16293,6 +16293,10 @@ export type Database = {
         Args: { _members: string[]; _name: string }
         Returns: string
       }
+      create_my_short_link: {
+        Args: { _source?: string; _target: string }
+        Returns: string
+      }
       create_short_link: {
         Args: {
           _lead_id?: string
