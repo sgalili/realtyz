@@ -46,6 +46,19 @@ export function SourceGlyph({ source, className = 'h-3 w-3' }: { source: ConvSou
   return <MessageCircle className={cn(className, 'text-primary')} aria-label={label} />;
 }
 
+/** Links inside a message, sent or received, open in a new browser tab. */
+export function LinkedText({ text }: { text: string }) {
+  const out: ReactNode[] = []; const re = /https?:\/\/[^\s)]+/g; let last = 0; let m: RegExpExecArray | null;
+  while ((m = re.exec(text))) {
+    if (m.index > last) out.push(text.slice(last, m.index));
+    let shown = m[0]; try { shown = decodeURI(m[0]); } catch { /* keep as sent */ }
+    out.push(<a key={m.index} href={m[0]} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="break-all font-semibold text-blue-700 underline underline-offset-2">{shown}</a>);
+    last = m.index + m[0].length;
+  }
+  if (last < text.length) out.push(text.slice(last));
+  return <>{out}</>;
+}
+
 /** Old stored replies opened with a bare status circle; never shown. */
 export const shownText = (text: string) => stripStrayReplyPrefix(String(text ?? ''));
 
@@ -110,7 +123,7 @@ export function ConversationBubble({ row, contact, me, compact = false }: { row:
       <BubbleTail side={inbound ? 'right' : 'left'} bordered={inbound} />
       {row.media && <RitaChatAttachment messageId={row.id.replace(/^r:/, '')} media={row.media} />}
       {metaMedia && <MediaMessage media={metaMedia} />}
-      {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text}</p>}
+      {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]"><LinkedText text={text} /></p>}
       <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" title={SOURCE_LABEL[row.source].full}>
         <SourceGlyph source={row.source} />
         <span className="tabular-nums">{formatChatTime(row.at)}</span>

@@ -6,7 +6,8 @@ export const Route = createFileRoute('/l/$code')({
   server: { handlers: { GET: async ({ params, request }) => {
     const headers = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow' };
     const fallback = new Response(null, { status: 302, headers: { ...headers, Location: `${SITE_ORIGIN}/auth` } });
-    const code = String(params.code ?? '').toLowerCase();
+    // A readable label may follow the code (toraff.co.il/l/ab12cd-חיפוש-ללקוח); only the code counts.
+    const code = String(params.code ?? '').split('-')[0]!.toLowerCase();
     if (!/^[0-9a-z]{6,16}$/.test(code)) return fallback;
     try {
       const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
