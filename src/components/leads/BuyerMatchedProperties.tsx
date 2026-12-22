@@ -117,14 +117,11 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
         found.push(...((rows ?? []) as { id: string; source_url: string }[]));
       }
       if (cancelled || !found.length) return;
-      const { data: owned } = await (supabase.from('lead_listings') as any).select('listing_id').in('listing_id', found.map(f => f.id)).neq('relation', 'matched');
-      const ownedIds = new Set(((owned ?? []) as { listing_id: string }[]).map(o => o.listing_id));
-      const rows = found.filter(f => !ownedIds.has(f.id)).map(f => ({ lead_id:leadId,listing_id:f.id,relation:'matched' }));
-      if (!rows.length || cancelled) return;
-      await (supabase.from('lead_listings') as any).upsert(rows,{ onConflict:'lead_id,listing_id',ignoreDuplicates:true });
+      if (cancelled) return;
+      // Only marks which results are already in the office. Assigning to the client happens only by the broker's own action
+      // (import, send or the assign button): merely opening the matches once linked every known result to the client.
       const byUrl = new Map(found.map(f => [f.source_url, f.id]));
       setImported(current => { const next = { ...current }; matches.forEach(p => { const id = p.url ? byUrl.get(p.url) : undefined; if (id) next[propertyKey(p)] = id; }); return next; });
-      void queryClient.invalidateQueries({ queryKey:['client-saved-listings',leadId] });
     })().catch(() => {});
     return () => { cancelled = true; };
   }, [matchUrls, workspaceId, leadId]); // eslint-disable-line react-hooks/exhaustive-deps

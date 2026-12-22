@@ -222,7 +222,7 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
       </div>}
       {toolbar?.({ onPanelChange: setToolOpen, closeSignal })}
       {underToolbar}
-      <div className={`min-w-0 space-y-5 transition-opacity duration-500 ${toolOpen ? 'cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!toolOpen) return; event.preventDefault(); event.stopPropagation(); setCloseSignal(value => value + 1); }} aria-hidden={toolOpen ? true : undefined}>
+      <div className={`min-w-0 space-y-5 transition-opacity duration-500 ${toolOpen ? 'cursor-pointer opacity-[0.12]' : 'opacity-100'}`} onClickCapture={event => { if (!toolOpen) return; event.preventDefault(); event.stopPropagation(); setCloseSignal(value => value + 1); }} aria-hidden={toolOpen ? true : undefined}>
       <header className="min-w-0 space-y-3 pb-1 [&>[data-publisher-attribution]]:border-t-0">
         {/* In the broker's own workspace (the tools row is shown) an imported ad carries no trace of the original advertiser. */}
         {toolbar ? (listing.id && (!hideRewards || !user) ? <div className="flex justify-end empty:hidden"><PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /></div> : null)

@@ -25,6 +25,8 @@ import { ritaIdentityPatch } from '@/lib/ritaIdentity';
 import { buildPropertyShareMessage, buildMultiPropertyShareMessage, resultLabel } from '@/lib/propertyShare';
 import { waMeLink } from '@/lib/officialWa';
 import { cn } from '@/lib/utils';
+import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import type { PreparedPropertyShare } from '@/lib/propertyShareTemplate';
 
 type Channel = 'personal' | 'official';
@@ -44,7 +46,9 @@ function phoneVariants(raw: string): string[] {
  * conversation continues (the same three cubes used everywhere), and a real WhatsApp screen preview. Nothing
  * leaves before the green confirmation.
  */
-export function WhatsAppShareComposer({ prepared, preparing, recipientName, recipientPhone, officialPreview, officialUnavailable, onSendOfficial, onDone }: {
+export function WhatsAppShareComposer({ prepared, preparing, recipientName, recipientPhone, officialPreview, officialUnavailable, onSendOfficial, onDone, stickySend = false }: {
+  /** Inside a panel: the green send button stays pinned at the bottom left. */
+  stickySend?: boolean;
   prepared: PreparedPropertyShare[];
   preparing: boolean;
   recipientName: string;
@@ -135,8 +139,8 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
     try {
       if (officialFree) {
         const sent = await sendViaOfficialWaba({ phone_number: personalWaContactId(recipientPhone)!.replace(/@c\.us$/, ''), lead_id: lead.data?.id ?? null, message: personalText });
-        if (!sent.ok) throw new Error(sent.error || 'השליחה מהוואטסאפ הרשמי נכשלה');
-        toast.success(`הנכס נשלח אל ${contactName} מהוואטסאפ הרשמי`);
+        if (!sent.ok) throw new Error(sent.error || 'השליחה מהוואטסאפ של ריטה נכשלה');
+        toast.success(`הנכס נשלח אל ${contactName} מהוואטסאפ של ריטה`);
       } else if (channel === 'official') {
         if (!(await onSendOfficial())) return;
       } else if (personalAccount && workspace) {
@@ -164,11 +168,11 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
       <div role="radiogroup" aria-label="דרך איזה וואטסאפ לשלוח" className="grid grid-cols-2 gap-2">
         <button type="button" role="radio" aria-checked={channel === 'personal'} className={tile(channel === 'personal')} onClick={() => setChannel('personal')}>
           <IdentityAvatar who="self" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-          <span className="min-w-0"><span className="block">הוואטסאפ שלי</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{accounts.isLoading ? 'בודקת חיבור…' : personalAccount ? 'מחובר, נשלח ישירות' : 'ייפתח בוואטסאפ שלך'}</span></span>
+          <span className="min-w-0"><span className="block">הוואטסאפ שלי</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{accounts.isLoading ? 'בודקת חיבור…' : personalAccount?.phone ? <span dir="ltr">{formatPhoneDisplay(personalAccount.phone)}</span> : 'לא מחובר עדיין'}</span></span>
         </button>
         <button type="button" role="radio" aria-checked={channel === 'official'} className={tile(channel === 'official')} onClick={() => setChannel('official')}>
           <IdentityAvatar who="rita" className="h-8 w-8 shrink-0 rounded-full object-cover" />
-          <span className="min-w-0"><span className="block">הוואטסאפ הרשמי של TORAFF</span><span className="block truncate text-[11px] font-normal text-muted-foreground">{lead.data && serviceWindow.isLoading ? 'בודקת את חלון השיחה…' : windowOpen ? 'שיחה פתוחה, הודעה חופשית' : 'תבנית מאושרת'}</span></span>
+          <span className="min-w-0"><span className="block">הוואטסאפ של ריטה</span><span dir="ltr" className="block truncate text-end text-[11px] font-normal text-muted-foreground">{formatPhoneDisplay(OFFICIAL_WABA_PHONE)}</span></span>
         </button>
       </div>
       {/* Not connected yet: one tap to the free trial, or to the monthly plan once the trial was used. */}
@@ -182,7 +186,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
           <AutomationAvatar mode={effectiveIdentity === who ? followup.mode : 'off'} who={who} size={36} />{who === 'self' ? 'בשמי' : 'בשם ריטה'}
         </button>)}
       </div>
-      {channel === 'official' && <p className="text-xs text-muted-foreground">מהוואטסאפ הרשמי ההודעה יוצאת תמיד בשם ריטה. {windowOpen ? 'הלקוח כתב ב24 השעות האחרונות, לכן תישלח הודעה חופשית בדיוק כפי שמוצגת.' : 'אין הודעה מהלקוח ב24 השעות האחרונות, לכן תישלח תבנית מאושרת בדיוק כפי שמוצגת.'}</p>}
+      {channel === 'official' && <p className="text-xs text-muted-foreground">מהוואטסאפ של ריטה ההודעה יוצאת תמיד בשם ריטה, בדיוק כפי שמוצגת.</p>}
     </section>
 
     <section className="space-y-1.5">
@@ -201,14 +205,16 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
     </section>
 
     {!phoneOk && recipientPhone.trim() && <p role="alert" className="text-sm text-destructive">יש להזין מספר נייד ישראלי תקין</p>}
-    <Button type="button" variant="success" className="w-full gap-1.5" disabled={blocked || sending} onClick={() => setConfirming(true)}><Send className="h-4 w-4" />המשך לשליחה</Button>
+    {stickySend
+      ? <div className="sticky bottom-0 z-10 -mx-3 flex justify-end border-t border-border bg-card px-3 py-2"><Button type="button" variant="success" className="h-11 gap-1.5 px-5 text-base font-bold" disabled={blocked || sending} onClick={() => setConfirming(true)}><Send className="h-4 w-4" />שליחה</Button></div>
+      : <Button type="button" variant="success" className="w-full gap-1.5" disabled={blocked || sending} onClick={() => setConfirming(true)}><Send className="h-4 w-4" />המשך לשליחה</Button>}
 
     <AlertDialog open={confirming} onOpenChange={open => !sending && setConfirming(open)}>
       <AlertDialogContent dir="rtl">
         <AlertDialogHeader>
           <AlertDialogTitle className="text-right">שליחת {prepared.length === 1 ? 'נכס אחד' : `${prepared.length} נכסים`} אל {contactName}</AlertDialogTitle>
           <AlertDialogDescription className="text-right">
-            {channel === 'official' ? `מהוואטסאפ הרשמי של TORAFF, ${officialFree ? 'כהודעה חופשית' : 'בתבנית מאושרת'}` : personalAccount ? 'מהוואטסאפ שלך' : 'הוואטסאפ שלך ייפתח עם ההודעה מוכנה'}, {effectiveIdentity === 'rita' ? 'בשם ריטה' : 'בשמך'}. המשך הפעילות: {activityChoiceLabel(followup)}.
+            {channel === 'official' ? 'מהוואטסאפ של ריטה' : personalAccount ? 'מהוואטסאפ שלך' : 'הוואטסאפ שלך ייפתח עם ההודעה מוכנה'}, {effectiveIdentity === 'rita' ? 'בשם ריטה' : 'בשמך'}. המשך הפעילות: {activityChoiceLabel(followup)}.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter className="flex-row-reverse gap-2 sm:justify-start">

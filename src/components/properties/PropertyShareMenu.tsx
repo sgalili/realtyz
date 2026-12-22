@@ -1,7 +1,7 @@
 import { SmsIcon } from '@/components/icons/SmsIcon';
 // Reusable share control for property results — cards, table rows, preview
 // dialog and batch selection all mint the same secure landing-page link.
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useNavigate } from '@/lib/router-compat';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useAppMode } from '@/hooks/useAppMode';
@@ -13,7 +13,11 @@ import {
   DropdownMenu, DropdownMenuTrigger, DropdownMenuContent,
   DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator,
 } from '@/components/ui/dropdown-menu';
-import { Share2, MessageCircle, Copy, Loader2, Smartphone, Mail, ExternalLink, Megaphone } from 'lucide-react';
+import { Share2, MessageCircle, Copy, Loader2, Smartphone, Mail, ExternalLink, Megaphone, Link2, UserSearch, Send } from 'lucide-react';
+import { WhatsAppIcon } from './WhatsAppIcon';
+import { GmailIcon } from './share/ShareChannelIcons';
+import { ShareLinkPanel } from './share/ShareLinkPanel';
+import { ShareExistingClient } from './share/ShareExistingClient';
 import { toast } from 'sonner';
 import type { UnifiedResult } from '@/lib/propertySearch';
 import { shareProperties, mintShareUrlForResult, prepareCampaignListingIds, type ShareMode } from '@/lib/propertyShare';
@@ -98,6 +102,7 @@ export function PropertyShareMenu({
   const { isAffiliateOnly } = useUserRole();
   const [busy, setBusy] = useState(false);
   const [recipientMode, setRecipientMode] = useState<Exclude<ShareMode, 'copy'> | null>(inline ? 'whatsapp' : null);
+  const [inlineTab, setInlineTab] = useState<'whatsapp' | 'sms' | 'email' | 'client' | 'link'>('whatsapp');
   const [recipientName, setRecipientName] = useState('');
   const [recipientValue, setRecipientValue] = useState('');
   const [prepared, setPrepared] = useState<PreparedPropertyShare[]>([]);
@@ -189,16 +194,17 @@ export function PropertyShareMenu({
     }
   };
 
+  const composer = <WhatsAppShareComposer prepared={prepared} preparing={preparing || templatesLoading} recipientName={recipientName} recipientPhone={recipientValue}
+            officialPreview={readyMessage?.preview ?? null} stickySend={inline}
+            officialUnavailable={readyMessage ? null : prepareError || (templateError ? 'לא ניתן לטעון את תבנית הוואטסאפ של ריטה. אפשר לשלוח מהוואטסאפ שלך.' : 'הודעת שיתוף נכס מהוואטסאפ של ריטה אינה זמינה כרגע. אפשר לשלוח מהוואטסאפ שלך.')}
+            onSendOfficial={() => run('whatsapp')} onDone={closeDialog} />;
   const formBody = <>
         <div className="space-y-3 py-2">
           <div><Input id="share-recipient-name" aria-label="שם" placeholder="שם" className="text-base" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} /></div>
           <div>
             <Input id="share-recipient-value" aria-label={recipientMode === 'email' ? 'אימייל' : 'טלפון'} placeholder={recipientMode === 'email' ? 'אימייל' : 'טלפון'} type={recipientMode === 'email' ? 'email' : 'tel'} inputMode={recipientMode === 'email' ? 'email' : 'tel'} className="text-base" value={recipientValue} onChange={(event) => setRecipientValue(event.target.value)} />
           </div>
-          {recipientMode === 'whatsapp' && <WhatsAppShareComposer prepared={prepared} preparing={preparing || templatesLoading} recipientName={recipientName} recipientPhone={recipientValue}
-            officialPreview={readyMessage?.preview ?? null}
-            officialUnavailable={readyMessage ? null : prepareError || (templateError ? 'לא ניתן לטעון את תבנית הוואטסאפ הרשמי. אפשר לשלוח מהוואטסאפ שלך.' : 'תבנית שיתוף נכס מאושרת אינה זמינה כרגע. אפשר לשלוח מהוואטסאפ שלך.')}
-            onSendOfficial={() => run('whatsapp')} onDone={closeDialog} />}
+          {recipientMode === 'whatsapp' && composer}
         </div>
         {busy && <SendingStatusTicker />}
         {recipientMode !== 'whatsapp' && <>
@@ -209,16 +215,41 @@ export function PropertyShareMenu({
         </>}
   </>;
   if (inline) {
-    const chips: Array<[Exclude<ShareMode, 'copy'>, string]> = [['whatsapp', 'וואטסאפ'], ['sms', 'SMS'], ['email', 'אימייל']];
-    return <div dir="rtl" className="space-y-2 p-3">
-      <div role="radiogroup" aria-label="ערוץ השיתוף" className="flex flex-wrap gap-2">
-        {chips.map(([mode, text]) => <button key={mode} type="button" role="radio" aria-checked={recipientMode === mode} onClick={() => setRecipientMode(mode)} className={`rounded-full border px-3 py-1.5 text-sm font-semibold ${recipientMode === mode ? 'border-primary bg-primary text-primary-foreground' : 'border-border text-muted-foreground hover:bg-muted'}`}>{text}</button>)}
-        <button type="button" onClick={() => void run('copy')} className="inline-flex items-center gap-1.5 rounded-full border border-border px-3 py-1.5 text-sm font-semibold text-muted-foreground hover:bg-muted"><Copy className="h-4 w-4" />קישור</button>
+    // Each channel with its own mark: WhatsApp's logo, SMS, Gmail, an existing client and the link itself.
+    const tabs: Array<['whatsapp' | 'sms' | 'email' | 'client' | 'link', string, ReactNode]> = [
+      ['whatsapp', 'וואטסאפ', <WhatsAppIcon className="h-[18px] w-[18px] text-[#25D366]" />],
+      ['client', 'לקוח קיים', <UserSearch className="h-[18px] w-[18px] text-[hsl(var(--sale))]" />],
+      ['sms', 'SMS', <SmsIcon className="h-[18px] w-[18px] text-primary" />],
+      ['email', 'אימייל', <GmailIcon className="h-[18px] w-[18px]" />],
+      ['link', 'קישור', <Link2 className="h-[18px] w-[18px] text-foreground" />],
+    ];
+    const choose = (tab: typeof inlineTab) => { setInlineTab(tab); if (tab === 'whatsapp' || tab === 'sms' || tab === 'email') setRecipientMode(tab); };
+    const channel = inlineTab === 'whatsapp' || inlineTab === 'sms' || inlineTab === 'email' ? inlineTab : null;
+    const logo = channel === 'whatsapp' ? <WhatsAppIcon className="h-6 w-6 text-[#25D366]" /> : channel === 'sms' ? <SmsIcon className="h-6 w-6 text-primary" /> : <GmailIcon className="h-6 w-6" />;
+    return <div dir="rtl" className="bg-card">
+      <div className="space-y-3 p-3">
+        <div role="tablist" aria-label="דרך השיתוף" className="flex flex-wrap gap-1.5">
+          {tabs.map(([tab, text, icon]) => <button key={tab} type="button" role="tab" aria-selected={inlineTab === tab} onClick={() => choose(tab)} className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors ${inlineTab === tab ? 'border-2 border-success bg-success/10 text-foreground' : 'border-border bg-card text-muted-foreground hover:bg-muted/50'}`}>{icon}{text}</button>)}
+        </div>
+        {inlineTab === 'link' && results[0] && <ShareLinkPanel result={results[0]} />}
+        {inlineTab === 'client' && <ShareExistingClient onPick={c => { setRecipientName(c.name); setRecipientValue(c.phone); choose('whatsapp'); }} />}
+        {channel && <>
+          {/* Name and number on one row, the channel's logo in front: nothing else needed to say what goes where. */}
+          <div className="flex items-center gap-2">
+            <span className="inline-flex h-11 w-9 shrink-0 items-center justify-center">{logo}</span>
+            <Input aria-label="שם" placeholder="שם" className="h-11 min-w-0 flex-1 text-base" value={recipientName} onChange={(event) => setRecipientName(event.target.value)} />
+            <Input aria-label={channel === 'email' ? 'אימייל' : 'טלפון'} placeholder={channel === 'email' ? 'אימייל' : 'טלפון'} type={channel === 'email' ? 'email' : 'tel'} inputMode={channel === 'email' ? 'email' : 'tel'} dir="ltr" className="h-11 min-w-0 flex-[1.2] text-right text-base" value={recipientValue} onChange={(event) => setRecipientValue(event.target.value)} />
+          </div>
+          {channel === 'whatsapp' && composer}
+          {busy && <SendingStatusTicker />}
+        </>}
       </div>
-      {formBody}
+      {/* SMS and email end with the same green button, pinned at the bottom left (WhatsApp's composer has its own). */}
+      {(channel === 'sms' || channel === 'email') && <div className="sticky bottom-0 z-10 flex justify-end border-t border-border bg-card px-3 py-2">
+        <Button type="button" variant="success" className="h-11 gap-1.5 px-5 text-base font-bold" disabled={busy || !recipientValue.trim()} onClick={() => void run(channel)}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <><Send className="h-4 w-4" />שליחה</>}</Button>
+      </div>}
     </div>;
   }
-
   return (
     <>
     <DropdownMenu open={open} onOpenChange={onOpenChange}>

@@ -1,4 +1,5 @@
 import { anonymizeLearnedText } from "./ritaLearning.ts";
+import { WALLET_BONUS_TIERS, walletPackage } from "./walletPackage.ts";
 
 /** Generic answers the TORAFF team gave to questions Rita escalated. Read by every channel. */
 // deno-lint-ignore no-explicit-any
@@ -34,17 +35,42 @@ export async function ritaLiveCreditsLine(client: any): Promise<string> {
 // deno-lint-ignore no-explicit-any
 export async function ritaLivePriceBlock(client: any, withTeamRule = true): Promise<string> {
   let lines: string[] = [];
+  let rate = 4;
+  try {
+    const { data: conv } = await client.from("credit_conversion_settings").select("credits_per_ils").eq("id", true).maybeSingle();
+    if (Number(conv?.credits_per_ils) > 0) rate = Number(conv.credits_per_ils);
+  } catch { /* the default rate */ }
+  const num = (n: number) => n.toLocaleString("he-IL", { maximumFractionDigits: 2 });
   try {
     const { data } = await client.from("action_pricing").select("label_he, unit_he, price_agorot").order("sort_order");
     lines = ((data ?? []) as { label_he: string | null; unit_he: string | null; price_agorot: number | null }[])
       .filter((r) => r.label_he && Number.isFinite(Number(r.price_agorot)))
       .slice(0, 30)
-      .map((r) => `• ${r.label_he}: ${(Number(r.price_agorot) / 100).toLocaleString("he-IL", { maximumFractionDigits: 2 })} ₪${r.unit_he ? ` ל${r.unit_he}` : ""}`);
+      .map((r) => { const ils = Number(r.price_agorot) / 100; return `• ${r.label_he}: ${num(ils * rate)} קרדיטים${r.unit_he ? ` ל${r.unit_he}` : ""} (${num(ils)} ₪ במחיר הבסיס)`; });
   } catch { /* the static pricing facts still apply */ }
   const [learned, credits] = await Promise.all([ritaLearnedAnswersBlock(client), ritaLiveCreditsLine(client)]);
+  // What one credit costs in each package, computed from the real wallet tiers, so Rita never quotes a number the wallet won't give.
+  const tiers = WALLET_BONUS_TIERS.map((t) => { const p = walletPackage(t.amount, rate); return { ...t, credits: p.credits, agorot: (t.amount * 100) / p.credits }; });
+  const top = tiers[tiers.length - 1];
+  const base = 100 / rate;
+  const packages = `מה זה קרדיט וכמה הוא עולה:
+• קרדיט הוא יחידת התשלום היחידה במערכת. כל פעולה בתשלום נגרעת בקרדיטים, והמחיר מוצג לפני כל פעולה, כך שאין הפתעות ואין חיוב חודשי.
+• במחיר הבסיס ₪1 = ${num(rate)} קרדיטים, כלומר קרדיט עולה ${num(base)} אגורות. בחבילות גדולות יותר מקבלים בונוס קרדיטים, ולכן קרדיט יורד עד ${num(top.agorot)} אגורות (חיסכון של ${Math.round((1 - top.agorot / base) * 100)}%).
+• החבילות בארנק (סכום: קרדיטים שמתקבלים, מחיר לקרדיט):
+${tiers.map((t) => `  ${num(t.amount)} ₪: ${num(t.credits)} קרדיטים${t.percent ? ` (כולל ${t.percent}% בונוס)` : ""}, ${num(t.agorot)} אגורות לקרדיט`).join("\n")}
+• אפשר לטעון כל סכום בין ${num(tiers[0].amount)} ל${num(top.amount)} ₪. קרדיטים שנרכשו לא פגים.
+• על מה אנחנו מחייבים: רק על פעולות שעולות לנו כסף בפועל (הודעות בערוץ הרשמי, SMS, אימייל, שיחות AI, יצירת תוכן ופרסום). ההרשמה, ניהול הלקוחות והנכסים, המטלות, החיפוש והצ'אט הבסיסי לא עולים קרדיטים, ובוואטסאפ האישי המחובר כל השליחה חינם.
+איך לענות על שאלות והתנגדויות על מחיר (בכל ערוץ, בקצרה, בפשטות ובביטחון):
+• "יקר לי": הראי בחשבון פשוט כמה עולה תהליך שלם עד ליד, בדרך כלל כמה שקלים בודדים, לעומת עמלה על עסקה אחת. הזכירי שמתחילים בחינם עם מתנת ההצטרפות והבונוס היומי.
+• "אני לא רוצה מנוי": אין מנוי חובה. משלמים רק על מה שמשתמשים, והמחיר מוצג לפני כל פעולה.
+• "מה אם לא אשתמש": קרדיטים שנרכשו לא פגים. אפשר להתחיל בחבילה קטנה של ${num(tiers[0].amount)} ₪.
+• "מה ההבדל בין החבילות": רק המחיר לקרדיט. ככל שהחבילה גדולה יותר, כל קרדיט זול יותר, עד ${Math.round((1 - top.agorot / base) * 100)}% חיסכון.
+• "למה לשלם כשיש וואטסאפ": עם וואטסאפ אישי מחובר השליחה חינם; הקרדיטים הם לערוצים ולכלים הנוספים.
+לעולם אל תצייני מחיר לקרדיט, אחוז הנחה או חבילה שלא מופיעים כאן.`;
   return [
-    lines.length ? `המחירון העדכני (בשקלים, נגרע בקרדיטים לפי שער המערכת):\n${lines.join("\n")}` : "",
-    lines.length ? "כשנשאלת על מחיר או כמה זמן הקרדיטים מספיקים, חשבי מהמחירון דוגמה אמיתית מלאה מתחילת התהליך ועד ליד, למשל: כתיבת פוסט לנכס, פרסום בעשרים קבוצות וואטסאפ, מענה לעשר פניות וקביעת סיור. פרטי כל שלב ומחירו, ואת הסכום הכולל בשקלים. השתמשי רק במחירים שמופיעים כאן." : "",
+    lines.length ? `המחירון העדכני בקרדיטים לכל פעולה:\n${lines.join("\n")}` : "",
+    packages,
+    lines.length ? "כשנשאלת על מחיר או כמה זמן הקרדיטים מספיקים, חשבי מהמחירון דוגמה אמיתית מלאה מתחילת התהליך ועד ליד, למשל: כתיבת פוסט לנכס, פרסום בעשרים קבוצות וואטסאפ, מענה לעשר פניות וקביעת סיור. פרטי כל שלב ומחירו בקרדיטים, ואת הסכום הכולל בקרדיטים ובשקלים. השתמשי רק במחירים שמופיעים כאן." : "",
     credits,
     learned,
     "בכל תשובה על מחיר הוסיפי את הקישור למחירון המלא בארנק: toraff.co.il/wallet",
