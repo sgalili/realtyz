@@ -123,8 +123,18 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   const press = useRef<{ timer: number | null; x: number; y: number; fired: boolean }>({ timer: null, x: 0, y: 0, fired: false });
   const cancelPress = () => { if (press.current.timer) window.clearTimeout(press.current.timer); press.current.timer = null; };
   const rowGestures = (key: string, localId?: string | null) => ({
+    // The swipe is decided while the finger moves (not only when it lifts): a list that refreshes in the first seconds
+    // after the page opens used to swallow the release, so the swipe did nothing. Closing needs a shorter swipe than opening.
     onTouchStart: (e: ReactTouchEvent) => { const t = e.touches[0]; swipe.current = t ? { x: t.clientX, y: t.clientY } : null; },
-    onTouchEnd: (e: ReactTouchEvent) => { const t = e.changedTouches[0]; const s0 = swipe.current; swipe.current = null; if (!t || !s0 || Math.abs(t.clientY - s0.y) >= 30) return; if (s0.x - t.clientX > 40) reveal(key); else if (t.clientX - s0.x > 40 && revealedKey === key) conceal(); },
+    onTouchMove: (e: ReactTouchEvent) => {
+      const t = e.touches[0]; const s0 = swipe.current; if (!t || !s0) return;
+      const dx = t.clientX - s0.x; const dy = t.clientY - s0.y;
+      if (Math.abs(dy) > Math.abs(dx) || Math.abs(dy) >= 40) { if (Math.abs(dy) >= 40) swipe.current = null; return; }
+      if (dx < -40 && revealedKey !== key) { swipe.current = null; reveal(key); }
+      else if (dx > 25 && revealedKey === key) { swipe.current = null; conceal(); }
+    },
+    onTouchEnd: (e: ReactTouchEvent) => { const t = e.changedTouches[0]; const s0 = swipe.current; swipe.current = null; if (!t || !s0 || Math.abs(t.clientY - s0.y) >= 40) return; if (s0.x - t.clientX > 40) reveal(key); else if (t.clientX - s0.x > 25 && revealedKey === key) conceal(); },
+    onTouchCancel: () => { swipe.current = null; },
     onPointerDown: (e: ReactPointerEvent) => {
       if (e.button !== 0) return;
       cancelPress();
