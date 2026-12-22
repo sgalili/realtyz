@@ -4,6 +4,8 @@ import { ChevronDown, Home, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
+import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
+import { Button } from '@/components/ui/button';
 
 type Listing = { id: string; property_title: string | null; address: string | null; city: string | null; asking_price: number | null; deal_type: string | null; image_url: string | null; media_photos: unknown; source: string | null; extracted_from_lead_id: string | null };
 type Linked = { key: string; linkId: string | null; relation: string; listing: Listing };
@@ -32,6 +34,8 @@ export const listingOrigin = (l: Pick<Listing, 'source' | 'extracted_from_lead_i
 export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind: string }) {
   const queryClient = useQueryClient();
   const [openKey, setOpenKey] = useState<string | null>(null);
+  // The X asks first, in the card itself: removing the link keeps the property, only this client loses it.
+  const [confirmKey, setConfirmKey] = useState<string | null>(null);
   const key = ['client-linked-properties', leadId];
   const { data = [] } = useQuery({
     queryKey: key,
@@ -54,7 +58,7 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
     void queryClient.invalidateQueries({ queryKey: ['client-saved-listings', leadId] });
   };
   return (
-    <section aria-label="נכסים משויכים" className="space-y-1.5" dir="rtl">
+    <section aria-label="נכסים משויכים" className="client-linked-props space-y-1.5" dir="rtl">
       <p className="flex items-center gap-1.5 text-sm font-bold text-foreground"><Home className="h-4 w-4 text-success" />נכסים משויכים ({data.length.toLocaleString('he-IL')})</p>
       <ul className="space-y-2">
         {data.map(({ key: k, linkId, relation, listing: l }) => {
@@ -63,8 +67,9 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
           const title = l.property_title || [l.address, l.city].filter(Boolean).join(', ') || 'נכס';
           const price = Number(l.asking_price) > 0 ? `₪${Number(l.asking_price).toLocaleString('he-IL')}` : '';
           return (
-            <li key={k} className="overflow-hidden rounded-lg border border-border bg-card">
-              <div className="flex items-center gap-2 p-2">
+            <li key={k} className="overflow-clip rounded-lg border border-border bg-card">
+              {/* Open, the row pins under the client's tools and stays there until the card is collapsed. */}
+              <div data-linked-head={open || undefined} className={`flex items-center gap-2 p-2 ${open ? 'sticky z-30 rounded-t-lg bg-card' : ''}`}>
                 <button type="button" aria-expanded={open} onClick={() => setOpenKey(open ? null : k)} className="flex min-w-0 flex-1 items-center gap-2 text-start">
                   {img ? <img src={img} alt="" loading="lazy" className="h-12 w-12 shrink-0 rounded-md object-cover" /> : <span className="h-12 w-12 shrink-0 rounded-md bg-muted" />}
                   <span className="min-w-0 flex-1">
@@ -74,10 +79,17 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
                   </span>
                   <ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden="true" />
                 </button>
-                {linkId && <button type="button" aria-label="ביטול השיוך" title="ביטול השיוך (הנכס נשאר במאגר)" onClick={() => void unlink(linkId)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
+                {linkId && <button type="button" aria-label="ביטול השיוך" title="ביטול השיוך (הנכס נשאר במאגר)" aria-expanded={confirmKey === k} onClick={() => setConfirmKey(confirmKey === k ? null : k)} className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-destructive hover:bg-destructive/10"><X className="h-5 w-5" /></button>}
               </div>
+              {linkId && confirmKey === k && <div role="alertdialog" aria-label="הסרת השיוך" className="mx-2 mb-2 space-y-2 rounded-lg border border-destructive/30 bg-destructive/5 p-3">
+                <p className="text-sm font-semibold">להסיר את השיוך של הנכס ללקוח הזה? הנכס עצמו נשאר במאגר.</p>
+                <div className="flex justify-end gap-2">
+                  <Button type="button" size="sm" variant="outline" onClick={() => setConfirmKey(null)}>ביטול</Button>
+                  <Button type="button" size="sm" variant="destructive" onClick={() => { setConfirmKey(null); if (openKey === k) setOpenKey(null); void unlink(linkId); }}>הסרת השיוך</Button>
+                </div>
+              </div>}
               <AnimatedExpansion open={open} natural autoReveal={false}>
-                <div className="min-w-0 border-t border-border p-3">{open && <ExpandedPropertyDetails idOrSlug={l.id} isFav={false} onFavorite={() => {}} />}</div>
+                <div className="min-w-0 border-t border-border px-3 pb-3 pt-4">{open && <ExpandedPropertyDetails idOrSlug={l.id} isFav={false} onFavorite={() => {}} hideRewards headline={null} collapseInTitle toolbar={control => <PropertyToolbar listingId={l.id} hideAssign {...control} />} />}</div>
               </AnimatedExpansion>
             </li>
           );

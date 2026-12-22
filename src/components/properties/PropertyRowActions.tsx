@@ -165,32 +165,30 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
             <MoreVertical className={swipe ? 'h-7 w-7' : 'h-4 w-4'} strokeWidth={swipe ? 2.5 : 2} />
           </Button>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start" className="w-52" onClick={(e) => e.stopPropagation()}>
+        <DropdownMenuContent align="start" className="w-auto min-w-52 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
           <DropdownMenuLabel className="text-xs">ניהול המודעה שלי</DropdownMenuLabel>
           <DropdownMenuSeparator />
-          {isFound && !swipe && <DropdownMenuItem className="gap-2 text-sm font-semibold" onSelect={() => window.setTimeout(() => requestAssignToClient(listingId), 0)}>
-            <UserPlus className="h-4 w-4 text-[hsl(var(--sale))]" /> שיוך ללקוח
-          </DropdownMenuItem>}
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setActivityOpen(true)}>
-            <Activity className="h-4 w-4 text-primary" /> פעילות הנכס
-          </DropdownMenuItem>
-          {(!swipe || isFound) && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void toggleFavorite(listingId)} aria-pressed={fav}>
-            <Heart className={`h-4 w-4 text-destructive ${fav ? 'fill-current' : ''}`} /> {fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}
+          {/* Fixed order in every property menu: edit, share, campaign, activity, contact buttons; then favorites, photos and delete. */}
+          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={openEdit}>
+            <Pencil className="h-4 w-4 text-primary" /> עריכת הנכס
           </DropdownMenuItem>}
           {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}>
-            <Share2 className="h-4 w-4" /> שתף נכס
+            <Share2 className="h-4 w-4 text-[hsl(var(--nav-chats))]" /> שתף נכס
           </DropdownMenuItem>}
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...CAMPAIGN_INTENT_COPY, go: () => navigate(`/campaigns?tab=create&channel=facebook&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: returnState() }) })}>
             <Megaphone className="h-4 w-4" /> צור קמפיין לנכס
           </DropdownMenuItem>
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setActivityOpen(true)}>
+            <Activity className="h-4 w-4 text-primary" /> פעילות הנכס
+          </DropdownMenuItem>
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setContactOpen(true)}><MousePointerClick className="h-4 w-4 text-[#25D366]" />כפתורי פנייה בנכס</DropdownMenuItem>
           {!brokersOnly && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setRewardOpen(true)}>
             <Handshake className={`h-4 w-4 ${affiliateActive ? 'text-success' : ''}`} /> {affiliateActive ? 'שיווק שותפים פעיל' : 'הגדר שיווק שותפים'}
           </DropdownMenuItem>}
           {onOpenNewPage ? <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...OPEN_PAGE_INTENT_COPY, go: onOpenNewPage })}><ExternalLink className="h-4 w-4" /> פתיחה בעמוד חדש</DropdownMenuItem> : null}
-          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={openEdit}>
-            <Pencil className="h-4 w-4" /> עריכת הנכס
+          {(!swipe || isFound) && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void toggleFavorite(listingId)} aria-pressed={fav}>
+            <Heart className={`h-4 w-4 text-destructive ${fav ? 'fill-current' : ''}`} /> {fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}
           </DropdownMenuItem>}
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setContactOpen(true)}><MousePointerClick className="h-4 w-4" />כפתורי פנייה בנכס</DropdownMenuItem>
           <RotateFirstTwoPhotosAction scope={{ type: 'listing', listingId, label: row.title || 'הנכס' }} onCompleted={() => setReloadKey(key => key + 1)} />
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2 text-sm text-destructive focus:text-destructive" onSelect={() => setConfirm(true)}>

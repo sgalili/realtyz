@@ -50,7 +50,7 @@ export const PROPERTY_CAMPAIGN_OPTIONS = [
 /** The sticky tools row: 40px of buttons and 6px above and below. Open panels freeze their title right under it. */
 const TOOLBAR_HEIGHT = 52;
 
-export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, closeSignal = 0 }: { listingId: string; onOpenNewPage?: () => void; onPanelChange?: (open: boolean) => void; closeSignal?: number }) {
+export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, closeSignal = 0, hideAssign = false }: { listingId: string; onOpenNewPage?: () => void; onPanelChange?: (open: boolean) => void; closeSignal?: number; /** Inside a client's card the property is already assigned there. */ hideAssign?: boolean }) {
   const { user } = useAuth();
   const { activeWorkspaceId } = useWorkspace();
   const { isSuperAdmin } = useUserRole();
@@ -121,7 +121,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div className="-mb-3 -mt-1.5 flex h-[58px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto pb-3 pt-1.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
         {button('activity', 'rita', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
-        {button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
+        {!hideAssign && button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'chats', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button(null, 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
         {button('campaign', 'campaign', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
