@@ -13,6 +13,7 @@ import { sameCampaignMessageContext } from '@/lib/campaignMessageProperty';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { CampaignPropertyIntake } from '@/components/campaigns/CampaignPropertyIntake';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Mic, Volume2, Upload, Square, Play, Pause, Trash2, Check, PhoneForwarded, Plus, RefreshCw, Search, Loader2 } from 'lucide-react';
@@ -106,6 +107,8 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
   const [agentVoiceId, setAgentVoiceId] = useState<string>('');
   const [addVoiceOpen, setAddVoiceOpen] = useState(false);
   const [listings, setListings] = useState<ListingOpt[]>([]);
+  const [intakeOpen, setIntakeOpen] = useState(false);
+  const [listingsReload, setListingsReload] = useState(0);
   const [listingId, setListingId] = useState<string>('');
   const [ownerName, setOwnerName] = useState<string>('');
   const scriptContext = useRef({ propertyId: null as string | null, workspaceId });
@@ -175,7 +178,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
       setLoadingLeads(false);
     })();
     return () => { cancelled = true; };
-  }, [workspaceId, user?.id]);
+  }, [workspaceId, user?.id, listingsReload]);
 
   const allAgents = useMemo(() => {
     const seen = new Set<string>();
@@ -639,6 +642,9 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
                     {filteredListings.length === 0 && (
                       <div className="px-3 py-4 text-center text-[12px] text-muted-foreground">לא נמצאו נכסים תואמים</div>
                     )}
+                    <div className="sticky bottom-0 border-t border-border bg-popover p-1">
+                      <Button type="button" variant="ghost" className="h-10 w-full gap-1.5 font-semibold text-success" onPointerDown={e => e.preventDefault()} onClick={() => setIntakeOpen(true)}><Plus className="h-4 w-4" />הוספת נכס חדש</Button>
+                    </div>
                   </SelectContent>
                 </Select>
                 {selectedListing && (
@@ -904,6 +910,7 @@ export const IvrBroadcastPanel = ({ embedded = false }: { embedded?: boolean } =
           setAgentVoiceId(v.voice_id);
         }}
       />
+      <CampaignPropertyIntake open={intakeOpen} onOpenChange={setIntakeOpen} onCreated={() => setListingsReload(v => v + 1)} />
     </div>
   );
 };

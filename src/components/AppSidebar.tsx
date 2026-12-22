@@ -66,7 +66,7 @@ import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu'
 import { Accessibility, ArrowLeft, ChevronDown, FileSignature } from 'lucide-react';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
-import { Megaphone as MyAdsIcon,  UserCog as BrokersIcon } from 'lucide-react';
+import { Megaphone as MyAdsIcon  } from 'lucide-react';
 import { ContactMenu } from '@/components/sidebar/ContactMenu';
 
 
@@ -106,13 +106,6 @@ const ALL_CLIENTS_ITEM: NavItem = {
 };
 
 /** Super Admin only, in every workspace: brokers management, marked in red. */
-const BROKERS_ITEM: NavItem = {
-  title: 'מתווכים',
-  url: '/super-admin?section=users',
-  icon: BrokersIcon,
-  iconColor: '!text-destructive',
-  badgeClass: 'bg-red-50 text-red-700 ring-red-200',
-};
 
 /**
  * Each destination owns a unique semantic icon token independent of text inheritance.
@@ -316,7 +309,6 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
     if (tasksAt > 0) rest.unshift(...rest.splice(tasksAt, 1));
     return rest;
   }, [allNavItems, brokersOnly, brokerMenu, demo]);
-  // A Super Admin sees "מתווכים" in red right after the clients entry, whichever workspace is active.
   const navItems = useMemo(() => {
     // Properties sit right after clients, as one group (sale, rent, found), like the dashboard.
     const grouped = (() => {
@@ -328,12 +320,9 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
       rest.splice(rest.findIndex(i => i.url === '/clients/all') + 1, 0, group);
       return rest;
     })();
-    if (!isSuperAdmin || !grouped.length) return grouped;
-    const at = grouped.findIndex(i => i.url === '/properties' || i.url === '/clients/all');
-    const out = [...grouped];
-    out.splice(at >= 0 ? at + 1 : out.length, 0, BROKERS_ITEM);
-    return out;
-  }, [baseNavItems, isSuperAdmin, audience]);
+    // "מתווכים" is no longer in the side menu, for Super Admins too.
+    return grouped;
+  }, [baseNavItems, audience]);
   // A new account (first 14 days) sees the general tour on every entry, whether it came by invitation or by signing up, until it presses "הבנתי".
   // Closing it with the X or a tap outside only hides it until the next entry.
   useEffect(() => {
@@ -558,7 +547,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                         activeClassName="!bg-slate-100 !text-slate-900 font-semibold ring-1 ring-slate-200"
                       >
                         <item.icon className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
-                        {!collapsed && <span className={`text-sm font-medium ${item === BROKERS_ITEM ? 'text-destructive' : ''}`}>{gender === 'female' && item.title === 'הזמן חברים' ? 'הזמיני חברים' : item.title}</span>}
+                        {!collapsed && <span className={`text-sm font-medium `}>{gender === 'female' && item.title === 'הזמן חברים' ? 'הזמיני חברים' : item.title}</span>}
                         {!collapsed && item.badge && (
                           <span className="ms-auto rounded-full bg-background px-2.5 py-0.5 text-xs font-bold leading-none text-foreground ring-1 ring-border">
                             {item.badge}

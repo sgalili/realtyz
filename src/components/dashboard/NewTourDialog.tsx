@@ -18,6 +18,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Checkbox } from '@/components/ui/checkbox';
+import { CampaignPropertyIntake } from '@/components/campaigns/CampaignPropertyIntake';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Loader2, Plus, Search, X } from 'lucide-react';
 import VoterAvatar from '@/components/VoterAvatar';
@@ -146,6 +147,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
 
   // The property list is intentionally search-driven: nothing loads (and
   // nothing renders) until the broker types at least two characters.
+  const [intakeOpen, setIntakeOpen] = useState(false);
   const listingSearch = listingQuery.trim();
   const { data: listings = [], isFetching: listingsLoading } = useQuery({
     queryKey: ['new-tour-listings', ownerId, listingSearch],
@@ -473,6 +475,8 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
                   )}
                 </div>
               ) : null}
+              {!selectedListing && <Button type="button" variant="ghost" className="h-9 w-full gap-1.5 font-semibold text-success" onClick={() => setIntakeOpen(true)}><Plus className="h-4 w-4" />הוספת נכס חדש</Button>}
+              <CampaignPropertyIntake open={intakeOpen} onOpenChange={setIntakeOpen} onCreated={() => void qc.invalidateQueries({ queryKey: ['new-tour-listings'] })} />
             </div>
 
             <div className="grid grid-cols-2 gap-2">

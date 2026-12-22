@@ -20,10 +20,10 @@ export function useFoundListings() {
 }
 
 export async function fetchFoundListings(ws: string): Promise<FoundListings> {
-      const rows: { id: string; deal_type: string | null }[] = [];
+      const rows: { id: string; deal_type: string | null; features: Record<string, unknown> | null }[] = [];
       for (let from = 0; ; from += 1000) {
         const { data, error } = await (supabase.from('listings') as any)
-          .select('id,deal_type')
+          .select('id,deal_type,features')
           .eq('workspace_owner_id', ws)
           .ilike('source', '%yad2%')
           .is('extracted_from_lead_id', null)
@@ -39,6 +39,7 @@ export async function fetchFoundListings(ws: string): Promise<FoundListings> {
         const { data } = await (supabase.from('lead_listings') as any).select('listing_id').in('listing_id', rows.slice(i, i + 200).map(r => r.id)).neq('relation', 'matched');
         ((data ?? []) as { listing_id: string }[]).forEach(r => owned.add(r.listing_id));
       }
-      const found = rows.filter(r => !owned.has(r.id));
+      // An ad imported as the office's own sale or rent property is never "found".
+      const found = rows.filter(r => !owned.has(r.id) && r.features?.office_listing !== true);
       return { ids: new Set(found.map(r => r.id)), sale: found.filter(r => r.deal_type !== 'rent').length, rent: found.filter(r => r.deal_type === 'rent').length, total: found.length };
 }

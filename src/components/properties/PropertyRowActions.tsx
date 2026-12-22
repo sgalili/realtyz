@@ -5,8 +5,10 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
-import { Activity, ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Activity, ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2 , UserPlus } from 'lucide-react';
 import { ListingActivityDialog } from './ListingActivityDialog';
+import { useFoundListings } from '@/hooks/useFoundListings';
+import { requestAssignToClient } from '@/components/properties/AssignListingToClients';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -118,6 +120,8 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
     return () => window.clearTimeout(timer);
   }, [panelSlot, activityOpen, contactOpen]);
   const [navIntent, setNavIntent] = useState<NavigationIntent | null>(null);
+  const { data: foundListings } = useFoundListings();
+  const isFound = !!foundListings?.ids.has(listingId);
 
   const { isSuperAdmin } = useUserRole();
   const { data: raw } = useQuery({
@@ -161,6 +165,9 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
         <DropdownMenuContent align="start" className="w-52" onClick={(e) => e.stopPropagation()}>
           <DropdownMenuLabel className="text-xs">ניהול המודעה שלי</DropdownMenuLabel>
           <DropdownMenuSeparator />
+          {isFound && <DropdownMenuItem className="gap-2 text-sm font-semibold" onSelect={() => window.setTimeout(() => requestAssignToClient(listingId), 0)}>
+            <UserPlus className="h-4 w-4 text-success" /> שיוך ללקוח
+          </DropdownMenuItem>}
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setActivityOpen(true)}>
             <Activity className="h-4 w-4 text-primary" /> פעילות הנכס
           </DropdownMenuItem>

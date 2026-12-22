@@ -21,7 +21,7 @@ import ManagedBoardTable from '@/components/properties/ManagedBoardTable';
 import type { PublicCard } from '@/pages/PublicListingsBoard';
 import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { useFoundListings } from '@/hooks/useFoundListings';
-import { AssignListingToClients } from '@/components/properties/AssignListingToClients';
+import { AssignListingToClients, PROPERTY_ASSIGN_EVENT } from '@/components/properties/AssignListingToClients';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
 import PropertyContactActions from '@/components/public/PropertyContactActions';
@@ -782,8 +782,14 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
       setExpandedCardKey(row.key);
       setEditingCardId(listingId);
     };
+    const onAssign = (event: Event) => {
+      if (viewMode === 'table') return;
+      const row = pagedResults.find(r => r.localId === (event as CustomEvent<{ listingId?: string }>).detail?.listingId);
+      if (row) { setEditingCardId(null); setExpandedCardKey(row.key); }
+    };
     window.addEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
-    return () => window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
+    window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
+    return () => { window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit); window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign); };
   });
   useEffect(() => { if (!expandedCardKey) setEditingCardId(null); }, [expandedCardKey]);
   // An opened card's details start at the top of the screen, with nothing of the card row above them.

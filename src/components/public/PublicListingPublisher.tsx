@@ -1,3 +1,4 @@
+import { ENTITY_ICONS } from '@/lib/entityIcons';
 import { Yad2FreeTextSearch } from '@/components/properties/Yad2FreeTextSearch';
 import { formattedNumber } from '@/lib/propertyAttributes';
 import BrokerageTermsContent from './BrokerageTermsContent';
@@ -226,6 +227,10 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   // Text typed in the link field that is not a Yad2 link becomes a free search.
   const [yad2Seed, setYad2Seed] = useState('');
   const [importOption, setImportOption] = useState<'yad2' | 'mine' | null>(null);
+  // Where an imported ad lands: the office's sale or rent properties, or "found" (an ad the broker saw or keeps for buyers).
+  const [importTarget, setImportTarget] = useState<'sale' | 'rent' | 'found'>('sale');
+  const importTargetRef = useRef(importTarget);
+  importTargetRef.current = importTarget;
   const [fields, setFields] = useState<PublicListingDraftFields>(EMPTY_PUBLIC_LISTING_DRAFT);
   const brokersOnlyImport = useBrokersOnly();
   const showImportChoices = !brokersOnlyImport && brokerInventoryChoices(ownerRoles, isBroker, readyProperties?.length ?? 0) && fields.publisherType === 'broker';
@@ -302,6 +307,10 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     resetEntryNavigation();
     setFields(current => ({ ...current, publisherType: knownPublisherRole, ownerDeclarationAccepted: false }));
     if (knownPublisherRole) { setRolePicked(true); setImportSlide(true); }
+    const path = typeof window === 'undefined' ? '' : window.location.pathname;
+    setImportTarget(path.startsWith('/properties/found') ? 'found' : path.startsWith('/clients/landlords') || path.startsWith('/clients/renters') ? 'rent' : 'sale');
+    // Brokers land straight on the Yad2 link field.
+    if (brokersOnlyImport) { setImportOption('yad2'); setImportCard('single'); setYad2Mode('url'); }
     setOpen(true);
   };
   // The header-mounted instance also opens from other entry points (e.g. the + menu on My Properties).
@@ -314,6 +323,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     const handler = (e: Event) => {
       const entry = (e as CustomEvent<{ entry?: 'manual' | 'yad2' }>).detail?.entry;
       openNewRef.current();
+      const target = (e as CustomEvent<{ target?: 'sale' | 'rent' | 'found' }>).detail?.target;
+      if (target) setImportTarget(target);
       if (entry === 'manual' && knownRoleRef.current) { setImportSlide(false); setManualDeal(true); }
       else if (entry === 'yad2') { setImportOption('yad2'); setImportCard('single'); }
     };
@@ -562,6 +573,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
         (payload.features as Record<string, unknown>).commission_terms_accepted_at = new Date().toISOString();
       }
       if (draftFields.brokerLicenseReview) (payload.features as Record<string, unknown>).awaiting_license_approval = true;
+      if (source) (payload.features as Record<string, unknown>).office_listing = importTargetRef.current !== 'found';
       let request;
       // An imported ad may already sit in My Properties (saved during import): update that row instead of inserting a duplicate.
       let targetListingId = draftFields.listingId || null;
@@ -799,6 +811,10 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
         id = await findId();
       }
       if (!id) throw new Error('not_saved');
+      const target = importTargetRef.current;
+      const { data: cur } = await supabase.from('listings').select('features').eq('id', id).single();
+      await supabase.from('listings').update({ features: { ...((cur?.features as object) || {}), office_listing: target !== 'found' }, ...(target === 'found' ? {} : { deal_type: target }) } as never).eq('id', id);
+      ['found-listings', 'sidebar-counts'].forEach(k => void queryClient.invalidateQueries({ queryKey: [k] }));
       setMyPropsSave('saved');
       queryClient.invalidateQueries({ queryKey: ['properties-search'] });
       toast.success('הנכס נשמר בנכסים שלי');
@@ -947,6 +963,17 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           {step === 0 && importSlide && (
             <div className="flex h-full min-h-[55dvh] flex-col justify-center space-y-4">
               <div className="space-y-4 pt-1">
+                  {(brokersOnlyImport || fields.publisherType === 'broker') && <div className="space-y-1.5">
+                    <p className="text-sm font-bold">איזה נכס מוסיפים?</p>
+                    <div role="radiogroup" aria-label="סוג הנכס" className="grid grid-cols-3 gap-2">
+                      {([['sale', 'נכס למכירה', 'saleProperties'], ['rent', 'נכס להשכרה', 'rentProperties'], ['found', 'נכס שמצאתי', 'foundProperties']] as const).map(([value, label, entity]) => { const E = ENTITY_ICONS[entity]; const on = importTarget === value; return (
+                        <button key={value} type="button" role="radio" aria-checked={on} onClick={() => { setImportTarget(value); if (value !== 'found') setFields(f => ({ ...f, dealType: value })); }}
+                          className={`flex flex-col items-center gap-1 rounded-xl border-2 px-1 py-2.5 text-sm font-bold transition ${on ? 'border-success bg-success/10' : 'border-border bg-background hover:bg-muted/50'}`}>
+                          <E.icon className={`h-5 w-5 ${E.color}`} aria-hidden />{label}
+                        </button>); })}
+                    </div>
+                    {importTarget === 'found' && <p className="text-xs text-muted-foreground">דירה שראית ביד2 או ששמרת עבור קונים. אפשר לשייך אותה ללקוחות אחרי הייבוא.</p>}
+                  </div>}
                   {showImportChoices && !importOption && <div className="grid grid-cols-2 gap-2">
                     <Button type="button" variant="outline" className="h-16 text-base font-bold" aria-expanded={importOption === 'yad2'} onClick={() => setImportOption('yad2')}>ייבוא מיד2</Button>
                     <Button type="button" variant="outline" className="h-16 text-base font-bold" aria-expanded={importOption === 'mine'} onClick={() => setImportOption('mine')}>הנכסים שלי ({readyProperties?.length ?? 0})</Button>
@@ -973,14 +1000,14 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                         <button type="button" role="tab" aria-selected={yad2Mode === 'search'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'search' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('search')}>חיפוש חופשי ביד2</button>
                       </div>
                       {yad2Mode === 'search' ? <Yad2FreeTextSearch key={yad2Seed} initialQuery={yad2Seed} importing={importing} onImport={url => { setImportOption('yad2'); setImportUrl(url); void importYad2(url); }} /> : <>
-                      <Input id="yad2-import-url" dir="ltr" type="url" placeholder="https://www.yad2.co.il/item/..." className="text-[16px] placeholder:text-muted-foreground/35" value={importUrl} onChange={e => { setImportOption('yad2'); setImportUrl(cleanYad2Paste(e.target.value)); }} onFocus={e => e.currentTarget.select()} onPaste={e => { e.preventDefault(); setImportOption('yad2'); const pasted = e.clipboardData.getData('text').trim(); setImportUrl(pasted.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*yad2\.co\.il\/[^\s<>]+/i)?.[0] ?? pasted); setPublishError(''); }} />
+                      <Input id="yad2-import-url" dir="ltr" type="url" placeholder="לדוגמה: https://www.yad2.co.il/realestate/item/tel-aviv-area/abc123" className="text-[16px] placeholder:text-muted-foreground/35" value={importUrl} onChange={e => { setImportOption('yad2'); setImportUrl(cleanYad2Paste(e.target.value)); }} onFocus={e => e.currentTarget.select()} onPaste={e => { e.preventDefault(); setImportOption('yad2'); const pasted = e.clipboardData.getData('text').trim(); setImportUrl(pasted.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*yad2\.co\.il\/[^\s<>]+/i)?.[0] ?? pasted); setPublishError(''); }} />
                       {!importing && <Button type="button" className="h-11 w-full gap-2 bg-success text-base font-bold text-success-foreground hover:bg-success/90" disabled={!importUrl.trim()} onClick={() => { const v = importUrl.trim(); if (isYad2ItemUrl(v)) void importYad2(v); else { setYad2Seed(v); setYad2Mode('search'); } }}>{importUrl.trim() && !isYad2ItemUrl(importUrl) ? <><Search className="h-4 w-4" />חיפוש ביד2</> : 'יבוא המודעה'}</Button>}</>}
                       {importing && <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{importStage}</div>}
                     </CollapsibleCard>
                   )}
                   {(fields.publisherType === 'broker' || fields.publisherType === 'developer') && (!showImportChoices || importOption === 'yad2') && <Yad2AgencyImport publisherType={fields.publisherType} open={importCard === 'agency'} onToggle={() => setImportCard(c => c === 'agency' ? null : 'agency')} />}
                   {showImportChoices && importOption === 'mine' && <MyPropertiesPicker key={draftScope} />}
-                  <Button type="button" variant="outline" className="mx-auto mt-6 block w-full max-w-xs" onClick={() => { setPublishError(''); setImportSlide(false); setImportOption(null); setManualDeal(true); }}>המשך ללא ייבוא</Button>
+                  <Button type="button" variant="outline" className="mx-auto mt-6 block w-full max-w-xs" onClick={() => { setPublishError(''); setImportSlide(false); setImportOption(null); setManualDeal(true); if (importTarget !== 'found') setFields(f => ({ ...f, dealType: importTarget })); }}>הזנה ידנית בלי יבוא</Button>
 
                 </div>
             </div>
