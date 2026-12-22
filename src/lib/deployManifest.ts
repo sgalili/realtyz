@@ -128,7 +128,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'broker-whatsapp-scanner', rev: '2026-12-20c' },
   { name: 'broker-whatsapp-scanner-webhook', rev: '2026-12-20c' },
   { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
-  { name: 'rita-live', rev: '2026-12-22c' },
+  { name: 'rita-live', rev: '2026-12-22d' },
   { name: 'task-suggest', rev: '2026-12-19a' },
   { name: 'elevenlabs-call-webhook', rev: '2026-12-19a' },
   { name: 'broker-gender-guess', rev: '2026-12-18a' },

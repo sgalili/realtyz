@@ -160,10 +160,24 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const name = person.data?.name ?? '';
   const avatar = person.data?.avatar ?? null;
   const back = useRef<() => void>(() => {});
+  // The name or photo in the hero opens the user's personal CRM; its back arrow returns to this exact conversation and tab.
+  const openCrm = useRef<() => void>(() => {});
+  openCrm.current = async () => {
+    const { data: owner } = await supabase.from('profiles').select('phone').eq('id', userId).maybeSingle();
+    const digits = String(owner?.phone ?? '').replace(/\D/g, '');
+    const local = digits.startsWith('972') ? `0${digits.slice(3)}` : digits;
+    const intl = local.startsWith('0') ? `972${local.slice(1)}` : digits;
+    const state = { crmReturnTo: window.location.pathname + window.location.search, ...(location.state && typeof location.state === 'object' ? { crmReturnState: location.state } : {}) };
+    if (digits) {
+      const { data: lead } = await supabase.from('leads').select('id').in('phone_number', [local, intl, `+${intl}`]).limit(1).maybeSingle();
+      if (lead?.id) { navigate(`/lead-crm/${lead.id}`, { state }); return; }
+    }
+    navigate(`/broker/${userId}`, { state });
+  };
   // The one back arrow in the hero: to the exact users card it came from, at the same scroll.
   back.current = () => { const st = location.state as { returnTo?: string; returnScroll?: number } | null; if (st?.returnTo) navigate(st.returnTo, { state: { restoreScroll: st.returnScroll ?? 0 } }); else navigate(-1); };
   useEffect(() => {
-    setRitaChatHero({ name, avatarUrl: avatar, onBack: () => back.current(), backLabel: 'חזרה לכרטיס המשתמש' });
+    setRitaChatHero({ name, avatarUrl: avatar, onAvatar: () => openCrm.current(), onBack: () => back.current(), backLabel: 'חזרה לכרטיס המשתמש' });
     return () => setRitaChatHero(null);
   }, [name, avatar]);
   const boxRef = useRef<HTMLDivElement>(null);
