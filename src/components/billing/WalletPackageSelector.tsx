@@ -45,7 +45,7 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
         </button>;
       })}
     </div>
-    <p className="flex items-start gap-2 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" />הקרדיטים נטענים לארנק מיד אחרי התשלום ואינם פגים. ככל שהחבילה גדולה יותר, הבונוס גדל.</p>
+    <p className="flex items-start gap-2 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" />תוקף הקרדיטים שנרכשים אינו פג.</p>
     <p className="text-center text-sm font-semibold text-muted-foreground">או בחירת סכום אחר</p>
     <div className="space-y-1 text-center" aria-live="polite" aria-atomic="true">
       <p className="text-3xl font-bold text-primary">

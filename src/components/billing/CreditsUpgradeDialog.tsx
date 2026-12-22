@@ -35,7 +35,7 @@ export function CreditsUpgradeDialog() {
       <DialogContent dir="rtl" className="max-w-lg">
         <DialogHeader>
           <DialogTitle>נגמרו הקרדיטים החינמיים</DialogTitle>
-          <DialogDescription>מחר מקבלים שוב {bonus.daily} קרדיטי בונוס. כדי להמשיך לפרסם ולשלוח עכשיו, בחרו חבילה. ככל שהחבילה גדולה יותר, הבונוס גדל.</DialogDescription>
+          <DialogDescription>מחר מקבלים שוב {bonus.daily} קרדיטי בונוס. כדי להמשיך לפרסם ולשלוח עכשיו, בחרו חבילה.</DialogDescription>
         </DialogHeader>
         <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
           {WALLET_BONUS_TIERS.map(t => { const p = walletPackage(t.amount, rate); return (
