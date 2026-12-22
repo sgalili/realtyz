@@ -704,6 +704,18 @@ ${shareUrl}
     window.addEventListener('rita:send', onSend);
     return () => window.removeEventListener('rita:send', onSend);
   }, [scope]);
+  // A link from Rita's WhatsApp (?rita=...) opens her chat here and asks that question once, so the answer arrives as cards.
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    const url = new URL(window.location.href);
+    const ask = url.searchParams.get('rita')?.trim();
+    if (!ask) return;
+    url.searchParams.delete('rita');
+    window.history.replaceState(window.history.state, '', url.pathname + url.search + url.hash);
+    setOpen(true);
+    const t = window.setTimeout(() => sendRef.current(ask.slice(0, 1000)), 900);
+    return () => window.clearTimeout(t);
+  }, []);
   useEffect(() => {
     const publish = () => window.dispatchEvent(new CustomEvent('rita:state', { detail: {
       scope,

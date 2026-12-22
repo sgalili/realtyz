@@ -39,8 +39,8 @@ export const SOURCE_LABEL: Record<ConvSource, { short: string; full: string }> =
 
 export function SourceGlyph({ source, className = 'h-3 w-3' }: { source: ConvSource; className?: string }) {
   const label = SOURCE_LABEL[source].full;
-  if (source === 'official') return <WhatsAppIcon className={cn(className, 'text-[#25D366]')} aria-label={label} />;
-  if (source === 'personal') return <WhatsAppIcon className={cn(className, 'text-sky-700')} aria-label={label} />;
+  if (source === 'official') return <WhatsAppIcon className={cn(className, 'text-sky-600')} aria-label={label} />;
+  if (source === 'personal') return <WhatsAppIcon className={cn(className, 'text-[#25D366]')} aria-label={label} />;
   if (source === 'voice') return <Mic className={cn(className, 'text-violet-600')} aria-label={label} />;
   if (source === 'email') return <Mail className={className} aria-label={label} />;
   return <MessageCircle className={cn(className, 'text-primary')} aria-label={label} />;
@@ -113,7 +113,6 @@ export function ConversationBubble({ row, contact, me, compact = false }: { row:
       {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]">{text}</p>}
       <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" title={SOURCE_LABEL[row.source].full}>
         <SourceGlyph source={row.source} />
-        <span>{SOURCE_LABEL[row.source].short}</span>
         <span className="tabular-nums">{formatChatTime(row.at)}</span>
         {!inbound && (row.source === 'official' || row.source === 'personal') && row.delivery && <WhatsAppTicks status={tickStatus(row.delivery)} />}
       </div>
@@ -185,6 +184,16 @@ export function UserConversationScreen({ userId }: { userId: string }) {
     onError: (e: Error) => toast.error(e.message),
   });
   const human = !!person.data?.human;
+  // Rita answers, in one WhatsApp message, everything the user asked since her last reply.
+  const answer = useMutation({
+    mutationFn: async () => {
+      const { data, error } = await supabase.functions.invoke('rita-live', { body: { action: 'answer_pending', user_id: userId } });
+      if (error || data?.error) throw new Error(typeof data?.message === 'string' ? data.message : 'השליחה נכשלה');
+      return data as { answered: number };
+    },
+    onSuccess: d => { toast.success(`ריטה ענתה על ${d.answered} הודעות פתוחות`); void qc.invalidateQueries({ queryKey: ['super-admin-user-conversation'] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
   const rows = useMemo(() => (conv.data ?? []).filter(r => shownView === 'all' || (shownView === 'personal' ? r.source === 'personal' : r.source !== 'personal')), [conv.data, shownView]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [rows.length, shownView]);
   const [frameH, setFrameH] = useState(0);
@@ -212,9 +221,14 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   return <div dir="rtl" style={frameH ? { height: frameH } : undefined} className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card text-right">
     {(person.data?.ids.length ?? 0) > 0 && <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5 text-sm">
       <span className="text-muted-foreground">{human ? 'אתה עונה ידנית, ריטה מושהית' : 'ריטה עונה בכל הערוצים'}</span>
+      <span className="flex items-center gap-1.5">
+      {person.data?.official && <button type="button" disabled={answer.isPending} onClick={() => answer.mutate()} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-success px-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
+        {answer.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <WhatsAppIcon className="h-4 w-4" />}מענה לשאלות הפתוחות
+      </button>}
       <button type="button" disabled={takeover.isPending} onClick={() => takeover.mutate(human ? 'ai' : 'human')} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 font-semibold hover:bg-muted disabled:opacity-50">
         <Hand className="h-4 w-4" />{human ? 'החזרה לריטה' : 'השתלטות על השיחה'}
       </button>
+      </span>
     </div>}
     {counts.all > 0 && <div role="tablist" aria-label="איזו שיחה להציג" className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1.5">
       {([['rita', 'ריטה'], ['personal', 'וואטסאפ אישי'], ['all', 'הכול']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={shownView === k} onClick={() => setView(k)}

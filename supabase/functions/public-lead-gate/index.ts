@@ -15,7 +15,8 @@ import { normalizePhone } from "../_shared/leadIntake.ts";
 import { toPublicCard } from "../_shared/publicMask.ts";
 import { hasVerifiedCallbackPhone } from "../_shared/callbackVerification.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("public-lead-gate", "2026-12-22a");
+reportDeployed("public-lead-gate", "2026-12-22c");
+import { sendInquiryFollowup } from "../_shared/ritaInquiryFollowup.ts";
 
 const OFFICIAL_WA = "972537983832";
 
@@ -99,7 +100,7 @@ Deno.serve(async (req) => {
 
       const { data: listing, error: listingError } = await admin
         .from("listings")
-        .select("id, city, neighborhood, deal_type, asking_price, workspace_owner_id, user_id, is_published, affiliate_enabled, affiliate_tier1_amount, contact_options, latitude, longitude")
+        .select("id, city, address, neighborhood, deal_type, asking_price, workspace_owner_id, user_id, is_published, affiliate_enabled, affiliate_tier1_amount, contact_options, latitude, longitude")
         .eq("id", listingId)
         .maybeSingle();
       if (listingError) throw listingError;
@@ -196,6 +197,9 @@ Deno.serve(async (req) => {
       if (stateError) throw stateError;
       // Only verified name + phone qualifies here, never a screened tier.
       const billing = await chargeLead(admin, listing.id, 1, str(body?.ref, 40), leadId ?? null);
+      // Rita writes to the visitor at once from the official WhatsApp, in her own name, and continues the screening there.
+      const followup = await sendInquiryFollowup(admin, { phone, name, place: [listing.address, listing.city].filter(Boolean).join(', ') }).catch(() => ({ sent: false, reason: 'error' }));
+      if (!followup.sent) console.warn(`[public-lead-gate] rita followup not sent: ${followup.reason}`);
 
       return json({
         token: accessToken,
@@ -313,6 +317,9 @@ Deno.serve(async (req) => {
       // A callback request is identity capture, NOT a satisfactory conversation.
       const billing = await chargeLead(admin, listing.id, 1, refCode, leadId ?? null);
       // Always a success for the visitor.
+      // Whatever happened with the call, Rita also writes on the official WhatsApp so the visitor is never left waiting.
+      const followup = await sendInquiryFollowup(admin, { phone, name, place: [listing.address, listing.city].filter(Boolean).join(', ') }).catch(() => ({ sent: false, reason: 'error' }));
+      if (!followup.sent) console.warn(`[public-lead-gate] rita followup after call not sent: ${followup.reason}`);
       return json({ success: true, call_initiated: callOk });
     }
 

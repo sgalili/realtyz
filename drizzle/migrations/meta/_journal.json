@@ -4327,6 +4327,13 @@
       "when": 1797961222166,
       "tag": "0616_run_pending_owner_and_placeholder_phone_leads",
       "breakpoints": true
+    },
+    {
+      "idx": 617,
+      "version": "7",
+      "when": 1797961223166,
+      "tag": "0617_super_admin_rita_mode_sync",
+      "breakpoints": true
     }
   ]
 }
