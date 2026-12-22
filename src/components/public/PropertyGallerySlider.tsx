@@ -4,7 +4,7 @@ import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { ImageSequenceDialog } from '@/components/properties/ImageSequenceDialog';
 
-export const GALLERY_AUTOPLAY_MS = 4000;
+export const GALLERY_AUTOPLAY_MS = 10000; // one photo every 10 seconds while the card is open
 
 /** Horizontal snap slider with arrows, counter and thumbnail strip (RTL safe). */
 export default function PropertyGallerySlider({ photos, alt, onFavorite, overlay, share, isMine = false, compact = false }: { photos: string[]; alt: string; onFavorite?: () => void; overlay?: ReactNode; share?: ReactNode; isMine?: boolean; compact?: boolean }) {
