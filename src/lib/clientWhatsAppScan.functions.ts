@@ -58,6 +58,17 @@ async function analyseConversation(instructions: string, input: string, scanId: 
 
 class AnalysisError extends Error {}
 
+/** Why every analysis model failed, in Hebrew, naming the real source (credits, key, load) instead of "try in a minute". */
+export function analysisFailureReason(raw: string) {
+  const t = raw.toLowerCase();
+  if (/402|payment|credit|quota|insufficient|billing/.test(t)) return 'ניתוח השיחה נעצר: נגמרו הקרדיטים של שירות הבינה המלאכותית (Lovable AI). ההודעות נשמרו. יש להטעין קרדיטים ב־Lovable, בהגדרות הסביבה, ואז לסרוק שוב.';
+  if (/401|403|unauthori|forbidden|api key|apikey/.test(t)) return 'ניתוח השיחה נעצר: מפתח שירות הבינה המלאכותית (Lovable AI) לא תקין או חסר בשרת. ההודעות נשמרו. צריך לבדוק את המפתח בהגדרות הסביבה.';
+  if (/429|rate|too many/.test(t)) return 'ניתוח השיחה נעצר: שירות הבינה המלאכותית עמוס ודחה את הבקשה (429). ההודעות נשמרו. אפשר לסרוק שוב בעוד כמה דקות.';
+  if (/timeout|timed out|abort/.test(t)) return 'ניתוח השיחה נעצר: שירות הבינה המלאכותית לא ענה בזמן. ההודעות נשמרו. אפשר לסרוק שוב.';
+  if (/model|not found|404|unsupported|invalid/.test(t)) return 'ניתוח השיחה נעצר: מודל הניתוח לא זמין בשירות הבינה המלאכותית. ההודעות נשמרו. צריך לעדכן את המודל בקוד.';
+  return `ניתוח השיחה נעצר בשירות הבינה המלאכותית. ההודעות נשמרו. פירוט: ${raw.slice(0, 160)}`;
+}
+
 /** A short follow-up message for the client, written on its own when the analysis returned none. */
 async function writeFollowupDraft(input: string, scanId: string) {
   const { streamChatCompletion } = await import('@lovable.dev/ai-gateway');
@@ -214,8 +225,9 @@ export const startClientWhatsAppScan = createServerFn({ method: 'POST' })
     } catch (error) {
       const message = error instanceof Error ? error.message : 'unknown';
       console.error('[client-wa-scan] failed', { scan: scan.id, reason: message.slice(0, 200) });
-      await supabaseAdmin.from('lead_whatsapp_scans').update({ status: 'failed', error: `הסריקה לא הושלמה (${message.slice(0, 300)})`, completed_at: new Date().toISOString() }).eq('id', scan.id);
-      if (error instanceof AnalysisError) throw new Error('ניתוח השיחה לא זמין כרגע. ההודעות נשמרו, נסו שוב בעוד דקה');
+      const reason = error instanceof AnalysisError ? analysisFailureReason(message) : null;
+      await supabaseAdmin.from('lead_whatsapp_scans').update({ status: 'failed', error: reason ?? `הסריקה לא הושלמה (${message.slice(0, 300)})`, completed_at: new Date().toISOString() }).eq('id', scan.id);
+      if (reason) throw new Error(reason);
       if (error instanceof z.ZodError || (error instanceof SyntaxError)) throw new Error('הניתוח לא החזיר תוצאה תקינה. ההודעות נשמרו ואפשר לנסות שוב');
       if (error instanceof Error && /[\u0590-\u05ff]/.test(error.message)) throw error;
       throw new Error(scanFailureReason(message));
