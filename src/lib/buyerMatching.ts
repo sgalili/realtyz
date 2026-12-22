@@ -40,6 +40,18 @@ const fmt = (n: number) => `₪${n.toLocaleString('he-IL')}`;
 const rangeText = (min: number | null, max: number | null) => min !== null && max !== null ? `${min}–${max}` : min !== null ? `מינימום ${min}` : `מקסימום ${max}`;
 const amenityLabels: Record<string, string> = { parking:'חניה',elevator:'מעלית',balcony:'מרפסת',mamad:'ממ״ד',storage:'מחסן',bicycle_storage:'אחסון אופניים',accessibility:'נגישות',pets:'חיות מחמד',furnished:'ריהוט' };
 
+/** Land, plots and purchase rights: never a home, so they show only when the client asked for land. */
+const LAND_TYPE = /מגרש|קרקע|חלקה|נחלה|משק חקלאי|זכות לנכס|זכויות|קב רכישה|קבוצת רכישה|\bland\b|\bplot\b|\blot\b/;
+export const isLandListing = (property: Pick<BuyerProperty, 'property_type' | 'title'>) =>
+  LAND_TYPE.test(text(property.property_type)) || /קב רכישה|קבוצת רכישה|זכות לנכס/.test(text(property.title));
+const wantsLand = (criteria: BuyerCriteria) =>
+  /מגרש|קרקע|שטחים|חלקה|נחלה|זכות לנכס|קבוצת רכישה|land|plot/.test(text([criteria['property_type'], criteria['requirements'], criteria['notes'], criteria['keywords']].flat().join(' ')));
+/** A safe room is a safe room: a shelter down the street or in the building does not count. */
+const hasSafeRoomText = (property: BuyerProperty) => {
+  const t = text(property.description);
+  return /ממד|מרחב מוגן/.test(t) && !/(אין|ללא|בלי) (ממד|מרחב מוגן)/.test(t);
+};
+
 export type BuyerMatchScore = { matches: boolean; eligible: boolean; exact: boolean; score: number; mismatches: string[] };
 /**
  * `matches` preserves the original strict core-fact predicate. `eligible` only
@@ -66,6 +78,7 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
   }
   if (!eligible) return { matches:false, eligible:false, exact:false, score:0, mismatches };
 
+  if (isLandListing(property) && !wantsLand(criteria)) reject(`סוג נכס: ${property.property_type || 'קרקע'}, הלקוח לא חיפש קרקע`, true);
   const type = text(criteria['property_type']);
   const actualType = types[text(property.property_type)] ?? text(property.property_type);
   if (type && actualType && actualType !== (types[type] ?? type)) reject(`סוג נכס: ${property.property_type} במקום ${String(criteria['property_type'])}`);
@@ -78,7 +91,7 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
     // Like Yad2's own price filter: a listing without a price is not in the results.
     if (property.price === null) reject('מחיר הנכס לא צוין', true);
     else if (maxPrice !== null && property.price > maxPrice) reject(`חריגת מחיר: ${fmt(property.price)} מעל התקציב ${fmt(maxPrice)}`, true);
-    else if (minPrice !== null && property.price < minPrice) reject(`מחיר ${fmt(property.price)} מתחת לטווח המבוקש ${fmt(minPrice)}`);
+    else if (minPrice !== null && property.price < minPrice) reject(`מחיר ${fmt(property.price)} מתחת לטווח המבוקש ${fmt(minPrice)}`, true);
   }
   const numericRanges: { value:number | null; min:number | null; max:number | null; label:string; unit?:string }[] = [
     { value:property.rooms,min:number(criteria['rooms_min']) ?? number(criteria['rooms']),max:number(criteria['rooms_max']),label:'חדרים' },
@@ -118,7 +131,10 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
     const observed = property.attributes[key];
     const requested = criteria[key] as boolean;
     const label = amenityLabels[key]!;
-    if (typeof observed === 'boolean' && observed !== requested) {
+    if (key === 'mamad' && requested && observed !== true) {
+      // Asked for a safe room: a listing that does not state one (only a shelter, or nothing) is not shown.
+      if (!hasSafeRoomText(property)) { reject(observed === false ? `אין ${label}` : `${label} לא צוין בנכס (מקלט אינו ממ״ד)`, true); preference(false); continue; }
+    } else if (typeof observed === 'boolean' && observed !== requested) {
       reject(requested ? `אין ${label}` : `יש ${label} בניגוד לדרישה`, true);
     } else if (typeof observed !== 'boolean') {
       mismatches.push(requested ? `${label} לא צוינה בנכס` : `לא צוין אם יש ${label}`);
