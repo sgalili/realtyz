@@ -6,8 +6,9 @@ import { adminClient, isSuperAdmin } from '../_shared/authz.ts';
 import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaChatMedia.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
+import { RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
 
-reportDeployed('rita-live', '2026-12-20e');
+reportDeployed('rita-live', '2026-12-22c');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -15,6 +16,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('poll'), visitor_token: token.optional(), after: z.string().datetime().optional() }),
   z.object({ action: z.literal('admin_reply'), session_id: z.string().uuid(), content: z.string().trim().max(4000).default(''), file: z.object({ base64: z.string().min(8).max(22_000_000), name: z.string().trim().min(1).max(160), mime: z.string().trim().min(3).max(120) }).optional() }),
   z.object({ action: z.literal('media_url'), message_id: z.string().uuid() }),
+  z.object({ action: z.literal('answer_pending'), user_id: z.string().uuid() }),
   z.object({ action: z.literal('set_mode'), session_id: z.string().uuid(), mode: z.enum(['ai', 'human']) }),
 ]);
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -93,6 +95,76 @@ Deno.serve(async req => {
     if (!path) return json({ error: 'not_found' }, 404);
     const { data, error } = await admin.storage.from(RITA_MEDIA_BUCKET).createSignedUrl(path, 3600);
     return error || !data?.signedUrl ? json({ error: 'unavailable' }, 503) : json({ url: data.signedUrl });
+  }
+
+  if (input.action === 'answer_pending') {
+    // One late reply that answers every message the user sent since Rita's last word, on official WhatsApp in Rita's name.
+    if (!userId || !await isSuperAdmin(userId, admin)) return json({ error: 'forbidden' }, 403);
+    const fail = (message: string) => json({ error: 'send_failed', message });
+    const { data: sessions } = await admin.from('rita_live_sessions').select('id,channel,last_message_at').eq('user_id', input.user_id).order('last_message_at', { ascending: false });
+    const wa = (sessions ?? []).find((x: any) => x.channel === 'whatsapp');
+    if (!wa) return fail('אין למשתמש שיחת וואטסאפ רשמי');
+    const { data: msgs } = await admin.from('rita_live_messages').select('role,content,created_at').in('session_id', (sessions ?? []).map((x: any) => x.id)).order('created_at', { ascending: false }).limit(60);
+    const rows = ((msgs ?? []) as any[]).reverse();
+    const lastOut = rows.reduce((at, m) => (m.role === 'assistant' || m.role === 'admin') ? m.created_at : at, '');
+    const pending = rows.filter(m => m.role === 'user' && m.created_at > lastOut).map(m => String(m.content ?? '').trim()).filter(Boolean).filter((t, i, a) => a.indexOf(t) === i);
+    if (!pending.length) return fail('אין שאלות פתוחות');
+    const text = pending.join('\n');
+    const facts: Record<string, unknown> = {};
+    // A broker license number: checked against the official registry.
+    const license = text.match(/\b\d{6,9}\b/)?.[0];
+    if (license) {
+      const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/verify-broker-license`, { method: 'POST', headers: { 'Content-Type': 'application/json', apikey: Deno.env.get('SUPABASE_ANON_KEY') ?? '' }, body: JSON.stringify({ licenseNumber: license, action: 'check' }) }).catch(() => null);
+      const out = r ? await r.json().catch(() => null) : null;
+      facts.license = { number: license, valid: out?.valid === true, registry_answered: !!out && out.error !== 'registry_unavailable', updated_at: out?.updatedAt ?? null };
+    }
+    // A street named in a question: the matching listings in the system.
+    const streets = [...text.matchAll(/(?:ברחוב|רחוב|ברח׳|ברח')\s+([א-ת"׳']{2,})(?:\s*\/\s*([א-ת"׳']{2,}))?/g)].flatMap(m => [m[1], m[2]]).filter(Boolean) as string[];
+    if (streets.length) {
+      // A property inquiry sent through the listing form: Rita continues with it as with any lead, with the listing's screening questions.
+      const { data: found } = await admin.from('listings').select('id,title,address,city,neighborhood,asking_price,rooms,sqm,deal_type,user_id,workspace_owner_id,contact_options').or(streets.map(st => `address.ilike.%${st.replace(/[%,()]/g, '')}%`).join(',')).limit(8);
+      const own = ((found ?? []) as any[]).sort((x, y) => Number(y.user_id === input.user_id || y.workspace_owner_id === input.user_id) - Number(x.user_id === input.user_id || x.workspace_owner_id === input.user_id)).slice(0, 2);
+      facts.form_inquiries = own.map(l => ({ title: l.title, address: l.address, city: l.city, price: l.asking_price, rooms: l.rooms, sqm: l.sqm, link: `${SITE}/p/${l.id}`, screening_questions: Array.isArray(l.contact_options?.questions) ? l.contact_options.questions.slice(0, 4) : [] }));
+    }
+    // A client request (size, budget, area): the closest matches from Yad2 listings in the system and from the Yad2 feed.
+    const budget = Number((text.match(/(\d{1,3}(?:,\d{3})+|\d{6,7})\s*(?:ש"?ח|שקל|₪)?/g) ?? []).map(x => x.replace(/\D/g, '')).filter(x => x.length >= 6).pop() ?? 0);
+    const size = Number(text.match(/(\d{2,3})\s*(?:מטר|מ"ר|מ״ר)/)?.[1] ?? 0);
+    if (budget || size) {
+      const areas = [...text.matchAll(/נווה\s+[א-ת]+|רמת\s+[א-ת]+|קרית\s+[א-ת]+|הדר|כרמל/g)].map(m => m[0]);
+      const city = /חיפה/.test(text) || areas.some(a => /נווה שאנן|נווה פז/.test(a)) ? 'חיפה' : (text.match(/ב(תל אביב|ירושלים|חיפה|[א-ת]{3,})/)?.[1] ?? '');
+      let q = admin.from('listings').select('id,title,address,city,neighborhood,asking_price,rooms,sqm,source_url').eq('deal_type', 'sale').not('asking_price', 'is', null);
+      if (city) q = q.ilike('city', `%${city}%`);
+      if (budget) q = q.lte('asking_price', budget).gte('asking_price', Math.round(budget * 0.6));
+      if (size) q = q.gte('sqm', size - 12).lte('sqm', size + 15);
+      if (areas.length) q = q.or(areas.map(a => `neighborhood.ilike.%${a}%,address.ilike.%${a}%`).join(','));
+      const { data: local } = await q.order('created_at', { ascending: false }).limit(30);
+      const yad2 = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/yad2-search`, { method: 'POST', headers: { Authorization: req.headers.get('Authorization') ?? '', 'Content-Type': 'application/json' }, body: JSON.stringify({ city: city || undefined, max_price: budget || undefined, min_price: budget ? Math.round(budget * 0.6) : undefined, limit: 40 }) }).then(r => r.json()).catch(() => null);
+      const fromFeed = ((yad2?.results ?? []) as any[]).filter(r => r.url && (!size || !r.size_sqm || Math.abs(Number(r.size_sqm) - size) <= 15) && (!areas.length || areas.some(a => `${r.title ?? ''} ${r.description ?? ''} ${r.neighborhood ?? ''}`.includes(a))));
+      const score = (sqm: number, price: number) => (size && sqm ? Math.abs(sqm - size) / size : 0.2) + (budget && price ? Math.abs(budget - price) / budget / 2 : 0.2);
+      const all = [
+        ...((local ?? []) as any[]).map(l => ({ title: l.title, address: [l.address, l.neighborhood].filter(Boolean).join(', '), price: l.asking_price, rooms: l.rooms, sqm: l.sqm, link: l.source_url || `${SITE}/p/${l.id}`, s: score(Number(l.sqm), Number(l.asking_price)) })),
+        ...fromFeed.map(r => ({ title: r.title, address: r.address ?? r.city, price: r.price, rooms: r.rooms, sqm: r.size_sqm, link: r.url, s: score(Number(r.size_sqm), Number(r.price)) })),
+      ].filter((x, i, arr) => arr.findIndex(y => y.link === x.link) === i).sort((x, y) => x.s - y.s).slice(0, 3);
+      facts.client_search = { criteria: { city, areas, budget, size }, best_matches: all.map(({ s, ...x }) => x) };
+    }
+    const ask = pending.filter(t => /\d{3},?\d{3}|תקציב|לקוח/.test(t)).join(' ');
+    const link = `${SITE}/dashboard?rita=${encodeURIComponent((ask || pending[pending.length - 1]!).slice(0, 400))}`;
+    const { data: person } = await admin.from('profiles').select('full_name,gender').eq('id', input.user_id).maybeSingle();
+    const key = Deno.env.get('LOVABLE_API_KEY');
+    if (!key) return fail('שירות הבינה אינו זמין');
+    const ai = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
+      method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000),
+      body: JSON.stringify({ model: 'google/gemini-3-flash-preview', temperature: 0.3, messages: [
+        { role: 'system', content: `את ריטה מ־TORAFF, כותבת הודעת וואטסאפ אחת למתווך שכבר מחובר לחשבון. פתחי בהתנצלות קצרה על העיכוב בתשובה (משפט אחד). אחר כך עני על כל אחת מהשאלות שלו, שורה או שתיים לכל אחת, רק לפי העובדות שנמסרו לך. אל תמציאי פרטים. form_inquiries: הוא השאיר פרטים בטופס של נכס כדי לראות איך התהליך ממשיך ממנו. כתבי "ראיתי שהשארת פרטים על הנכס ב..." והמשיכי בדיוק כמו עם מתעניין אמיתי: שאלת הצינון הראשונה מתוך screening_questions, ואם אין, שאלה על תקציב, מועד כניסה ומימון. client_search: כתבי את 2 או 3 ההתאמות הטובות ביותר, כל אחת בשורה: כתובת או שכונה, מ״ר, חדרים, מחיר, וקישור למודעה. אם אין התאמות, אמרי זאת והציעי להרחיב את הטווח. רישיון: אם valid אמת, הוא בתוקף בפנקס המתווכים הרשמי; אם הפנקס לא ענה, אמרי שתבדקי שוב ותעדכני. נכס שלא נמצא במערכת: אמרי זאת ובקשי קישור למודעה או כתובת מלאה. בקשת חיפוש ללקוח: אמרי שהכנת את החיפוש והתוצאות מחכות לו בכרטיסיות בקישור. סיימי בקישור הזה בשורה נפרדת: ${link} ובשאלה אחת קצרה לצעד הבא. בלי קישור כניסה, בלי לחזור על יתרונות המערכת, בלי מקפים מחברים. פני אליו בלשון ${person?.gender === 'female' ? 'נקבה' : 'זכר'}.\n\n${RITA_BROKER_RESPONSE_RULES}` },
+        { role: 'user', content: JSON.stringify({ name: person?.full_name ?? null, questions: pending, facts }) },
+      ] }),
+    }).catch(() => null);
+    const answer = ai?.ok ? String((await ai.json().catch(() => null))?.choices?.[0]?.message?.content ?? '').trim() : '';
+    if (!answer) return fail('יצירת התשובה נכשלה');
+    const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/rita-live`, { method: 'POST', headers: { Authorization: req.headers.get('Authorization') ?? '', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'admin_reply', session_id: wa.id, content: answer.slice(0, 4000) }) }).catch(() => null);
+    const out = r ? await r.json().catch(() => ({})) : {};
+    if (!r?.ok || !out.ok) return fail(out.message ?? 'השליחה נכשלה');
+    return json({ ok: true, answer, answered: pending.length });
   }
 
   if (input.action === 'admin_reply' || input.action === 'set_mode') {
