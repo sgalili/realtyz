@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap } from 'lucide-react';
+import { Hand, Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap } from 'lucide-react';
+import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { cn } from '@/lib/utils';
@@ -152,10 +153,10 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const person = useQuery({ queryKey: ['conv-person', userId], enabled: gate.enabled, staleTime: 60_000, queryFn: async () => {
     const [{ data: p }, { data: sessions }] = await Promise.all([
       supabase.from('profiles').select('full_name,avatar_url').eq('id', userId).maybeSingle(),
-      supabase.from('rita_live_sessions').select('id,channel,last_message_at').eq('user_id', userId).order('last_message_at', { ascending: false }).limit(20),
+      supabase.from('rita_live_sessions').select('id,channel,last_message_at,mode').eq('user_id', userId).order('last_message_at', { ascending: false }).limit(20),
     ]);
-    const list = (sessions ?? []) as { id: string; channel: string }[];
-    return { name: p?.full_name?.trim() || 'משתמש', avatar: p?.avatar_url ?? null, session: (list.find(s => s.channel === 'whatsapp') ?? list[0])?.id ?? null, official: list.some(s => s.channel === 'whatsapp') };
+    const list = (sessions ?? []) as { id: string; channel: string; mode?: string }[];
+    return { ids: list.map(x => x.id), human: list.some(x => x.mode === 'human'), name: p?.full_name?.trim() || 'משתמש', avatar: p?.avatar_url ?? null, session: (list.find(s => s.channel === 'whatsapp') ?? list[0])?.id ?? null, official: list.some(s => s.channel === 'whatsapp') };
   } });
   const name = person.data?.name ?? '';
   const avatar = person.data?.avatar ?? null;
@@ -172,6 +173,18 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const [view, setView] = useState<'rita' | 'personal' | 'all' | null>(null);
   const counts = useMemo(() => { const rows = conv.data ?? []; const personal = rows.filter(r => r.source === 'personal').length; return { all: rows.length, personal, rita: rows.length - personal }; }, [conv.data]);
   const shownView = view ?? (counts.rita > 0 ? 'rita' : 'all');
+  // Taking over pauses Rita on every line of this person at once, and handing back resumes all of them.
+  const takeover = useMutation({
+    mutationFn: async (m: 'ai' | 'human') => {
+      for (const id of person.data?.ids ?? []) {
+        const { data, error } = await supabase.functions.invoke('rita-live', { body: { session_id: id, action: 'set_mode', mode: m } });
+        if (error || data?.error) throw new Error(typeof data?.message === 'string' ? data.message : 'הפעולה נכשלה');
+      }
+    },
+    onSuccess: (_, m) => { toast.success(m === 'human' ? 'השתלטת על השיחה. ריטה לא תענה עד שתחזיר לה.' : 'השיחה הוחזרה לריטה'); void qc.invalidateQueries({ queryKey: ['conv-person', userId] }); },
+    onError: (e: Error) => toast.error(e.message),
+  });
+  const human = !!person.data?.human;
   const rows = useMemo(() => (conv.data ?? []).filter(r => shownView === 'all' || (shownView === 'personal' ? r.source === 'personal' : r.source !== 'personal')), [conv.data, shownView]);
   useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [rows.length, shownView]);
   const [frameH, setFrameH] = useState(0);
@@ -197,6 +210,12 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const contact = { name, avatar };
   const me = { name: mine.data?.name ?? 'אני', avatar: mine.data?.avatar ?? null };
   return <div dir="rtl" style={frameH ? { height: frameH } : undefined} className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card text-right">
+    {(person.data?.ids.length ?? 0) > 0 && <div className="flex shrink-0 items-center justify-between gap-2 border-b border-border/60 px-3 py-1.5 text-sm">
+      <span className="text-muted-foreground">{human ? 'אתה עונה ידנית, ריטה מושהית' : 'ריטה עונה בכל הערוצים'}</span>
+      <button type="button" disabled={takeover.isPending} onClick={() => takeover.mutate(human ? 'ai' : 'human')} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 font-semibold hover:bg-muted disabled:opacity-50">
+        <Hand className="h-4 w-4" />{human ? 'החזרה לריטה' : 'השתלטות על השיחה'}
+      </button>
+    </div>}
     {counts.all > 0 && <div role="tablist" aria-label="איזו שיחה להציג" className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1.5">
       {([['rita', 'ריטה'], ['personal', 'וואטסאפ אישי'], ['all', 'הכול']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={shownView === k} onClick={() => setView(k)}
         className={cn('flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors', shownView === k ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>

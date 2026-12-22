@@ -134,7 +134,8 @@ function useSessions() {
   });
   // The session cards render immediately; names and invitation states arrive independently.
   const groups = new Map<string, Session[]>();
-  for (const s of sessions) { const k = s.channel === 'whatsapp' ? `w:${s.id}` : s.user_id ? `u:${s.user_id}` : s.visitor_token_hash ? `v:${s.visitor_token_hash}` : `s:${s.id}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
+  for (const s of sessions) { // One card per person: every line and Rita's in-app chat of a registered user share it.
+    const k = s.user_id ? `u:${s.user_id}` : s.channel === 'whatsapp' ? `w:${s.id}` : s.visitor_token_hash ? `v:${s.visitor_token_hash}` : `s:${s.id}`; groups.set(k, [...(groups.get(k) ?? []), s]); }
   return { ...sessionsQuery, data: sessionsQuery.data ? {
     sessions: [...groups.values()].map(g => ({ ...g[0]!, sessionIds: g.map(x => x.id) })),
     profiles: metadata.data?.profiles ?? new Map<string, Profile>(), journeys: metadata.data?.journeys ?? new Map<string, Journey>(),
@@ -325,6 +326,8 @@ export function RitaChatsManager() {
   // From the users page: one conversation with that person across every line and Rita's chats.
   const userParam = params.get('user');
   if (userParam) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right"><UserConversationScreen key={userParam} userId={userParam} /></section>;
+  // A registered user always opens the one unified conversation, each message marked with its line.
+  if (open?.user_id) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right"><UserConversationScreen key={open.user_id} userId={open.user_id} /></section>;
   if (open) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right">
     <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id), q.data!.profiles.get(open.user_id)?.gender) : null} onClose={() => setOpen(null)} />
   </section>;
