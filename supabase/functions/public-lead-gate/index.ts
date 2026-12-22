@@ -14,6 +14,8 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { normalizePhone } from "../_shared/leadIntake.ts";
 import { toPublicCard } from "../_shared/publicMask.ts";
 import { hasVerifiedCallbackPhone } from "../_shared/callbackVerification.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("public-lead-gate", "2026-12-22a");
 
 const OFFICIAL_WA = "972537983832";
 
@@ -53,6 +55,14 @@ async function chargeLead(admin: any, listingId: string, tier: number, refCode: 
 
 /** True only when this phone completed the inquiry code challenge and the clearance is still valid. */
 // deno-lint-ignore no-explicit-any
+const SELF_PHONE_MESSAGE = "זה מספר הטלפון שלך במערכת. פנייה מהמספר שלך או של הצוות שלך לא נשמרת כלקוח.";
+/** The workspace owner or a team member filling the form on their own listing. */
+async function isMemberPhone(admin: any, ownerId: string, phone: string): Promise<boolean> {
+  const { data, error } = await admin.rpc("is_workspace_member_phone", { _owner: ownerId, _phone: phone });
+  if (error) { console.warn("[public-lead-gate] member phone check failed", error.message); return false; }
+  return data === true;
+}
+
 async function phoneOwnershipProven(admin: any, phone: string): Promise<boolean> {
   const { data, error } = await admin.from('inquiry_guard_challenges').select('status,otp_verified_at,cleared_until').eq('phone', phone).eq('status', 'cleared').not('otp_verified_at', 'is', null).gt('cleared_until', new Date().toISOString()).limit(1);
   return !error && hasVerifiedCallbackPhone(data);
@@ -126,6 +136,8 @@ Deno.serve(async (req) => {
         }
       }
 
+      // The account owner and the team are never clients of their own workspace.
+      if (await isMemberPhone(admin, ownerId, phone)) return json({ error: SELF_PHONE_MESSAGE }, 400);
       // CRM contact inside the listing's workspace (never a global contact).
       const { data: existing } = await admin
         .from("leads")
@@ -216,6 +228,7 @@ Deno.serve(async (req) => {
         affiliateId = (referral?.affiliate_id as string | undefined) ?? null;
       }
 
+      if (await isMemberPhone(admin, ownerId, phone)) return json({ error: SELF_PHONE_MESSAGE }, 400);
       const { data: existing } = await admin.from("leads").select("id, full_name").eq("workspace_owner_id", ownerId).eq("phone_number", phone).maybeSingle();
       let leadId = existing?.id as string | undefined;
       if (!leadId) {

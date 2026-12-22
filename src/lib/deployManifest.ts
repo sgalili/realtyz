@@ -94,6 +94,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220390000_blocked_contacts_tab', what: 'לשונית חסומים בארכיון: מי שביקש הסרה, מי שנמחק ומי שענה בשלילה, עם שחזור' },
   { name: '20261220400000_user_chat_totals', what: 'מונה הצ\'אט בכרטיס סופר את כל ההודעות שנשלחו והתקבלו, בלי הודעות שנכשלו, וגם מסנן 4 ההודעות' },
   { name: '20261220410000_invite_bonus_after_license_otp', what: 'קרדיטי הזמנת חבר נכנסים רק אחרי אימות רישיון התיווך של החבר וכניסה עם קוד, ונבדקים שוב אוטומטית כשאחד התנאים מתקיים.' },
+  { name: '20261222100000_owner_never_a_lead', what: 'בעל החשבון וחברי הצוות לא נשמרים כלקוחות במרחב שלהם, וכרטיסי לקוח שנוצרו מהמספר של בעל החשבון נמחקים.' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -114,6 +115,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-20h' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
+  { name: 'public-lead-gate', rev: '2026-12-22a' },
   { name: 'super-admin-delete-users', rev: '2026-12-20a' },
   { name: 'rita-engage', rev: '2026-12-20d' },
   { name: 'license-status-notify', rev: '2026-12-20b' },
