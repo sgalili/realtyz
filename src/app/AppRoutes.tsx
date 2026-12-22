@@ -317,8 +317,8 @@ export function RootRoute() {
   if (modeLoading) return <PageLoader />;
   if (mode === 'brokers_only') {
     if (!user) return <AppLayout><BrokerGuestHome /></AppLayout>;
-    // Brokers land on their property catalog; the dashboard stays in navigation.
-    return <Navigate to="/properties" replace />;
+    // The dashboard is the home page; only a broker still in the first entry lands on the property catalog.
+    return <Navigate to={readPostSignupWelcome() ? '/properties' : '/dashboard'} replace />;
   }
   if (!user) return <Suspense fallback={<PageLoader />}><PublicListingsBoard /></Suspense>;
   return <ProtectedRoute><Suspense fallback={<PageLoader />}><PublicListingsBoard embedded /></Suspense></ProtectedRoute>;
