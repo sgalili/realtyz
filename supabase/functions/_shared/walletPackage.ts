@@ -1,7 +1,7 @@
 export const WALLET_PACKAGE_MIN = 5;
 export const WALLET_PACKAGE_MAX = 2500;
 export const WALLET_BONUS_TIERS = [
-  { amount: 5, percent: 0 }, { amount: 50, percent: 5 },
+  { amount: 5, percent: 0 }, { amount: 50, percent: 0 },
   { amount: 200, percent: 10 }, { amount: 500, percent: 20 },
   { amount: 1000, percent: 40 },
 ] as const;
