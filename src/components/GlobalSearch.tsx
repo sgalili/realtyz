@@ -7,14 +7,15 @@ import { ClearFilterButton } from '@/components/ui/clear-filter-button';
 import { Search, User, MapPin, Radio, LayoutDashboard, Building2, MessageSquare, CalendarClock, Loader2 } from 'lucide-react';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { VoiceInputButton } from '@/components/voice/VoiceInputButton';
+import { ENTITY_ICONS } from '@/lib/entityIcons';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
 
-const PROPERTY_QUICK_LINK = { label: 'נכסים', path: '/properties', icon: Building2 };
+const PROPERTY_QUICK_LINK = { label: 'נכסים', path: '/properties', icon: ENTITY_ICONS.properties.icon };
 
 const QUICK_LINKS = [
   { label: 'לוח בקרה', path: '/command-center', icon: LayoutDashboard },
-  { label: 'קונים', path: '/clients/buyers', icon: User },
+  { label: 'קונים', path: '/clients/buyers', icon: ENTITY_ICONS.buyers.icon },
   PROPERTY_QUICK_LINK,
   { label: 'תיבת הודעות', path: '/inbox', icon: MessageSquare },
   { label: 'שידור לקהילה', path: '/broadcast', icon: Radio },
