@@ -95,6 +95,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261220400000_user_chat_totals', what: 'מונה הצ\'אט בכרטיס סופר את כל ההודעות שנשלחו והתקבלו, בלי הודעות שנכשלו, וגם מסנן 4 ההודעות' },
   { name: '20261220410000_invite_bonus_after_license_otp', what: 'קרדיטי הזמנת חבר נכנסים רק אחרי אימות רישיון התיווך של החבר וכניסה עם קוד, ונבדקים שוב אוטומטית כשאחד התנאים מתקיים.' },
   { name: '20261222100000_owner_never_a_lead', what: 'בעל החשבון וחברי הצוות לא נשמרים כלקוחות במרחב שלהם, וכרטיסי לקוח שנוצרו מהמספר של בעל החשבון נמחקים.' },
+  { name: '20261222200000_no_placeholder_phone_leads', what: 'כרטיס לקוח לא נוצר מטלפון של אפסים או ממזהה וואטסאפ בלי מספר; כרטיס כפול כזה מתאחד לכרטיס הקיים של אותו לקוח במרחב.' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -113,7 +114,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'public-listing-view', rev: '2026-12-19b' },
   { name: 'public-listings-board', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
-  { name: 'whatsapp-webhook', rev: '2026-12-20h' },
+  { name: 'whatsapp-webhook', rev: '2026-12-22a' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'public-lead-gate', rev: '2026-12-22a' },
   { name: 'super-admin-delete-users', rev: '2026-12-20a' },

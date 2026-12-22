@@ -57,7 +57,7 @@ import {
 } from "../_shared/brokerRecruitment.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed("whatsapp-webhook", "2026-12-20h");
+reportDeployed("whatsapp-webhook", "2026-12-22a");
 import { splitRitaChoices, splitRitaLink, whatsappChoicesFallbackText, whatsappCtaFallbackText, type WhatsAppCta } from "../_shared/whatsappCta.ts";
 
 const corsHeaders = {
@@ -104,6 +104,8 @@ function normalizePhone(raw: string): string {
   // GreenAPI senderData.sender looks like "9725XXXXXXXX@c.us" → digits only
   if (p.startsWith("0")) p = "972" + p.slice(1);
   if (p.length > 0 && !p.startsWith("972") && p.length <= 10) p = "972" + p;
+  // Not a phone: all zeros, or a WhatsApp hidden-number id (@lid, 14+ digits). Never becomes a client card.
+  if (/^(972)?0*$/.test(p) || p.length >= 14) return "";
   return p;
 }
 
