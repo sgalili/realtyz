@@ -27,6 +27,8 @@ const KINDS: { kind: Kind; label: string; entity: EntityIconKey }[] = [
 export const PROPERTY_ASSIGN_EVENT = 'property:assign-client';
 let pendingAssign: string | null = null;
 /** Asks the property's card to expand and open its client search, even before the card is mounted. */
+/** True once, for the property whose assign request is still waiting for its card (the tools row takes it). */
+export function takePendingAssign(listingId: string) { if (pendingAssign !== listingId) return false; pendingAssign = null; return true; }
 export function requestAssignToClient(listingId: string) {
   pendingAssign = listingId;
   window.dispatchEvent(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId } }));
@@ -36,13 +38,15 @@ export function requestAssignToClient(listingId: string) {
  * A found property and the office's clients: kept for buyers and renters (it shows on their card),
  * or given to its seller or landlord (it then moves to the office's sale or rent properties).
  */
-export function AssignListingToClients({ listingId }: { listingId: string }) {
+export function AssignListingToClients({ listingId, inline = false }: { listingId: string; inline?: boolean }) {
   const ws = useActiveWorkspaceOwnerId();
   const queryClient = useQueryClient();
-  const [adding, setAdding] = useState(false);
+  // Inside the property's tools row the search is open from the start.
+  const [adding, setAdding] = useState(inline);
   const [kind, setKind] = useState<Kind>('buyer');
   const boxRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (inline) return;
     const open = (e: Event) => {
       if ((e as CustomEvent<{ listingId?: string }>).detail?.listingId !== listingId) return;
       pendingAssign = null;
@@ -53,7 +57,7 @@ export function AssignListingToClients({ listingId }: { listingId: string }) {
     window.addEventListener(PROPERTY_ASSIGN_EVENT, open);
     if (pendingAssign === listingId) { pendingAssign = null; open(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId } })); }
     return () => window.removeEventListener(PROPERTY_ASSIGN_EVENT, open);
-  }, [listingId]);
+  }, [listingId, inline]);
   const [q, setQ] = useState('');
   const [focused, setFocused] = useState(false);
   const [creating, setCreating] = useState(false);
@@ -94,6 +98,7 @@ export function AssignListingToClients({ listingId }: { listingId: string }) {
   }, [clients, q, assigned]); // eslint-disable-line react-hooks/exhaustive-deps
   const refresh = (leadId: string) => {
     void queryClient.invalidateQueries({ queryKey: key });
+    void queryClient.invalidateQueries({ queryKey: ['property-tool-badges', listingId] });
     void queryClient.invalidateQueries({ queryKey: ['client-saved-listings', leadId] });
     void queryClient.invalidateQueries({ queryKey: ['client-linked-properties', leadId] });
   };
@@ -113,11 +118,11 @@ export function AssignListingToClients({ listingId }: { listingId: string }) {
     refresh(leadId);
   };
   return (
-    <div ref={boxRef} dir="rtl" style={{ scrollMarginTop: 'calc(var(--board-head-h, 0px) + var(--open-row-h, 0px) + 64px)' }} className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
-      <div className="flex items-center justify-between gap-2">
+    <div ref={boxRef} dir="rtl" className={inline ? 'space-y-2 p-3' : 'space-y-2 rounded-lg border border-border bg-muted/30 p-3'}>
+      {!inline && <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-bold"><UserSearch className="h-4 w-4 text-deal-blue" />{assigned.length ? `משויך ללקוחות (${assigned.length.toLocaleString('he-IL')})` : 'עדיין לא משויך ללקוחות'}</p>
         {!adding && <Button type="button" size="sm" variant="success" className="h-8 gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />שיוך ללקוח</Button>}
-      </div>
+      </div>}
       {assigned.length > 0 && <ul className="flex flex-wrap gap-1.5">
         {assigned.map(({ id, lead }) => <li key={id} className="inline-flex items-center gap-1.5 rounded-full bg-background py-1 pe-1 ps-1 text-sm shadow-sm">
           {lead!.profile_picture_url ? <img src={lead!.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-muted" />}
@@ -135,7 +140,7 @@ export function AssignListingToClients({ listingId }: { listingId: string }) {
         </div> : <>
         <div className="flex items-center gap-2">
           <Input autoFocus value={q} onChange={e => setQ(e.target.value)} onFocus={() => setFocused(true)} onBlur={() => { if (q.trim()) remember(q); }} placeholder={`חיפוש ${kindLabel[kind]} לפי שם או טלפון`} aria-label="חיפוש לקוח לשיוך" className="h-10 text-[16px]" />
-          <button type="button" aria-label="סגירה" onClick={() => { setAdding(false); setFocused(false); setQ(''); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+          {!inline && <button type="button" aria-label="סגירה" onClick={() => { setAdding(false); setFocused(false); setQ(''); }} className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>}
         </div>
         {(focused || q) && <div className="max-h-80 overflow-y-auto rounded-md bg-background shadow-sm">
           {/* The last searches of this client type, each removable. */}

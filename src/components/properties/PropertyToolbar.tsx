@@ -3,7 +3,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Activity, ExternalLink, Handshake, Megaphone, MousePointerClick, Pencil, Share2, Trash2 } from 'lucide-react';
+import { Activity, ExternalLink, Handshake, Megaphone, MousePointerClick, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
+import { AssignListingToClients, PROPERTY_ASSIGN_EVENT, takePendingAssign } from './AssignListingToClients';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -24,7 +25,7 @@ import { PROPERTY_EDIT_INLINE_EVENT } from './PropertyRowActions';
 import { RewardDialog } from '@/components/affiliate/RewardDialog';
 import type { ContactOptions } from '@/components/public/PropertyContactActions';
 
-type Tool = 'activity' | 'share' | 'campaign' | 'contact' | 'delete';
+type Tool = 'activity' | 'clients' | 'share' | 'campaign' | 'contact' | 'delete';
 
 /**
  * The property's tools in one frozen row at the center, the same pattern as the client card toolbar:
@@ -57,6 +58,26 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => { onPanelChange?.(tool !== null); }, [tool]);
   useEffect(() => { if (closeSignal) setTool(null); }, [closeSignal]);
+  // "שיוך ללקוח" from the row's swipe strip or menu opens this tool, also when the card opens only now.
+  useEffect(() => {
+    if (takePendingAssign(listingId)) setTool('clients');
+    const onAssign = (event: Event) => { if ((event as CustomEvent<{ listingId?: string }>).detail?.listingId === listingId) { takePendingAssign(listingId); setTool('clients'); } };
+    window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
+    return () => window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
+  }, [listingId]);
+  // The numbers on the tools: clients this property is assigned to, and campaigns made for it (hidden at 0).
+  const { data: badges } = useQuery({
+    queryKey: ['property-tool-badges', listingId],
+    staleTime: 30_000,
+    queryFn: async () => {
+      const [clients, campaigns] = await Promise.all([
+        (supabase.from('lead_listings') as any).select('id', { count: 'exact', head: true }).eq('listing_id', listingId),
+        (supabase.from('campaign_logs') as any).select('id,series_id').eq('listing_id', listingId).limit(1000),
+      ]);
+      const series = new Set(((campaigns.data ?? []) as { id: string; series_id: string | null }[]).map(r => r.series_id || r.id));
+      return { clients: clients.count ?? 0, campaigns: series.size };
+    },
+  });
   const { data: raw } = useQuery({
     queryKey: ['owner-listing-actions', user?.id, activeWorkspaceId, listingId, isSuperAdmin, reloadKey],
     enabled: !!user?.id && (!!activeWorkspaceId || isSuperAdmin),
@@ -80,10 +101,11 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     navigate(`/properties/${listingId}`, { state: { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true } });
   };
 
-  const button = (key: Tool | null, tone: CardToolTone, label: string, icon: ReactNode, onClick: () => void, pressed = false) => {
+  const button = (key: Tool | null, tone: CardToolTone, label: string, icon: ReactNode, onClick: () => void, pressed = false, count = 0) => {
     const active = key ? tool === key : pressed;
-    return <button key={label} type="button" aria-label={label} title={label} aria-expanded={key ? active : undefined} aria-pressed={active} onClick={onClick} className={cardToolButtonClass(tone, active)}>
+    return <button key={label} type="button" aria-label={count > 0 ? `${label} (${count})` : label} title={label} aria-expanded={key ? active : undefined} aria-pressed={active} onClick={onClick} className={cn(cardToolButtonClass(tone, active), 'relative')}>
       {icon}
+      {count > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold leading-none text-white">{count > 99 ? '99+' : count}</span>}
       {key && active && <CardToolArrow tone={tone} />}
     </button>;
   };
@@ -94,9 +116,10 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div className="flex h-10 w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto whitespace-nowrap sm:max-w-xl sm:gap-3">
         {button('activity', 'rita', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
+        {button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'chats', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button(null, 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
-        {button('campaign', 'matching', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'))}
+        {button('campaign', 'matching', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
         {button('contact', 'scan', 'כפתורי פנייה בנכס', <MousePointerClick className={icon} strokeWidth={1.8} />, () => toggle('contact'))}
         {!brokersOnly && button(null, 'signature', affiliateActive ? 'שיווק שותפים פעיל' : 'הגדרת שיווק שותפים', <Handshake className={cn(icon, affiliateActive && 'text-success')} strokeWidth={1.8} />, () => setRewardOpen(true))}
         {onOpenNewPage && button(null, 'rita', 'פתיחה בעמוד מלא', <ExternalLink className={icon} strokeWidth={1.8} />, onOpenNewPage)}
@@ -107,6 +130,9 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     <div className="mb-3 empty:hidden">
     {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
+    </CardToolPanel>}
+    {tool === 'clients' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="signature" icon={<UserPlus className={icon} strokeWidth={1.8} />} title="שיוך ללקוח" onClose={() => setTool(null)}>
+      <AssignListingToClients inline listingId={listingId} />
     </CardToolPanel>}
     {tool === 'share' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="chats" icon={<Share2 className={icon} strokeWidth={1.8} />} title="שיתוף הנכס" onClose={() => setTool(null)}>
       <PropertyShareMenu results={[row]} inline hidePublish onOpenChange={open => { if (!open) setTool(null); }} />
