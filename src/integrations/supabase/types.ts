@@ -17372,6 +17372,7 @@ export type Database = {
       is_demo_viewer: { Args: { _uid: string }; Returns: boolean }
       is_junior_agent: { Args: { _user_id: string }; Returns: boolean }
       is_on_trial_plan: { Args: { _user_id: string }; Returns: boolean }
+      is_placeholder_lead_phone: { Args: { _phone: string }; Returns: boolean }
       is_removal_request: { Args: { _text: string }; Returns: boolean }
       is_team_member: { Args: { _user_id: string }; Returns: boolean }
       is_trial_active: { Args: { _user_id: string }; Returns: boolean }
@@ -17379,6 +17380,10 @@ export type Database = {
       is_workspace_member:
         | { Args: { _owner: string; _user: string }; Returns: boolean }
         | { Args: { _owner_id: string }; Returns: boolean }
+      is_workspace_member_phone: {
+        Args: { _owner: string; _phone: string }
+        Returns: boolean
+      }
       lead_identity_keys: {
         Args: {
           _lead: Omit<
