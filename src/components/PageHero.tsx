@@ -706,6 +706,8 @@ export function PageHero() {
             ? <PropertiesHeroSearchButton />
             : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
+          {/* A user's chat in Super Admin: Rita's mode for this person, the same size and place as Rita's button elsewhere in the hero. */}
+          {location.pathname.startsWith('/super-admin') && ritaChatHero?.extra && <span className="grid h-11 w-11 shrink-0 place-items-center">{ritaChatHero.extra}</span>}
           {/* Calling the client lives in the band, white, on the right, opposite the back arrow: one tap dials. */}
           {clientCardOpen && clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}
           {/* An open chat: the back arrow sits on the right, pointing right; the chat menu moves to the left. */}
@@ -747,7 +749,6 @@ export function PageHero() {
 
         {/* Absolute-centered page title — locked to screen center. On Super
             Admin the section switcher takes the title's place. */}
-        {location.pathname.startsWith('/super-admin') && ritaChatHero?.extra && <div className="absolute right-3 top-1/2 z-10 -translate-y-1/2">{ritaChatHero.extra}</div>}
         {location.pathname.startsWith('/super-admin') && ritaChatHero ? (
           <div className="absolute left-1/2 top-1/2 flex max-w-[60vw] -translate-x-1/2 -translate-y-1/2 items-center gap-2">
             {/* Photo and name together open the person's own CRM card; its back arrow returns to this chat. */}

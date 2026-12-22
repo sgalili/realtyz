@@ -177,7 +177,19 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   };
   /** Chat icon on the closed line: back to the first default size. */
   const openDefault = () => { setClosed(false); setChatHeight(null); stepRef.current = 1; };
-  const nextStep = () => { stepRef.current = (stepRef.current + 1) % STEPS.length; applyStep(STEPS[stepRef.current]); };
+  /** One tap on the handle: open up to 15px below the accessibility item of the menu, or close when already open that far. */
+  const tapStep = () => {
+    const root = rootRef.current; const sidebar = root?.closest('[data-sidebar="sidebar"]');
+    const anchor = sidebar?.querySelector('[aria-label="פתיחת תפריט נגישות"]')?.getBoundingClientRect();
+    if (!root || !anchor) { stepRef.current = (stepRef.current + 1) % STEPS.length; applyStep(STEPS[stepRef.current]); return; }
+    const conversation = conversationRef.current?.getBoundingClientRect();
+    const rootRect = root.getBoundingClientRect();
+    const chrome = rootRect.height - (closed ? 0 : conversation?.height ?? 0) + (closed ? 120 : 0);
+    const target = Math.max(MIN_VISIBLE, Math.round(rootRect.bottom - anchor.bottom - 15 - chrome));
+    if (!closed && Math.abs((conversation?.height ?? 0) - target) < 12) { setClosed(true); return; }
+    setClosed(false); setChatHeight(target);
+  };
+  const nextStep = tapStep;
   const startDrag = (event: ReactPointerEvent<HTMLDivElement>) => {
     event.preventDefault();
     const startY = event.clientY;
@@ -228,7 +240,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
             aria-orientation="horizontal"
             aria-label="גרירה להגדלת שיחת ריטה"
             tabIndex={0}
-            className="absolute inset-x-0 -top-2.5 z-10 mx-auto flex h-5 w-16 cursor-row-resize touch-none items-center justify-center"
+            className="absolute inset-x-0 -top-3.5 z-30 mx-auto flex h-5 w-16 cursor-row-resize touch-none items-center justify-center"
             onPointerDown={startDrag}
             onKeyDown={resizeWithKeyboard}
           >
@@ -248,9 +260,9 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
         role="separator"
         aria-orientation="horizontal"
         aria-label="גרירה להגדלת שיחת ריטה"
-        title="לחיצה: הגודל הבא, גרירה: שינוי גובה"
+        title="לחיצה: פתיחה מלאה או סגירה, גרירה: שינוי גובה"
         tabIndex={0}
-        className="absolute inset-x-0 -top-2.5 z-10 mx-auto flex h-5 w-16 cursor-row-resize touch-none items-center justify-center"
+        className="absolute inset-x-0 -top-3.5 z-30 mx-auto flex h-5 w-16 cursor-row-resize touch-none items-center justify-center"
         onPointerDown={startDrag}
         onKeyDown={resizeWithKeyboard}
       >

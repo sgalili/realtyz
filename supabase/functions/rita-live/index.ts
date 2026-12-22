@@ -9,7 +9,7 @@ import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 import { RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
 import { createTrackedLink } from '../_shared/trackedLink.ts';
 
-reportDeployed('rita-live', '2026-12-22e');
+reportDeployed('rita-live', '2026-12-22f');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -17,7 +17,7 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('poll'), visitor_token: token.optional(), after: z.string().datetime().optional() }),
   z.object({ action: z.literal('admin_reply'), session_id: z.string().uuid(), content: z.string().trim().max(4000).default(''), file: z.object({ base64: z.string().min(8).max(22_000_000), name: z.string().trim().min(1).max(160), mime: z.string().trim().min(3).max(120) }).optional() }),
   z.object({ action: z.literal('media_url'), message_id: z.string().uuid() }),
-  z.object({ action: z.literal('answer_pending'), user_id: z.string().uuid() }),
+  z.object({ action: z.literal('answer_pending'), user_id: z.string().uuid(), preview: z.boolean().optional() }),
   z.object({ action: z.literal('set_mode'), session_id: z.string().uuid(), mode: z.enum(['ai', 'human']) }),
 ]);
 const json = (d: unknown, status = 200) => new Response(JSON.stringify(d), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
@@ -160,16 +160,17 @@ Deno.serve(async req => {
     // Every listing link leaves as a short TORAFF link named after the place.
     const shorten = async (x: any) => { if (typeof x?.link === 'string' && x.link.startsWith('/')) x.link = await createTrackedLink(admin, { path: x.link, source: 'rita_open_questions', userId: input.user_id, label: x.neighborhood || String(x.address ?? '').split(',')[0] || 'נכס' }); };
     await Promise.all([...(((facts.form_inquiries as any[]) ?? [])), ...((((facts.client_search as any)?.best_matches) as any[]) ?? [])].map(shorten));
-    const ask = pending.filter(t => /\d{3},?\d{3}|תקציב|לקוח/.test(t)).join(' ');
-    // Never a long raw link: a short TORAFF link with one or two words that say what it opens.
-    const link = await createTrackedLink(admin, { path: `/dashboard?rita=${encodeURIComponent((ask || pending[pending.length - 1]!).slice(0, 200))}`, source: 'rita_open_questions', userId: input.user_id, label: ask ? 'חיפוש ללקוח' : 'צאט ריטה' });
+    // The link always leads to the next step the message talks about, never to another chat with Rita.
+    const clientAsk = !!facts.client_search;
+    const link = clientAsk ? await createTrackedLink(admin, { path: '/clients/buyers', source: 'rita_open_questions', userId: input.user_id, label: 'הוספת לקוח' }) : '';
+    const yad2Link = clientAsk ? await createTrackedLink(admin, { path: '/properties', source: 'rita_open_questions', userId: input.user_id, label: 'נכסים מיד2' }) : '';
     const { data: person } = await admin.from('profiles').select('full_name,gender').eq('id', input.user_id).maybeSingle();
     const key = Deno.env.get('LOVABLE_API_KEY');
     if (!key) return fail('שירות הבינה אינו זמין');
     const ai = await fetch('https://ai.gateway.lovable.dev/v1/chat/completions', {
       method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' }, signal: AbortSignal.timeout(30000),
       body: JSON.stringify({ model: 'google/gemini-3-flash-preview', temperature: 0.3, messages: [
-        { role: 'system', content: `את ריטה מ־TORAFF, כותבת הודעת וואטסאפ אחת למתווך שכבר מחובר לחשבון. פתחי בהתנצלות קצרה על העיכוב בתשובה (משפט אחד). אחר כך עני על כל אחת מהשאלות שלו, שורה או שתיים לכל אחת, רק לפי העובדות שנמסרו לך. אל תמציאי פרטים. form_inquiries: הוא השאיר פרטים בטופס של נכס כדי לראות איך התהליך ממשיך ממנו. כתבי "ראיתי שהשארת פרטים על הנכס ב..." והמשיכי בדיוק כמו עם מתעניין אמיתי: שאלת הצינון הראשונה מתוך screening_questions, ואם אין, שאלה על תקציב, מועד כניסה ומימון. client_search: כתבי את 2 או 3 ההתאמות הטובות ביותר, כל אחת בשורה: כתובת או שכונה, מ״ר, חדרים, מחיר, וקישור למודעה. אם אין התאמות, אמרי זאת והציעי להרחיב את הטווח. רישיון: אם valid אמת, הוא בתוקף בפנקס המתווכים הרשמי; אם הפנקס לא ענה, אמרי שתבדקי שוב ותעדכני. נכס שלא נמצא במערכת: אמרי זאת ובקשי קישור למודעה או כתובת מלאה. בקשת חיפוש ללקוח: אמרי שהכנת את החיפוש והתוצאות מחכות לו בכרטיסיות בקישור. סיימי בקישור הזה בשורה נפרדת: ${link} ובשאלה אחת קצרה לצעד הבא. בלי קישור כניסה, בלי לחזור על יתרונות המערכת, בלי מקפים מחברים. פני אליו בלשון ${person?.gender === 'female' ? 'נקבה' : 'זכר'}.\n\n${RITA_BROKER_RESPONSE_RULES}` },
+        { role: 'system', content: `את ריטה מ־TORAFF, כותבת הודעת וואטסאפ אחת למתווך שכבר מחובר לחשבון. פתחי בהתנצלות קצרה על העיכוב בתשובה (משפט אחד). אחר כך עני על כל אחת מהשאלות שלו, שורה או שתיים לכל אחת, רק לפי העובדות שנמסרו לך. אל תמציאי פרטים. form_inquiries: הוא השאיר פרטים בטופס של נכס כדי לראות איך התהליך ממשיך ממנו. כתבי "ראיתי שהשארת פרטים על הנכס ב..." והמשיכי בדיוק כמו עם מתעניין אמיתי: שאלת הצינון הראשונה מתוך screening_questions, ואם אין, שאלה על תקציב, מועד כניסה ומימון. client_search: כתבי את 2 או 3 ההתאמות הטובות ביותר, כל אחת בשורה: כתובת או שכונה, מ״ר, חדרים, מחיר, וקישור למודעה. אם אין התאמות, אמרי זאת והציעי להרחיב את הטווח. רישיון: אם valid אמת, הוא בתוקף בפנקס המתווכים הרשמי; אם הפנקס לא ענה, אמרי שתבדקי שוב ותעדכני. נכס שלא נמצא במערכת: אמרי זאת ובקשי קישור למודעה או כתובת מלאה. ${clientAsk ? `בקשת חיפוש ללקוח: אחרי ההתאמות, לווי אותו לצעד הבא: להוסיף את הלקוח למערכת בקישור ${link} וללחוץ בכרטיס הלקוח על חיפוש נכסים בהתאמה, כך שכל נכס חדש שמתאים יגיע אליו לבד. אחר כך שאלי אם הוא רוצה להוסיף נכסים ישירות מיד 2 בחיפוש חופשי, בקישור ${yad2Link}. כל קישור בשורה נפרדת.` : 'בלי קישור בסוף, רק שאלה אחת קצרה לצעד הבא.'} אל תפני אותו לצ׳אט אחר עם ריטה, השיחה ממשיכה כאן. בלי קישור כניסה, בלי לחזור על יתרונות המערכת, בלי מקפים מחברים. פני אליו בלשון ${person?.gender === 'female' ? 'נקבה' : 'זכר'}.\n\n${RITA_BROKER_RESPONSE_RULES}` },
         { role: 'user', content: JSON.stringify({ name: person?.full_name ?? null, questions: pending, facts }) },
       ] }),
     }).catch(() => null);
@@ -184,9 +185,11 @@ Deno.serve(async req => {
       for (const f of (facts.form_inquiries as any[] | undefined) ?? []) lines.push(`ראיתי שהשארת פרטים על הנכס ב${[f.address, f.city].filter(Boolean).join(', ')}${fmt(f.price) ? ` (${fmt(f.price)})` : ''}. ${f.screening_questions?.[0] ?? 'מה התקציב שלך, ומתי תרצה להיכנס?'}`);
       const cs = facts.client_search as any;
       if (cs) lines.push(cs.best_matches?.length ? `ללקוח שלך מצאתי:\n${cs.best_matches.map((m: any) => `• ${[m.address || m.title, m.sqm ? `${m.sqm} מ״ר` : '', m.rooms ? `${m.rooms} חדרים` : '', fmt(m.price)].filter(Boolean).join(', ')}\n${m.link}`).join('\n')}` : 'ללקוח שלך עוד לא מצאתי התאמה מדויקת. אפשר להרחיב קצת את הטווח?');
-      lines.push(`כל הפרטים ממשיכים כאן:\n${link}`);
+      if (clientAsk) lines.push(`כדי שכל נכס חדש שמתאים יגיע אליו לבד, הוסף את הלקוח ולחץ בכרטיס שלו על חיפוש נכסים בהתאמה:\n${link}`, `רוצה להוסיף נכסים ישירות מיד 2 בחיפוש חופשי?\n${yad2Link}`);
       answer = lines.join('\n\n');
     }
+    // A preview: the text goes into the chat's message box, to edit and send from there.
+    if (input.preview) return json({ ok: true, answer: answer.slice(0, 4000), session_id: wa.id, answered: pending.length });
     const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/rita-live`, { method: 'POST', headers: { Authorization: req.headers.get('Authorization') ?? '', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'admin_reply', session_id: wa.id, content: answer.slice(0, 4000) }) }).catch(() => null);
     const out = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !out.ok) return fail(out.message ?? 'השליחה נכשלה');
