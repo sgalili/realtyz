@@ -115,7 +115,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'rita-conversation', rev: '2026-12-22g' },
   { name: 'visitor-rita', rev: '2026-12-22g' },
   { name: 'meta-wa-webhook', rev: '2026-12-22g' },
-  { name: 'public-listing-view', rev: '2026-12-19b' },
+  { name: 'public-listing-view', rev: '2026-12-22a' },
   { name: 'public-listings-board', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
   { name: 'whatsapp-webhook', rev: '2026-12-22c' },

@@ -34,6 +34,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { normalizeImageUrls, useVisibleImageUrls } from '@/lib/imageHealth';
 import { uploadMediaToLibrary } from '@/lib/mediaUpload';
 import WorkspacePropertiesMap from '@/components/properties/WorkspacePropertiesMap';
+import PropertyAdvertiserHeader, { readAdvertiserOverride, type AdvertiserOverride } from '@/components/properties/PropertyAdvertiserHeader';
 import { addressMapQuery, fullPropertyAddress } from '@/lib/fullAddress';
 
 const CONDITION_OPTIONS: { value: string; label: string }[] = [
@@ -78,6 +79,10 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
   const [elevator, setElevator] = useState(false);
   // Exclusivity is only what the broker marks here; an imported ad's own flag never counts.
   const [brokerExclusive, setBrokerExclusive] = useState(false);
+  // The advertiser shown on the property (office, logo, broker, photo), editable on every property.
+  const [advertiserEdit, setAdvertiserEdit] = useState<AdvertiserOverride | null>(null);
+  // The advertiser as loaded (or as first filled in from the property), so only a real change is saved.
+  const advertiserStart = useRef<string | null>(null);
   const [balcony, setBalcony] = useState(false);
   const [safeRoom, setSafeRoom] = useState(false);
   const [storage, setStorage] = useState(false);
@@ -147,6 +152,9 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
     setParking(Boolean(p.parking ?? extras.parking));
     setElevator(Boolean(p.elevator ?? extras.elevator));
     setBrokerExclusive(meta?.advertiser_override?.exclusive === true);
+    const loadedAdvertiser = readAdvertiserOverride(meta);
+    setAdvertiserEdit(loadedAdvertiser);
+    advertiserStart.current = loadedAdvertiser ? JSON.stringify(loadedAdvertiser) : null;
     setBalcony(Boolean(extras.balcony));
     setSafeRoom(Boolean(extras.safe_room));
     setStorage(Boolean(extras.storage));
@@ -261,7 +269,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
           image_url: (photos[0] as string | undefined) ?? null,
           source_metadata: {
             ...(saved.source_metadata ?? {}),
-            advertiser_override: { ...(saved.source_metadata?.advertiser_override ?? {}), exclusive: brokerExclusive },
+            advertiser_override: { ...(saved.source_metadata?.advertiser_override ?? {}), ...(advertiserEdit && JSON.stringify(advertiserEdit) !== advertiserStart.current ? { office_name: advertiserEdit.office_name.trim(), broker_name: advertiserEdit.broker_name.trim(), license: advertiserEdit.license.trim(), logo_url: advertiserEdit.logo_url, ...(advertiserEdit.broker_avatar_url !== undefined ? { broker_avatar_url: advertiserEdit.broker_avatar_url } : {}) } : {}), exclusive: brokerExclusive },
             ...(description.trim() !== String(saved.long_description || saved.description || '').trim() ? { description_edited_at: new Date().toISOString() } : {}),
             photos,
             videos,
@@ -533,6 +541,11 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
               </div>
             </div>
           </div>
+          {property?.id && <PropertyAdvertiserHeader key={property.id} listingId={property.id} override={advertiserEdit} editing hideExclusive onChange={(next) => {
+            if (advertiserStart.current === null && !advertiserEdit) advertiserStart.current = JSON.stringify(next);
+            else setDirty(true);
+            setAdvertiserEdit(next);
+          }} />}
         </div>
   );
 

@@ -7,7 +7,7 @@ import { publicDeveloperDetails } from '../_shared/publicDeveloperDetails.ts';
 import { publicPricing, boardPublisherName, publisherDisplayKind, privatePublisherAvatar } from '../_shared/publicListingVisibility.ts';
 import { advertiserText, affiliatedOffice } from '../_shared/advertiserIdentity.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('public-listing-view', '2026-12-19b');
+reportDeployed('public-listing-view', '2026-12-22a');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -230,9 +230,9 @@ Deno.serve(async (req) => {
       if (!o || typeof o !== "object") return base;
       // "בבלעדיות" shows only when the broker marked it; an imported ad's flag never counts.
       const marked = { ...base, broker_exclusive: o.exclusive === true };
-      if (!["office_name", "broker_name", "license", "logo_url"].some(k => k in o)) return marked;
+      if (!["office_name", "broker_name", "license", "logo_url", "broker_avatar_url"].some(k => k in o)) return marked;
       const t = (v: unknown) => (typeof v === "string" ? v.trim() : "");
-      return { ...marked, office_name: t(o.office_name) || null, broker_name: t(o.broker_name) || null, broker_license_number: licenseNumber(t(o.license)) || null, agency_logo_url: t(o.logo_url) || null };
+      return { ...marked, office_name: t(o.office_name) || null, broker_name: t(o.broker_name) || null, broker_license_number: licenseNumber(t(o.license)) || null, agency_logo_url: t(o.logo_url) || null, ...("broker_avatar_url" in o ? { broker_avatar_url: t(o.broker_avatar_url) || null } : {}) };
     };
     for (const row of [listing, ...(workspaceRows ?? [])]) (row as any).__attr = withOverride(row as any);
     const strip = (r: any) => { const { source_metadata: _m, owner_id: _o, __attr: _a, ...rest } = r; return rest; };
