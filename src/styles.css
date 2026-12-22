@@ -2827,3 +2827,19 @@ main:has([data-chat-composer]) { padding-bottom: 0 !important; }
 @keyframes dashboard-scroll-hint { 0%, 22.2% { transform: translateY(0); } 2.8%, 8.3%, 13.9% { transform: translateY(8px); } 5.6%, 11.1%, 16.7% { transform: translateY(0); } 100% { transform: translateY(0); } }
 .dashboard-scroll-hint { animation: dashboard-scroll-hint 9s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .dashboard-scroll-hint { animation: none; } }
+
+/* An open property in the properties table: its tools stay pinned under its pinned title row,
+   8px lower than before, on a solid background so the page never shows through around them. */
+.board-head-sticky [role="toolbar"][aria-label="כלי הנכס"] {
+  top: calc(var(--board-head-h, 0px) + var(--open-row-h, 0px));
+  margin-top: -0.75rem;
+  padding-top: 14px;
+  background: hsl(var(--card));
+  backdrop-filter: none;
+}
+/* "הוסף נכסים" is not shown while a property's details are open in the table. */
+body:has(tr[data-open-row]) [data-yad2-more] { display: none; }
+/* Editing an open property in the table: the edit header pins under the property's title row. */
+.board-head-sticky [data-edit-head] { top: calc(var(--board-head-h, 0px) + var(--open-row-h, 0px)); }
+/* An open property sits half as far below the hero (10px instead of 20px). */
+.board-head-sticky:has(tr[data-open-row]) { margin-top: -10px; }
