@@ -152,11 +152,11 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
       <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
       {/* Swipe strip, from the row's edge: the menu, edit, share and favorite. Only the heart changes when on: it fills red. */}
       {swipe && <>
-        <button type="button" title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} order-2 text-foreground`}><Pencil /></button>
-        <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => setShareOpen(true)} className={`${tile} order-3 text-primary`}><Share2 /></button>
+        <button type="button" title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} order-3 text-foreground`}><Pencil /></button>
+        <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => setShareOpen(true)} className={`${tile} order-2 text-primary`}><Share2 /></button>
         {/* A found property: assigning it to a client takes the heart's place; the heart moves into the menu. */}
         {isFound
-          ? <button type="button" title="שיוך ללקוח" aria-label="שיוך ללקוח" onClick={() => requestAssignToClient(listingId)} className={`${tile} order-4 text-success`}><UserPlus /></button>
+          ? <button type="button" title="שיוך ללקוח" aria-label="שיוך ללקוח" onClick={() => requestAssignToClient(listingId)} className={`${tile} order-4 text-[hsl(var(--sale))]`}><UserPlus /></button>
           : <button type="button" aria-pressed={fav} title={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} aria-label={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} onClick={() => void toggleFavorite(listingId)} className={`${tile} order-4 text-destructive`}><Heart className={fav ? 'fill-current' : ''} /></button>}
       </>}
       <DropdownMenu onOpenChange={onMenuOpenChange}>
@@ -169,7 +169,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
           <DropdownMenuLabel className="text-xs">ניהול המודעה שלי</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {isFound && !swipe && <DropdownMenuItem className="gap-2 text-sm font-semibold" onSelect={() => window.setTimeout(() => requestAssignToClient(listingId), 0)}>
-            <UserPlus className="h-4 w-4 text-success" /> שיוך ללקוח
+            <UserPlus className="h-4 w-4 text-[hsl(var(--sale))]" /> שיוך ללקוח
           </DropdownMenuItem>}
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setActivityOpen(true)}>
             <Activity className="h-4 w-4 text-primary" /> פעילות הנכס

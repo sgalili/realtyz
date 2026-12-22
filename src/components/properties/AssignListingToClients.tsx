@@ -47,7 +47,8 @@ export function AssignListingToClients({ listingId }: { listingId: string }) {
       if ((e as CustomEvent<{ listingId?: string }>).detail?.listingId !== listingId) return;
       pendingAssign = null;
       setAdding(true);
-      window.setTimeout(() => boxRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 80);
+      // After the card has finished opening, bring the client search right under the pinned title and tools.
+      window.setTimeout(() => boxRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 700);
     };
     window.addEventListener(PROPERTY_ASSIGN_EVENT, open);
     if (pendingAssign === listingId) { pendingAssign = null; open(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId } })); }
@@ -111,7 +112,7 @@ export function AssignListingToClients({ listingId }: { listingId: string }) {
     refresh(leadId);
   };
   return (
-    <div ref={boxRef} dir="rtl" className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
+    <div ref={boxRef} dir="rtl" style={{ scrollMarginTop: 'calc(var(--board-head-h, 0px) + var(--open-row-h, 0px) + 64px)' }} className="space-y-2 rounded-lg border border-border bg-muted/30 p-3">
       <div className="flex items-center justify-between gap-2">
         <p className="flex items-center gap-1.5 text-sm font-bold"><UserSearch className="h-4 w-4 text-deal-blue" />{assigned.length ? `משויך ללקוחות (${assigned.length.toLocaleString('he-IL')})` : 'עדיין לא משויך ללקוחות'}</p>
         {!adding && <Button type="button" size="sm" variant="success" className="h-8 gap-1" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />שיוך ללקוח</Button>}

@@ -2828,15 +2828,15 @@ main:has([data-chat-composer]) { padding-bottom: 0 !important; }
 .dashboard-scroll-hint { animation: dashboard-scroll-hint 9s ease-in-out infinite; }
 @media (prefers-reduced-motion: reduce) { .dashboard-scroll-hint { animation: none; } }
 
-/* An open property in the properties table: its tools stay pinned under its pinned title row,
-   8px lower than before, on a solid background so the page never shows through around them. */
+/* An open property in the properties table: its tools stay pinned right under its pinned title row,
+   on a solid background so the page never shows through around them. */
 .board-head-sticky [role="toolbar"][aria-label="כלי הנכס"] {
   top: calc(var(--board-head-h, 0px) + var(--open-row-h, 0px));
-  margin-top: -0.75rem;
-  padding-top: 14px;
   background: hsl(var(--card));
   backdrop-filter: none;
 }
+/* The open title row and its tools read as one pinned header: no dividing line between them. */
+.board-head-sticky tr[data-open-row] > td { box-shadow: none; }
 /* "הוסף נכסים" is not shown while a property's details are open in the table. */
 body:has(tr[data-open-row]) [data-yad2-more] { display: none; }
 /* Editing an open property in the table: the edit header pins under the property's title row. */
