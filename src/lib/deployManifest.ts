@@ -98,6 +98,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261222200000_no_placeholder_phone_leads', what: 'כרטיס לקוח לא נוצר מטלפון של אפסים או ממזהה וואטסאפ בלי מספר; כרטיס כפול כזה מתאחד לכרטיס הקיים של אותו לקוח במרחב.' },
   { name: '20261222300000_super_admin_rita_mode_sync', what: 'מצב ריטה זהה בכל חשבונות הסופר אדמין: לכל איש קשר ובכפתור ריטה בהירו' },
   { name: '20261222400000_broker_link_nudge_call', what: 'ריטה מתקשרת למתווך 3 דקות אחרי כפתור החשבון אם עוד לא נכנס (א עד ה, 9:00 עד 20:00)' },
+  { name: '20261222500000_rita_stall_followups', what: 'ריטה ממשיכה שיחה שנעצרה: אחרי 4 שעות, יום ושלושה ימים, עד תשובה, סירוב או הסרה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -145,7 +146,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-22a' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-20b' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-22h' },
   { name: 'wa-group-discovery', rev: '2026-12-20h' },
 );
 
