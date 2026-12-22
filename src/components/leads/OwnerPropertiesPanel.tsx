@@ -48,7 +48,7 @@ export function useOwnerProperties(deal: Deal) {
       const ids = rows.map(r => r.id);
       const links: Array<{ listing_id: string; lead_id: string }> = [];
       for (let i = 0; i < ids.length; i += 200) {
-        const { data: l } = await (supabase.from('lead_listings') as any).select('listing_id,lead_id').in('listing_id', ids.slice(i, i + 200));
+        const { data: l } = await (supabase.from('lead_listings') as any).select('listing_id,lead_id').in('listing_id', ids.slice(i, i + 200)).neq('relation', 'matched');
         links.push(...(l ?? []));
       }
       const ownerByListing = new Map<string, string>();
