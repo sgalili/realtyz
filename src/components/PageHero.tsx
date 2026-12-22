@@ -505,6 +505,25 @@ export function PageHero() {
     setClientNameEditing(false);
     setClientNameDraft('');
   }, [location.pathname]);
+  // Never more than one back arrow in the hero: the leftmost one stays, any other is hidden.
+  React.useEffect(() => {
+    const root = heroRootRef.current;
+    if (!root) return;
+    const apply = () => {
+      const backs = Array.from(root.querySelectorAll<HTMLElement>('button[aria-label^="חזרה"], a[aria-label^="חזרה"]'))
+        .filter(el => !el.closest('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]'));
+      let kept = false;
+      for (const el of backs.reverse()) {
+        if (el.dataset.dupBack) { el.style.display = ''; delete el.dataset.dupBack; }
+        if (kept) { el.dataset.dupBack = '1'; el.style.display = 'none'; continue; }
+        if (el.offsetParent !== null) kept = true;
+      }
+    };
+    apply();
+    const observer = new MutationObserver(apply);
+    observer.observe(root, { childList: true, subtree: true });
+    return () => observer.disconnect();
+  });
   const isAdminImport = location.pathname.startsWith('/super-admin') && adminSectionFromParams(searchParams.get('section')) === 'import';
   const isAdminUsers = location.pathname === '/super-admin' && adminSectionFromParams(searchParams.get('section')) === 'users';
   // Remember where the user came from for this page, even after in-page
@@ -805,7 +824,6 @@ export function PageHero() {
         {/* Visual left (RTL flex end): page-specific action button */}
         <div className="relative z-30 flex items-center justify-end gap-2" style={{ marginLeft: "-5px" }}>
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
-          {location.pathname === '/dashboard' && <Button size="icon" variant="ghost" onClick={() => { const index = (location.state as { __TSR_index?: number } | null)?.__TSR_index; if (typeof index === 'number' && index > 0) navigate(-1); else navigate('/properties'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}
