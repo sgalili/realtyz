@@ -747,6 +747,7 @@ export function PageHero() {
 
         {/* Absolute-centered page title — locked to screen center. On Super
             Admin the section switcher takes the title's place. */}
+        {location.pathname.startsWith('/super-admin') && ritaChatHero?.extra && <div className="absolute right-3 top-1/2 z-10 -translate-y-1/2">{ritaChatHero.extra}</div>}
         {location.pathname.startsWith('/super-admin') && ritaChatHero ? (
           <div className="absolute left-1/2 top-1/2 flex max-w-[60vw] -translate-x-1/2 -translate-y-1/2 items-center gap-2">
             {/* Photo and name together open the person's own CRM card; its back arrow returns to this chat. */}
