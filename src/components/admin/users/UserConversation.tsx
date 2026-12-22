@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Hand, Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap } from 'lucide-react';
 import { toast } from 'sonner';
+import { useWorkspace } from '@/hooks/useWorkspace';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -48,12 +49,12 @@ export function SourceGlyph({ source, className = 'h-3 w-3' }: { source: ConvSou
 }
 
 /** Links inside a message, sent or received, open in a new browser tab. */
-export function LinkedText({ text }: { text: string }) {
+export function LinkedText({ text, onLink }: { text: string; /** Takes over a click on a link of ours (the Super Admin follows it inside the user's workspace). */ onLink?: (url: string) => void }) {
   const out: ReactNode[] = []; const re = /https?:\/\/[^\s)]+/g; let last = 0; let m: RegExpExecArray | null;
   while ((m = re.exec(text))) {
     if (m.index > last) out.push(text.slice(last, m.index));
     let shown = m[0]; try { shown = decodeURI(m[0]); } catch { /* keep as sent */ }
-    out.push(<a key={m.index} href={m[0]} target="_blank" rel="noopener noreferrer" onClick={e => e.stopPropagation()} className="break-all font-semibold text-blue-700 underline underline-offset-2">{shown}</a>);
+    out.push(<a key={m.index} href={m[0]} target="_blank" rel="noopener noreferrer" onClick={e => { e.stopPropagation(); if (onLink && /^https?:\/\/(www\.)?toraff\.co\.il\//i.test(e.currentTarget.href)) { e.preventDefault(); onLink(e.currentTarget.href); } }} className="break-all font-semibold text-blue-700 underline underline-offset-2">{shown}</a>);
     last = m.index + m[0].length;
   }
   if (last < text.length) out.push(text.slice(last));
@@ -104,7 +105,7 @@ function useMyFace() {
   } });
 }
 
-type Side = { name: string; avatar: string | null; /** The contact's photo opens their personal CRM card. */ onAvatar?: () => void };
+type Side = { name: string; avatar: string | null; /** The contact's photo opens their personal CRM card. */ onAvatar?: () => void; /** A link of ours opens in the contact's workspace. */ onLink?: (url: string) => void };
 
 /** One bubble: the contact on the right, Rita and me on the left, each with a small square picture framed by the mode. */
 export function ConversationBubble({ row, contact, me, compact = false }: { row: ConvRow; contact: Side; me: Side; compact?: boolean }) {
@@ -124,7 +125,7 @@ export function ConversationBubble({ row, contact, me, compact = false }: { row:
       <BubbleTail side={inbound ? 'right' : 'left'} bordered={inbound} />
       {row.media && <RitaChatAttachment messageId={row.id.replace(/^r:/, '')} media={row.media} />}
       {metaMedia && <MediaMessage media={metaMedia} />}
-      {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]"><LinkedText text={text} /></p>}
+      {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]"><LinkedText text={text} onLink={contact.onLink} /></p>}
       <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" title={SOURCE_LABEL[row.source].full}>
         <SourceGlyph source={row.source} />
         <span className="tabular-nums">{formatChatTime(row.at)}</span>
@@ -177,19 +178,20 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   // The name or photo in the hero opens the user's personal CRM; its back arrow returns to this exact conversation and tab.
   const openCrm = useRef<() => void>(() => {});
   const { user: me0 } = useAuth();
+  const { setActiveWorkspace } = useWorkspace();
   // The person's card in my own CRM (same last 9 phone digits); created on first need, never another account's page.
   const myLead = useQuery({ queryKey: ['conv-my-lead', me0?.id, userId], enabled: !!me0?.id && gate.enabled, staleTime: 60_000, queryFn: async () => {
     const { data: owner } = await supabase.from('profiles').select('phone,full_name').eq('id', userId).maybeSingle();
     const tail = String(owner?.phone ?? '').replace(/\D/g, '').slice(-9);
-    if (tail.length < 9) return { id: null as string | null, phone: null as string | null, name: owner?.full_name ?? null };
-    const { data } = await supabase.from('leads').select('id,phone_number,rita_mode,ai_autopilot').eq('workspace_owner_id', me0!.id).ilike('phone_number', `%${tail.slice(-4)}`).order('created_at', { ascending: true }).limit(50);
-    const lead = ((data ?? []) as { id: string; phone_number: string | null; rita_mode: string | null; ai_autopilot: boolean | null }[]).find(l => String(l.phone_number ?? '').replace(/\D/g, '').slice(-9) === tail);
-    return { id: lead?.id ?? null, mode: lead?.rita_mode ?? null, autopilot: lead?.ai_autopilot ?? null, phone: owner?.phone ?? null, name: owner?.full_name ?? null };
+    if (tail.length < 9) return { id: null as string | null, photo: null as string | null, phone: null as string | null, name: owner?.full_name ?? null };
+    const { data } = await supabase.from('leads').select('id,phone_number,rita_mode,ai_autopilot,profile_picture_url').eq('workspace_owner_id', me0!.id).ilike('phone_number', `%${tail.slice(-4)}`).order('created_at', { ascending: true }).limit(50);
+    const lead = ((data ?? []) as { id: string; phone_number: string | null; rita_mode: string | null; ai_autopilot: boolean | null; profile_picture_url: string | null }[]).find(l => String(l.phone_number ?? '').replace(/\D/g, '').slice(-9) === tail);
+    return { id: lead?.id ?? null, photo: lead?.profile_picture_url ?? null, mode: lead?.rita_mode ?? null, autopilot: lead?.ai_autopilot ?? null, phone: owner?.phone ?? null, name: owner?.full_name ?? null };
   } });
   const ensureMyLead = async () => {
     if (myLead.data?.id) return myLead.data.id;
     if (!me0?.id || !myLead.data?.phone) throw new Error('לא נמצא טלפון למשתמש');
-    const { data, error } = await supabase.from('leads').insert({ full_name: myLead.data.name ?? 'משתמש', phone_number: myLead.data.phone, workspace_owner_id: me0.id, assigned_to: me0.id, status: 'new', lead_stage: 'new' } as never).select('id').single();
+    const { data, error } = await supabase.from('leads').insert({ full_name: myLead.data.name ?? 'משתמש', phone_number: myLead.data.phone, workspace_owner_id: me0.id, assigned_to: me0.id, status: 'new', lead_stage: 'new', ...(avatar ? { profile_picture_url: avatar } : {}) } as never).select('id').single();
     if (error) throw error;
     void qc.invalidateQueries({ queryKey: ['conv-my-lead', me0.id, userId] });
     return (data as { id: string }).id;
@@ -197,6 +199,8 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   openCrm.current = async () => {
     try {
       const id = await ensureMyLead();
+      // The card shows the same photo as the chat.
+      if (avatar && !myLead.data?.photo) await supabase.from('leads').update({ profile_picture_url: avatar } as never).eq('id', id);
       navigate(`/lead-crm/${id}`, { state: { crmReturnTo: window.location.pathname + window.location.search, ...(location.state && typeof location.state === 'object' ? { crmReturnState: location.state } : {}) } });
     } catch (e) { toast.error(e instanceof Error ? e.message : 'פתיחת כרטיס הלקוח נכשלה'); }
   };
@@ -204,7 +208,7 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   back.current = () => { const st = location.state as { returnTo?: string; returnScroll?: number } | null; if (st?.returnTo) navigate(st.returnTo, { state: { restoreScroll: st.returnScroll ?? 0 } }); else navigate(-1); };
   useEffect(() => {
     setRitaChatHero({ name, avatarUrl: avatar, onAvatar: () => openCrm.current(), onBack: () => back.current(), backLabel: 'חזרה לכרטיס המשתמש',
-      extra: myLead.data ? <LeadRitaModeBadge key={myLead.data.id ?? 'new'} leadId={myLead.data.id} leadName={name} leadMode={myLead.data.mode ?? null} leadAutopilot={myLead.data.autopilot ?? null} iconSize={36} ensureLead={ensureMyLead} /> : null });
+      extra: myLead.data ? <LeadRitaModeBadge key={myLead.data.id ?? 'new'} leadId={myLead.data.id} leadName={name} leadMode={myLead.data.mode ?? null} leadAutopilot={myLead.data.autopilot ?? null} iconSize={32} ensureLead={ensureMyLead} /> : null });
     return () => setRitaChatHero(null);
   }, [name, avatar, myLead.data]);
   const boxRef = useRef<HTMLDivElement>(null);
@@ -228,11 +232,12 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   // Rita answers, in one WhatsApp message, everything the user asked since her last reply.
   const answer = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke('rita-live', { body: { action: 'answer_pending', user_id: userId } });
-      if (error || data?.error) throw new Error(typeof data?.message === 'string' ? data.message : 'השליחה נכשלה');
-      return data as { answered: number };
+      const { data, error } = await supabase.functions.invoke('rita-live', { body: { action: 'answer_pending', user_id: userId, preview: true } });
+      if (error || data?.error) throw new Error(typeof data?.message === 'string' ? data.message : 'הכנת ההמשך נכשלה');
+      return data as { answer: string };
     },
-    onSuccess: d => { toast.success(`ריטה ענתה על ${d.answered} הודעות פתוחות`); void qc.invalidateQueries({ queryKey: ['super-admin-user-conversation'] }); },
+    // Rita's suggested reply waits in the message box: edit it and send from there.
+    onSuccess: d => { setText(d.answer); setFailed(null); window.setTimeout(() => { const el = document.querySelector<HTMLTextAreaElement>('[aria-label="תוכן ההודעה"]'); el?.focus(); el?.setSelectionRange(0, 0); el?.scrollTo({ top: 0 }); }, 50); },
     onError: (e: Error) => toast.error(e.message),
   });
   const rows = useMemo(() => (conv.data ?? []).filter(r => shownView === 'all' || (shownView === 'personal' ? r.source === 'personal' : r.source !== 'personal')), [conv.data, shownView]);
@@ -257,23 +262,23 @@ export function UserConversationScreen({ userId }: { userId: string }) {
     onError: (e: Error) => setFailed(e.message),
   });
   const canSend = !!session && (!!text.trim() || !!attachment) && !reply.isPending;
-  const contact = { name, avatar, onAvatar: () => openCrm.current() };
+  // A link of ours, clicked by the Super Admin: the user's own workspace, where the user landed when they opened it.
+  const followLink = async (url: string) => { try { await setActiveWorkspace(userId); } catch { /* opens in the current workspace */ } window.open(url, '_blank', 'noopener'); };
+  const contact = { name, avatar, onAvatar: () => openCrm.current(), onLink: (url: string) => void followLink(url) };
   const me = { name: mine.data?.name ?? 'אני', avatar: mine.data?.avatar ?? null };
   return <div dir="rtl" style={frameH ? { height: frameH } : undefined} className="flex h-[calc(100dvh-10.5rem)] min-h-[420px] min-w-0 flex-col overflow-hidden rounded-xl border border-border/70 bg-card text-right">
-    {(person.data?.official || human) && <div className="flex shrink-0 items-center justify-start gap-2 border-b border-border/60 px-3 py-1.5 text-sm">
-      <span className="flex items-center gap-1.5">
-      {person.data?.official && <button type="button" disabled={answer.isPending} onClick={() => answer.mutate()} className="inline-flex h-8 items-center gap-1.5 rounded-md bg-success px-3 font-semibold text-white hover:opacity-90 disabled:opacity-50">
-        {answer.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <WhatsAppIcon className="h-4 w-4" />}מענה לשאלות הפתוחות
-      </button>}
-      {human && <button type="button" disabled={takeover.isPending} onClick={() => takeover.mutate('ai')} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 font-semibold hover:bg-muted disabled:opacity-50">
+    {human && <div className="flex shrink-0 items-center gap-2 border-b border-border/60 px-3 py-1.5 text-sm">
+      <button type="button" disabled={takeover.isPending} onClick={() => takeover.mutate('ai')} className="inline-flex h-8 items-center gap-1.5 rounded-md border border-border px-3 font-semibold hover:bg-muted disabled:opacity-50">
         <Hand className="h-4 w-4" />החזרה לריטה
-      </button>}
-      </span>
+      </button>
     </div>}
-    {counts.all > 0 && <div role="tablist" aria-label="איזו שיחה להציג" className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1.5">
+    {(counts.all > 0 || person.data?.official) && <div role="tablist" aria-label="איזו שיחה להציג" className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1.5">
       {([['rita', 'ריטה'], ['personal', 'וואטסאפ אישי'], ['all', 'הכול']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={shownView === k} onClick={() => setView(k)}
         className={cn('flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors', shownView === k ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>
         {k === 'rita' ? <img src={ritaAvatar} alt="" className="h-4 w-4 rounded-full object-cover" /> : k === 'personal' ? <WhatsAppIcon className="h-3.5 w-3.5" /> : null}{label} <span className="tabular-nums">{counts[k]}</span></button>)}
+      {person.data?.official && <button type="button" disabled={answer.isPending} onClick={() => answer.mutate()} title="ריטה מכינה המשך שעונה על כל מה שנשאר פתוח, לעריכה ושליחה" className="ms-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-success px-3 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50">
+        {answer.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <WhatsAppIcon className="h-3.5 w-3.5" />}המשך
+      </button>}
     </div>}
     <div ref={boxRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 p-3">
       {conv.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : conv.isError ? <p role="alert" className="text-sm text-destructive">טעינת השיחה נכשלה</p>
