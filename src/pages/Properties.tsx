@@ -1034,7 +1034,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   );
 
   return (
-    <div className="px-0 !pt-[10px] space-y-[11px] w-full max-w-full overflow-x-hidden min-w-0" dir="rtl">
+    <div className="px-0 !pt-[10px] space-y-[11px] w-full max-w-full overflow-x-clip min-w-0" dir="rtl">
       <header className="hidden">
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">נכסים</h1>
       </header>
@@ -1345,7 +1345,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                           {editingCardId === localId
                             ? <EditPropertyDialog inline open property={{ ...((r.raw ?? {}) as Record<string, unknown>), id: localId } as never} onOpenChange={value => { if (!value) setEditingCardId(null); }} onSaved={() => { setEditingCardId(null); afterInlineEdit(); }} />
                             : <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} toolbar={control => <PropertyToolbar listingId={localId} {...control} />} titlePrice={card.price ? <span className={`whitespace-nowrap text-lg font-bold ${card.deal_type === 'rent' ? 'text-sale' : 'text-success'}`}>₪{Number(card.price).toLocaleString('he-IL')}</span> : undefined} />}
-                          {editingCardId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="border-t border-border pt-2" />}
+                          {editingCardId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="sticky bottom-0 z-20 -mx-3 -mb-3 border-t border-border bg-card px-3 pb-3 pt-2 lg:-mx-5 lg:-mb-5 lg:px-5 lg:pb-5" />}
                         </div>}
                       </AnimatedExpansion>
                     </div>
@@ -1354,7 +1354,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                 ))}
               </div>
             )}
-            {!hasMore && <Yad2MoreButton ownerId={activeWorkspaceId} />}
+            {!hasMore && !editingCardId && <Yad2MoreButton ownerId={activeWorkspaceId} />}
             {hasMore && (
               <div ref={sentinelRef} className="flex items-center justify-center py-6 text-xs text-muted-foreground gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />

@@ -58,6 +58,8 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
   const [listingType, setListingType] = useState<ListingType>('sale');
   const [title, setTitle] = useState('');
   const [description, setDescription] = useState('');
+  /** Inline editing shows the save button only once something was actually changed. */
+  const [dirty, setDirty] = useState(false);
   const [price, setPrice] = useState('');
   const [city, setCity] = useState('');
   const [address, setAddress] = useState('');
@@ -183,17 +185,19 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
 
   useEffect(() => {
     if (!property || !open) return;
+    setDirty(false);
     hydrateFromRow(property);
     // Fetch fresh full row from DB so extras / parking / elevator / features
     // round-trip correctly even when the list view stripped them.
     (async () => {
       const { data } = await supabase
         .from('listings')
-        .select('property_title, description, asking_price, deal_type, city, address, neighborhood, rooms, sqm, floor, parking, elevator, features, source_metadata, latitude, longitude, media_photos')
+        .select('property_title, description, long_description, short_description, attributes, additional_details, asking_price, deal_type, city, address, neighborhood, rooms, sqm, floor, parking, elevator, features, source_metadata, latitude, longitude, media_photos')
         .eq('id', property.id)
         .maybeSingle();
       rowRef.current = data ?? null;
-      if (data) hydrateFromRow({ ...property, ...data });
+      // An imported ad shows its long description, so that is the text the broker edits.
+      if (data) hydrateFromRow({ ...property, ...data, description: (data as any).long_description || data.description });
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [property, open]);
@@ -234,6 +238,11 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
         .update({
           property_title: title.trim() || `${PROPERTY_TYPE_LABELS_HE[propertyType]} ב${city}`,
           description: description.trim() || title.trim(),
+          // Every place that shows the ad reads one of these, so the edit shows everywhere.
+          long_description: description.trim() || null,
+          short_description: description.trim() ? description.trim().slice(0, 300) : null,
+          ...(saved.attributes && typeof saved.attributes === 'object' && 'description' in saved.attributes ? { attributes: { ...saved.attributes, description: description.trim() } } : {}),
+          ...(saved.additional_details && typeof saved.additional_details === 'object' && 'description' in saved.additional_details ? { additional_details: { ...saved.additional_details, description: description.trim() } } : {}),
           asking_price: numericPrice,
           city: city.trim(),
           neighborhood: neighborhood.trim() || null,
@@ -251,6 +260,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
           source_metadata: {
             ...(saved.source_metadata ?? {}),
             advertiser_override: { ...(saved.source_metadata?.advertiser_override ?? {}), exclusive: brokerExclusive },
+            ...(description.trim() !== String(saved.long_description || saved.description || '').trim() ? { description_edited_at: new Date().toISOString() } : {}),
             photos,
             videos,
             // Images removed in this edit are blocklisted forever.
@@ -525,7 +535,9 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
   );
 
   if (inline) return open ? (
-    <section dir="rtl" aria-label="עריכת נכס" className="space-y-4" onClick={(e) => e.stopPropagation()}>
+    <section dir="rtl" aria-label="עריכת נכס" className="space-y-4" onClick={(e) => e.stopPropagation()}
+      onInputCapture={() => setDirty(true)} onChangeCapture={() => setDirty(true)}
+      onClickCapture={(e) => { const t = (e.target as HTMLElement).closest('[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="menuitem"],[aria-pressed],input[type="file"],[data-photo-action]'); if (t) setDirty(true); }}>
       {/* Frozen while the form scrolls, so the edit can always be closed without scrolling back up. */}
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 border-b border-border bg-card px-1 py-1.5">
         {/* Same header as the property's other panels: icon, title, and the up arrow that closes it. */}
@@ -534,10 +546,10 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
         <button type="button" aria-label="יציאה מעריכה" title="יציאה מעריכה" onClick={() => onOpenChange(false)} disabled={submitting} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronUp className="h-6 w-6" /></button>
       </div>
       {form}
-      <div className="sticky bottom-0 z-10 flex justify-between gap-2 border-t bg-card py-2">
-        <Button variant="outline" onClick={() => onOpenChange(false)} disabled={submitting}>ביטול</Button>
-        <Button onClick={handleSubmit} disabled={submitting} className="min-w-[140px] gap-1.5 bg-success text-success-foreground hover:bg-success/90"><Check className="h-4 w-4" />{submitting ? 'שומר...' : 'שמירת השינויים'}</Button>
-      </div>
+      {/* Only after a change: the save button, pinned to the bottom left corner of the screen. */}
+      {dirty && <div className="pointer-events-none sticky bottom-0 z-20 flex justify-end py-2">
+        <Button onClick={handleSubmit} disabled={submitting} className="pointer-events-auto min-w-[140px] gap-1.5 shadow-lg bg-success text-success-foreground hover:bg-success/90"><Check className="h-4 w-4" />{submitting ? 'שומר...' : 'שמירת השינויים'}</Button>
+      </div>}
     </section>
   ) : null;
 

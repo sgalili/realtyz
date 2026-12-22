@@ -113,10 +113,10 @@ export function OwnerPropertiesPanel({ deal, onOpenOwner, onOpenTimeline }: { de
                   : <span className="mt-1 block px-1 text-xs text-muted-foreground">בעל הנכס לא משויך</span>}
               </div>
               <div className="col-span-full min-w-0">
-                <AnimatedExpansion open={open}>
+                <AnimatedExpansion natural open={open}>
                   {open && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
                     <ExpandedPropertyDetails idOrSlug={r.id} isFav={false} onFavorite={() => {}} onClose={() => setExpandedId(null)} />
-                    <PropertyContactActions listingId={r.id} title={card.title || 'נכס'} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="border-t border-border pt-2" />
+                    <PropertyContactActions listingId={r.id} title={card.title || 'נכס'} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="sticky bottom-0 z-20 -mx-3 -mb-3 border-t border-border bg-card px-3 pb-3 pt-2 lg:-mx-5 lg:-mb-5 lg:px-5 lg:pb-5" />
                   </div>}
                 </AnimatedExpansion>
               </div>

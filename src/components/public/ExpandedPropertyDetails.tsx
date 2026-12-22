@@ -187,7 +187,9 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
     { title: 'יתרונות הסביבה', icon: Compass, items: perks.filter((p) => perkGroup(p) === 'other') },
   ].filter((s) => s.items.length);
 
-  const rawDesc = hebrew(a.description) && hebrew(a.description).length > listing.description.length ? hebrew(a.description) : listing.description;
+  // Once the broker edited the description, it wins over the longer text the import brought.
+  const editedDesc = !!asObj(raw.source_metadata).description_edited_at;
+  const rawDesc = !editedDesc && hebrew(a.description) && hebrew(a.description).length > listing.description.length ? hebrew(a.description) : listing.description;
   const titleStr = typeof raw.property_title === 'string' ? raw.property_title.trim() : '';
   const descTrim = (rawDesc || '').trim();
   const isStub = !descTrim || descTrim.length < 40 && /^[^\n]*\s·\s[^\n]*$/.test(descTrim);
@@ -221,7 +223,9 @@ export default function ExpandedPropertyDetails({ idOrSlug, isFav = false, onFav
       {toolbar?.({ onPanelChange: setToolOpen, closeSignal })}
       <div className={`min-w-0 space-y-5 transition-opacity duration-500 ${toolOpen ? 'cursor-pointer opacity-35' : 'opacity-100'}`} onClickCapture={event => { if (!toolOpen) return; event.preventDefault(); event.stopPropagation(); setCloseSignal(value => value + 1); }} aria-hidden={toolOpen ? true : undefined}>
       <header className="min-w-0 space-y-3 pb-1 [&>[data-publisher-attribution]]:border-t-0">
-        <BrokerAttribution listingId={listing.id} compact brokerName={listing.brokerName} officeName={listing.officeName} licenceNumber={listing.brokerLicenceNumber} logoUrl={listing.agencyLogoUrl} brokerAvatarUrl={listing.brokerAvatarUrl} publisherKind={listing.publisherKind} dealType={listing.dealType} exclusive={listing.brokerExclusive === true} guestStack={!user} trailing={listing.id && (!hideRewards || !user) ? <PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /> : undefined} />
+        {/* In the broker's own workspace (the tools row is shown) an imported ad carries no trace of the original advertiser. */}
+        {toolbar ? (listing.id && (!hideRewards || !user) ? <div className="flex justify-end empty:hidden"><PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /></div> : null)
+          : <BrokerAttribution listingId={listing.id} compact brokerName={listing.brokerName} officeName={listing.officeName} licenceNumber={listing.brokerLicenceNumber} logoUrl={listing.agencyLogoUrl} brokerAvatarUrl={listing.brokerAvatarUrl} publisherKind={listing.publisherKind} dealType={listing.dealType} exclusive={listing.brokerExclusive === true} guestStack={!user} trailing={listing.id && (!hideRewards || !user) ? <PropertyCommissionIcons listingId={listing.id} raw={raw} facts={rewardFacts} /> : undefined} />}
         {galleryEl}
         <div className="flex min-w-0 items-start justify-between gap-3">
           <div className="min-w-0 flex-1 space-y-1">

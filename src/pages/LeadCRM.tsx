@@ -2185,21 +2185,24 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
 
       <input type="file" ref={fileInputRef} accept=".csv,.xlsx,.xls,.json,.pdf,application/json,text/csv" className="hidden" onChange={handleFileSelect} />
-      {!activityOnly && !managedLeadOpen && freemium.isTrial && (
-        <div className="hidden sm:flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground w-fit ms-auto">
-          <span>נותרו <span className="font-semibold text-foreground tabular-nums">{freemium.daysLeft}</span> ימי התנסות</span>
-          <span className="text-border">·</span>
-          <span><span className="font-semibold text-foreground tabular-nums">{freemium.contactsUsed}</span> / {freemium.contactsCap} {typeCopy.plural}</span>
-          <span className="text-border">·</span>
-          <span>יתרה <PriceTag value={freemium.walletILS} fractionDigits={2} /></span>
-        </div>
-      )}
+      {/* Desktop: rotating sentences, the clients / properties tabs and the trial summary share one row that scrolls away with the page. Phone: sentences, then the tabs. */}
+      {((!activityOnly && !managedLeadOpen && freemium.isTrial) || (!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen)) && <div className={`${!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen ? 'mt-2.5 flex' : 'hidden sm:flex'} mb-2 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:mt-1 sm:flex-nowrap`}>
+        {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="order-1 flex min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1"><TypewriterBanner brokersOnly /></div>}
+        {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="order-2 mx-auto mb-1 flex w-full max-w-xs shrink-0 rounded-full bg-muted p-1 sm:order-none sm:mx-0 sm:mb-0 sm:w-72">
+          {(['clients', 'properties'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} ${propertiesTabLabel}`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
+        </div>}
+        {!activityOnly && !managedLeadOpen && freemium.isTrial && (
+          <div className="order-3 hidden shrink-0 sm:order-none sm:flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground w-fit ms-auto">
+            <span>נותרו <span className="font-semibold text-foreground tabular-nums">{freemium.daysLeft}</span> ימי התנסות</span>
+            <span className="text-border">·</span>
+            <span><span className="font-semibold text-foreground tabular-nums">{freemium.contactsUsed}</span> / {freemium.contactsCap} {typeCopy.plural}</span>
+            <span className="text-border">·</span>
+            <span>יתרה <PriceTag value={freemium.walletILS} fractionDigits={2} /></span>
+          </div>
+        )}
+      </div>}
 
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
-      {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="mt-2.5 flex min-w-0"><TypewriterBanner brokersOnly /></div>}
-      {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="mx-auto mb-2 mt-0.5 flex w-full max-w-xs rounded-full bg-muted p-1">
-        {(['clients', 'properties'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} ${propertiesTabLabel}`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
-      </div>}
       {/* All clients, properties tab: sale / rent chips under the tabs, like the client type chips. */}
       {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="mb-2 flex justify-center gap-1.5">
         {([[null, 'כל הנכסים', (ownerCounts?.sellers ?? 0) + (ownerCounts?.landlords ?? 0)], ['sale', 'למכירה', ownerCounts?.sellers], ['rent', 'להשכרה', ownerCounts?.landlords]] as const).map(([deal, label, n]) => { const on = propertyDeal === deal; return <button key={deal ?? 'all'} type="button" aria-pressed={on} onClick={() => setPropertyDeal(deal)} className={`h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground'}`}><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
