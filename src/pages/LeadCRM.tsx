@@ -17,6 +17,7 @@ import { phoneLast9, phoneLast9Pattern } from '@/lib/personalReplyRouting';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
+import { ClientLinkedProperties } from '@/components/leads/ClientLinkedProperties';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -35,7 +36,7 @@ function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:s
   const preferences = lead.preferences ?? {};
   const kind = resolveBuyerLeadKind(preferences['lead_kind'], lead.lead_category, lockedKind) ?? String(lockedKind ?? preferences['lead_kind'] ?? lead.lead_category ?? '');
   if (!brokersOnly || !['buyer','renter','seller','landlord','trader'].includes(kind)) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} leadCity={lead.city ?? null} matchingOnly={kind === 'buyer' || kind === 'renter'} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} leadCity={lead.city ?? null} matchingOnly={kind === 'buyer' || kind === 'renter'} {...(lead.address !== undefined ? { address:lead.address } : {})} /><ClientLinkedProperties key={`linked:${lead.id}`} leadId={lead.id} kind={kind} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -2060,8 +2061,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [ownerSearch, setOwnerSearch] = useSearchParams();
   // Opens on the people, unless they are 0 and there are properties (then on the properties); ?view= always wins.
   const savedOwnerView = ownerSearch.get('view');
-  const ownerView: 'properties' | 'clients' = savedOwnerView === 'properties' || savedOwnerView === 'clients' ? savedOwnerView
-    : peopleCount === 0 && (propertiesCount ?? 0) > 0 ? 'properties' : 'clients';
+  // Clients and properties are fully separate pages: only ?view=properties shows the properties, with no tabs between them.
+  const ownerView: 'properties' | 'clients' = savedOwnerView === 'properties' ? 'properties' : 'clients';
+  void peopleCount; void propertiesCount;
   const propertiesTabLabel = lockedKind === 'seller' ? 'נכסים למכירה' : lockedKind === 'landlord' ? 'נכסים להשכרה' : 'נכסים';
   // Kept in the URL (no new hook this deep in the component): ?deal=sale|rent.
   const propertyDeal: 'sale' | 'rent' | null = ownerSearch.get('deal') === 'sale' ? 'sale' : ownerSearch.get('deal') === 'rent' ? 'rent' : null;
@@ -2069,7 +2071,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); next.set('view', v); return next; }, { replace: true });
   // Once the counts are in, the chosen tab is written to the address, so the hero (search, add) follows the same tab.
   const ownerViewResolved = !ownerKind || savedOwnerView || !ownerCounts ? null : ownerView;
-  useEffect(() => { if (ownerViewResolved && !embeddedLeadId && !selectedVoterId) setOwnerView(ownerViewResolved); }, [ownerViewResolved, embeddedLeadId, selectedVoterId]); // eslint-disable-line react-hooks/exhaustive-deps
+  void ownerViewResolved; void setOwnerView; void peopleLabel; void propertiesTabLabel;
   const clientCardPending = Boolean(selectedVoterId);
   const selectedClientKind = selectedVoter ? String(lockedKind ?? selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? '') : '';
   // Every type the client holds: the main one first, then the extra ones (a client can be a seller and a buyer together).
@@ -2188,9 +2190,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       {/* Desktop: rotating sentences, the clients / properties tabs and the trial summary share one row that scrolls away with the page. Phone: sentences, then the tabs. */}
       {((!activityOnly && !managedLeadOpen && freemium.isTrial) || (!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen)) && <div className={`${!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen ? 'mt-2.5 flex' : 'hidden sm:flex'} mb-2 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:mt-1 sm:flex-nowrap`}>
         {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="order-1 flex min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1"><TypewriterBanner brokersOnly /></div>}
-        {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div role="tablist" aria-label="תצוגה" className="order-2 mx-auto mb-1 flex w-full max-w-xs shrink-0 rounded-full bg-muted p-1 sm:order-none sm:mx-0 sm:mb-0 sm:w-72">
-          {(['clients', 'properties'] as const).map(v => <button key={v} type="button" role="tab" aria-selected={ownerView === v} onClick={() => setOwnerView(v)} className={`h-9 flex-1 rounded-full text-[15px] font-bold transition ${ownerView === v ? 'bg-background text-foreground shadow-sm' : 'text-muted-foreground'}`}>{v === 'properties' ? `${propertiesCount ?? ''} ${propertiesTabLabel}`.trim() : `${peopleCount ?? ''} ${peopleLabel}`.trim()}</button>)}
-        </div>}
         {!activityOnly && !managedLeadOpen && freemium.isTrial && (
           <div className="order-3 hidden shrink-0 sm:order-none sm:flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground w-fit ms-auto">
             <span>נותרו <span className="font-semibold text-foreground tabular-nums">{freemium.daysLeft}</span> ימי התנסות</span>

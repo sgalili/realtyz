@@ -595,6 +595,8 @@ export function PageHero() {
   const displayTitleWithCount = isTasksPage
     ? `${tasksTab ? TASK_TAB_LABELS[tasksTab] ?? 'מטלות' : 'כל המטלות'}${typeof tasksTitleCount === 'number' ? ` (${tasksTitleCount})` : ''}`
     : location.pathname.startsWith('/feedback') ? (searchParams.get('topic') ?? 'משוב כללי')
+    // A properties page under a client type (?view=properties) is titled and counted as properties only.
+    : categoryCountKey && searchParams.get('view') === 'properties' ? (categoryCountKey === 'sellers' ? `נכסים למכירה (${sidebarCounts?.sellers ?? 0})` : categoryCountKey === 'landlords' ? `נכסים להשכרה (${sidebarCounts?.landlords ?? 0})` : `נכסים (${(sidebarCounts?.sellers ?? 0) + (sidebarCounts?.landlords ?? 0)})`)
     : categoryCountKey ? `${displayTitle} (${clientTypeCountLabel(categoryCountKey === 'clients' ? 'all' : categoryCountKey === 'sellers' ? 'seller' : categoryCountKey === 'buyers' ? 'buyer' : categoryCountKey === 'landlords' ? 'landlord' : 'renter', sidebarCounts)})`
     : typeof categoryCount === 'number' ? `${displayTitle} (${categoryCount})` : displayTitle;
   const [inboxSearchOpen, setInboxSearchOpen] = React.useState(false);
@@ -818,6 +820,10 @@ export function PageHero() {
                       <span dir="ltr" className="ms-auto tabular-nums">({clientTypeCountLabel(kind, sidebarCounts)})</span>
                     </DropdownMenuItem>
                   ))}
+                  <DropdownMenuItem onSelect={() => navigate('/properties/found')} className="text-base">
+                    <span>נכסים שמצאתי</span>
+                    <span dir="ltr" className="ms-auto tabular-nums">({sidebarCounts?.foundListings ?? 0})</span>
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
             ) : (

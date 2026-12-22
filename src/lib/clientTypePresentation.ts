@@ -62,9 +62,10 @@ export function allClientsCount(counts?: ClientTypeCounts): number | undefined {
 /** "clients/properties" for pages that hold both, a plain number otherwise. */
 export function clientTypeCountLabel(kind: ClientPageKind | 'all', counts?: ClientTypeCounts): string {
   if (!counts) return '0';
-  if (kind === 'all') return `${allClientsCount(counts) ?? 0}/${(counts.sellers ?? 0) + (counts.landlords ?? 0)}`;
-  if (kind === 'seller') return `${ownerPeopleCount('seller', counts) ?? 0}/${counts.sellers ?? 0}`;
-  if (kind === 'landlord') return `${ownerPeopleCount('landlord', counts) ?? 0}/${counts.landlords ?? 0}`;
+  // Clients only: properties have their own pages and counts.
+  if (kind === 'all') return String(allClientsCount(counts) ?? 0);
+  if (kind === 'seller') return String(ownerPeopleCount('seller', counts) ?? 0);
+  if (kind === 'landlord') return String(ownerPeopleCount('landlord', counts) ?? 0);
   return String(clientTypeCount(kind, counts) ?? 0);
 }
 

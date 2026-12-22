@@ -95,6 +95,7 @@ export function AssignListingToClients({ listingId }: { listingId: string }) {
   const refresh = (leadId: string) => {
     void queryClient.invalidateQueries({ queryKey: key });
     void queryClient.invalidateQueries({ queryKey: ['client-saved-listings', leadId] });
+    void queryClient.invalidateQueries({ queryKey: ['client-linked-properties', leadId] });
   };
   const add = async (c: Client) => {
     // A seller or landlord owns the property; buyers and renters keep it as a match.
