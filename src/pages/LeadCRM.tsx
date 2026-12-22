@@ -9,6 +9,7 @@ import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate'
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { lazy, Suspense } from 'react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
+import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
 const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
 const EmbeddedClientChat = lazy(() => import('@/pages/OmnichannelInbox'));
@@ -2203,8 +2204,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {/* All clients, properties tab: sale / rent chips under the tabs, like the client type chips. */}
-      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="mb-2 flex justify-center gap-1.5">
-        {([[null, 'כל הנכסים', (ownerCounts?.sellers ?? 0) + (ownerCounts?.landlords ?? 0)], ['sale', 'למכירה', ownerCounts?.sellers], ['rent', 'להשכרה', ownerCounts?.landlords]] as const).map(([deal, label, n]) => { const on = propertyDeal === deal; return <button key={deal ?? 'all'} type="button" aria-pressed={on} onClick={() => setPropertyDeal(deal)} className={`h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-muted-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground'}`}><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
+      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="scrollbar-none mb-2 flex flex-nowrap justify-center gap-1.5 overflow-x-auto">
+        {([[null, 'כל הנכסים', (ownerCounts?.sellers ?? 0) + (ownerCounts?.landlords ?? 0) + (ownerCounts?.foundListings ?? 0), 'properties'], ['sale', 'למכירה', ownerCounts?.sellers, 'saleProperties'], ['rent', 'להשכרה', ownerCounts?.landlords, 'rentProperties'], ['found', 'שמצאתי', ownerCounts?.foundListings, 'foundProperties']] as const).map(([deal, label, n, entity]) => { const on = propertyDeal === deal; const E = ENTITY_ICONS[entity as EntityIconKey]; return <button key={deal ?? 'all'} type="button" aria-pressed={on} onClick={() => deal === 'found' ? navigate('/properties/found') : setPropertyDeal(deal)} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}><E.icon className={`h-3.5 w-3.5 ${on ? '' : E.color}`} aria-hidden /><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
       </div>}
       {/* Add Lead: inside the page, not a popup. A real row is inserted only after the broker fills the form. */}
       {addVoterOpen && <NewLeadDialog inline={!embeddedLeadId && !managedLeadOpen} open onOpenChange={setAddVoterOpen} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />}
@@ -2227,12 +2228,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         if (urlSide) { const params = new URLSearchParams(routeLocation.search); params.delete('side'); const q = params.toString(); navigate({ pathname: routeLocation.pathname, search: q ? `?${q}` : '' }, { replace: true, state: routeLocation.state }); }
                         setLeadKinds((cur) => on ? cur.filter((k) => k !== t.v) : [...cur, t.v]);
                       }}
-                      className={`h-7 shrink-0 rounded-full border px-2.5 text-xs font-medium transition-colors ${
+                      className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${
                         on
                           ? 'border-primary bg-primary text-primary-foreground'
-                          : 'border-border bg-background text-muted-foreground hover:border-primary hover:bg-primary hover:text-primary-foreground'
+                          : 'border-border bg-background text-foreground hover:bg-muted'
                       }`}
                     >
+                      {(() => { const entity = ({ seller: 'sellers', buyer: 'buyers', landlord: 'landlords', renter: 'renters' } as Record<string, EntityIconKey>)[t.v]; if (!entity) return null; const E = ENTITY_ICONS[entity]; return <E.icon className={`h-3.5 w-3.5 ${on ? '' : E.color}`} aria-hidden />; })()}
                       <span className="tabular-nums">{categoryCounts[t.v] ?? 0}</span> {t.label}
                     </button>
                   );

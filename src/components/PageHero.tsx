@@ -808,7 +808,19 @@ export function PageHero() {
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
                     <button type="button" className="inline-flex items-center gap-1 rounded-md text-xl font-bold outline-hidden focus:outline-hidden focus-visible:outline-hidden focus-visible:ring-0 sm:text-2xl" aria-label={`מעבר בין סוגי לקוחות, הנוכחי ${displayTitleWithCount}`}>
-                      {displayTitleWithCount}<ChevronDown className="h-5 w-5" aria-hidden="true" />
+                      {(() => {
+                        // The page's own icon from the menu, in white, before the title.
+                        const props = searchParams.get('view') === 'properties';
+                        const p = location.pathname;
+                        const entity: EntityIconKey = p.startsWith('/properties/found') ? 'foundProperties'
+                          : p.startsWith('/clients/sellers') ? (props ? 'saleProperties' : 'sellers')
+                          : p.startsWith('/clients/landlords') ? (props ? 'rentProperties' : 'landlords')
+                          : p.startsWith('/clients/buyers') ? 'buyers'
+                          : p.startsWith('/clients/renters') ? 'renters'
+                          : props ? 'properties' : 'clients';
+                        const E = ENTITY_ICONS[entity];
+                        return <E.icon className="ms-0.5 h-5 w-5 shrink-0 text-white sm:h-6 sm:w-6" aria-hidden="true" />;
+                      })()}{displayTitleWithCount}<ChevronDown className="h-5 w-5" aria-hidden="true" />
                     </button>
                   </h1>
                 </DropdownMenuTrigger>
@@ -824,7 +836,7 @@ export function PageHero() {
                         { title: 'משכירים', path: '/clients/landlords?view=clients', entity: 'landlords', count: sidebarCounts?.landlordClients },
                         { title: 'שוכרים', path: '/clients/renters', entity: 'renters', count: sidebarCounts?.renters },
                       ] },
-                      { title: 'נכסים', path: '/clients/sellers?view=properties', entity: 'properties', count: undefined, subs: [
+                      { title: 'נכסים', path: '/clients/all?view=properties', entity: 'properties', count: undefined, subs: [
                         { title: 'נכסים למכירה', path: '/clients/sellers?view=properties', entity: 'saleProperties', count: sidebarCounts?.sellers },
                         { title: 'נכסים להשכרה', path: '/clients/landlords?view=properties', entity: 'rentProperties', count: sidebarCounts?.landlords },
                         { title: 'נכסים שמצאתי', path: '/properties/found', entity: 'foundProperties', count: sidebarCounts?.foundListings },
