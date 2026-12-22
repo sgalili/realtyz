@@ -28,6 +28,8 @@ import { createProviderPacer, ProviderRateLimitError, retryAfterMs } from '../_s
 import { WEB_UNLOCKER_ZONE, unlockerRequestOptions, rotationDiagnostics } from '../_shared/brightDataRotation.ts';
 import { IMPORT_DISCOVERY_BUDGET_MS } from '../_shared/importScanPolicy.ts';
 import { BUYER_FEED_BUDGET_MS, shouldEnrichSearchGallery } from '../_shared/buyerSearchPolicy.ts';
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("yad2-unlocker", "2026-12-22a");
 const paceProvider = createProviderPacer();
 let providerRateLimit: ProviderRateLimitError | null = null;
 
@@ -2396,6 +2398,12 @@ Deno.serve(async (req) => {
         const pooled = await readMarketPool(admin, body, 1, inputUrl);
         if (pooled[0]) return await cachedResponse(pooled[0], "pool", null);
         return json({ success: true, results: [], served_from: "pool", records_saved: 0 });
+      }
+      // Super admins may retry an ad any time: an earlier attempt (failed or not) never blocks them for 24 hours.
+      const { data: superRole } = await admin.from("user_roles").select("user_id").eq("user_id", userId).eq("role", "super_admin").maybeSingle();
+      if (superRole) {
+        await admin.from("yad2_item_cache").update({ last_attempt_at: null, claim_token: null, fetched_at: null })
+          .eq("item_id", itemId.toLowerCase()).or(`claim_token.is.null,last_attempt_at.lt.${new Date(Date.now() - 3 * 60_000).toISOString()}`);
       }
       const { data: claim, error: claimError } = await admin.rpc("claim_yad2_item_import", { _item: itemId, _url: inputUrl });
       if (claimError) throw new Error(`cache_claim_failed: ${claimError.message}`);
