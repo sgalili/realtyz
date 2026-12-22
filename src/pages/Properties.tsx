@@ -20,6 +20,8 @@ import StandardPropertyCard from '@/components/public/StandardPropertyCard';
 import ManagedBoardTable from '@/components/properties/ManagedBoardTable';
 import type { PublicCard } from '@/pages/PublicListingsBoard';
 import { useListingFavorites } from '@/hooks/useListingFavorites';
+import { useFoundListings } from '@/hooks/useFoundListings';
+import { AssignListingToClients } from '@/components/properties/AssignListingToClients';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
 import PropertyContactActions from '@/components/public/PropertyContactActions';
@@ -177,7 +179,9 @@ function saveCache(s: SavedState, scope: string) {
 }
 
 /** lockedDeal: the same page inside the sellers (sale) or landlords (rent) page, showing only the office's own properties of that deal. */
-export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBanner = false }: { lockedDeal?: 'sale' | 'rent'; ownOnly?: boolean; hideBanner?: boolean } = {}) {
+export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBanner = false, found = false }: { lockedDeal?: 'sale' | 'rent'; ownOnly?: boolean; hideBanner?: boolean; found?: boolean } = {}) {
+  // Yad2 ads without an owner live in "נכסים שמצאתי", apart from the office's own sale and rent properties.
+  const { data: foundListings } = useFoundListings();
   const brokersOnly = useBrokersOnly();
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -872,7 +876,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
     // Blank / half-scraped rows never reach the screen.
     const relevant = results.filter(r => !!r.localId || isRelevantListing(r));
     // Inside sellers/landlords every office property counts, including ones imported from Yad2 (their source is yad2).
-    const results_ = ownOnly ? relevant.filter(r => !!r.localId) : relevant.filter(r => (r.source !== 'homely' || homelyConnected) && (r.sources?.length ? r.sources : [r.source]).some(source => activeSources.includes(source)));
+    const foundIds = foundListings?.ids;
+    const results_ = found ? relevant.filter(r => !!r.localId && !!foundIds?.has(r.localId)) : ownOnly ? relevant.filter(r => !!r.localId && !(lockedDeal && foundIds?.has(r.localId))) : relevant.filter(r => (r.source !== 'homely' || homelyConnected) && (r.sources?.length ? r.sources : [r.source]).some(source => activeSources.includes(source)));
     const bySource = sourceFilter
       ? results_.filter((r) => (r.sources ?? [r.source]).includes(sourceFilter))
       : results_;
@@ -881,7 +886,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
     const narrowed = base.filter((r) => r.listing_type === listingType);
     // Never let a toggle blank the table — keep the wider pool instead.
     return narrowed;
-  }, [results, listingType, ownOnly, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs]);
+  }, [results, listingType, ownOnly, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs, found, foundListings, lockedDeal]);
 
 
   const sortedResults = useMemo(() => {
@@ -1345,6 +1350,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                           {editingCardId === localId
                             ? <EditPropertyDialog inline open property={{ ...((r.raw ?? {}) as Record<string, unknown>), id: localId } as never} onOpenChange={value => { if (!value) setEditingCardId(null); }} onSaved={() => { setEditingCardId(null); afterInlineEdit(); }} />
                             : <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} toolbar={control => <PropertyToolbar listingId={localId} {...control} />} titlePrice={card.price ? <span className={`whitespace-nowrap text-lg font-bold ${card.deal_type === 'rent' ? 'text-sale' : 'text-success'}`}>₪{Number(card.price).toLocaleString('he-IL')}</span> : undefined} />}
+                          {found && editingCardId !== localId && <AssignListingToClients listingId={localId} />}
                           {editingCardId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="sticky bottom-0 z-20 -mx-3 -mb-3 border-t border-border bg-card px-3 pb-3 pt-2 lg:-mx-5 lg:-mb-5 lg:px-5 lg:pb-5" />}
                         </div>}
                       </AnimatedExpansion>
