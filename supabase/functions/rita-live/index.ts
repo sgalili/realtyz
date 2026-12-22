@@ -8,7 +8,7 @@ import { reportDeployed } from '../_shared/deployMark.ts';
 import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 import { RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
 
-reportDeployed('rita-live', '2026-12-22c');
+reportDeployed('rita-live', '2026-12-22d');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -159,8 +159,20 @@ Deno.serve(async req => {
         { role: 'user', content: JSON.stringify({ name: person?.full_name ?? null, questions: pending, facts }) },
       ] }),
     }).catch(() => null);
-    const answer = ai?.ok ? String((await ai.json().catch(() => null))?.choices?.[0]?.message?.content ?? '').trim() : '';
-    if (!answer) return fail('יצירת התשובה נכשלה');
+    let answer = ai?.ok ? String((await ai.json().catch(() => null))?.choices?.[0]?.message?.content ?? '').trim() : '';
+    if (!answer) {
+      // Without the AI service Rita still answers, from the facts she found.
+      console.warn(`[rita-live] answer_pending ai failed [${ai?.status ?? 'no_response'}]`);
+      const fmt = (n: unknown) => Number(n) > 0 ? `${Number(n).toLocaleString('he-IL')} ₪` : '';
+      const lines: string[] = [`${person?.full_name?.trim().split(/\s+/)[0] ?? 'היי'}, סליחה על העיכוב בתשובה.`];
+      const lic = facts.license as any;
+      if (lic) lines.push(lic.valid ? `רישיון ${lic.number}: בתוקף בפנקס המתווכים הרשמי.` : lic.registry_answered ? `רישיון ${lic.number}: לא מצאתי אותו בפנקס המתווכים. כדאי לבדוק שהמספר נכון.` : `רישיון ${lic.number}: פנקס המתווכים לא זמין כרגע, אבדוק שוב ואעדכן.`);
+      for (const f of (facts.form_inquiries as any[] | undefined) ?? []) lines.push(`ראיתי שהשארת פרטים על הנכס ב${[f.address, f.city].filter(Boolean).join(', ')}${fmt(f.price) ? ` (${fmt(f.price)})` : ''}. ${f.screening_questions?.[0] ?? 'מה התקציב שלך, ומתי תרצה להיכנס?'}`);
+      const cs = facts.client_search as any;
+      if (cs) lines.push(cs.best_matches?.length ? `ללקוח שלך מצאתי:\n${cs.best_matches.map((m: any) => `• ${[m.address || m.title, m.sqm ? `${m.sqm} מ״ר` : '', m.rooms ? `${m.rooms} חדרים` : '', fmt(m.price)].filter(Boolean).join(', ')}\n${m.link}`).join('\n')}` : 'ללקוח שלך עוד לא מצאתי התאמה מדויקת. אפשר להרחיב קצת את הטווח?');
+      lines.push(`כל הפרטים ממשיכים כאן:\n${link}`);
+      answer = lines.join('\n\n');
+    }
     const r = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/rita-live`, { method: 'POST', headers: { Authorization: req.headers.get('Authorization') ?? '', 'Content-Type': 'application/json' }, body: JSON.stringify({ action: 'admin_reply', session_id: wa.id, content: answer.slice(0, 4000) }) }).catch(() => null);
     const out = r ? await r.json().catch(() => ({})) : {};
     if (!r?.ok || !out.ok) return fail(out.message ?? 'השליחה נכשלה');
