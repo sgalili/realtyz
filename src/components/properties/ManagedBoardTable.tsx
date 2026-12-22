@@ -165,7 +165,13 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     const alignRow = () => { const row = el.querySelector<HTMLElement>('tr[data-open-row]'); if (row) el.scrollTo({ top: row.offsetTop, behavior: 'smooth' }); };
     const first = window.requestAnimationFrame(alignRow);
     const settle = window.setTimeout(alignRow, 620);
-    return () => { window.cancelAnimationFrame(first); window.clearTimeout(settle); };
+    // The property's tools pin right under its pinned title row, so neither ever covers the other.
+    const row = el.querySelector<HTMLElement>('tr[data-open-row]');
+    const measure = () => el.style.setProperty('--open-row-h', `${row?.offsetHeight ?? 0}px`);
+    measure();
+    const observer = row && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
+    if (row) observer?.observe(row);
+    return () => { window.cancelAnimationFrame(first); window.clearTimeout(settle); observer?.disconnect(); };
   }, [expandedId]);
 
   return (

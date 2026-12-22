@@ -1366,7 +1366,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                 ))}
               </div>
             )}
-            {!hasMore && !editingCardId && <Yad2MoreButton ownerId={activeWorkspaceId} />}
+            {/* Not on an open property's details. */}
+            {!hasMore && !editingCardId && !expandedCardKey && <Yad2MoreButton ownerId={activeWorkspaceId} />}
             {hasMore && (
               <div ref={sentinelRef} className="flex items-center justify-center py-6 text-xs text-muted-foreground gap-2">
                 <Loader2 className="h-4 w-4 animate-spin" />

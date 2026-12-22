@@ -199,8 +199,10 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
       // An imported ad shows its long description, so that is the text the broker edits.
       if (data) hydrateFromRow({ ...property, ...data, description: (data as any).long_description || data.description });
     })();
+    // Keyed by the property's id: hosts pass a fresh object on every render, and reloading on each
+    // render brought removed photos (and any other unsaved edit) back before the broker saved.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [property, open]);
+  }, [property?.id, open]);
 
   const mapAddress = addressMapQuery({ address, city, neighborhood });
   const mapTitle = fullPropertyAddress({ address, city, neighborhood }) || title || 'נכס';
@@ -307,7 +309,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
                   onClick={() => setListingType(t)}
                   className={`px-5 py-1.5 text-sm font-bold rounded-lg transition-colors ${
                     listingType === t
-                      ? 'bg-primary text-primary-foreground shadow-xs'
+                      ? (t === 'sale' ? 'bg-success text-white shadow-xs' : 'bg-sale text-white shadow-xs')
                       : 'text-muted-foreground hover:text-foreground'
                   }`}
                 >
@@ -539,15 +541,15 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
       onInputCapture={() => setDirty(true)} onChangeCapture={() => setDirty(true)}
       onClickCapture={(e) => { const t = (e.target as HTMLElement).closest('[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="menuitem"],[aria-pressed],input[type="file"],[data-photo-action]'); if (t) setDirty(true); }}>
       {/* Frozen while the form scrolls, so the edit can always be closed without scrolling back up. */}
-      <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 border-b border-border bg-card px-1 py-1.5">
+      <div data-edit-head className="sticky top-0 z-20 -mx-1 flex items-center gap-2 border-b border-border bg-card px-1 py-1.5">
         {/* Same header as the property's other panels: icon, title, and the up arrow that closes it. */}
         <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-primary"><Pencil className="h-[23px] w-[23px]" strokeWidth={1.8} /></span>
         <h3 className="min-w-0 flex-1 truncate text-base font-bold">עריכת הנכס</h3>
         <button type="button" aria-label="יציאה מעריכה" title="יציאה מעריכה" onClick={() => onOpenChange(false)} disabled={submitting} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronUp className="h-6 w-6" /></button>
       </div>
       {form}
-      {/* Only after a change: the save button, pinned to the bottom left corner of the screen. */}
-      {dirty && <div className="pointer-events-none sticky bottom-0 z-20 flex justify-end py-2">
+      {/* Always shown while editing: the save button, pinned to the bottom left corner of the screen. */}
+      {<div data-edit-save className="pointer-events-none sticky bottom-0 z-20 flex justify-end py-2">
         <Button onClick={handleSubmit} disabled={submitting} className="pointer-events-auto min-w-[140px] gap-1.5 shadow-lg bg-success text-success-foreground hover:bg-success/90"><Check className="h-4 w-4" />{submitting ? 'שומר...' : 'שמירת השינויים'}</Button>
       </div>}
     </section>

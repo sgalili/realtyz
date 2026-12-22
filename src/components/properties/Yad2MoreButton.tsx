@@ -17,7 +17,7 @@ export function Yad2MoreButton({ ownerId }: { ownerId: string | null | undefined
   });
   const more = !!data && hasMoreOnYad2(data.imported, data.total);
   const dispatch = (action: 'manual' | 'yad2' | 'import') => window.dispatchEvent(new CustomEvent('properties:add', { detail: { action } }));
-  return <div className="flex justify-center pt-4 pb-[calc(var(--app-footer-space,3rem)+1rem)]">
+  return <div data-yad2-more className="flex justify-center pt-4 pb-[calc(var(--app-footer-space,3rem)+1rem)]">
     <Button onClick={() => dispatch('yad2')} className="h-12 gap-2 rounded-md bg-success px-6 text-base font-semibold text-success-foreground shadow-none hover:bg-success/90"><Plus className="h-5 w-5" strokeWidth={2.5} />הוסף נכסים{more && data ? <span dir="ltr" className="tabular-nums opacity-80">{importRatioLabel(data.imported, data.total)}</span> : null}</Button>
   </div>;
 }
