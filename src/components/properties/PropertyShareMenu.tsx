@@ -19,6 +19,7 @@ import type { UnifiedResult } from '@/lib/propertySearch';
 import { shareProperties, mintShareUrlForResult, prepareCampaignListingIds, type ShareMode } from '@/lib/propertyShare';
 import { WhatsAppShareComposer } from './WhatsAppShareComposer';
 import { useMetaWaTemplates } from '@/hooks/useMetaWaTemplates';
+import { shortShareUrl } from '@/lib/shortShareLink';
 import { propertyShareTemplate, type PreparedPropertyShare } from '@/lib/propertyShareTemplate';
 import { withShareUtm } from '@/lib/shareTracking';
 import { showInventoryComingSoon, inventoryToolLocked } from '@/lib/inventoryCollection';
@@ -111,7 +112,8 @@ export function PropertyShareMenu({
     setPrepared([]);
     setPrepareError('');
     setPreparing(true);
-    Promise.all(results.map(async r => ({ r, url: withShareUtm(await mintShareUrlForResult(r), 'whatsapp') })))
+    // Always a short, tracked link, never the long share URL.
+    Promise.all(results.map(async r => ({ r, url: await shortShareUrl(withShareUtm(await mintShareUrlForResult(r), 'whatsapp'), r.city ? `נכס ${r.city}` : 'נכס') })))
       .then(items => { if (!cancelled) setPrepared(items); })
       .catch(() => { if (!cancelled) setPrepareError('לא ניתן להכין את קישור הנכס. יש לפתוח את השיתוף מחדש.'); })
       .finally(() => { if (!cancelled) setPreparing(false); });

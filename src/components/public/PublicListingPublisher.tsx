@@ -27,7 +27,7 @@ import { PriceInput } from "@/components/ui/price-input";
 import { LeadPriceSlider } from './LeadPriceSlider';
 import { SortablePhotoGrid } from './SortablePhotoGrid';
 import { PropertyAmenitiesFields } from './PropertyAmenitiesFields';
-import { floorNumber, updateFloorSelection, validFloorPair } from '@/lib/propertyFormOptions';
+import { floorNumber, updateFloorSelection, validFloorPair, UNKNOWN_TOTAL_FLOORS } from '@/lib/propertyFormOptions';
 import { commitPricingEdit, pricingEditWorkspace } from '@/lib/pricingSave';
 import { leadPriceLabel } from '@/lib/leadPriceLabel';
 import { leadPriceLevel, closingLevelClass, closingRewardLevel } from '@/lib/leadPriceRanges';
@@ -97,7 +97,7 @@ const importedVideoUrls = (src: any): string[] => Array.from(new Set([...(Array.
 const PROPERTY_TYPES = PROPERTY_TYPE_OPTIONS;
 const CONDITIONS = PROPERTY_CONDITION_OPTIONS;
 const FLOOR_OPTIONS = PROPERTY_FLOOR_OPTIONS;
-const TOTAL_FLOOR_OPTIONS = PROPERTY_FLOOR_OPTIONS;
+const TOTAL_FLOOR_OPTIONS = [UNKNOWN_TOTAL_FLOORS, ...PROPERTY_FLOOR_OPTIONS];
 const MAX_IMAGE_SIZE = 15 * 1024 * 1024;
 const MAX_VIDEO_SIZE = 100 * 1024 * 1024;
 
@@ -197,6 +197,9 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const ownerRoles = useWorkspaceOwnerRoles();
   const { level4Unlocked } = useAffiliateLicense();
   const isBroker = Boolean(user && activeWorkspace && !workspaceLoading && level4Unlocked && ownerRoles.some((r) => ['managing_broker', 'lead_agent', 'agent'].includes(r)));
+  // A registered broker's license comes from the profile: shown, never asked for again.
+  const profileLicense = brokerLicenseDigits(String(publisherProfile?.profile?.broker_license_number ?? ''));
+  const licenseFromProfile = Boolean(user && profileLicense && brokerLicenseSchema.safeParse(profileLicense).success);
   const publisherIdentity = workspacePublisherIdentity(activeWorkspaceId, publisherProfile?.ownerId ?? null, publisherProfile?.profile);
   const publisherName = publisherIdentity.name;
   const publisherPhone = publisherIdentity.phone;
@@ -232,6 +235,9 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const importTargetRef = useRef(importTarget);
   importTargetRef.current = importTarget;
   const [fields, setFields] = useState<PublicListingDraftFields>(EMPTY_PUBLIC_LISTING_DRAFT);
+  useEffect(() => {
+    if (licenseFromProfile && fields.brokerLicense !== profileLicense) setFields(current => ({ ...current, brokerLicense: profileLicense }));
+  }, [licenseFromProfile, profileLicense, fields.brokerLicense]);
   const brokersOnlyImport = useBrokersOnly();
   const showImportChoices = !brokersOnlyImport && brokerInventoryChoices(ownerRoles, isBroker, readyProperties?.length ?? 0) && fields.publisherType === 'broker';
   const roleNeedsOwnerDeclaration = publisherRequiresOwnership(fields.publisherType, pricingOnly);
@@ -430,7 +436,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const set = <K extends keyof PublicListingDraftFields>(key: K, value: PublicListingDraftFields[K]) =>
     setFields((current) => ({ ...current, [key]: value }));
   useEffect(() => {
-    if (fields.floor && fields.totalFloors && !(fields.totalFloors ? validFloorPair(fields.floor, fields.totalFloors) : Boolean(fields.floor))) {
+    if (fields.floor && fields.totalFloors && !validFloorPair(fields.floor, fields.totalFloors)) {
       setFields(current => updateFloorSelection(current, 'totalFloors', current.totalFloors));
     }
   }, [fields.floor, fields.totalFloors]);
@@ -532,7 +538,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           publisher_type: draftFields.publisherType,
           street: street || null,
            media_videos: Array.from(new Set([...(Array.isArray(source?.features?.media_videos) ? source.features.media_videos : []), ...importedVideoUrls(source), ...clips])),
-          total_floors: draftFields.totalFloors || null,
+          total_floors: draftFields.totalFloors && draftFields.totalFloors !== UNKNOWN_TOTAL_FLOORS ? draftFields.totalFloors : null,
           elevator: draftFields.elevator,
           elevator_count: draftFields.elevatorCount ?? (draftFields.elevator ? '1' : '0'),
           parking_count: draftFields.parkingCount ?? (draftFields.parking ? '1' : '0'),
@@ -663,7 +669,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
 
   const stepValid = () => {
     if (step === 2) return Boolean(fields.propertyType);
-    if (step === 3) return Boolean(fields.city.trim() && (fields.street.trim() || fields.address.trim()) && (fields.totalFloors ? validFloorPair(fields.floor, fields.totalFloors) : Boolean(fields.floor)));
+    if (step === 3) return Boolean(fields.city.trim() && (fields.street.trim() || fields.address.trim()) && validFloorPair(fields.floor, fields.totalFloors));
     if (step === 4) return Boolean(fields.rooms);
     if (step === 5) return Boolean(fields.sqm || fields.builtSqm);
     if (step === 8) return Boolean(Number(fields.price) > 0 && (brokersOnlyMode || fields.commissionTermsAccepted));
@@ -904,19 +910,22 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
       case 0: return Boolean(f.publisherType);
       case 1: return Boolean(f.dealType);
       case 2: return Boolean(f.propertyType);
-      case 3: return Boolean(f.city.trim() && (f.street.trim() || f.address.trim()) && (f.totalFloors ? validFloorPair(f.floor, f.totalFloors) : Boolean(f.floor)));
+      case 3: return Boolean(f.city.trim() && (f.street.trim() || f.address.trim()) && validFloorPair(f.floor, f.totalFloors));
       case 4: return Boolean(f.rooms);
       case 5: return Boolean(f.sqm || f.builtSqm);
       case 6: return photos > 0 || files.length > 0 || videos.length > 0;
       case 7: return Boolean(f.contactName?.trim().split(/\s+/).length >= 2 && f.contactWhatsapp.replace(/\D/g, '').length >= 9 && (f.publisherType !== 'broker' || isBroker || !user || brokerLicenseSchema.safeParse(f.brokerLicense ?? '').success));
-      case 8: return pricingCardComplete(f);
+      case 8: return brokersOnlyMode ? Number(f.price) > 0 : pricingCardComplete(f);
       default: return false;
     }
   };
 
   // The publish button stays disabled until every mandatory detail is complete.
   const hasMedia = (Array.isArray((fields.importedListing as any)?.photos) ? (fields.importedListing as any).photos.length : 0) > 0 || importedVideoUrls(fields.importedListing).length > 0 || files.length > 0 || videos.length > 0;
-  const missingPublish = useMemo(() => missingPublishFields(fields, hasMedia, roleNeedsOwnerDeclaration), [fields, hasMedia, roleNeedsOwnerDeclaration]);
+  // Brokers-only: no commissions or partner rewards, so nothing about them is ever missing.
+  const COMMISSION_ITEMS = ['עמלה לפחות לסוג פנייה אחד', 'עמלת סגירה', 'אישור מנגנון העמלות'];
+  const missingPublish = useMemo(() => missingPublishFields(fields, hasMedia, roleNeedsOwnerDeclaration).filter(item => !brokersOnlyMode || !COMMISSION_ITEMS.includes(item)), [fields, hasMedia, roleNeedsOwnerDeclaration, brokersOnlyMode]);
+  const pricingMissing = pricingCardMissing(fields).filter(item => !brokersOnlyMode || item === 'מחיר הנכס');
   const canPublish = missingPublish.length === 0 && (fields.publisherType !== 'broker' || isBroker || !user || brokerLicenseSchema.safeParse(fields.brokerLicense ?? '').success);
 
   const renderStep = (step: number) => (
@@ -1060,8 +1069,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                 {fields.area && <div><Input aria-label="אזור" placeholder="אזור" value={fields.area} onChange={(e) => set('area', e.target.value)} /></div>}
               </div>}
               <div className="grid grid-cols-2 gap-2">
-                <div><Select value={fields.floor} onValueChange={value => setFields(current => updateFloorSelection(current, 'floor', value))}><SelectTrigger aria-label="קומה *" id="wizard-floor"><SelectValue placeholder="קומה *" /></SelectTrigger><SelectContent>{FLOOR_OPTIONS.map((option) => <SelectItem key={option} value={option} disabled={Boolean(fields.totalFloors && floorNumber(option) > floorNumber(fields.totalFloors))}>{option === 'קרקע' ? option : `קומה ${option}`}</SelectItem>)}</SelectContent></Select></div>
-                <div><Select value={fields.totalFloors} onValueChange={value => setFields(current => updateFloorSelection(current, 'totalFloors', value))}><SelectTrigger aria-label="כמה קומות יש בבניין? *" id="wizard-total-floors"><SelectValue placeholder="כמה קומות יש בבניין? *" /></SelectTrigger><SelectContent>{TOTAL_FLOOR_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option === 'קרקע' ? option : `${option} קומות`}</SelectItem>)}</SelectContent></Select></div>
+                <div><Select value={fields.floor} onValueChange={value => setFields(current => updateFloorSelection(current, 'floor', value))}><SelectTrigger aria-label="קומה *" id="wizard-floor"><SelectValue placeholder="קומה *" /></SelectTrigger><SelectContent>{FLOOR_OPTIONS.map((option) => <SelectItem key={option} value={option} disabled={Boolean(fields.totalFloors && fields.totalFloors !== UNKNOWN_TOTAL_FLOORS && floorNumber(option) > floorNumber(fields.totalFloors))}>{option === 'קרקע' ? option : `קומה ${option}`}</SelectItem>)}</SelectContent></Select></div>
+                <div><Select value={fields.totalFloors} onValueChange={value => setFields(current => updateFloorSelection(current, 'totalFloors', value))}><SelectTrigger aria-label="כמה קומות יש בבניין? *" id="wizard-total-floors"><SelectValue placeholder="כמה קומות יש בבניין? *" /></SelectTrigger><SelectContent>{TOTAL_FLOOR_OPTIONS.map((option) => <SelectItem key={option} value={option}>{option === 'קרקע' || option === UNKNOWN_TOTAL_FLOORS ? option : `${option} קומות`}</SelectItem>)}</SelectContent></Select></div>
               </div>
             </div>
           )}
@@ -1107,10 +1116,12 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
 
           {step === 7 && (
             <div className="space-y-3">
-               <div><Input aria-label="השם שלך *" placeholder="השם שלך *" id="publisher-name" readOnly={fields.publisherType === 'broker' && isBroker} value={fields.contactName} onChange={(e) => set('contactName', e.target.value)} /></div>
+               <div className="relative"><Input aria-label="השם שלך *" placeholder="השם שלך *" id="publisher-name" readOnly={fields.publisherType === 'broker' && isBroker} className={fields.publisherType === 'broker' && licenseFromProfile ? 'pe-3 ps-28' : undefined} value={fields.contactName} onChange={(e) => set('contactName', e.target.value)} />
+                 {/* The broker license from the profile, at the end of the name row: already verified, never asked again. */}
+                 {fields.publisherType === 'broker' && licenseFromProfile && <span className="pointer-events-none absolute inset-y-0 end-3 flex items-center gap-1 text-xs text-muted-foreground" title="מספר רישיון תיווך">רישיון <bdi dir="ltr" className="font-semibold text-foreground tabular-nums">{profileLicense}</bdi></span>}</div>
                 <div><Input aria-label="מספר ווטסאפ *" placeholder="* מספר ווטסאפ" id="publisher-whatsapp" inputMode="tel" dir="ltr" className="text-right placeholder:[direction:rtl]" value={formatIlPhone(fields.contactWhatsapp)} onChange={(e) => set('contactWhatsapp', formatIlPhone(e.target.value))} /></div>
-                {fields.publisherType === 'broker' && !isBroker && !!user && <div className="space-y-1"><Input aria-label="מספר רישיון תיווך *" placeholder="* מספר רישיון תיווך" id="publisher-broker-license" inputMode="numeric" dir="ltr" className="text-right placeholder:[direction:rtl]" value={fields.brokerLicense ?? ''} onChange={(e) => set('brokerLicense', brokerLicenseDigits(e.target.value))} /><p className="text-[13px] text-muted-foreground">הרישיון יאומת יחד עם אימות ה-SMS.</p></div>}
-                <div><Input aria-label="אימייל" placeholder="אימייל" id="publisher-email" type="email" dir="ltr" className="text-right placeholder:text-right placeholder:[direction:rtl]" value={fields.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} /></div>
+                {fields.publisherType === 'broker' && !isBroker && !!user && !licenseFromProfile && <div className="space-y-1"><Input aria-label="מספר רישיון תיווך *" placeholder="* מספר רישיון תיווך" id="publisher-broker-license" inputMode="numeric" dir="ltr" className="text-right placeholder:[direction:rtl]" value={fields.brokerLicense ?? ''} onChange={(e) => set('brokerLicense', brokerLicenseDigits(e.target.value))} /></div>}
+                <div><Input aria-label="אימייל (רשות)" placeholder="אימייל (רשות)" id="publisher-email" type="email" dir="ltr" className="text-right placeholder:text-right placeholder:[direction:rtl]" value={fields.contactEmail} onChange={(e) => set('contactEmail', e.target.value)} /></div>
             </div>
           )}
 
@@ -1232,7 +1243,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
             setSeeker(false); setRolePicked(false); setImportSlide(false);
           }}><ArrowRight className="h-5 w-5" /></Button>}
           <DialogTitle>
-            {pricingOnly ? <span>מחיר והגדרת תגמולים</span> : reviewMode ? 'פרסום מודעה' : step > 0 ? `${step} / 8 · ${STEP_TITLES[step]}` : brokersOnlyImport ? 'הוספת נכס' : STEP_TITLES[step]}
+            {pricingOnly ? <span>{brokersOnlyMode ? 'מחיר' : 'מחיר והגדרת תגמולים'}</span> : reviewMode ? 'פרסום מודעה' : step > 0 ? `${step} / 8 · ${step === 8 && brokersOnlyMode ? 'מחיר' : STEP_TITLES[step]}` : brokersOnlyImport ? 'הוספת נכס' : STEP_TITLES[step]}
           </DialogTitle>
           {pricingOnly && <p className="text-sm text-muted-foreground">{(fields.importedListing as { property_title?: string } | undefined)?.property_title || [addressLine, fields.city].filter(Boolean).join(', ')}</p>}
         </DialogHeader>
@@ -1246,10 +1257,10 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                   <AccordionTrigger className="items-start gap-3 px-4 text-start hover:no-underline [&>svg]:mt-0.5">
                     <span className="flex min-w-0 flex-1 flex-col gap-1"><span className="flex min-w-0 items-start gap-3">
                       <span className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-sm ${stepFilled(i) ? 'bg-success/10 text-success' : 'bg-muted text-muted-foreground'}`} aria-label={`שלב ${i} מתוך 8`}>{i}</span>
-                      <span className={cn("min-w-0 flex-1", expandedStep === `step-${i}` && "font-bold")}>{title}</span>
-                      <span className={`shrink-0 text-xs ${stepFilled(i) ? 'text-success' : 'text-muted-foreground'}`}>{stepFilled(i) ? 'הושלם' : <>{i === 8 && pricingCardMissing(fields).length ? `חסר: ${pricingCardMissing(fields).join(' · ')}` : 'חסרים פרטים'}<span className="text-destructive"> *</span></>}</span>
+                      <span className={cn("min-w-0 flex-1", expandedStep === `step-${i}` && "font-bold")}>{i === 8 && brokersOnlyMode ? 'מחיר' : title}</span>
+                      <span className={`shrink-0 text-xs ${stepFilled(i) ? 'text-success' : 'text-muted-foreground'}`}>{stepFilled(i) ? 'הושלם' : <>{i === 8 && pricingMissing.length ? `חסר: ${pricingMissing.join(' · ')}` : 'חסרים פרטים'}<span className="text-destructive"> *</span></>}</span>
                     </span>
-                    {i === 8 && expandedStep !== 'step-8' && Number(fields.price) > 0 && <span className="flex w-full flex-col gap-2" aria-live="polite"><span className="text-lg font-bold text-foreground"><span className="me-1 text-xs font-medium text-muted-foreground">{fields.dealType === 'rent' ? 'שכירות לחודש:' : 'מחיר:'}</span>{fmtILS(Number(fields.price))}</span><span className="flex w-full flex-wrap items-center justify-between gap-x-1 gap-y-1 text-xs font-normal"><span className={cn('flex items-center gap-0.5', Number(fields.commissionDeal) === 0 ? 'text-destructive' : closingLevelClass(closingRewardLevel(fields.commissionDeal, fields.commissionDealType, fields.dealType, Number(fields.price))) ?? 'text-muted-foreground')} title={`סגירה: ${fmtILS(fields.commissionDealType === 'fixed' ? Number(fields.commissionDeal) : closingFeeAmount(Number(fields.commissionDeal) || 0, Number(fields.price)))}`}><Trophy className="h-5 w-5" strokeWidth={1} aria-hidden="true" /><span className="sr-only">סגירה: </span><span dir="ltr">{fmtILS(fields.commissionDealType === 'fixed' ? Number(fields.commissionDeal) : closingFeeAmount(Number(fields.commissionDeal) || 0, Number(fields.price)))}</span></span>{LEAD_TYPES.filter(({ key }) => Number(fields[`commission${key}`]) > 0).map(({ key, tier, label }) => { const amount = Number(fields[`commission${key}`]); return <span key={key} className={cn('flex items-center gap-0.5', closingLevelClass(leadPriceLevel(tier, amount)) ?? 'text-muted-foreground')} title={`${label}: ${fmtILS(amount)}`}><span aria-hidden="true">{key === 'Form' ? <LeadFormIcon className="h-5 w-5" strokeWidth={1} /> : key === 'Whatsapp' ? <PublisherWhatsAppIcon className="h-5 w-5" strokeWidth={1} /> : <LeadPhoneIcon className="h-5 w-5" strokeWidth={1} />}</span><span className="sr-only">{label}: </span><span dir="ltr">{fmtILS(amount)}</span></span>; })}</span></span>}
+                    {i === 8 && expandedStep !== 'step-8' && Number(fields.price) > 0 && <span className="flex w-full flex-col gap-2" aria-live="polite"><span className="text-lg font-bold text-foreground"><span className="me-1 text-xs font-medium text-muted-foreground">{fields.dealType === 'rent' ? 'שכירות לחודש:' : 'מחיר:'}</span>{fmtILS(Number(fields.price))}</span><span className={cn("flex w-full flex-wrap items-center justify-between gap-x-1 gap-y-1 text-xs font-normal", !showRewards && "hidden")}><span className={cn('flex items-center gap-0.5', Number(fields.commissionDeal) === 0 ? 'text-destructive' : closingLevelClass(closingRewardLevel(fields.commissionDeal, fields.commissionDealType, fields.dealType, Number(fields.price))) ?? 'text-muted-foreground')} title={`סגירה: ${fmtILS(fields.commissionDealType === 'fixed' ? Number(fields.commissionDeal) : closingFeeAmount(Number(fields.commissionDeal) || 0, Number(fields.price)))}`}><Trophy className="h-5 w-5" strokeWidth={1} aria-hidden="true" /><span className="sr-only">סגירה: </span><span dir="ltr">{fmtILS(fields.commissionDealType === 'fixed' ? Number(fields.commissionDeal) : closingFeeAmount(Number(fields.commissionDeal) || 0, Number(fields.price)))}</span></span>{LEAD_TYPES.filter(({ key }) => Number(fields[`commission${key}`]) > 0).map(({ key, tier, label }) => { const amount = Number(fields[`commission${key}`]); return <span key={key} className={cn('flex items-center gap-0.5', closingLevelClass(leadPriceLevel(tier, amount)) ?? 'text-muted-foreground')} title={`${label}: ${fmtILS(amount)}`}><span aria-hidden="true">{key === 'Form' ? <LeadFormIcon className="h-5 w-5" strokeWidth={1} /> : key === 'Whatsapp' ? <PublisherWhatsAppIcon className="h-5 w-5" strokeWidth={1} /> : <LeadPhoneIcon className="h-5 w-5" strokeWidth={1} />}</span><span className="sr-only">{label}: </span><span dir="ltr">{fmtILS(amount)}</span></span>; })}</span></span>}
                     </span>
                   </AccordionTrigger>
                   <AccordionContent className="px-4">{renderStep(i)}</AccordionContent>
@@ -1264,8 +1275,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
               <span>אני בעל/ת הנכס או מי מטעמו, ללא רישיון תיווך, ומורשה לפרסם את הנכס והתמונות.</span>
             </label>}
               <div className="flex items-start gap-2 text-sm leading-snug publisher-consents">
-                <Checkbox id="publication-consent" aria-label="אישור התקנון, הפרטיות, מנגנון העמלות ותנאי התיווך" checked={fields.termsAccepted && Boolean(fields.commissionTermsAccepted)} onCheckedChange={checked => setFields(current => ({ ...current, termsAccepted: checked === true, commissionTermsAccepted: checked === true }))} className="mt-0.5 rounded-none" />
-                <span><label htmlFor="publication-consent">קראתי, הבנתי ואני מאשר/ת את </label><Button type="button" variant="link" className="h-auto p-0 text-sm font-bold consent-link" onClick={() => setLegalSection('terms')}>התקנון</Button>, <a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-bold consent-link">הפרטיות</a>, <Dialog>
+                <Checkbox id="publication-consent" aria-label={brokersOnlyMode ? "אישור התקנון והפרטיות" : "אישור התקנון, הפרטיות, מנגנון העמלות ותנאי התיווך"} checked={fields.termsAccepted && Boolean(fields.commissionTermsAccepted)} onCheckedChange={checked => setFields(current => ({ ...current, termsAccepted: checked === true, commissionTermsAccepted: checked === true }))} className="mt-0.5 rounded-none" />
+                <span><label htmlFor="publication-consent">קראתי, הבנתי ואני מאשר/ת את </label><Button type="button" variant="link" className="h-auto p-0 text-sm font-bold consent-link" onClick={() => setLegalSection('terms')}>התקנון</Button>{brokersOnlyMode ? ' ו' : ', '}<a href="/privacy-policy" target="_blank" rel="noopener noreferrer" className="font-bold consent-link">הפרטיות</a>{brokersOnlyMode ? '.' : <>, <Dialog>
                   <DialogTrigger asChild>
                     <Button type="button" variant="link" className="h-auto p-0 text-sm font-bold consent-link">מנגנון העמלות</Button>
                   </DialogTrigger>
@@ -1284,7 +1295,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                       <p>החיוב מתבצע רק על פנייה אמיתית שנרשמה במערכת, ולא על צפיות או קליקים.</p>
                     </div>
                   </DialogContent>
-                </Dialog><label htmlFor="publication-consent"> ואת </label><Button type="button" variant="link" className="h-auto p-0 text-sm font-bold consent-link" onClick={() => setLegalSection('brokerage')}>תנאי התיווך</Button>.</span>
+                </Dialog><label htmlFor="publication-consent"> ואת </label><Button type="button" variant="link" className="h-auto p-0 text-sm font-bold consent-link" onClick={() => setLegalSection('brokerage')}>תנאי התיווך</Button>.</>}</span>
               </div>
               <label htmlFor="publisher-marketing-consent" className="flex items-start gap-2 text-sm">
                 <Checkbox id="publisher-marketing-consent" className="rounded-none" checked={fields.marketingAccepted} onCheckedChange={(checked) => set('marketingAccepted', checked === true)} />
@@ -1333,7 +1344,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <Dialog open={confirming} onOpenChange={setConfirming}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-2xl"><PublicationLeadHelp /><DialogHeader className="px-6"><DialogTitle className="text-right">מחירים ותגמולים לפני פרסום</DialogTitle></DialogHeader>
+      <Dialog open={confirming} onOpenChange={setConfirming}><DialogContent dir="rtl" className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">{!brokersOnlyMode && <PublicationLeadHelp />}<DialogHeader className="px-6"><DialogTitle className="text-right">{brokersOnlyMode ? 'אישור פרסום' : 'מחירים ותגמולים לפני פרסום'}</DialogTitle></DialogHeader>
         <div className="space-y-3">
           {primaryPhoto && <img src={primaryPhoto} alt="תמונת הנכס הראשית" className="aspect-video w-full rounded-md object-cover" />}
           <p className="text-xs font-semibold text-muted-foreground">{fields.dealType === 'rent' ? 'להשכרה' : 'למכירה'} · {fields.propertyType}</p>
@@ -1342,15 +1353,15 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           <p className="text-2xl font-bold text-primary">₪{Number(fields.price || 0).toLocaleString('he-IL')}{fields.dealType === 'rent' ? ' / לחודש' : ''}</p>
           <dl className="grid grid-cols-3 gap-2 border-y border-border py-3 text-center text-sm">
             {fields.rooms && <div><dt className="text-xs text-muted-foreground">חדרים</dt><dd className="mt-1 font-semibold">{fields.rooms}</dd></div>}
-            {fields.floor && <div><dt className="text-xs text-muted-foreground">קומה</dt><dd className="mt-1 font-semibold">{fields.floor}{fields.totalFloors ? ` מתוך ${fields.totalFloors}` : ''}</dd></div>}
+            {fields.floor && <div><dt className="text-xs text-muted-foreground">קומה</dt><dd className="mt-1 font-semibold">{fields.floor}{fields.totalFloors && fields.totalFloors !== UNKNOWN_TOTAL_FLOORS ? ` מתוך ${fields.totalFloors}` : ''}</dd></div>}
             {(fields.sqm || fields.builtSqm) && <div><dt className="text-xs text-muted-foreground">שטח</dt><dd className="mt-1 font-semibold">{fields.sqm || fields.builtSqm} מ״ר</dd></div>}
           </dl>
         </div>
-        <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-[16px] font-medium leading-relaxed text-foreground">{fields.brokerLicenseReview ? 'הנכס יישמר וימתין לאישור הרישיון לפני פרסום.' : allLeadPricesZero(fields) ? 'לאחר האישור הנכס יפורסם מיד למתווכים שותפים מורשים בלבד. הוא לא יוצג בלוח הציבורי לכל השותפים ויישאר בנכסים שלי.' : 'לאחר האישור הנכס יפורסם מיד בלוח הנכסים הציבורי ובעמוד הנכסים שלי שלך.'}</p>
-        {allLeadPricesZero(fields) && <ZeroLeadPriceWarning />}
+        <p className="rounded-md border border-primary/30 bg-primary/5 p-3 text-[16px] font-medium leading-relaxed text-foreground">{fields.brokerLicenseReview ? 'הנכס יישמר וימתין לאישור הרישיון לפני פרסום.' : brokersOnlyMode ? 'לאחר האישור הנכס יפורסם מיד ויישמר בנכסים שלי.' : allLeadPricesZero(fields) ? 'לאחר האישור הנכס יפורסם מיד למתווכים שותפים מורשים בלבד. הוא לא יוצג בלוח הציבורי לכל השותפים ויישאר בנכסים שלי.' : 'לאחר האישור הנכס יפורסם מיד בלוח הנכסים הציבורי ובעמוד הנכסים שלי שלך.'}</p>
+        {!brokersOnlyMode && allLeadPricesZero(fields) && <ZeroLeadPriceWarning />}
         {renderStep(8)}
-        {user && <AccountLeadBudget key={activeWorkspaceId} ownerId={activeWorkspaceId} />}
-        <div className="flex justify-between gap-2"><Button variant="outline" disabled={publishing} onClick={() => setConfirming(false)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()}>{publishing ? 'מפרסם…' : 'שמירת מחירים ופרסום'}</Button></div>
+        {user && !brokersOnlyMode && <AccountLeadBudget key={activeWorkspaceId} ownerId={activeWorkspaceId} />}
+        <div className="flex justify-between gap-2"><Button variant="outline" disabled={publishing} onClick={() => setConfirming(false)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()}>{publishing ? 'מפרסם…' : brokersOnlyMode ? 'פרסום הנכס' : 'שמירת מחירים ופרסום'}</Button></div>
       </DialogContent></Dialog>
     </Dialog>
     </>

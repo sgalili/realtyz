@@ -1,3 +1,4 @@
+import { shortShareUrl } from '@/lib/shortShareLink';
 import { Table } from '@/components/ui/table';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
@@ -458,7 +459,8 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
     if (error) throw error;
     const token = (data as any)?.token;
     if (!token) throw new Error('לא התקבל טוקן שיתוף');
-    return publicUrl(`/share/property/${token}`);
+    // Always the short, tracked link.
+    return shortShareUrl(publicUrl(`/share/property/${token}`), r.city ? `נכס ${r.city}` : 'נכס');
   }, []);
 
   const buildOfferMessage = useCallback((r: WebtivResult, shareUrl: string) => {

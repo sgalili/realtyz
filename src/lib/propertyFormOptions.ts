@@ -9,12 +9,17 @@ export const PROPERTY_VIEW_OPTIONS = ['ללא נוף', 'נוף פתוח', 'נו�
 export const PROPERTY_AIR_OPTIONS = ['1', '2', '3', '4'];
 
 export const floorNumber = (value: string) => value === 'קרקע' ? 0 : Number.parseInt(value, 10);
+/** "Unknown" building height: any floor is accepted. */
+export const UNKNOWN_TOTAL_FLOORS = 'לא ידוע';
+const knownTotal = (totalFloors: string) => Boolean(totalFloors && totalFloors !== UNKNOWN_TOTAL_FLOORS);
+/** A floor is enough; the building height, when known, must not be below it. */
 export function validFloorPair(floor: string, totalFloors: string) {
-  return Boolean(floor && totalFloors && floorNumber(floor) <= floorNumber(totalFloors));
+  return Boolean(floor && (!knownTotal(totalFloors) || floorNumber(floor) <= floorNumber(totalFloors)));
 }
 export function updateFloorSelection(current: PublicListingDraftFields, key: 'floor' | 'totalFloors', value: string): PublicListingDraftFields {
   if (key === 'floor' && value === 'קרקע') return { ...current, floor: value, totalFloors: value };
-  if (key === 'floor' && current.totalFloors && floorNumber(value) > floorNumber(current.totalFloors)) return current;
+  if (key === 'totalFloors' && value === UNKNOWN_TOTAL_FLOORS) return { ...current, totalFloors: value };
+  if (key === 'floor' && knownTotal(current.totalFloors) && floorNumber(value) > floorNumber(current.totalFloors)) return current;
   return { ...current, [key]: value, ...(key === 'totalFloors' && current.floor && floorNumber(current.floor) > floorNumber(value) ? { floor: value } : {}) };
 }
 export function toggleBalconyType(current: string[], option: string) {
