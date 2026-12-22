@@ -89,10 +89,13 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
       </div>
       <div className="grid grid-cols-4 gap-2">
         {small.map(({ key, icon: Icon, label, hint, to, color, count }) => (
-          <button key={key} type="button" onClick={() => open(to)} title={hint} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background px-2 py-2 text-foreground shadow-sm transition hover:bg-background">
-            <Icon className={`h-5 w-5 shrink-0 ${color}`} strokeWidth={1.8} />
-            <span className={`text-base font-extrabold tabular-nums ${color}`}>{fmt(count)}</span>
-            <span className="hidden truncate text-xs font-bold sm:inline">{label}</span>
+          <button key={key} type="button" onClick={() => open(to)} title={hint} className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-xl border border-border/70 bg-background px-1 pb-1.5 pt-2 text-foreground shadow-sm transition hover:bg-background">
+            {/* Icon and number on one line, the name under them on every screen. */}
+            <span className="flex items-center justify-center gap-1.5">
+              <Icon className={`h-5 w-5 shrink-0 ${color}`} strokeWidth={1.8} />
+              <span className={`text-base font-extrabold tabular-nums ${color}`}>{fmt(count)}</span>
+            </span>
+            <span className="max-w-full truncate text-xs font-bold">{label}</span>
           </button>
         ))}
       </div>
