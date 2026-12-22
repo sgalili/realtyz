@@ -11,6 +11,8 @@ import { useWorkspace } from '@/hooks/useWorkspace';
 import ExpandedPropertyDetails from '@/components/public/ExpandedPropertyDetails';
 import PropertyGallerySlider from '@/components/public/PropertyGallerySlider';
 import PropertyContactActions from '@/components/public/PropertyContactActions';
+import { AssignListingToClients, PROPERTY_ASSIGN_EVENT } from '@/components/properties/AssignListingToClients';
+import { useFoundListings } from '@/hooks/useFoundListings';
 import { OwnerListingActions, PROPERTY_EDIT_INLINE_EVENT } from '@/components/properties/PropertyRowActions';
 import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
 import { EditPropertyDialog } from '@/components/properties/EditPropertyDialog';
@@ -77,9 +79,16 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
       setExpandedId(row.key);
       setEditingId(listingId);
     };
+    const onAssign = (event: Event) => {
+      const row = results.find(r => r.localId === (event as CustomEvent<{ listingId?: string }>).detail?.listingId);
+      if (!row) return;
+      setRevealedKey(null); setEditingId(null); setExpandedId(row.key);
+    };
     window.addEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
-    return () => window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
+    window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
+    return () => { window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit); window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign); };
   }, [results]);
+  const { data: foundListings } = useFoundListings();
   useEffect(() => { if (!expandedId) setEditingId(null); }, [expandedId]);
   // The row menu (three dots) sits past the table's right edge; a leftward swipe on one row brings it in for a few seconds.
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
@@ -218,6 +227,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                           : open && (localId
                           ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
+                        {open && localId && editingId !== localId && foundListings?.ids.has(localId) && <AssignListingToClients listingId={localId} />}
                       </div>
                     </AnimatedExpansion>
                     {open && localId && editingId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions showShare={false} formAsButton compact className="sticky bottom-0 z-20 mx-3 border-t border-border bg-card py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:mx-5" style={wrapWidth ? { width: `calc(${wrapWidth}px - 24px)` } : undefined} />}

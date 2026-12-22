@@ -149,6 +149,12 @@ function PropertiesHeroAddButton() {
   const brokersOnly = useBrokersOnly();
   const dispatch = (action: "manual" | "yad2" | "import" | "homely") =>
     window.dispatchEvent(new CustomEvent("properties:add", { detail: { action } }));
+  // Brokers: one tap opens the add property panel straight on the Yad2 link.
+  if (brokersOnly) return (
+    <Button size="icon" variant="ghost" onClick={() => dispatch("yad2")} className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="הוספת נכס" title="הוספת נכס">
+      <Plus className="!h-5 !w-5" strokeWidth={2.5} />
+    </Button>
+  );
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>

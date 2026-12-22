@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, Check } from 'lucide-react';
+import { ChevronDown, Check, Plus } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useAppMode } from '@/hooks/useAppMode';
@@ -89,7 +89,7 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
             {value?.id === property.id && <Check className="h-4 w-4 shrink-0" />}
           </Button>)}
       </div>
-      <div className="border-t border-border pt-2"><Button type="button" variant="ghost" className="w-full" onClick={() => { setOpen(false); setIntakeOpen(true); }}>הוספת נכס</Button></div>
+      <div className="border-t border-border pt-2"><Button type="button" variant="ghost" className="w-full gap-1.5 font-semibold text-success" onClick={() => { setOpen(false); setIntakeOpen(true); }}><Plus className="h-4 w-4" />הוספת נכס חדש</Button></div>
   </div>;
   const intake = <CampaignPropertyIntake open={intakeOpen} onOpenChange={setIntakeOpen} onCreated={() => { setRefresh(value => value + 1); setQuery(''); setOpen(true); }} />;
   if (inline) return <section aria-label="נכסים לקמפיין" className="space-y-3">
