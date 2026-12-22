@@ -1,7 +1,7 @@
 export function outreachReply(text: string): 'positive' | 'opt_out' | 'unknown' {
   const value=text.trim().replace(/[.!?]+$/g,'').trim();
   if(/^(הסר|הסרה|לא מעוניין|לא מעוניינת|אל תשלחו|stop|unsubscribe)$/i.test(value))return 'opt_out';
-  if(/^(כן|מעוניין|מעוניינת|אשמח לשמוע|שלחי פרטים|שלחו פרטים|נשמע מעניין)$/i.test(value))return 'positive';
+  if(/^(כן|כן,? בטח|בטח|כן בבקשה|יאללה|אשמח|מעוניין|מעוניינת|מעניין אותי|אשמח לשמוע|שלחי פרטים|שלחו פרטים|נשמע מעניין|בעצם כן|בעצם כן,? תראי לי|👍)$/i.test(value))return 'positive';
   return 'unknown';
 }
 
@@ -31,4 +31,10 @@ export function isBrokerAutoReply(text: string, secondsAfterSend?: number | null
   if(!value)return false;
   if(AUTO_REPLY_PATTERNS.some(re=>re.test(value)))return true;
   return typeof secondsAfterSend==='number'&&secondsAfterSend>=0&&secondsAfterSend<=12&&value.length>=25;
+}
+
+/** "Maybe another time" is not a no: Rita answers it once, and never a removal or a plain "no". */
+export function isMaybeLaterReply(text: string): boolean {
+  const value=text.trim().replace(/[.!?]+$/g,'').trim();
+  return value.length<=40&&/^(אולי (ב)?פעם אחרת|אולי בהמשך|אולי אחר כך|לא עכשיו|לא כרגע|בהמשך|אחר כך|עוד לא|אחשוב על זה|אני אחשוב על זה|אחזור אליך|אחזור אלייך|אין לי זמן עכשיו)$/.test(value);
 }

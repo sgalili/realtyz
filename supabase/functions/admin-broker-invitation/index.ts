@@ -1,7 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
-import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
+import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, FIRST_CONTACT_WHATSAPP_V2, FIRST_CONTACT_V2_BUTTONS, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
 import { loadAttachment, attachmentSignedUrl, recipientFileName, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { publicSiteOrigin, shortInvitationLink, demoInvitationLink } from '../_shared/importInvitationPolicy.ts';
 import { firstInvitationBlock } from '../_shared/firstInvitationEligibility.ts';
@@ -12,7 +12,7 @@ import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts'
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 
-reportDeployed('admin-broker-invitation', '2026-12-20c');
+reportDeployed('admin-broker-invitation', '2026-12-22a');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -169,7 +169,7 @@ Deno.serve(async req => {
   const firstContact = text===FIRST_CONTACT_WHATSAPP || text===firstContactWhatsApp('female');
   let body: string;
   try { body = firstContact ? text : templateBody(text); } catch (e) { return json({ error: e instanceof Error ? e.message : 'Invalid template' }, 400); }
-  const name = await invitationTemplateName(body);
+  let name = await invitationTemplateName(body);
   if (input.action === 'send') {
     if (!input.broker_id || !input.request_id || !input.consent) return json({ error: 'נדרשים מתווך, מזהה שליחה ואישור הסכמת הנמען' }, 400);
     // Resolve a lost accepted response before applying the now-invited lifecycle guard.
@@ -206,6 +206,19 @@ Deno.serve(async req => {
       if (data.error) throw new Error(`[${res.status}]: ${raw}`);
       return data;
     };
+    // The first message with buttons replaces the text one as soon as Meta approves it; it is submitted on first use.
+    if (firstContact && (input.action === 'send' || input.action === 'register')) {
+      const v2Name = await invitationTemplateName(`${FIRST_CONTACT_WHATSAPP_V2}|${FIRST_CONTACT_V2_BUTTONS.join('|')}`);
+      try {
+        const live = await call(`${cfg.waba_id}/message_templates?name=${v2Name}&fields=name,status,language&limit=10`);
+        const found = (live.data ?? []).find((t: { name: string; language: string }) => t.name === v2Name && t.language === BROKER_TEMPLATE_LANGUAGE);
+        if (found?.status === 'APPROVED') { body = FIRST_CONTACT_WHATSAPP_V2; name = v2Name; text = FIRST_CONTACT_WHATSAPP_V2; }
+        else if (!found) await call(`${cfg.waba_id}/message_templates`, { name: v2Name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [
+          { type: 'BODY', text: FIRST_CONTACT_WHATSAPP_V2, example: { body_text: [['ישראל', 'הרצל 10, תל אביב']] } },
+          { type: 'BUTTONS', buttons: FIRST_CONTACT_V2_BUTTONS.map(t => ({ type: 'QUICK_REPLY', text: t })) },
+        ] });
+      } catch (e) { console.error('[broker-invitation] buttons template', e instanceof Error ? e.message : e); }
+    }
     // Approval is scoped to the official account, exact content hash and language.
     const { data: cached, error: cacheError } = await admin.from('broker_template_approval_cache').select('status,body_text').eq('waba_id', String(cfg.waba_id)).eq('template_name', name).eq('language', BROKER_TEMPLATE_LANGUAGE).maybeSingle();
     if (cacheError) console.error('invitation approval cache read', cacheError.message);

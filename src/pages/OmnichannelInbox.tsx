@@ -1,3 +1,4 @@
+import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { RitaModeMenuSection } from '@/components/inbox/RitaModeMenuSection';
 import { ChatSearchBar } from '@/components/inbox/ChatSearchBar';
 import { ChatMediaGallery } from '@/components/inbox/ChatMediaGallery';
@@ -1596,6 +1597,8 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                           {isOutbound && (
                             <WhatsAppTicks status={deliveryStatus} onFailureClick={() => setExpandedFailureId(current => current === String(msg.id) ? null : String(msg.id))} failureExpanded={failureOpen} failureControls={failureId} />
                           )}
+                          {/* The channel mark: blue WhatsApp for the official line, green for personal WhatsApp. */}
+                          {(msg as any).channel === 'whatsapp' && (() => { const md = (msg.metadata ?? {}) as Record<string, unknown>; const official = !!(md['waba_id'] || md['phone_number_id'] || md['official'] || md['is_official']); return <WhatsAppIcon className={official ? 'h-3.5 w-3.5 text-sky-600' : 'h-3.5 w-3.5 text-[#25D366]'} aria-label={official ? 'וואטסאפ רשמי' : 'וואטסאפ אישי'} />; })()}
                         </p>
                         {failureOpen && <div id={failureId} role="note" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-right text-xs leading-relaxed text-destructive">{messageFailureReason(msg.metadata)}</div>}
                       </div>

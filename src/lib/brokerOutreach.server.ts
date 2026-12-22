@@ -5,7 +5,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerMaybeLaterText, linkNudgeBrokerCall, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -77,15 +77,16 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
     const context = await loadBrokerRitaContext(admin, brokerId);
     const dueAt = typeof claimed['call_due_at'] === 'string' ? Date.parse(claimed['call_due_at']) : NaN;
     if (!Number.isFinite(dueAt) || Date.now() > dueAt + 90_000) throw new Error('חלון השיחה חלף בטעינת ההקשר; נדרש אישור חדש');
+    const nudge = claimed['stage'] === 'link_nudge';
     const stage = context.hasLoggedIn ? 'onboarded_welcome' : invitedBrokerCallStage(claimed['first_otp_login_at']);
-    const script = stage === 'invited' ? invitedBrokerDemoCall(context.firstName, context.gender, context.draftCount) : shortBrokerDemoCall(context.firstName, context.gender);
+    const script = nudge ? linkNudgeBrokerCall(context.firstName, context.gender, context.draftCount) : stage === 'invited' ? invitedBrokerDemoCall(context.firstName, context.gender, context.draftCount) : shortBrokerDemoCall(context.firstName, context.gender);
     const { data: sender, error: senderError } = await admin.from('broker_outreach_journeys').select('created_by,outreach_message_id').eq('broker_id', brokerId).single();
     if (senderError || !sender?.created_by) throw senderError ?? new Error('Missing authorized sender');
-    await orderedRitaSend(admin, { flow: `broker-call:${brokerId}:${String(claimed['call_due_at'])}`, step: 'dialing', phone: verifiedPhone, owner: sender.created_by,
+    if (!nudge) await orderedRitaSend(admin, { flow: `broker-call:${brokerId}:${String(claimed['call_due_at'])}`, step: 'dialing', phone: verifiedPhone, owner: sender.created_by,
       payload: invitationPayload(brokerId, sender.outreach_message_id, { phone_number: verifiedPhone, message: brokerDialingText(context.gender) }),
     }, payload => officialOutreachSend(admin, sender.created_by, payload));
     const { startRitaOutboundCall } = await import('./ritaVoiceOutbound.server');
-    const result = await startRitaOutboundCall({ admin, userClient: admin, userId: null, service: true, ...(stage === 'onboarded_welcome' ? { brokerStage: stage } : {}), rawInput: {
+    const result = await startRitaOutboundCall({ admin, userClient: admin, userId: null, service: true, ...(stage === 'onboarded_welcome' ? { brokerStage: stage } : nudge ? { brokerStage: 'link_nudge' as const } : {}), rawInput: {
       workspace_owner_id: brokerId, phone_number: verifiedPhone,
       source: 'broker_invitation', call_role: 'broker_invite',
       invite_context: stripHebrewNiqqud(context.facts).slice(0, 1500),
@@ -202,7 +203,7 @@ export async function continueBrokerLoginSequence(admin: Admin, j: Record<string
 }
 
 /** Sends the consented opening, then resumes only missing voice/link checkpoints. */
-export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: { phone: string; messageId: string; text: string; resume?: boolean }, voiceOnly = false) {
+export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: { phone: string; messageId: string; text: string; resume?: boolean }, voiceOnly = false): Promise<{ sent: boolean; status: string; message_id?: string | null; link_message_id?: string; error?: string; followup_status?: string }> {
   const key=process.env['ELEVENLABS_API_KEY'];const voiceId=IVR_DEFAULT_VOICES[0].voice_id;
   const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',brokerId).single();
   if(je)throw je;
@@ -226,19 +227,31 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       const {data:replyClaim,error:replyError}=await admin.rpc('claim_visitor_whatsapp_message',{_phone:inbound.phone,_name:p.full_name??'',_text:inbound.text,_message_id:inbound.messageId,_introduction:true});
       if(replyError||replyClaim!=='claimed')throw new Error('לא ניתן לתבוע את הודעת ההזמנה');
     }
-    const reply=brokerPostInviteText(context.firstName,context.gender,context.draftCount,true,true,true);
+    // The first yes is the moment: the account button goes out at once (no second question), then the recording and the call offer.
+    if(!whatsAppLoginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
+    const reply=brokerQuickAccessText(context.firstName,context.gender,context.draftCount);
+    const label=context.draftCount>0?BROKER_QUICK_ACCESS_LABEL:BROKER_CONTINUE_LABEL;
+    let linkId:string;
     try{
-      const initialId=await orderedRitaSend(admin,{flow:`broker-permission:${brokerId}:${j.outreach_message_id}`,step:'text',phone:inbound.phone,owner:j.created_by,payload:{phone_number:inbound.phone,message:reply,reply_button:{id:`broker-link:${brokerId}`,title:BROKER_LINK_BUTTON_TITLE},visitor_reply_message_id:inbound.messageId,broker_id:brokerId,broker_outreach_id:j.outreach_message_id}},payload=>officialOutreachSend(admin,j.created_by,payload));
-      await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:initialId,inbound_message_id:inbound.messageId,body:reply,permission_version:2});
-      const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
-      if(replySaveError)throw replySaveError;
-      await admin.from('broker_outreach_journeys').update({voice_status:'pending',last_error:null,updated_at:new Date().toISOString()}).eq('broker_id',brokerId).eq('outreach_message_id',j.outreach_message_id);
-      return {sent:true,status:'login_link_offered',message_id:initialId};
+      linkId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:inbound.phone,owner:j.created_by,payload:invitationPayload(brokerId,j.outreach_message_id,{phone_number:inbound.phone,message:reply,cta_url:whatsAppLoginLink,cta_label:label,visitor_reply_message_id:inbound.messageId})},payload=>officialOutreachSend(admin,j.created_by,payload));
     }catch(error){
       await admin.from('broker_outreach_journeys').update({voice_status:'pending',last_error:error instanceof Error?error.message:'reply_failed',updated_at:new Date().toISOString()}).eq('broker_id',brokerId).is('voice_message_id',null);
-      await outreachEvent(admin,brokerId,'permission_question_failed',{inbound_message_id:inbound.messageId,reason:error instanceof Error?error.message:'שליחת שאלת ההרשאה נכשלה'});
+      await outreachEvent(admin,brokerId,'login_link_failed',{inbound_message_id:inbound.messageId,reason:error instanceof Error?error.message:'שליחת הכפתור לחשבון נכשלה',first_yes:true});
       throw error;
     }
+    await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:linkId,inbound_message_id:inbound.messageId,body:reply,permission_version:2,first_yes:true});
+    await outreachEvent(admin,brokerId,'login_link_requested',{inbound_message_id:inbound.messageId,text:inbound.text,explicit_confirmation:true,first_yes:true,question_message_id:linkId});
+    await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkId,first_yes:true});
+    const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
+    if(replySaveError)console.error('[broker-first-yes] reply save',replySaveError.message);
+    await admin.from('broker_outreach_journeys').update({voice_status:'pending',last_error:null,updated_at:new Date().toISOString()}).eq('broker_id',brokerId).eq('outreach_message_id',j.outreach_message_id);
+    // Not inside 3 minutes after the button: Rita calls (Sunday to Thursday, 9:00 to 20:00; otherwise the next morning).
+    const {error:nudgeError}=await admin.rpc('arm_broker_link_nudge_call' as never,{_broker:brokerId} as never);
+    if(nudgeError)console.error('[broker-link-nudge] arm',nudgeError.message);
+    else await outreachEvent(admin,brokerId,'link_nudge_call_armed',{link_message_id:linkId});
+    // The recording and the call offer follow; the link step is already sent, so it is not sent twice.
+    const followup:{sent:boolean;status:string}=await sendBrokerVoice(admin,brokerId,undefined,true).then((r:{sent:boolean;status:string})=>r,(error:unknown)=>{console.error('[broker-first-yes] recording',error instanceof Error?error.message:error);return {sent:false,status:'voice_failed'};});
+    return {sent:true,status:'login_link_sent',message_id:linkId,followup_status:followup.status};
   }
 
   {
@@ -657,5 +670,16 @@ export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:strin
         : brokerSignedInAck(profile?.gender);
   const messageId=await orderedRitaSend(admin,{flow:`broker-ack:${input.retryKey??input.messageId}`,step:'text',phone:input.phone,owner:input.owner,payload:invitationPayload(input.brokerId,input.outreachId,{phone_number:input.phone,message})},payload=>officialOutreachSend(admin,input.owner,payload));
   await outreachEvent(admin,input.brokerId,input.kind==='auto_reply'?'auto_reply_nudge_sent':'signed_in_ack_sent',{inbound_message_id:input.messageId,message_id:messageId});
+  return messageId;
+}
+
+/** "Maybe another time" to the invitation: one warm answer with a button back in, once per invitation run. */
+export async function sendBrokerMaybeLater(admin: Admin, j: Record<string, any> & { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string, inboundMessageId: string) {
+  const context = await loadBrokerRitaContext(admin, j.broker_id);
+  const message = brokerMaybeLaterText(context.firstName, context.gender, context.draftCount);
+  const messageId = await orderedRitaSend(admin, { flow: `broker-maybe-later:${j.broker_id}:${j.outreach_message_id}`, step: 'text', phone, owner: j.created_by,
+    payload: invitationPayload(j.broker_id, j.outreach_message_id, { phone_number: phone, message, reply_button: { id: `broker-link:${j.broker_id}`, title: BROKER_MAYBE_LATER_BUTTON }, visitor_reply_message_id: inboundMessageId }),
+  }, payload => officialOutreachSend(admin, j.created_by, payload));
+  await outreachEvent(admin, j.broker_id, 'maybe_later_reply_sent', { message_id: messageId, inbound_message_id: inboundMessageId });
   return messageId;
 }

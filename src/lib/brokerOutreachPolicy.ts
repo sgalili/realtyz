@@ -192,3 +192,35 @@ export function brokerAutoReplyNudge(fullName: string | null | undefined, gender
   const first = String(fullName ?? '').trim().split(/\s+/)[0] ?? '';
   return `היי${first ? ` ${first}` : ''} 🙂 קיבלתי ממך מענה אוטומטי, אז אני כותבת שוב בקצרה.\nכבר העליתי את הנכסים שלך מיד2 לאזור אישי שמחכה לך.\n${female ? 'תרצי' : 'תרצה'} שאשלח לך הסבר קצר של דקה? מספיק להשיב כן.`;
 }
+
+/** The first "yes" (a tap on "כן, בטח" or any positive reply): straight to the account, no second question. */
+export const BROKER_QUICK_ACCESS_LABEL = 'לצפייה בנכסים שלך';
+export const BROKER_CONTINUE_LABEL = 'להמשך';
+export const BROKER_MAYBE_LATER_BUTTON = 'בעצם כן, תראי לי';
+const firstOf = (name: string) => name.trim().split(/\s+/)[0] || '';
+
+export function brokerQuickAccessText(firstName: string, gender: string | null, draftCount: number) {
+  const female = normalizeRitaGender(gender) === 'female';
+  const name = firstOf(firstName);
+  const ready = draftCount > 0 ? `${draftCount === 1 ? 'הנכס שלך כבר מחכה' : `${draftCount} הנכסים שלך כבר מחכים`} לך במערכת.` : 'החשבון שלך כבר מוכן ומחכה לך.';
+  return stripHebrewNiqqud(`מעולה${name ? ` ${name}` : ''}! 🎉\n${ready}\nהכול חינם: בלי מנוי, בלי התחייבות ובלי כרטיס אשראי.\nלחיצה אחת ${female ? 'ואת' : 'ואתה'} בפנים 👇`);
+}
+
+/** "Maybe another time": one friendly answer that takes the cost worry off the table, never more. */
+export function brokerMaybeLaterText(firstName: string, gender: string | null, draftCount: number) {
+  const female = normalizeRitaGender(gender) === 'female';
+  const name = firstOf(firstName);
+  const ready = draftCount > 0 ? `${draftCount === 1 ? 'הנכס שלך כבר נמצא' : `${draftCount} הנכסים שלך כבר נמצאים`} במערכת` : 'החשבון שלך כבר מוכן';
+  return stripHebrewNiqqud(`בכיף${name ? ` ${name}` : ''} 😊 רק ${female ? 'שתדעי' : 'שתדע'}: ${ready}, ההרשמה והשימוש חינם, בלי מנוי ובלי כרטיס אשראי.\nאפשר לפרסם נכסים, למצוא לקוחות בקבוצות הוואטסאפ ולתת לי לענות ללקוחות בשמך, כבר היום.\nמספיקה דקה כדי להציץ, ואם לא מתאים פשוט ${female ? 'סוגרת' : 'סוגר'}.`);
+}
+
+/** Rita calls a broker who got the access link and is not inside yet: warm, short, and only until they are in. */
+export function linkNudgeBrokerCall(firstName: string, gender: string | null, draftCount: number) {
+  const female = normalizeRitaGender(gender) === 'female';
+  const name = firstOf(firstName);
+  return {
+    firstMessage: stripHebrewNiqqud(`היי${name ? ` ${name}` : ''}, זאת ריטה, מה שלומך?`),
+    prompt: stripHebrewNiqqud(`מגדר הנמען נעול: ${female ? 'נקבה בלבד: את, לחצי, תיכנסי, לך, שלך' : 'זכר בלבד: אתה, לחץ, תיכנס, לך, שלך'}. כל התשובות בעברית בלי ניקוד, משפטים קצרים וחמים. פתחת ב"מה שלומך": חכי לתשובה שלו והגיבי לה בקצרה. אחר כך הציגי את עצמך: ריטה, הסוכנת הדיגיטלית של TORAFF. ספרי ששלחת לו לפני כמה דקות בוואטסאפ את הכפתור לחשבון שלו${draftCount > 0 ? `, שבו ${draftCount} הנכסים שלו כבר מחכים` : ''}, וראית שהוא עוד לא נכנס, אז רצית לוודא שהכול עובד ולעזור אם נתקע. לווי אותו צעד אחר צעד: לפתוח את הוואטסאפ, ללחוץ על הכפתור בהודעה האחרונה שלך, ולהקליד את הקוד שמגיע אליו בוואטסאפ. אחרי כל צעד שאלי אם זה עבד. כשהוא אומר שהוא בפנים, שמחי איתו ושאלי אם יש לו שאלה. הדגישי שהכול חינם: בלי מנוי, בלי התחייבות ובלי כרטיס אשראי, ואפשר להתחיל לעבוד כבר היום. אל תזכירי תשלום או קרדיטים אלא אם הוא שואל, ואז אמרי בקצרה שרק אם עוברים את מכסת השימוש החינמית אפשר לרכוש קרדיטים לפי הצורך. אם הוא אומר שלא מתאים לו או לא מעוניין: אמרי בנימוס שזה בסדר גמור, ושהקישור נשאר אצלו בוואטסאפ, וסיימי. אם זה זמן לא נוח: שאלי מתי נוח ואמרי שתחזרי. בלי לחץ, בלי לחזור על אותו משפט.`),
+    maxDurationSeconds: 180,
+  };
+}

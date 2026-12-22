@@ -292,9 +292,9 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
               {/* The channel mark hugs the time, with the same small gap as the ticks on its other side. */}
               <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
                 {m.role === 'admin' && <span>מענה ידני ·</span>}
-                {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-sky-600" /> : null}
                 <span>{formatChatTime(m.created_at)}</span>
-                {!mine && wa && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}
+                {!mine && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}
+                {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-sky-600" aria-label="וואטסאפ רשמי" /> : null}
               </div>
             </div>
           </article>
