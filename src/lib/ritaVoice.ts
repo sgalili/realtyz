@@ -170,6 +170,8 @@ export function ritaOpeningGreeting(variables: RitaDynamicVariables): string {
   const agency = variables.agency_name.replace(/\bTORAFF?\b/gi, 'טוֹרָאף');
   const office = agency === 'טוֹרָאף' ? `המשרד ${yours}` : `משרד ${agency}`;
   const frame = ritaOpeningFrame(variables);
+  // A follow up call to a broker who got the account button and is not inside yet: a warm hello, then a pause for the answer.
+  if (frame === 'broker_invite' && variables.broker_stage === 'link_nudge') return variables.lead_name ? `היי ${variables.lead_name}, זאת ריטה, מה שלומך?` : 'היי, זאת ריטה, מה שלומך?';
   if (frame === 'broker_invite') return `${hello} אני ריטה מטוֹרָאף, ואני מתקשרת לשיחת ההדגמה הקצרה ${variables.gender === 'female' ? 'שֶׁבִּקַּשְׁתְּ' : 'שֶׁבִּקַּשְׁתָּ'} בעקבות ההזמנה. ${variables.gender === 'female' ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום וקוד אימות כדי להתחיל לעבוד עכשיו. אפשר להתחיל?`;
   if (frame === 'broker_onboarded') return `${hello} אני ריטה מטוֹרָאף, העוזרת הדיגיטלית ${yours}, ואני מתקשרת להיכרות ממוקדת של כדקה בעקבות הצטרפות ${office} לפלטפורמה. ${variables.gender === 'female' ? 'ברוכה הבאה' : 'ברוך הבא'} לטוֹרָאף! אני זמינה ${forYou} גם בתפריט הצדדי באפליקציה. אפשר להתחיל?`;
   if (frame === 'broker_support') return `${hello} אני ריטה מטוֹרָאף, העוזרת הדיגיטלית של ${office}, ואני כאן לעזור עם הנכסים בשיווק, הלידים או מרחב העבודה ${yours}. במה נתמקד היום?`;

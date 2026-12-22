@@ -9,6 +9,15 @@ export const FIRST_CONTACT_WHATSAPP = `היי {{1}},
 אם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.
 
 ריטה | TORAFF`;
+/** The first message with buttons: one tap answers, no typing. Sent once Meta approves it; until then the text version above. */
+export const FIRST_CONTACT_WHATSAPP_V2 = `היי {{1}},
+
+ראיתי את המודעה שלך ב{{2}} והכנתי לך חשבון מוכן במערכת AI למתווכים, עם הנכסים שלך כבר בפנים.
+
+ההרשמה והשימוש חינם, בלי מנוי ובלי כרטיס אשראי. רוצה להציץ?
+
+ריטה | TORAFF`;
+export const FIRST_CONTACT_V2_BUTTONS = ['כן, בטח', 'אולי בפעם אחרת', 'הסרה'] as const;
 /** Feminine variant, used only when the recipient's saved gender is female (never inferred from names). */
 export const FIRST_CONTACT_WHATSAPP_FEMALE = FIRST_CONTACT_WHATSAPP.replace('פשוט השב ״כן״', 'פשוט השיבי ״כן״');
 export const firstContactWhatsApp = (gender: unknown) => gender === 'female' ? FIRST_CONTACT_WHATSAPP_FEMALE : FIRST_CONTACT_WHATSAPP;

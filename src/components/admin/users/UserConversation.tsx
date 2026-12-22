@@ -108,7 +108,7 @@ function useMyFace() {
 type Side = { name: string; avatar: string | null; /** The contact's photo opens their personal CRM card. */ onAvatar?: () => void; /** A link of ours opens in the contact's workspace. */ onLink?: (url: string) => void };
 
 /** One bubble: the contact on the right, Rita and me on the left, each with a small square picture framed by the mode. */
-export function ConversationBubble({ row, contact, me, compact = false }: { row: ConvRow; contact: Side; me: Side; compact?: boolean }) {
+export function ConversationBubble({ row, contact, me, compact = false, seen = false }: { row: ConvRow; contact: Side; me: Side; compact?: boolean; /** A reply came after it: read, when the channel reports no status. */ seen?: boolean }) {
   const inbound = row.direction === 'in';
   const who = inbound ? contact : row.sender === 'rita' ? { name: 'ריטה', avatar: ritaAvatar } : me;
   const size = compact ? 18 : 22;
@@ -127,9 +127,10 @@ export function ConversationBubble({ row, contact, me, compact = false }: { row:
       {metaMedia && <MediaMessage media={metaMedia} />}
       {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]"><LinkedText text={text} onLink={contact.onLink} /></p>}
       <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" title={SOURCE_LABEL[row.source].full}>
-        <SourceGlyph source={row.source} />
+        {/* Time, then the status right beside the channel mark: blue WhatsApp for official, green for personal. */}
         <span className="tabular-nums">{formatChatTime(row.at)}</span>
-        {!inbound && (row.source === 'official' || row.source === 'personal') && row.delivery && <WhatsAppTicks status={tickStatus(row.delivery)} />}
+        {!inbound && <WhatsAppTicks status={row.delivery ? tickStatus(row.delivery) : seen ? 'read' : 'sent'} />}
+        <SourceGlyph source={row.source} className="h-3.5 w-3.5" />
       </div>
     </article>
     {!inbound && avatar}
@@ -149,7 +150,7 @@ function BubbleTail({ side, bordered }: { side: 'left' | 'right'; bordered: bool
 export function ConversationList({ rows, contact, me, compact = false }: { rows: ConvRow[]; contact: Side; me: Side; compact?: boolean }) {
   return <>{rows.map((row, i) => <div key={row.id}>
     {shouldShowChatDateDivider(row.at, i > 0 ? rows[i - 1]?.at : null) && <ChatDateDivider date={row.at} />}
-    <ConversationBubble row={row} contact={contact} me={me} compact={compact} />
+    <ConversationBubble row={row} contact={contact} me={me} compact={compact} seen={row.direction !== 'in' && rows.slice(i + 1).some(r => r.direction === 'in' && r.source === row.source)} />
   </div>)}</>;
 }
 
@@ -205,12 +206,15 @@ export function UserConversationScreen({ userId }: { userId: string }) {
     } catch (e) { toast.error(e instanceof Error ? e.message : 'פתיחת כרטיס הלקוח נכשלה'); }
   };
   // The one back arrow in the hero: to the exact users card it came from, at the same scroll.
-  back.current = () => { const st = location.state as { returnTo?: string; returnScroll?: number } | null; if (st?.returnTo) navigate(st.returnTo, { state: { restoreScroll: st.returnScroll ?? 0 } }); else navigate(-1); };
+  // Back exactly to where the chat was opened from; with no page before it, the hero shows no arrow at all.
+  const backState = location.state as { returnTo?: string; returnScroll?: number; __TSR_index?: number } | null;
+  const canGoBack = !!backState?.returnTo || (typeof backState?.__TSR_index === 'number' && backState.__TSR_index > 0);
+  back.current = () => { if (backState?.returnTo) navigate(backState.returnTo, { state: { restoreScroll: backState.returnScroll ?? 0 } }); else if (canGoBack) navigate(-1); };
   useEffect(() => {
-    setRitaChatHero({ name, avatarUrl: avatar, onAvatar: () => openCrm.current(), onBack: () => back.current(), backLabel: 'חזרה לכרטיס המשתמש',
+    setRitaChatHero({ name, avatarUrl: avatar, onAvatar: () => openCrm.current(), onBack: canGoBack ? () => back.current() : undefined, backLabel: 'חזרה לכרטיס המשתמש',
       extra: myLead.data ? <LeadRitaModeBadge key={myLead.data.id ?? 'new'} leadId={myLead.data.id} leadName={name} leadMode={myLead.data.mode ?? null} leadAutopilot={myLead.data.autopilot ?? null} iconSize={32} ensureLead={ensureMyLead} /> : null });
     return () => setRitaChatHero(null);
-  }, [name, avatar, myLead.data]);
+  }, [name, avatar, myLead.data, canGoBack]);
   const boxRef = useRef<HTMLDivElement>(null);
   const endRef = useRef<HTMLDivElement>(null);
   // Which conversation to show: Rita's own channels (official WhatsApp, the app chat, voice), my personal WhatsApp, or everything.

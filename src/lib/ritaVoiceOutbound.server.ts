@@ -124,7 +124,7 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
   rawInput: unknown;
   service?: boolean;
   /** Trusted dispatcher only, after the first-login consent claim. Never accepted from HTTP input. */
-  brokerStage?: 'onboarded_welcome';
+  brokerStage?: 'onboarded_welcome' | 'link_nudge';
   /** Internal dispatcher only; independently verified against saved consent below. */
   simulationRun?: string;
 }) {

@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { sendBrokerVoice, dispatchBrokerDemo, sendBrokerFollowup } from './brokerOutreach.server';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { brokerPostInviteText, brokerVoiceIntro, invitedBrokerDemoCall, shortBrokerDemoCall, stripHebrewNiqqud } from './brokerOutreachPolicy';
+import { brokerQuickAccessText, brokerPostInviteText, brokerVoiceIntro, invitedBrokerDemoCall, shortBrokerDemoCall, stripHebrewNiqqud } from './brokerOutreachPolicy';
 
 const outbound=vi.hoisted(()=>vi.fn());
 const context=vi.hoisted(()=>({firstName:'דנה',gender:'female' as string|null,hasLoggedIn:true,draftCount:2,propertyContext:'הרצל, תל אביב',facts:'saved drafts',system:'Rita'}));
@@ -44,20 +44,14 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     }));
     const {admin,journey,updates}=client('972500000099');
     await sendBrokerVoice(admin as never,'broker',{phone:'972500000034',messageId:'inbound-id',text:'שלום'});
-    expect(steps).toEqual(['text']);
+    // The first yes: the account button goes out at once, then the recording (no second question).
     const actualText=String(written[0]?.['message']);
     const shortLink='https://toraff.co.il/i/11111111-1111-4111-8111-111111111111';
-    expect(actualText).toBe(brokerPostInviteText('דנה',gender,2,true,true,true));
-    expect((written[0] as Record<string,any>)?.['reply_button']?.['title']).toBe('שלחו לי קישור כניסה');
-    expect(actualText).not.toContain(shortLink);
+    expect(steps.slice(0,3)).toEqual(['text','generate','audio']);
+    expect(actualText).toBe(brokerQuickAccessText('דנה',gender,2));
+    expect((written[0] as Record<string,any>)?.['cta_url']).toBe(shortLink);
     expect(actualText).not.toContain('https://');
-    expect(actualText).not.toContain('קישור להתחברות?');
-    expect(actualText).not.toContain('מיד מצרפת');
-    await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toEqual(['text','generate','audio','text']);
     expect(speech['text']).toBe(brokerVoiceIntro('דנה',gender,2,context.propertyContext,true,context.hasLoggedIn,true));
-    expect(String(speech['text'])).toContain(gender==='female'?'האם תרצי שאתקשר אלייך לשיחת טלפון להדגמה?':'האם תרצה שאתקשר אליך לשיחת טלפון להדגמה?');
-    expect(written.at(-1)?.['message']).toContain(shortLink);
     expect(stripHebrewNiqqud(String(speech['text']))).toBe(speech['text']);
     expect(updates.some(update=>'phone' in update||'whatsapp_phone' in update||'otp_verified_phone' in update)).toBe(false);
     expect(outbound).not.toHaveBeenCalled();
@@ -71,7 +65,7 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     expect(call?.rawInput.instructions).toBe(expected.prompt.slice(0,1500));
   });
 
-  it('asks before the link, then sends Rita audio followed by the link after affirmative consent',async()=>{
+  it('the first yes sends the account button at once, then Rita audio',async()=>{
     vi.stubEnv('ELEVENLABS_API_KEY','test');vi.stubEnv('SUPABASE_URL','https://storage.example');vi.stubEnv('SUPABASE_SERVICE_ROLE_KEY','test');
     const steps:string[]=[];
     vi.stubGlobal('fetch',vi.fn(async(url:string,init?:RequestInit)=>{
@@ -83,14 +77,12 @@ describe('invited WhatsApp reply → affirmative link reply → voice and link �
     }));
     const {admin,journey,updates}=client();
     await sendBrokerVoice(admin as never,'broker',{phone:'972500000034',messageId:'inbound-id',text:'אשמח לשמוע'});
-    expect(steps).toEqual(['send_text']);
-    await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toEqual(['send_text','generate_voice','send_voice','send_text']);
+    expect(steps.slice(0,3)).toEqual(['send_text','generate_voice','send_voice']);
+    const sent=steps.length;
     expect(journey.voice_status).toBe('accepted');expect(journey.voice_message_id).toBe('voice-id');
     expect(updates).toContainEqual({reply:expect.not.stringContaining('מיד מצרפת'),state:'sent'});
-    expect(updates).toContainEqual({reply:expect.not.stringContaining('https://'),state:'sent'});
     await sendBrokerVoice(admin as never,'broker');
-    expect(steps).toHaveLength(4);
+    expect(steps).toHaveLength(sent);
     expect(acceptsInvitedBrokerCall('כן',true)).toBe(true);
     outbound.mockResolvedValue({conversation_id:'demo-id'});
     expect(await dispatchBrokerDemo(admin as never,'broker')).toEqual({dispatched:true});

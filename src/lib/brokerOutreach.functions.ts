@@ -1,3 +1,4 @@
+import { isMaybeLaterReply } from '../../supabase/functions/_shared/brokerOutreachReply';
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
@@ -221,6 +222,12 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     }
   }
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
+  // "Maybe another time" is not a no: one answer that takes the cost worry away, with a button back in. Never a second one.
+  if(!maybeAuto&&!j.first_otp_login_at&&isMaybeLaterReply(input.text)){
+    const {sendBrokerMaybeLater}=await import('./brokerOutreach.server');
+    await sendBrokerMaybeLater(admin,j,input.phone,input.messageId);
+    return {handled:true};
+  }
   const {data:opening,error:openingError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id,detail').eq('broker_id',j.broker_id).in('kind',['initial_reply_accepted','permission_question_sent']),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();
   if(openingError)throw openingError;
   const {data:linkEvent,error:linkEventError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('detail').eq('broker_id',j.broker_id).eq('kind','login_link_accepted'),j.run_started_at).order('created_at',{ascending:false}).limit(1).maybeSingle();

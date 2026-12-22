@@ -84,33 +84,25 @@ function fixture(gender:string|null,withOpening=true,withJourney=true,channel='w
   return {admin:admin as never,payloads,journey,events,transcripts,reply:(id:string)=>handleBrokerOutreachReply({phone:'972500000034',messageId:id,replyTo:null,text:'כן'})};
 }
 
-it('first invitation yes sends only the permission question; a second yes sends recording and link',async()=>{
-  const {reply,payloads,transcripts,events}=fixture('female',false);
+it('first invitation yes sends the account button at once, then the recording, and never twice',async()=>{
+  const {reply,payloads,events}=fixture('female',false);
   expect(await reply('initial-positive')).toEqual({handled:true});
-  expect(payloads).toHaveLength(1);
-  expect(events.some(e=>e['kind']==='login_link_requested')).toBe(false);
-  expect(transcripts).toEqual(['text-1']);
-  expect(state.steps).not.toContain('generate');
-  await reply('initial-positive');
-  expect(payloads).toHaveLength(1);
-  await reply('separate-confirmation');
+  expect(payloads[0]?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
+  expect(String(payloads[0]?.['message'])).not.toContain('https://');
+  expect(events.some(e=>e['kind']==='login_link_requested'&&(e['detail'] as Record<string,unknown>)?.['first_yes']===true)).toBe(true);
   expect(state.steps).toContain('audio');
-  expect(payloads.at(-1)?.['cta_url']).toBe('https://toraff.co.il/i/00000000-0000-0000-0000-000000000035');
-  expect(payloads.at(-2)?.['message']).toBe('רוצה שאתקשר אלייך למספר הזה לשיחת הדגמה קצרה? אפשר פשוט לענות "כן"');
-  expect(payloads.at(-2)?.['reply_button']).toEqual({id:'broker-call:broker',title:'כן'});
-  expect(transcripts).toEqual(['text-1','text-2','new-voice','text-4','text-5']);
-  await reply('separate-confirmation');
-  expect(payloads).toHaveLength(5);
+  const sent=payloads.length;
+  await reply('initial-positive');
+  expect(payloads).toHaveLength(sent);
   expect(outbound).not.toHaveBeenCalled();
 });
 
-it('restores missing official journey without manufacturing link permission',async()=>{
+it('restores a missing official journey and continues with the first yes',async()=>{
   const {reply,payloads,events,journey}=fixture('male',false,false);
   await reply('initial-positive');
   expect(journey['run_started_at']).toBe('2026-12-02T17:00:00Z');
   expect(events.some(event=>event['kind']==='invitation_journey_restored')).toBe(true);
-  expect(events.some(event=>event['kind']==='login_link_requested')).toBe(false);
-  expect(payloads).toHaveLength(1);
+  expect(payloads[0]?.['cta_url']).toBeTruthy();
 });
 
 it('resume waits for separate permission without repeating a saved question',async()=>{

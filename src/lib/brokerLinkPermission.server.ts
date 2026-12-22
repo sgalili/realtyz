@@ -8,6 +8,8 @@ const detail = (event: Event): Record<string, unknown> => event?.detail && typeo
 /** Only a different affirmative received after the permission question is consent. */
 export function validBrokerLinkPermission(question: Event, decision: Event): boolean {
   const asked = detail(question); const confirmed = detail(decision);
+  // A first yes to the invitation itself (a tap on "כן, בטח" or any positive answer) is the consent for the account button.
+  if (decision?.kind === 'login_link_requested' && confirmed['first_yes'] === true && asked['first_yes'] === true && typeof confirmed['inbound_message_id'] === 'string') return true;
   return decision?.kind === 'login_link_requested' && asked['permission_version'] === 2
     && confirmed['explicit_confirmation'] === true && brokerVoiceChoice(String(confirmed['text'] ?? '')) === 'accept'
     && typeof confirmed['inbound_message_id'] === 'string' && !!confirmed['inbound_message_id']
