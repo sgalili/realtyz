@@ -100,6 +100,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261222400000_broker_link_nudge_call', what: 'ריטה מתקשרת למתווך 3 דקות אחרי כפתור החשבון אם עוד לא נכנס (א עד ה, 9:00 עד 20:00)' },
   { name: '20261222500000_rita_stall_followups', what: 'ריטה ממשיכה שיחה שנעצרה: אחרי 4 שעות, יום ושלושה ימים, עד תשובה, סירוב או הסרה' },
   { name: '20261222600000_my_share_short_link', what: 'כל מתווך יוצר קישור מקוצר ונמדד לנכס שהוא שולח ללקוח' },
+  { name: '20261223000000_lead_photos_and_placeholder_phones', what: 'תמונות לקוחות נשמרות אצלנו ומתרעננות; כרטיס כפול עם מספר מזויף (050 ואפסים) מתמזג ונמחק ולא נוצר שוב' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -130,7 +131,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'green-instances-watch', rev: '2026-12-18a' },
   { name: 'broker-whatsapp-scanner', rev: '2026-12-20c' },
   { name: 'broker-whatsapp-scanner-webhook', rev: '2026-12-20c' },
-  { name: 'fetch-wa-avatars', rev: '2026-12-18a' },
+  { name: 'fetch-wa-avatars', rev: '2026-12-23a' },
   { name: 'rita-live', rev: '2026-12-22g' },
   { name: 'task-suggest', rev: '2026-12-19a' },
   { name: 'elevenlabs-call-webhook', rev: '2026-12-19a' },

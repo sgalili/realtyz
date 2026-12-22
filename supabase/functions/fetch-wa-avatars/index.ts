@@ -20,8 +20,38 @@ import {
   type WaAvatarDiagnostic,
 } from '../_shared/waAvatarDiagnostics.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
+import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 
-reportDeployed("fetch-wa-avatars", "2026-12-18a");
+reportDeployed("fetch-wa-avatars", "2026-12-23a");
+
+/** WhatsApp's photo links are signed and expire within days (the oe= parameter, a hex unix time). */
+const TEMP_AVATAR_HOSTS = ['pps.whatsapp.net', 'mmg.whatsapp.net'];
+function isTempAvatar(url: string | null | undefined): boolean {
+  try { return !!url && TEMP_AVATAR_HOSTS.includes(new URL(url).hostname); } catch { return false; }
+}
+function tempAvatarExpired(url: string): boolean {
+  const oe = new URL(url).searchParams.get('oe');
+  const at = oe ? parseInt(oe, 16) : NaN;
+  return !Number.isFinite(at) || at * 1000 < Date.now() + 60 * 60 * 1000;
+}
+
+/** Copies a photo into our own storage, so it never expires; null when the image cannot be read. */
+async function storeAvatar(admin: any, ownerId: string, leadId: string, url: string): Promise<string | null> {
+  try {
+    const image = await safeFetch(url, { httpsOnly: true, timeoutMs: 8000, signal: AbortSignal.timeout(8000) });
+    const contentType = image.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
+    const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[contentType];
+    if (!image.ok || !extension) { await image.body?.cancel(); return null; }
+    const bytes = await readCapped(image, 3_000_000);
+    if (!bytes.length) return null;
+    const path = `lead-avatars/${ownerId}/${leadId}-${Date.now()}.${extension}`;
+    const { error } = await admin.storage.from('media-library').upload(path, bytes, { contentType, upsert: false });
+    if (error) return null;
+    return admin.storage.from('media-library').getPublicUrl(path).data.publicUrl ?? null;
+  } catch {
+    return null;
+  }
+}
 
 const json = (payload: Record<string, unknown>, status = 200) =>
   new Response(JSON.stringify(payload), {
@@ -115,7 +145,9 @@ async function syncLead(admin: any, ownerId: string, creds: GreenCreds, row: Lea
   }
   const lookup = await fetchGreenAvatarDetailed(creds, `${base.normalized_phone}@c.us`);
   let result: WaAvatarDiagnostic = { ...base, status: lookup.status, reason: lookup.reason };
-  const saveError = await persistForOwner(admin, ownerId, row, result, lookup.url ?? undefined);
+  // Our own copy of the photo; WhatsApp's link only as a stopgap when the copy fails (the sweep retries it).
+  const stored = lookup.url ? await storeAvatar(admin, ownerId, row.id, lookup.url) : null;
+  const saveError = await persistForOwner(admin, ownerId, row, result, stored ?? lookup.url ?? undefined);
   if (saveError) {
     result = { ...base, status: 'save_failed', reason: AVATAR_SAVE_FAILED_REASON };
     await persistForOwner(admin, ownerId, row, result);
@@ -157,7 +189,7 @@ async function runJob(admin: any, creds: GreenCreds, jobId: string, force: boole
       let query = admin.from('leads').select('id, full_name, phone_number, preferences, profile_picture_url')
         .eq('workspace_owner_id', ownerId).not('phone_number', 'is', null)
         .order('created_at', { ascending: false }).range(offset, offset + PAGE - 1);
-      if (!force) query = query.is('profile_picture_url', null);
+      if (!force) query = query.or(`profile_picture_url.is.null,${TEMP_AVATAR_HOSTS.map(h => `profile_picture_url.like.https://${h}/*`).join(',')}`);
       const { data: rows, error } = await query;
       if (error) throw new Error(error.message);
       const batch = (rows ?? []) as LeadRow[];
@@ -187,13 +219,49 @@ Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
   try {
-    const parsed = z.object({ lead_ids: z.array(z.string().uuid()).max(200).optional(), owner_id: z.string().uuid().nullable().optional(), limit: z.number().int().min(1).max(10000).optional(), force: z.boolean().optional(), all: z.boolean().optional(), action: z.literal('status').optional() }).strict().safeParse(await req.json().catch(() => null));
+    const parsed = z.object({ lead_ids: z.array(z.string().uuid()).max(200).optional(), owner_id: z.string().uuid().nullable().optional(), limit: z.number().int().min(1).max(10000).optional(), force: z.boolean().optional(), all: z.boolean().optional(), action: z.enum(['status', 'refresh_stale']).optional() }).strict().safeParse(await req.json().catch(() => null));
     if (!parsed.success) return json({ error: 'invalid_avatar_request' }, 400);
     const body = parsed.data;
     const url = Deno.env.get('SUPABASE_URL');
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!url || !key) return json({ error: 'backend_unavailable', reason: 'שירות שמירת התמונות אינו זמין.' }, 503);
     const admin = createClient(url, key);
+
+    // Scheduled sweep: every client photo still on a temporary WhatsApp link is copied to our storage
+    // (or fetched again when the link already expired). Read-only towards WhatsApp, never sends a message.
+    if (body.action === 'refresh_stale') {
+      if (caller.kind !== 'cron' && caller.kind !== 'service') return json({ error: 'forbidden' }, 403);
+      const { data: stale } = await admin.from('leads').select('id, full_name, phone_number, preferences, profile_picture_url, workspace_owner_id')
+        .or(TEMP_AVATAR_HOSTS.map(h => `profile_picture_url.like.https://${h}/*`).join(','))
+        .not('workspace_owner_id', 'is', null).limit(Math.min(Number(body.limit) || 60, 200));
+      const byOwner = new Map<string, (LeadRow & { workspace_owner_id: string })[]>();
+      for (const row of (stale ?? []) as (LeadRow & { workspace_owner_id: string })[]) byOwner.set(row.workspace_owner_id, [...(byOwner.get(row.workspace_owner_id) ?? []), row]);
+      let copied = 0, refetched = 0, cleared = 0;
+      for (const [owner, rows] of byOwner) {
+        let creds: GreenCreds | null | undefined;
+        for (const row of rows) {
+          const url = row.profile_picture_url!;
+          const stored = tempAvatarExpired(url) ? null : await storeAvatar(admin, owner, row.id, url);
+          if (stored) {
+            await admin.from('leads').update({ profile_picture_url: stored }).eq('id', row.id).eq('workspace_owner_id', owner).eq('profile_picture_url', url);
+            copied++;
+            continue;
+          }
+          if (creds === undefined) creds = (await authorizedCreds(admin, owner)).creds;
+          if (creds) {
+            const result = await syncLead(admin, owner, creds, row);
+            if (result.status === 'updated') { refetched++; continue; }
+          }
+          // An expired link only shows a broken image: the initials show until a photo is found again.
+          if (tempAvatarExpired(url)) {
+            await admin.from('leads').update({ profile_picture_url: null }).eq('id', row.id).eq('workspace_owner_id', owner).eq('profile_picture_url', url);
+            cleared++;
+          }
+          await sleep(250);
+        }
+      }
+      return json({ success: true, scanned: (stale ?? []).length, copied, refetched, cleared });
+    }
 
     let userId: string | null = null;
     const authHeader = req.headers.get('authorization') ?? '';
@@ -223,7 +291,7 @@ Deno.serve(async (req) => {
       const running = (live ?? [])[0] as any;
       if (running) return json({ success: true, supported: true, job: running, reused: true });
       let totalQuery = admin.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ownerId).not('phone_number', 'is', null);
-      if (!force) totalQuery = totalQuery.is('profile_picture_url', null);
+      if (!force) totalQuery = totalQuery.or(`profile_picture_url.is.null,${TEMP_AVATAR_HOSTS.map(h => `profile_picture_url.like.https://${h}/*`).join(',')}`);
       const { count } = await totalQuery;
       const { data: job, error: jobErr } = await admin.from('wa_avatar_sync_jobs').insert({ workspace_owner_id: ownerId, started_by: userId, status: 'queued', force_refresh: force, total: count ?? 0 }).select('*').maybeSingle();
       if (jobErr || !job) return json({ success: false, error: 'avatar_job_create_failed', reason: 'לא ניתן להתחיל סנכרון תמונות כעת.' }, 500);
@@ -240,7 +308,7 @@ Deno.serve(async (req) => {
     let query = admin.from('leads').select('id, full_name, phone_number, preferences, profile_picture_url')
       .eq('workspace_owner_id', ownerId).not('phone_number', 'is', null).limit(limit);
     if (leadIds) query = query.in('id', leadIds);
-    if (!force) query = query.is('profile_picture_url', null);
+    if (!force) query = query.or(`profile_picture_url.is.null,${TEMP_AVATAR_HOSTS.map(h => `profile_picture_url.like.https://${h}/*`).join(',')}`);
     const { data, error } = await query;
     if (error) return json({ success: false, error: 'contacts_load_failed', reason: 'לא ניתן לטעון את רשימת אנשי הקשר לצורך סנכרון התמונות.' }, 500);
     const rows = (data ?? []) as LeadRow[];
