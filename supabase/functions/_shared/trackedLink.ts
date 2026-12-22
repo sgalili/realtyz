@@ -18,7 +18,9 @@ export function trackedTarget(path: string, source: string): string {
   return url.toString();
 }
 
-export const shortLinkUrl = (code: string) => `${SITE_ORIGIN}/l/${encodeURIComponent(code)}`;
+/** A label is one or two words that say what the link opens, joined by a hyphen (no spaces). */
+const labelSlug = (label?: string | null) => String(label ?? '').trim().split(/\s+/).filter(Boolean).slice(0, 2).join('-').replace(/[^\p{L}\p{N}-]/gu, '').slice(0, 30);
+export const shortLinkUrl = (code: string, label?: string | null) => `${SITE_ORIGIN}/l/${encodeURIComponent(code)}${labelSlug(label) ? `-${labelSlug(label)}` : ''}`;
 
 /** The login link as its own last lines, for channels without buttons (personal WhatsApp, template values). */
 export const loginLinkLines = (url: string) => `${LOGIN_CTA_LABEL} 👈\n${url}`;
@@ -26,11 +28,11 @@ export const loginLinkLines = (url: string) => `${LOGIN_CTA_LABEL} 👈\n${url}`
 type RpcClient = { rpc: (fn: string, args: Record<string, unknown>) => PromiseLike<{ data: unknown; error: unknown }> };
 
 /** Creates a tracked short link; on any failure the plain (untracked) target is returned, so a message never goes without a link. */
-export async function createTrackedLink(client: RpcClient, opts: { path: string; source: string; userId?: string | null; leadId?: string | null }): Promise<string> {
+export async function createTrackedLink(client: RpcClient, opts: { path: string; source: string; userId?: string | null; leadId?: string | null; label?: string | null }): Promise<string> {
   const target = trackedTarget(opts.path, opts.source);
   try {
     const { data, error } = await client.rpc('create_short_link', { _target: target, _source: opts.source, _user_id: opts.userId ?? null, _lead_id: opts.leadId ?? null });
-    if (!error && typeof data === 'string' && /^[0-9a-z]{6,16}$/.test(data)) return shortLinkUrl(data);
+    if (!error && typeof data === 'string' && /^[0-9a-z]{6,16}$/.test(data)) return shortLinkUrl(data, opts.label);
   } catch { /* fall back to the plain link */ }
   return target;
 }

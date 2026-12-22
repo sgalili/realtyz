@@ -7,8 +7,9 @@ import { officialWa, RITA_MEDIA_BUCKET, ritaMediaKind } from '../_shared/ritaCha
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 import { RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
+import { createTrackedLink } from '../_shared/trackedLink.ts';
 
-reportDeployed('rita-live', '2026-12-22d');
+reportDeployed('rita-live', '2026-12-22e');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [
@@ -122,9 +123,9 @@ Deno.serve(async req => {
     const streets = [...text.matchAll(/(?:ברחוב|רחוב|ברח׳|ברח')\s+([א-ת"׳']{2,})(?:\s*\/\s*([א-ת"׳']{2,}))?/g)].flatMap(m => [m[1], m[2]]).filter(Boolean) as string[];
     if (streets.length) {
       // A property inquiry sent through the listing form: Rita continues with it as with any lead, with the listing's screening questions.
-      const { data: found } = await admin.from('listings').select('id,title,address,city,neighborhood,asking_price,rooms,sqm,deal_type,user_id,workspace_owner_id,contact_options').or(streets.map(st => `address.ilike.%${st.replace(/[%,()]/g, '')}%`).join(',')).limit(8);
-      const own = ((found ?? []) as any[]).sort((x, y) => Number(y.user_id === input.user_id || y.workspace_owner_id === input.user_id) - Number(x.user_id === input.user_id || x.workspace_owner_id === input.user_id)).slice(0, 2);
-      facts.form_inquiries = own.map(l => ({ title: l.title, address: l.address, city: l.city, price: l.asking_price, rooms: l.rooms, sqm: l.sqm, link: `${SITE}/p/${l.id}`, screening_questions: Array.isArray(l.contact_options?.questions) ? l.contact_options.questions.slice(0, 4) : [] }));
+      const found = (await Promise.all([...new Set(streets)].map(st => admin.from('listings').select('id,title,address,city,neighborhood,asking_price,rooms,sqm,deal_type,user_id,workspace_owner_id,contact_options').ilike('address', `%${st.replace(/[%_]/g, '')}%`).limit(20).then((r: any) => r.data ?? [])))).flat();
+      const own = (found as any[]).filter((l, i, a) => a.findIndex(x => x.id === l.id) === i).sort((x, y) => Number(y.user_id === input.user_id || y.workspace_owner_id === input.user_id) - Number(x.user_id === input.user_id || x.workspace_owner_id === input.user_id)).slice(0, streets.length >= 2 ? 2 : 1);
+      facts.form_inquiries = own.map(l => ({ title: l.title, address: l.address, city: l.city, price: l.asking_price, rooms: l.rooms, sqm: l.sqm, link: `/p/${l.id}`, screening_questions: Array.isArray(l.contact_options?.questions) ? l.contact_options.questions.slice(0, 4) : [] }));
     }
     // A client request (size, budget, area): the closest matches from Yad2 listings in the system and from the Yad2 feed.
     const budget = Number((text.match(/(\d{1,3}(?:,\d{3})+|\d{6,7})\s*(?:ש"?ח|שקל|₪)?/g) ?? []).map(x => x.replace(/\D/g, '')).filter(x => x.length >= 6).pop() ?? 0);
@@ -135,20 +136,33 @@ Deno.serve(async req => {
       let q = admin.from('listings').select('id,title,address,city,neighborhood,asking_price,rooms,sqm,source_url').eq('deal_type', 'sale').not('asking_price', 'is', null);
       if (city) q = q.ilike('city', `%${city}%`);
       if (budget) q = q.lte('asking_price', budget).gte('asking_price', Math.round(budget * 0.6));
-      if (size) q = q.gte('sqm', size - 12).lte('sqm', size + 15);
+      // Sizes in imported listings are sometimes wrong (a lot size in place of the flat): the size narrows only when it still leaves results.
+      const sized = size ? q.gte('sqm', size - 12).lte('sqm', size + 15) : q;
+      if (size) q = sized;
       if (areas.length) q = q.or(areas.map(a => `neighborhood.ilike.%${a}%,address.ilike.%${a}%`).join(','));
-      const { data: local } = await q.order('created_at', { ascending: false }).limit(30);
+      let { data: local } = await q.order('created_at', { ascending: false }).limit(30);
+      if (size && !(local ?? []).length) {
+        let wide = admin.from('listings').select('id,title,address,city,neighborhood,asking_price,rooms,sqm,source_url').eq('deal_type', 'sale').not('asking_price', 'is', null);
+        if (city) wide = wide.ilike('city', `%${city}%`);
+        if (budget) wide = wide.lte('asking_price', budget).gte('asking_price', Math.round(budget * 0.6));
+        if (areas.length) wide = wide.or(areas.map(a => `neighborhood.ilike.%${a}%,address.ilike.%${a}%`).join(','));
+        local = (await wide.order('created_at', { ascending: false }).limit(30)).data;
+      }
       const yad2 = await fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/yad2-search`, { method: 'POST', headers: { Authorization: req.headers.get('Authorization') ?? '', 'Content-Type': 'application/json' }, body: JSON.stringify({ city: city || undefined, max_price: budget || undefined, min_price: budget ? Math.round(budget * 0.6) : undefined, limit: 40 }) }).then(r => r.json()).catch(() => null);
       const fromFeed = ((yad2?.results ?? []) as any[]).filter(r => r.url && (!size || !r.size_sqm || Math.abs(Number(r.size_sqm) - size) <= 15) && (!areas.length || areas.some(a => `${r.title ?? ''} ${r.description ?? ''} ${r.neighborhood ?? ''}`.includes(a))));
       const score = (sqm: number, price: number) => (size && sqm ? Math.abs(sqm - size) / size : 0.2) + (budget && price ? Math.abs(budget - price) / budget / 2 : 0.2);
       const all = [
-        ...((local ?? []) as any[]).map(l => ({ title: l.title, address: [l.address, l.neighborhood].filter(Boolean).join(', '), price: l.asking_price, rooms: l.rooms, sqm: l.sqm, link: l.source_url || `${SITE}/p/${l.id}`, s: score(Number(l.sqm), Number(l.asking_price)) })),
+        ...((local ?? []) as any[]).map(l => ({ title: l.title, address: [l.address, l.neighborhood].filter(Boolean).join(', '), price: l.asking_price, rooms: l.rooms, sqm: l.sqm, link: `/p/${l.id}`, s: score(Number(l.sqm), Number(l.asking_price)) })),
         ...fromFeed.map(r => ({ title: r.title, address: r.address ?? r.city, price: r.price, rooms: r.rooms, sqm: r.size_sqm, link: r.url, s: score(Number(r.size_sqm), Number(r.price)) })),
       ].filter((x, i, arr) => arr.findIndex(y => y.link === x.link) === i).sort((x, y) => x.s - y.s).slice(0, 3);
       facts.client_search = { criteria: { city, areas, budget, size }, best_matches: all.map(({ s, ...x }) => x) };
     }
+    // Every listing link leaves as a short TORAFF link named after the place.
+    const shorten = async (x: any) => { if (typeof x?.link === 'string' && x.link.startsWith('/')) x.link = await createTrackedLink(admin, { path: x.link, source: 'rita_open_questions', userId: input.user_id, label: x.neighborhood || String(x.address ?? '').split(',')[0] || 'נכס' }); };
+    await Promise.all([...(((facts.form_inquiries as any[]) ?? [])), ...((((facts.client_search as any)?.best_matches) as any[]) ?? [])].map(shorten));
     const ask = pending.filter(t => /\d{3},?\d{3}|תקציב|לקוח/.test(t)).join(' ');
-    const link = `${SITE}/dashboard?rita=${encodeURIComponent((ask || pending[pending.length - 1]!).slice(0, 400))}`;
+    // Never a long raw link: a short TORAFF link with one or two words that say what it opens.
+    const link = await createTrackedLink(admin, { path: `/dashboard?rita=${encodeURIComponent((ask || pending[pending.length - 1]!).slice(0, 200))}`, source: 'rita_open_questions', userId: input.user_id, label: ask ? 'חיפוש ללקוח' : 'צאט ריטה' });
     const { data: person } = await admin.from('profiles').select('full_name,gender').eq('id', input.user_id).maybeSingle();
     const key = Deno.env.get('LOVABLE_API_KEY');
     if (!key) return fail('שירות הבינה אינו זמין');
