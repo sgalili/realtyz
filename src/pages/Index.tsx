@@ -358,11 +358,9 @@ const RealEstateDashboard = () => {
 
   return (
     <div className="realtyz-dashboard-scale space-y-6" dir="rtl">
-      <div className="dashboard-hero relative overflow-hidden rounded-2xl px-5 py-6 text-center text-primary-foreground shadow-lg">
-        <h1 className="text-2xl font-bold tracking-tight">לוח בקרה</h1>
-        <p className="mt-1 text-sm opacity-90">
-          כל הנכסים והלקוחות שלך במקום אחד, בלחיצה
-        </p>
+      {/* Clean, light card like the rest of the app: a barely there silver diagonal, no dark gradient. */}
+      <div className="dashboard-hero relative overflow-hidden rounded-2xl border border-border/70 px-3 pb-4 pt-3 text-center text-foreground shadow-sm sm:px-5 sm:pb-5 sm:pt-4">
+        <h1 className="sr-only">לוח בקרה</h1>
         <DashboardHomeTiles tasks={tasksTotal} credits={walletCredits} />
       </div>
 

@@ -1,0 +1,112 @@
+// Rita never leaves an engaged person hanging. When Rita spoke last and the person went quiet,
+// the minute tick claims due follow-ups (4 hours, 1 day, 3 days; Sun to Thu 9:00 to 20:00) and sends
+// one new, stage-suited offer with 2 or 3 one-tap answers from the official WhatsApp, in Rita's name.
+// Inside the 24 hour window it is free text with buttons; after it, an approved template with buttons.
+import { sendWhatsApp } from './engagementJobs.ts';
+
+const RITA = 'dc819834-1aa9-4aca-bb27-ec2c8cebde69';
+
+export const STALL_TEMPLATE = {
+  name: 'rita_conversation_followup_v1',
+  text: 'היי {{1}}, זאת ריטה מTORAFF 👋\n\nרציתי להמשיך מאיפה שעצרנו. אני יכולה לאתר קבוצות וואטסאפ של קהל היעד שלך, לפרסם בהן את הנכסים שלך ולענות לפניות בשבילך.\n\nהכול חינם, בלי מנוי ובלי כרטיס אשראי. מה מתאים לך?',
+  buttons: ['כן, תראי לי', 'חיבור הוואטסאפ שלי', 'לא עכשיו'],
+};
+
+export type StallClaim = {
+  followup_id: string; user_id: string; phone: string; attempt: number; window_open: boolean;
+  first_name: string | null; gender: string | null; logged_in: boolean; has_whatsapp: boolean; has_listings: boolean;
+};
+
+type Offer = { key: string; text: string; choices: string[] };
+
+const OFFERS: Record<string, (name: string, f: boolean) => Offer> = {
+  login: (n, f) => ({ key: 'login', choices: ['שלחי לי קישור', 'מה יש שם?', 'לא עכשיו'],
+    text: `היי ${n} 🙂 החשבון שלך כבר מוכן ומחכה, עם הנכסים שלך בפנים.\n\nלחיצה אחת ו${f ? 'את' : 'אתה'} בפנים, הכול חינם, בלי מנוי ובלי כרטיס אשראי. לשלוח לך קישור כניסה?` }),
+  groups: (n, f) => ({ key: 'groups', choices: ['כן, תמצאי לי קבוצות', 'איך זה עובד?', 'לא עכשיו'],
+    text: `היי ${n} 🙂 רעיון שיכול להביא לך פניות כבר השבוע:\n\n🎯 אני מאתרת קבוצות וואטסאפ של קהל היעד שלך לפי מילות מפתח\n📣 מפרסמת בהן את הנכסים שלך\n💬 ועונה לפניות אוטומטית או חצי אוטומטית, בשמך או בשמי\n\nלחפש לך קבוצות מתאימות?` }),
+  connect: (n, f) => ({ key: 'connect', choices: ['כן, נחבר', 'ספרי עוד', 'לא עכשיו'],
+    text: `היי ${n} 🙂 עוד צעד קטן שעושה הבדל גדול: חיבור הוואטסאפ שלך לוקח 3 לחיצות.\n\nאחרי זה אני עונה ללקוחות שלך בזמן אמת, מסננת לידים ושומרת הכול בCRM, ו${f ? 'את מחליטה' : 'אתה מחליט'} מתי לאשר. לחבר עכשיו?` }),
+  match: (n, f) => ({ key: 'match', choices: ['יש לי לקוח', 'איך זה עובד?', 'לא עכשיו'],
+    text: `היי ${n} 🙂 ${f ? 'שלחי' : 'שלח'} לי בקשה של לקוח (אזור, חדרים ותקציב) ואמצא לו נכסים מתאימים מהמאגר, כולל חיפוש חינמי ביד2.\n\nיש לקוח שמחפש עכשיו?` }),
+};
+
+/** The next offer for this stage: a different one each attempt, never the one he did not answer. */
+export function stallOffer(c: Pick<StallClaim, 'attempt' | 'first_name' | 'gender' | 'logged_in' | 'has_whatsapp'>): Offer {
+  const name = (c.first_name ?? '').trim() || 'שוב';
+  const f = c.gender === 'female';
+  const order = !c.logged_in ? ['login', 'groups', 'connect'] : !c.has_whatsapp ? ['groups', 'connect', 'match'] : ['groups', 'match', 'connect'];
+  const offer = OFFERS[order[Math.min(c.attempt, 3) - 1]]!(name, f);
+  // The first follow-up opens by closing the loop on what was asked.
+  if (c.attempt === 1) offer.text = offer.text.replace(/^היי [^\n]*? 🙂 /, `היי ${name} 🙂 רק מוודאת שקיבלת את כל התשובות.\n\n`);
+  return offer;
+}
+
+async function metaCreds(admin: any) {
+  const { data } = await admin.from('wa_providers').select('config').eq('provider_name', 'WBA').eq('is_active', true).eq('is_official', true).order('updated_at', { ascending: false }).limit(10);
+  const cfg = (data ?? []).map((r: any) => r.config ?? {}).find((c: any) => c.waba_id && c.access_token) ?? {};
+  return { waba: String(cfg.waba_id ?? Deno.env.get('META_WABA_ID') ?? '').trim(), token: String(cfg.access_token ?? Deno.env.get('META_WA_ACCESS_TOKEN') ?? '').trim(), v: String(cfg.api_version ?? 'v21.0') };
+}
+
+/** APPROVED, PENDING, REJECTED or null. Submits the template (with quick reply buttons) the first time it is missing. */
+export async function stallTemplateStatus(admin: any): Promise<string | null> {
+  const t = STALL_TEMPLATE;
+  const { data: cached } = await admin.from('wa_message_templates').select('status').eq('owner_user_id', RITA).eq('name', t.name).eq('language', 'he').maybeSingle();
+  if (cached?.status === 'APPROVED') return 'APPROVED';
+  const { waba, token, v } = await metaCreds(admin);
+  if (!waba || !token) return null;
+  const read = await fetch(`https://graph.facebook.com/${v}/${waba}/message_templates?name=${t.name}&fields=name,language,status`, { headers: { Authorization: `Bearer ${token}` } }).then(r => r.json()).catch(() => ({}));
+  let found = (read?.data ?? []).find((x: any) => x.name === t.name && x.language === 'he');
+  if (!found) {
+    const res = await fetch(`https://graph.facebook.com/${v}/${waba}/message_templates`, {
+      method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: t.name, language: 'he', category: 'MARKETING', components: [
+        { type: 'BODY', text: t.text, example: { body_text: [['דנה']] } },
+        { type: 'BUTTONS', buttons: t.buttons.map(text => ({ type: 'QUICK_REPLY', text })) },
+      ] }),
+    }).catch(() => null);
+    if (res && !res.ok) console.error('[rita-stall-template]', res.status, (await res.text()).slice(0, 500));
+    found = { status: 'PENDING' };
+  }
+  const status = String(found.status).toUpperCase();
+  await admin.from('wa_message_templates').upsert({ owner_user_id: RITA, name: t.name, language: 'he', category: 'MARKETING', status, body_text: t.text, variable_count: 1, has_header_variable: false, synced_at: new Date().toISOString() }, { onConflict: 'owner_user_id,name,language' });
+  return status;
+}
+
+function sentId(res: { ok: boolean; body: string }): string | null {
+  try { const b = JSON.parse(res.body); return res.ok && b.success === true ? String(b.message_id ?? '') || null : null; } catch { return null; }
+}
+
+/** One follow-up. A claim that could not go out yet is released and retried by a later tick. */
+export async function sendStallFollowup(admin: any, c: StallClaim): Promise<{ sent: boolean; reason?: string }> {
+  const release = () => admin.from('rita_stall_followups').delete().eq('id', c.followup_id).eq('status', 'claimed');
+  let text: string; let offer: string; let res: { ok: boolean; status: number; body: string };
+  if (c.window_open) {
+    const o = stallOffer(c);
+    text = o.text; offer = o.key;
+    res = await sendWhatsApp({ phone_number: c.phone, tenant_id: RITA, force_official: true, message: text, choices: o.choices });
+  } else {
+    if ((await stallTemplateStatus(admin)) !== 'APPROVED') { await release(); return { sent: false, reason: 'template_not_approved' }; }
+    const name = (c.first_name ?? '').trim() || 'שוב';
+    text = STALL_TEMPLATE.text.replace('{{1}}', name); offer = 'template';
+    res = await sendWhatsApp({ phone_number: c.phone, tenant_id: RITA, force_official: true, template_id: STALL_TEMPLATE.name, template_language: 'he', message: text,
+      template_components: [{ type: 'body', parameters: [{ type: 'text', text: name }] }] });
+  }
+  const id = sentId(res);
+  if (!id) {
+    await admin.from('rita_stall_followups').update({ status: 'failed', error: res.body.slice(0, 500), via: c.window_open ? 'text' : 'template', offer }).eq('id', c.followup_id);
+    return { sent: false, reason: 'send_failed' };
+  }
+  await admin.from('rita_stall_followups').update({ status: 'sent', sent_at: new Date().toISOString(), message_id: id, via: c.window_open ? 'text' : 'template', offer }).eq('id', c.followup_id);
+  // The follow-up shows in the person's Rita WhatsApp conversation like any of her messages.
+  const { error } = await admin.rpc('record_rita_outreach_message', { _user: c.user_id, _channel: 'whatsapp', _role: 'assistant', _content: text, _external_id: id, _kind: 'followup', _phone: c.phone });
+  if (error) console.error('[rita-stall-transcript]', error.message);
+  return { sent: true };
+}
+
+export async function runStallFollowups(admin: any, limit = 10) {
+  const { data, error } = await admin.rpc('claim_rita_stall_followups', { _limit: limit });
+  if (error) { console.error('[rita-stall-claim]', error.message); return; }
+  for (const c of (data ?? []) as StallClaim[]) {
+    try { await sendStallFollowup(admin, c); } catch (e) { console.error('[rita-stall-send]', e instanceof Error ? e.message : 'failed'); }
+  }
+}

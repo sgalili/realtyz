@@ -17,6 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { enforceSingleEmojis, ensureLeadingEmojiBullets, EMOJI_BULLET_LAW, RICH_TEMPLATE_CONTRACT } from "../_shared/emoji.ts";
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { runStallFollowups } from '../_shared/ritaStallFollowup.ts';
 import { ensureMandatoryComment } from "../_shared/mandatoryComment.ts";
 
 // HARD posting window: nothing is ever published before 09:00 or after 21:00.
@@ -41,7 +42,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-20b');
+reportDeployed('scheduled-post-dispatcher', '2026-12-22h');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -274,6 +275,8 @@ Deno.serve(async (req) => {
       if (!response.ok) console.error('[personal-wa-tick]', response.status);
     } catch { console.error('[personal-wa-tick] delivery review required'); }
   }
+  // Rita follows up on conversations that stopped after her message (every 5 minutes; the claim enforces hours and spacing).
+  if (new Date().getUTCMinutes() % 5 === 0) { try { await runStallFollowups(admin, 10); } catch { console.error('[rita-stall] tick failed'); } }
   // Reuse this existing minute tick; the follow-up becomes due after 60 seconds and is sent only once.
   const { data: followups, error: followupError } = await admin.from('import_invitation_followups')
     .select('user_id').eq('channel', 'whatsapp').in('status', ['scheduled', 'pending'])

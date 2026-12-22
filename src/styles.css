@@ -2585,9 +2585,9 @@ svg.lucide-megaphone {
 :is([data-site-dialog], [data-site-popup]) .reward-card-title { font-size: calc(14px + var(--dialog-font-increase)) !important; }
 .pricing-editor :is([data-site-dialog], [data-site-popup]) .reward-card-title, :is([data-site-dialog], [data-site-popup]) .pricing-editor .reward-card-title { font-size: 17px !important; }
 
-/* Dashboard hero: brand navy into primary blue. */
+/* Dashboard summary card: clean white with a very soft silver diagonal. */
 .dashboard-hero {
-  background: linear-gradient(135deg, hsl(var(--brand-deep)), hsl(var(--primary)) 60%, hsl(var(--nav-chats)));
+  background: linear-gradient(135deg, hsl(220 20% 98%), hsl(0 0% 100%) 45%, hsl(220 14% 95%));
 }
 
 /* Broker visitor welcome: shared colors, portrait and compositor-only motion. */

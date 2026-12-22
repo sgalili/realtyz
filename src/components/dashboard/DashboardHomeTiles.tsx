@@ -12,7 +12,7 @@ function BigTile({ tile, onOpen }: { tile: Tile; onOpen: (to: string) => void })
   const Icon = tile.icon;
   return (
     <button type="button" onClick={() => onOpen(tile.to)} title={tile.hint}
-      className="group flex min-w-0 flex-col items-center gap-1 rounded-2xl bg-background px-1 pb-2.5 pt-3 sm:gap-1.5 sm:px-2 sm:pb-3 sm:pt-4 text-foreground shadow-md transition hover:-translate-y-0.5 hover:shadow-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+      className="group flex min-w-0 flex-col items-center gap-1 rounded-2xl border border-border/70 bg-background px-1 pb-2.5 pt-3 sm:gap-1.5 sm:px-2 sm:pb-3 sm:pt-4 text-foreground shadow-sm transition hover:-translate-y-0.5 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
       <Icon className={`h-6 w-6 sm:h-8 sm:w-8 ${tile.color}`} strokeWidth={1.8} />
       <span className={`text-xl font-extrabold leading-none tabular-nums sm:text-2xl ${tile.color}`}>{fmt(tile.count)}</span>
       <span className="max-w-full truncate text-xs font-bold sm:text-sm">{tile.label}</span>
@@ -23,7 +23,7 @@ function BigTile({ tile, onOpen }: { tile: Tile; onOpen: (to: string) => void })
 /** A quiet group: one small chip instead of a row of zero tiles; a tap opens the group. */
 function QuietChip({ label, onOpen }: { label: string; onOpen: () => void }) {
   return (
-    <button type="button" onClick={onOpen} className="inline-flex h-8 items-center gap-1 rounded-full bg-background/90 px-3 text-xs font-semibold text-foreground shadow-sm transition hover:bg-background">
+    <button type="button" onClick={onOpen} className="inline-flex h-8 items-center gap-1 rounded-full border border-border/70 bg-background px-3 text-xs font-semibold text-foreground transition hover:bg-muted">
       {label} <span className="tabular-nums text-muted-foreground">0</span><ChevronDown className="h-3.5 w-3.5 text-muted-foreground" />
     </button>
   );
@@ -35,11 +35,12 @@ function Group({ title, entity, tiles, quiet, onOpen }: { title: string; entity:
   const chips = quiet.filter(q => !opened.includes(q.label));
   return (
     <section aria-label={title} className="min-w-0 space-y-2">
-      <h2 className="flex items-center gap-1.5 text-start text-sm font-bold opacity-90">{(() => { const E = ENTITY_ICONS[entity].icon; return <E className="h-4 w-4" aria-hidden />; })()}{title}</h2>
+      {/* Centred on the screen, in the side menu's colours: properties green, clients orange. */}
+      <h2 className={`flex items-center justify-center gap-1.5 text-center text-base font-bold ${entity === 'properties' ? 'text-[hsl(var(--success))]' : 'text-[hsl(var(--sale))]'}`}>{(() => { const E = ENTITY_ICONS[entity].icon; return <E className="h-5 w-5" aria-hidden />; })()}{title}</h2>
       <div className={`grid gap-1.5 sm:gap-2 ${shown.length >= 4 ? 'grid-cols-4' : shown.length === 3 ? 'grid-cols-3 sm:grid-cols-4' : 'grid-cols-2 sm:grid-cols-4'}`}>
         {shown.map(tile => <BigTile key={tile.key} tile={tile} onOpen={onOpen} />)}
       </div>
-      {chips.length > 0 && <div className="flex flex-wrap gap-1.5">{chips.map(q => <QuietChip key={q.label} label={q.label} onOpen={() => setOpened(v => [...v, q.label])} />)}</div>}
+      {chips.length > 0 && <div className="flex flex-wrap justify-center gap-1.5">{chips.map(q => <QuietChip key={q.label} label={q.label} onOpen={() => setOpened(v => [...v, q.label])} />)}</div>}
     </section>
   );
 }
@@ -81,14 +82,14 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
   ];
 
   return (
-    <div className="mt-4 space-y-4">
+    <div className="space-y-4">
       <div className="grid gap-4 lg:grid-cols-2">
         <Group title="נכסים" entity="properties" tiles={propertyTiles} quiet={propertyQuiet} onOpen={open} />
         <Group title="לקוחות" entity="clients" tiles={clientTiles} quiet={clientQuiet} onOpen={open} />
       </div>
       <div className="grid grid-cols-4 gap-2">
         {small.map(({ key, icon: Icon, label, hint, to, color, count }) => (
-          <button key={key} type="button" onClick={() => open(to)} title={hint} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl bg-background/90 px-2 py-2 text-foreground shadow-sm transition hover:bg-background">
+          <button key={key} type="button" onClick={() => open(to)} title={hint} className="flex min-w-0 items-center justify-center gap-1.5 rounded-xl border border-border/70 bg-background px-2 py-2 text-foreground shadow-sm transition hover:bg-background">
             <Icon className={`h-5 w-5 shrink-0 ${color}`} strokeWidth={1.8} />
             <span className={`text-base font-extrabold tabular-nums ${color}`}>{fmt(count)}</span>
             <span className="hidden truncate text-xs font-bold sm:inline">{label}</span>
