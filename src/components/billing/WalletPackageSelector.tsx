@@ -46,21 +46,5 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
       })}
     </div>
     <p className="flex items-start gap-2 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" />תוקף הקרדיטים שנרכשים אינו פג.</p>
-    <p className="text-center text-sm font-semibold text-muted-foreground">או בחירת סכום אחר</p>
-    <div className="space-y-1 text-center" aria-live="polite" aria-atomic="true">
-      <p className="text-3xl font-bold text-primary">
-        <EditableFigure label="סכום להפקדה בשקלים" display={valid ? `${fmt(amount)} ₪` : '—'} initial={value} onConfirm={onChange} />
-      </p>
-      <p className="text-base text-foreground">
-        <EditableFigure label="כמות קרדיטים" display={valid ? fmt(baseCredits) : '—'} initial={valid ? String(baseCredits) : ''}
-          onConfirm={raw => { const credits = Number(raw); if (Number.isFinite(credits) && rate > 0) onChange(String(Math.round((credits / rate) * 100) / 100)); }} />
-        {' '}קרדיטים
-        {bonusCredits > 0 && <span className="font-semibold text-success"> + {fmt(bonusCredits)} קרדיטים בונוס</span>}
-      </p>
-      <p className="min-h-6 text-sm font-semibold text-muted-foreground">{pkg && bonusCredits > 0 ? `סה"כ ${fmt(pkg.credits)} קרדיטים` : '\u00a0'}</p>
-    </div>
-    <Slider dir="ltr" aria-label="סכום חבילת קרדיטים" aria-valuetext={`${valid ? amount : WALLET_PACKAGE_MIN} שקלים`} min={WALLET_PACKAGE_MIN} max={WALLET_PACKAGE_MAX} step={0.01} value={[Math.min(WALLET_PACKAGE_MAX, Math.max(WALLET_PACKAGE_MIN, Number.isFinite(amount) ? amount : WALLET_PACKAGE_MIN))]} onValueChange={([next]) => { if (next !== undefined) onChange(String(Math.round(next * 100) / 100)); }} />
-    <div className="flex justify-between text-sm text-muted-foreground" dir="ltr"><span>5 ₪</span><span>2,500 ₪</span></div>
-    {!valid && <p role="alert" className="text-sm text-destructive">יש להזין סכום בין 5 ל2,500 ₪, עד שתי ספרות אחרי הנקודה.</p>}
   </section>;
 }

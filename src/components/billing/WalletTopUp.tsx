@@ -23,7 +23,7 @@ const labels: Record<GrowCustomerField, string> = { full_name: 'שם מלא', ph
 type Offer = { available: boolean; methods: { id: GrowPaymentMethod; fields: GrowCustomerField[] }[] };
 export function WalletTopUp({ onCancel }: { onCancel?: () => void } = {}) {
   const [method, setMethod] = useState<GrowPaymentMethod | null>(null);
-  const [amount, setAmount] = useState('5');
+  const [amount, setAmount] = useState('50');
   const [values, setValues] = useState({ full_name: '', phone: '', email: '', national_id: '' });
   const [busy, setBusy] = useState(false);
   const [editing, setEditing] = useState<Partial<Record<GrowCustomerField, boolean>>>({});
