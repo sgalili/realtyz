@@ -2499,7 +2499,7 @@ svg.lucide-megaphone {
   color: hsl(var(--brand-red)) !important;
   stroke: hsl(var(--brand-red)) !important;
 }
-:is(.bg-primary, .bg-destructive, .bg-secondary, .bg-muted, [class*="bg-[hsl(217"]) svg.lucide-megaphone {
+:is(.bg-primary, .bg-destructive, .bg-secondary, .bg-muted, .crm-tool-solid, [class*="bg-[hsl(217"]) svg.lucide-megaphone {
   color: inherit !important;
   stroke: currentColor !important;
 }

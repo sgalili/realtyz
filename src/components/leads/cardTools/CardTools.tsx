@@ -17,6 +17,8 @@ export const CARD_TOOL_TONES = {
   scan: { idle: 'text-[#25D366] hover:bg-[#25D366]/10', active: 'bg-[#25D366] text-white', arrow: 'text-[#25D366]' },
   signature: { idle: 'text-[#f97316] hover:bg-[#f97316]/10', active: 'bg-[#f97316] text-white', arrow: 'text-[#f97316]' },
   matching: { idle: 'text-[#ff7100] hover:bg-[#ff7100]/10', active: 'bg-[#ff7100] text-white', arrow: 'text-[#ff7100]' },
+  // Campaigns: the red of the megaphone; chosen it is a red square with a white megaphone.
+  campaign: { idle: 'text-[hsl(var(--brand-red))] hover:bg-[hsl(var(--brand-red))]/10', active: 'crm-tool-solid bg-[hsl(var(--brand-red))] text-white', arrow: 'text-[hsl(var(--brand-red))]' },
   // Chats: the same chat bubble and color as the side menu.
   chats: { idle: 'text-[hsl(var(--nav-chats))] hover:bg-[hsl(var(--nav-chats))]/10', active: 'bg-[hsl(var(--nav-chats))] text-white', arrow: 'text-[hsl(var(--nav-chats))]' },
   task: { idle: 'text-lead-task hover:bg-lead-task/10', active: 'bg-lead-task text-white', arrow: 'text-lead-task' },
