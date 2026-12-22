@@ -12462,6 +12462,57 @@ export type Database = {
           },
         ]
       }
+      rita_stall_followups: {
+        Row: {
+          attempt: number
+          claimed_at: string
+          error: string | null
+          id: string
+          message_id: string | null
+          offer: string | null
+          sent_at: string | null
+          since_user_at: string
+          status: string
+          user_id: string
+          via: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          attempt: number
+          claimed_at?: string
+          error?: string | null
+          id?: string
+          message_id?: string | null
+          offer?: string | null
+          sent_at?: string | null
+          since_user_at: string
+          status?: string
+          user_id: string
+          via?: string | null
+        }
+        Update: {
+          attempt?: number
+          claimed_at?: string
+          error?: string | null
+          id?: string
+          message_id?: string | null
+          offer?: string | null
+          sent_at?: string | null
+          since_user_at?: string
+          status?: string
+          user_id?: string
+          via?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rita_stall_followups_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rita_team_answers: {
         Row: {
           active: boolean
@@ -15909,6 +15960,22 @@ export type Database = {
       claim_rita_ordered_send: {
         Args: { _flow: string; _owner?: string; _phone: string; _step: string }
         Returns: Json
+      }
+      claim_rita_stall_followups: {
+        Args: { _limit?: number }
+        Returns: {
+          attempt: number
+          first_name: string
+          followup_id: string
+          gender: string
+          has_listings: boolean
+          has_whatsapp: boolean
+          last_user_text: string
+          logged_in: boolean
+          phone: string
+          user_id: string
+          window_open: boolean
+        }[]
       }
       claim_scraping_response: {
         Args: { _key: string; _ttl_seconds: number }

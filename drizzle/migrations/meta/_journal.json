@@ -4362,6 +4362,13 @@
       "when": 1797971836502,
       "tag": "0621_rita_stall_followups",
       "breakpoints": true
+    },
+    {
+      "idx": 622,
+      "version": "7",
+      "when": 1797972592703,
+      "tag": "0622_run_pending_rita_stall_followups",
+      "breakpoints": true
     }
   ]
 }
