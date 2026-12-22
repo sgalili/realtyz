@@ -2822,3 +2822,8 @@ main:has([data-chat-composer]) { padding-bottom: 0 !important; }
 /* The glow travels from left to right. */
 @keyframes live-wave { from { background-position: 100% 0; } to { background-position: -150% 0; } }
 @media (prefers-reduced-motion: reduce) { .text-live-wave { animation: none; -webkit-text-fill-color: currentColor; } }
+
+/* Dashboard scroll hint: bounces for 2 seconds, rests 7, again. */
+@keyframes dashboard-scroll-hint { 0%, 22.2% { transform: translateY(0); } 2.8%, 8.3%, 13.9% { transform: translateY(8px); } 5.6%, 11.1%, 16.7% { transform: translateY(0); } 100% { transform: translateY(0); } }
+.dashboard-scroll-hint { animation: dashboard-scroll-hint 9s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .dashboard-scroll-hint { animation: none; } }
