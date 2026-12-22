@@ -1,0 +1,27 @@
+name: diag found listings (read only)
+on:
+  push:
+    branches: [claude/diag-yehuda-found]
+jobs:
+  q:
+    runs-on: ubuntu-latest
+    steps:
+      - name: query
+        env:
+          TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          SQL=$(cat <<'Q'
+          WITH ws AS (SELECT id, full_name FROM public.profiles WHERE full_name ILIKE '%ויטמן%' OR full_name ILIKE '%vitman%' OR full_name ILIKE '%witman%')
+          SELECT ws.full_name AS workspace, l.id, l.deal_type, l.status, l.source, left(coalesce(l.address, l.property_title, ''), 40) AS place,
+            l.extracted_from_lead_id IS NOT NULL AS has_owner_lead,
+            (SELECT count(*) FROM public.lead_listings x WHERE x.listing_id = l.id AND x.relation <> 'matched') AS owner_links,
+            (SELECT string_agg(DISTINCT x.relation, ',') FROM public.lead_listings x WHERE x.listing_id = l.id) AS relations,
+            l.canonical_duplicate_of IS NOT NULL AS dup, l.created_at::date
+          FROM ws JOIN public.listings l ON l.workspace_owner_id = ws.id
+          WHERE l.status IS DISTINCT FROM 'discarded'
+          ORDER BY l.created_at DESC LIMIT 40
+          Q
+          )
+          BODY=$(jq -n --arg q "$SQL" '{query:$q, read_only:true}')
+          curl -sS -X POST "https://api.supabase.com/v1/projects/gvylyghwfysvydygqdtf/database/query" -H "Authorization: Bearer $TOKEN" -H "Content-Type: application/json" -d "$BODY" | jq . | tee out.json
+          echo '```' >> "$GITHUB_STEP_SUMMARY"; cat out.json >> "$GITHUB_STEP_SUMMARY"; echo '```' >> "$GITHUB_STEP_SUMMARY"
