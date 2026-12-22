@@ -21,7 +21,7 @@ export function AnimatedExpansion({ open, children, className, id, autoReveal = 
       exit={{ height: 0, opacity: 0, transition: { height: { duration: closeTime, ease: closeEase }, opacity: { duration: closeTime * 0.8, ease: 'easeIn' } } }}
       onAnimationStart={() => setSettled(false)}
       onAnimationComplete={(def) => { const opened = typeof def === 'object' && def && (def as { height?: unknown }).height === 'auto'; if (opened) { setSettled(true); if (autoReveal) revealExpanded(ref.current); } }}
-      className={cn('min-w-0', natural && settled ? 'overflow-visible' : 'overflow-hidden', className)}>
+      className={cn('min-w-0', natural ? (settled ? 'overflow-visible' : 'overflow-clip') : 'overflow-hidden', className)}>
       {children}
     </motion.div>}
   </AnimatePresence>;
