@@ -110,6 +110,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261223700000_timeline_counts_no_signup', what: 'מונה הפעילויות בלי "נוסף למערכת"' },
   { name: '20261223800000_personal_wa_cancel_codes', what: 'קודי SMS לביטול הוואטסאפ שלי' },
   { name: '20261223900000_listing_contact_automation', what: 'הגדרת ריטה לכל כפתור פנייה בנכס חלה על לקוח חדש' },
+  { name: '20261223950000_listing_campaigns', what: 'קישור קמפיינים לנכס: מונה ורשימה בכרטיסיית הנכס' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

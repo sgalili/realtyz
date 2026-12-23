@@ -1,4 +1,5 @@
 import { healPersonalWaPause } from '@/lib/personalWhatsAppCampaign.functions';
+import { listingFromUrl, recordListingCampaign } from '@/lib/listingCampaigns';
 import { mergePersonalWaRecipients, personalWaRecipientMatches, personalWaRecipientName, type PersonalWaRecipient } from '@/lib/personalWaRecipients';
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
 import { CampaignFollowupControls } from './CampaignFollowupControls';
@@ -509,6 +510,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         expected += targets.length * (1 + (repeat?.batches.length ?? 0));
       }
       launchedRef.current = [...launchedRef.current, ...allBatches];
+      // Opened for a property: the campaign is linked to it, so the property card counts and lists it.
+      void recordListingCampaign({ listingId: listingFromUrl(), workspace, channel: `personal_${kind}`, batches: allBatches, name: campaignName || null });
       setSubmitted({ batches: allBatches, expected, fingerprint });
       setConfirm(null);
       await client.invalidateQueries({ queryKey: ['personal-wa-campaign', workspace] });

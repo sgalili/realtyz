@@ -4,6 +4,7 @@ import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon'
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { listingCampaignStatus, loadListingCampaigns } from '@/lib/listingCampaigns';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
 import { toast } from 'sonner';
@@ -92,9 +93,15 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         (supabase.from('campaign_logs') as any).select('id,series_id').eq('listing_id', listingId).limit(1000),
       ]);
       const series = new Set(((campaigns.data ?? []) as { id: string; series_id: string | null }[]).map(r => r.series_id || r.id));
-      return { clients: clients.count ?? 0, campaigns: series.size };
+      return { clients: clients.count ?? 0, logs: series.size };
     },
   });
+  // Every campaign made for this property, any status (queued, sending, done): one number on the megaphone and the list in its panel.
+  const { data: listingCampaigns = [] } = useQuery({
+    queryKey: ['listing-campaigns', listingId], staleTime: 30_000,
+    queryFn: () => loadListingCampaigns(listingId).catch(() => []),
+  });
+  const campaignCount = listingCampaigns.length + (badges?.logs ?? 0);
   const { data: raw } = useQuery({
     queryKey: ['owner-listing-actions', user?.id, activeWorkspaceId, listingId, isSuperAdmin, reloadKey],
     enabled: !!user?.id && (!!activeWorkspaceId || isSuperAdmin),
@@ -158,7 +165,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         {!hideAssign && button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'share', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button('edit', 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
-        {button('campaign', 'campaign', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
+        {button('campaign', 'campaign', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, campaignCount)}
         {!brokersOnly && button(null, 'signature', affiliateActive ? 'שיווק שותפים פעיל' : 'הגדרת שיווק שותפים', <Handshake className={cn(icon, affiliateActive && 'text-success')} strokeWidth={1.8} />, () => setRewardOpen(true))}
         {/* Everything that has no button in this row: favorites, the full page, the original ad, photo order and deleting. */}
         <DropdownMenu>
@@ -197,6 +204,17 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
             {PROPERTY_CAMPAIGN_OPTIONS.map(option => <SelectItem key={option.key} value={option.key} className="py-2.5 text-base"><span className="flex items-center gap-2.5">{option.key === 'whatsapp-official' ? <IdentityAvatar who="rita" className="h-6 w-6 shrink-0 rounded-md object-cover" /> : option.key === 'whatsapp-personal' ? <IdentityAvatar who="self" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : <CampaignServiceIcon channel={option.icon} className="h-5 w-5" />}{option.label}</span></SelectItem>)}
           </SelectContent>
         </Select>
+        {/* The campaigns already made for this property, with where each one stands. */}
+        {listingCampaigns.length > 0 && <div className="mt-4 space-y-1">
+          <p className="text-sm font-semibold">{`קמפיינים לנכס (${listingCampaigns.length})`}</p>
+          <ul className="divide-y">
+            {listingCampaigns.map(item => { const status = listingCampaignStatus(item); return <li key={item.key} className="flex items-center gap-2.5 py-2.5">
+              <CampaignServiceIcon channel={item.channel === 'facebook' ? 'facebook' : 'whatsapp'} className="h-6 w-6 shrink-0" />
+              <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-medium">{item.name}</p><p className="text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })}{item.total ? ` · ${item.total} ${item.channel === 'facebook' ? 'קבוצות' : item.channel === 'personal_contact' ? 'נמענים' : item.channel === 'personal_status' ? 'סטורי' : 'קבוצות'}` : ''}</p></div>
+              <span className={cn('shrink-0 text-xs font-semibold', status.tone === 'success' && 'text-success', status.tone === 'warning' && 'text-orange-600', status.tone === 'destructive' && 'text-destructive', status.tone === 'muted' && 'text-muted-foreground')}>{status.label}</span>
+            </li>; })}
+          </ul>
+        </div>}
       </div>
     </CardToolPanel>}
     {tool === 'contact' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<PropertyRitaFace options={(raw.contact_options ?? null) as ContactOptions | null} size={26} />} title="מענה אוטומטי לפניות" onClose={() => setTool(null)}>
