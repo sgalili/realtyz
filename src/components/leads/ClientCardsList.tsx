@@ -88,7 +88,6 @@ function useLastActivities(ids: string[]) {
     },
   });
 }
-const ACTIVITY_KIND: Record<string, string> = { task: 'משימה', meeting: 'פגישה', activity: 'פעילות' };
 
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'הלקוח';
 function when(iso: string) {
@@ -185,8 +184,7 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
               onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); openOnPanel(lead.id, 'activity'); } }}
               className="mt-0.5 block min-w-0 text-xs leading-5 text-muted-foreground hover:text-foreground">
               <span className={cn('block min-w-0 whitespace-pre-line break-words', !open && 'line-clamp-2')}>
-                {lead.activities ? <span dir="ltr" className="me-1 inline-block tabular-nums">1/{lead.activities}</span> : null}
-                <b className="font-semibold">{ACTIVITY_KIND[act.kind] ?? 'פעילות'}: </b>{act.content}
+                <b className="font-semibold text-foreground">{lead.activities ? <><span dir="ltr" className="inline-block tabular-nums">1/{lead.activities}</span>{' '}</> : null}פעילויות: </b>{act.content}
               </span>
             </span>}
             {nextTasks[lead.id] && (() => { const task = nextTasks[lead.id]!; const late = new Date(task.at).getTime() < Date.now(); return <span role="button" tabIndex={0} title="פתיחת המטלה בכרטיס הלקוח"
