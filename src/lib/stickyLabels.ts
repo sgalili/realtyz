@@ -5,7 +5,9 @@ export const STICKY_LABELS_ATTR = 'data-sticky-labels';
 export function labelsBottom(): number {
   const labels = document.querySelector(`[${STICKY_LABELS_ATTR}]`);
   const hero = document.querySelector('[data-page-hero]');
-  return Math.round((labels ?? hero)?.getBoundingClientRect().bottom ?? 0);
+  // Labels that already scrolled away (not sticky on this screen) must not pull the card up under the hero.
+  const bottoms = [labels, hero].map(el => el?.getBoundingClientRect().bottom ?? 0);
+  return Math.round(Math.max(0, ...bottoms));
 }
 
 /** The element that scrolls the page around `el` (the app's main area, not the window). */
