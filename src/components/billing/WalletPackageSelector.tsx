@@ -34,7 +34,7 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
   // The four packages; 50 ₪ is the entry package, with no bonus and no label.
   const packages = WALLET_BONUS_TIERS.filter(tier => tier.amount >= 50 && tier.amount < WALLET_PACKAGE_MAX);
   return <section className="space-y-4 border-b border-border pb-5" aria-label="חבילת קרדיטים">
-    <div className="grid grid-cols-2 gap-2 sm:grid-cols-4" role="radiogroup" aria-label="חבילות קרדיטים">
+    <div className="grid grid-cols-2 gap-x-2 gap-y-[14px] sm:grid-cols-4" role="radiogroup" aria-label="חבילות קרדיטים">
       {packages.map(tier => {
         const on = valid && amount === tier.amount;
         const credits = walletPackage(tier.amount, rate).credits;
@@ -42,8 +42,8 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
           className={`relative rounded-xl border-2 px-3 pb-3 pt-4 text-center transition ${on ? 'border-primary bg-primary/5' : 'border-border hover:border-primary/50'}`}>
           {tier.percent > 0 && <span className="absolute -top-2.5 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 whitespace-nowrap rounded-full bg-success px-2 py-0.5 text-[11px] font-bold text-white">{tier.percent}% בונוס</span>}
           <span className="block text-xl font-extrabold tabular-nums">{fmt(tier.amount)} ₪</span>
-          <span className="block text-sm text-muted-foreground tabular-nums">{fmt(credits)} קרדיטים</span>
-          {credits > 0 && <span className="block text-xs text-muted-foreground tabular-nums">(1 ק׳ = {(Math.round((tier.amount * 1000) / credits) / 10).toLocaleString('he-IL')} אג׳)</span>}
+          <span className="block text-base text-muted-foreground tabular-nums">{fmt(credits)} קרדיטים</span>
+          {credits > 0 && <span className="block text-xs text-muted-foreground tabular-nums">(1 קר׳ = {(Math.round((tier.amount * 1000) / credits) / 10).toLocaleString('he-IL')} אג׳)</span>}
         </button>;
       })}
     </div>
