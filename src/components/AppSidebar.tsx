@@ -506,27 +506,16 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                     { path: '/properties/found', title: 'נכסים שמצאתי', entity: 'foundProperties' as EntityIconKey, count: counts?.foundListings },
                   ];
                   const total = isClients ? (counts?.clients ?? subs.reduce((a, b) => a + (b.count ?? 0), 0)) : subs.reduce((a, b) => a + (b.count ?? 0), 0);
-                  const open = (isClients ? clientsOpen : propertiesOpen) ?? false;
-                  const setOpen = isClients ? setClientsOpen : setPropertiesOpen;
-                  const here = location.pathname + location.search;
                   return (
                     <SidebarMenuItem key={item.url}>
-                      <SidebarMenuButton asChild isActive={active && collapsed}>
-                        <button type="button" aria-expanded={open} data-walkthrough-path={item.url} data-walkthrough-title={item.title.trim()} onClick={() => collapsed ? navigate(subs[0].path, { state: { sidebarDirect: true } }) : setOpen(!open)} className={`group flex w-full items-center gap-3 px-3 pl-8 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all ${tutorialHighlightPath === item.url || item.aliases?.includes(tutorialHighlightPath ?? '') ? 'realtyz-tutorial-nav-glow' : ''}`}>
+                      <SidebarMenuButton asChild isActive={active}>
+                        <button type="button" data-walkthrough-path={item.url} data-walkthrough-title={item.title.trim()} onClick={() => { navigate(item.url, { state: { sidebarDirect: true } }); handleNavClick(); }} className={`group flex w-full items-center gap-3 px-3 pl-8 py-2.5 rounded-lg text-slate-900 hover:bg-slate-50 transition-all ${tutorialHighlightPath === item.url || item.aliases?.includes(tutorialHighlightPath ?? '') ? 'realtyz-tutorial-nav-glow' : ''}`}>
                           <item.icon className={`h-4 w-4 shrink-0 ${item.iconColor}`} />
-                          {!collapsed && <span className="flex items-center text-sm font-medium">{item.title}<ChevronDown className={`h-3.5 w-3.5 shrink-0 text-muted-foreground transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden /></span>}
+                          {!collapsed && <span className="flex items-center text-sm font-medium">{item.title}</span>}
                           {!collapsed && shown && <span className="ms-auto text-xs font-semibold leading-none text-muted-foreground">({formatCount(total)})</span>}
                         </button>
                       </SidebarMenuButton>
-                      {!collapsed && open && <ul className="mt-0.5 space-y-0.5 border-s border-slate-200 ms-5 ps-2">
-                        {subs.map(sub => <li key={sub.path}>
-                          <NavLink to={sub.path} state={{ sidebarDirect: true }} onClick={handleNavClick} className={`flex items-center gap-2 rounded-md px-2 py-1.5 text-sm text-slate-700 hover:bg-slate-50 ${here === sub.path ? '!bg-slate-100 !text-slate-900 font-semibold' : ''}`}>
-                            {(() => { const E = ENTITY_ICONS[sub.entity]; return <E.icon className={`h-3.5 w-3.5 shrink-0 ${E.color}`} aria-hidden />; })()}
-                            <span>{sub.title}</span>
-                            {shown && <span className="ms-auto text-xs font-semibold leading-none tabular-nums text-muted-foreground">({formatCount(sub.count ?? 0)})</span>}
-                          </NavLink>
-                        </li>)}
-                      </ul>}
+                      {/* Clients and properties go straight to their full page, with no drop down list. */}
                     </SidebarMenuItem>
                   );
                 }
