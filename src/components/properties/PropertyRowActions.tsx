@@ -9,7 +9,7 @@ import { Activity, ExternalLink, Handshake, Heart, Loader2, Megaphone, MoreVerti
 import { ListingActivityDialog } from './ListingActivityDialog';
 import { useFoundListings } from '@/hooks/useFoundListings';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
-import { requestAssignToClient } from '@/components/properties/AssignListingToClients';
+import { requestAssignToClient, requestPropertyTool } from '@/components/properties/AssignListingToClients';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -161,7 +161,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
       {/* Swipe strip, from the row's edge: the menu, edit, share and favorite. Only the heart changes when on: it fills red. */}
       {swipe && <>
         <button type="button" title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} order-3 text-foreground`}><Pencil /></button>
-        <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => setShareOpen(true)} className={`${tile} order-2 text-primary`}><Share2 /></button>
+        <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => requestPropertyTool(listingId, 'share')} className={`${tile} order-2 text-primary`}><Share2 /></button>
         {/* A found property: assigning it to a client takes the heart's place; the heart moves into the menu. */}
         {isFound
           ? <button type="button" title="שיוך ללקוח" aria-label={assignedCount ? `שיוך ללקוח, משויך ל־${assignedCount}` : 'שיוך ללקוח'} onClick={() => requestAssignToClient(listingId)} className={`${tile} order-4 text-[hsl(var(--sale))]`}><span className="relative inline-flex"><UserPlus />{assignedCount > 0 && <ToolCountBadge count={assignedCount} />}</span></button>
