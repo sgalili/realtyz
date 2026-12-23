@@ -113,8 +113,10 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   useEffect(() => { setExtraMatches([]);setExpanded(null); }, [job?.id]);
   const latestMatches = [...firstMatches,...extraMatches];
   // Matches kept from earlier searches pass today's requirements again (a safe room added later hides those without one).
-  const stillFits = (p: BuyerProperty) => { try { return !p.attributes || buyerPropertyScore(criteria, p).eligible; } catch { return true; } };
-  const matches = mergeBuyerSearchHistory(latestMatches, earlier.map(savedJob => ((Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]).filter(stillFits)));
+  // The card's current details win over the ones the search ran with (ממ״ד made required after the search hides listings without one).
+  const current = { ...criteria, ...Object.fromEntries(Object.entries(preferences ?? {}).filter(([k, v]) => typeof v === 'boolean' || ['rooms_min','rooms_max','budget_max','budget_min','sqm_min','sqm_max'].includes(k))) };
+  const stillFits = (p: BuyerProperty) => { try { return !p.attributes || buyerPropertyScore(current, p).eligible; } catch { return true; } };
+  const matches = mergeBuyerSearchHistory(latestMatches.filter(stillFits), earlier.map(savedJob => ((Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]).filter(stillFits)));
   // Earlier imports from these matches (before they were kept on the client): link them once, so they show in "נכסים ששמרתי ללקוח".
   const matchUrls = [...new Set(matches.filter(p => p.source === 'yad2' && p.url).map(p => p.url as string))].sort().join('|');
   useEffect(() => {
