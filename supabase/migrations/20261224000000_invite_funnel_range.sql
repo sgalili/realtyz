@@ -35,3 +35,4 @@ BEGIN
 END $$;
 REVOKE ALL ON FUNCTION public.super_admin_invite_funnel(timestamptz) FROM public, anon;
 GRANT EXECUTE ON FUNCTION public.super_admin_invite_funnel(timestamptz) TO authenticated;
+INSERT INTO public.deploy_migrations_applied(name) VALUES ('20261224000000_invite_funnel_range') ON CONFLICT DO NOTHING;

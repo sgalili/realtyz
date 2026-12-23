@@ -133,7 +133,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'whatsapp-webhook', rev: '2026-12-23e' },
   { name: 'yad2-unlocker', rev: '2026-12-22b' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
-  { name: 'public-lead-gate', rev: '2026-12-23a' },
+  { name: 'public-lead-gate', rev: '2026-12-23b' },
   { name: 'super-admin-delete-users', rev: '2026-12-20a' },
   { name: 'rita-engage', rev: '2026-12-23d' },
   { name: 'license-status-notify', rev: '2026-12-20b' },
