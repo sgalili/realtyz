@@ -628,7 +628,7 @@ export async function sendBrokerLoginWelcome(admin: Admin, brokerId: string) {
 }
 
 /** A question in the middle of the invitation: Rita answers it first (never a bare "do you want the link?"), then asks about the link. */
-export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,any> & { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string, messageId: string, text: string) {
+export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,any> & { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string, messageId: string, text: string, withLinkQuestion = true) {
   const aiKey=process.env['LOVABLE_API_KEY'];if(!aiKey)return null;
   const {data:session}=await admin.from('rita_live_sessions').select('id').eq('user_id',j.broker_id).eq('phone',phone).eq('channel','whatsapp').maybeSingle();
   const {data:rows}=session?await admin.from('rita_live_messages').select('role,content').eq('session_id',session.id).order('created_at',{ascending:false}).limit(30):{data:[]};
@@ -636,7 +636,9 @@ export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,an
   if(transcript.at(-1)?.content!==text)transcript.push({role:'user',content:text});
   const [context,{data:profile}]=await Promise.all([loadBrokerRitaContext(admin,j.broker_id),admin.from('profiles').select('gender').eq('id',j.broker_id).maybeSingle()]);
   const answer=stripHebrewNiqqud(await generateBrokerFollowupText(context,transcript,aiKey,true));
-  const message=`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`;
+  // The link question closes the answer only when it is not already there and the broker has not said no.
+  const asksAlready=/קישור|להתחבר|התחברות/.test(answer.split('\n').slice(-2).join(' '));
+  const message=withLinkQuestion&&!asksAlready?`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`:answer;
   return orderedRitaSend(admin,{flow:`broker-question:${j.broker_id}:${messageId}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
 }
 

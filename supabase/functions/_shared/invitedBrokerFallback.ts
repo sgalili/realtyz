@@ -3,6 +3,6 @@ export function invitedBrokerFallbackText(gender: unknown): string {
   const g = String(gender ?? '').toLowerCase();
   const female = ['female', 'f', 'woman', 'אישה', 'נקבה'].includes(g);
   return female
-    ? 'קיבלתי את ההודעה שלך. המשך ההזמנה לא הושלם כרגע; אני בודקת את התקלה ואחזור אלייך כאן.'
-    : 'קיבלתי את ההודעה שלך. המשך ההזמנה לא הושלם כרגע; אני בודקת את התקלה ואחזור אליך כאן.';
+    ? 'קיבלתי 🙏 אני חוזרת אלייך כאן עם תשובה בעוד כמה דקות.'
+    : 'קיבלתי 🙏 אני חוזרת אליך כאן עם תשובה בעוד כמה דקות.';
 }
