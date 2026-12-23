@@ -9,7 +9,7 @@ import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 import { RITA_BROKER_RESPONSE_RULES } from '../_shared/ritaBrokerMessaging.ts';
 import { createTrackedLink } from '../_shared/trackedLink.ts';
 
-reportDeployed('rita-live', '2026-12-22g');
+reportDeployed('rita-live', '2026-12-23b');
 
 const token = z.string().regex(/^[A-Za-z0-9_-]{32,128}$/);
 const schema = z.discriminatedUnion('action', [

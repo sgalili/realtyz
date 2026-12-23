@@ -10,7 +10,7 @@ import { reportDeployed } from '../_shared/deployMark.ts';
 import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { LOGIN_CTA_LABEL, LOGIN_CUE, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
-reportDeployed('rita-engage', '2026-12-20d');
+reportDeployed('rita-engage', '2026-12-23d');
 
 const OFFICIAL = '972537983832';
 // A personal WhatsApp number that sends many messages in a burst gets blocked: a few go now, a short random pause between
