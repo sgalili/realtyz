@@ -1,3 +1,4 @@
+import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { Bot, Plus } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { AutomationAvatar } from '@/components/AutomationAvatar';
@@ -18,7 +19,7 @@ export function MonitorAutomationButton({ value, onChange, className }: { value:
       <PopoverTrigger asChild>
         <button type="button" aria-label={`אוטומציה: ${MONITORING_TREATMENTS[value]}`} title={MONITORING_TREATMENTS[value]} onClick={(e) => e.stopPropagation()} className={cn('relative inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-muted', className)}>
           {off
-            ? <Bot className="h-[23px] w-[23px] text-[#94a3b8]" strokeWidth={1.8} aria-hidden />
+            ? <RitaAutomationIcon mode="off" size={28} />
             : <AutomationAvatar mode={choice.mode} who={choice.identity === 'rita' ? 'rita' : 'self'} size={32} />}
           {off
             ? <Plus aria-hidden className="absolute right-0.5 top-0.5 h-3.5 w-3.5 text-[#94a3b8]" strokeWidth={3} />

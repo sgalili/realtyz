@@ -31,7 +31,7 @@ export function RitaModeMenuSection({ leadId, mode }: { leadId: string; mode: Ri
   return (
     <div data-keep-open className="rounded-md">
       <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex h-10 w-full items-center gap-2 rounded-md px-3 text-start hover:bg-accent">
-        {current === 'off' ? <Bot className="h-[18px] w-[18px] shrink-0 text-muted-foreground" /> : <RitaAutomationIcon mode={current} scopes={[`lead:${leadId}`]} />}
+        {current === 'off' ? <RitaAutomationIcon mode="off" size={24} /> : <RitaAutomationIcon mode={current} scopes={[`lead:${leadId}`]} />}
         <span className="min-w-0 flex-1 truncate">מענה של ריטה: <span className={`font-semibold ${TONE[current]}`}>{current === 'off' ? 'התראה בלבד' : RITA_MODE_LABEL[current]}</span></span>
         <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${open ? 'rotate-180' : ''}`} />
       </button>

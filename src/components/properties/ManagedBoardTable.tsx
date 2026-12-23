@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { labelsBottom, lockPageScroll, pinUnderLabels } from '@/lib/stickyLabels';
 import { PropertyRitaButton } from './PropertyRitaButton';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
@@ -21,7 +22,7 @@ import { EditPropertyDialog } from '@/components/properties/EditPropertyDialog';
 import { QuickPublicPromotion, PublishStatusGlobe } from '@/components/properties/QuickPublicPromotion';
 import PublicCardSummary from '@/components/public/PublicCardSummary';
 import PropertyCommissionIcons from '@/components/public/PropertyCommissionIcons';
-import { usePublicBoardColumns, BoardColumnDragArea, BoardColumnHeader, BoardColumnMenu } from '@/components/public/PublicBoardTableControls';
+import { usePublicBoardColumns, BoardColumnDragArea } from '@/components/public/PublicBoardTableControls';
 import { publicUrl } from '@/lib/publicUrl';
 import { ritaPropertyPremsg } from '@/lib/ritaPremsg';
 import { publicAdTitle } from '@/lib/publicAdPresentation';
@@ -159,7 +160,11 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  const visible = columns.visible;
+  // The list shows the photo, the title, the price and Rita's state only: nothing to scroll sideways, no column titles.
+  const visible = useMemo(() => ['photo', 'address', 'price'], []);
+  // The view switch moves to the labels row above (right side); without that row it stays above the table.
+  const [toggleSlot, setToggleSlot] = useState<Element | null>(null);
+  useEffect(() => { setToggleSlot(document.querySelector('[data-view-toggle-slot]')); }, []);
   // An open property fills the screen: the table grows to the viewport and moves to its top, so the
   // property's row stays pinned at the top (under the column titles) and its three actions at the bottom.
   useEffect(() => {
@@ -194,15 +199,9 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
 
   return (
     <BoardColumnDragArea controls={columns}>
+      {headerStart && (toggleSlot ? createPortal(headerStart, toggleSlot) : <div className="mb-2 flex justify-start">{headerStart}</div>)}
       <HorizontalTableScroll ref={wrapRef} aria-label="טבלת נכסים" className="board-head-sticky properties-doc-scroll flex-1 rounded-lg border bg-card">
-        <table data-column-managed="true" className="w-max min-w-full text-sm" style={{ marginRight: -STRIP }}>
-          <thead className={cn('bg-muted/40 text-[14px] text-muted-foreground', expandedId && 'hidden')}>
-            <tr>
-              <th aria-hidden="true" className="p-0" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP }} />
-              {visible.map((id, index) => <BoardColumnHeader key={id} id={id} controls={columns} leading={index === 0 ? headerStart : undefined} hideLabel={id === 'photo'} />)}
-              <th className="w-10 p-0 pt-2 text-center"><div className="flex justify-center"><BoardColumnMenu controls={columns} /></div></th>
-            </tr>
-          </thead>
+        <table data-column-managed="true" className="text-sm" style={{ marginRight: -STRIP, width: `calc(100% + ${STRIP}px)` }}>
           <tbody>
             {columns.sorted.map(({ card, result }) => {
               const title = publicAdTitle(card);
@@ -217,7 +216,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                   <td className="relative p-0 align-middle" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP}} onClick={e => e.stopPropagation()}>
                     {localId && <OwnerListingActions listingId={localId} swipe onMenuOpenChange={stripMenu} />}
                   </td>
-                  {visible.filter(id => !open || !visible.includes('address') || id === 'photo' || id === 'address').map(id => <td key={id} data-column={id} colSpan={open && id === 'address' ? visible.filter(v => v !== 'photo').length : undefined} className={cn('p-2', open && 'align-top', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && !revealedKey && 'max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
+                  {visible.filter(id => !open || !visible.includes('address') || id === 'photo' || id === 'address').map(id => <td key={id} data-column={id} colSpan={open && id === 'address' ? visible.filter(v => v !== 'photo').length + 1 : undefined} className={cn('p-2', open && 'align-top', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && !revealedKey && 'max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
                     {id === 'publish' && commissionPick && localId && commissionPick.candidates.has(localId) ? <div className="flex justify-center" onClick={e => e.stopPropagation()}><Checkbox checked={commissionPick.picked.has(localId)} onCheckedChange={() => onToggleCommissionPick?.(localId)} aria-label="הכללה בהגדרת העמלות" /></div>
                     : id === 'publish' ? <div onClick={e => e.stopPropagation()}><QuickPublicPromotion ids={localId ? [localId] : []} compact statusLive={live} onPublished={onPublished} fallback={<PublishStatusGlobe live={live} />} /></div>
                     : id === 'photo' ? (
@@ -237,14 +236,14 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                       <div className="clear-both" />
                     </div>
                     : id === 'price' && open ? null
-                    : id === 'address' ? <div className="w-32 min-w-0 max-w-[8rem] whitespace-normal break-words sm:w-72 sm:max-w-[18rem] lg:w-96 lg:max-w-[24rem]"><PublicCardSummary card={card} showCommissions={false} showBroker={false} dense /></div>
+                    : id === 'address' ? <div className="min-w-0 whitespace-normal break-words"><PublicCardSummary card={card} showCommissions={false} showBroker={false} dense /></div>
                     : id === 'price' ? <span className="text-[17px] font-bold">{shekel(card.price)}{card.deal_type === 'rent' && card.price ? <span className="ms-1 text-xs font-normal"> / לחודש</span> : null}</span>
                     : id === 'commissions' ? (localId ? <PropertyCommissionIcons table listingId={localId} raw={{}} /> : null)
                     : id === 'rooms' ? card.rooms || ''
                     : id === 'sqm' ? card.sqm || ''
                     : card.floor != null ? `${card.floor}` : ''}
                   </td>)}
-                  <td aria-hidden="true" />
+                  {!open && <td className="w-12 p-2 text-center align-middle" onClick={e => e.stopPropagation()}>{localId && <PropertyRitaButton listingId={localId} options={card.contact_options} beforeOpen={() => { conceal(); setExpandedId(result.key); }} />}</td>}
                 </tr>,
                 <tr key={`${result.key}-x`} className="bg-muted/10">
                   <td colSpan={visible.length + 2} className="p-0">
