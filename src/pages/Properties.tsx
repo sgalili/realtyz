@@ -179,7 +179,7 @@ function saveCache(s: SavedState, scope: string) {
 }
 
 /** lockedDeal: the same page inside the sellers (sale) or landlords (rent) page, showing only the office's own properties of that deal. */
-export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBanner = false, found = false }: { lockedDeal?: 'sale' | 'rent'; ownOnly?: boolean; hideBanner?: boolean; found?: boolean } = {}) {
+export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBanner = false, found = false, deals }: { /** The labels chosen above the list (sale, rent, found): only properties of one of them. */ deals?: readonly ('sale' | 'rent' | 'found')[]; lockedDeal?: 'sale' | 'rent'; ownOnly?: boolean; hideBanner?: boolean; found?: boolean } = {}) {
   // Yad2 ads without an owner live in "נכסים שמצאתי", apart from the office's own sale and rent properties.
   const { data: foundListings } = useFoundListings();
   const brokersOnly = useBrokersOnly();
@@ -888,11 +888,12 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
       ? results_.filter((r) => (r.sources ?? [r.source]).includes(sourceFilter))
       : results_;
     const base = bySource.filter(row => matchesPropertyFilter(row as unknown as Record<string, unknown>, advancedFilter) && matchesLeadFilter(leadTierAmounts(row.localId ? { ...row.raw, ...filterLeadConfigs?.get(row.localId) } : row.raw), leadFilter));
-    if (listingType === 'all') return base;
-    const narrowed = base.filter((r) => r.listing_type === listingType);
+    const chosen = deals?.length ? base.filter(r => { const isFound = !!r.localId && !!foundIds?.has(r.localId); return isFound ? deals.includes('found') : deals.includes(r.listing_type as 'sale' | 'rent'); }) : base;
+    if (listingType === 'all') return chosen;
+    const narrowed = chosen.filter((r) => r.listing_type === listingType);
     // Never let a toggle blank the table — keep the wider pool instead.
     return narrowed;
-  }, [results, listingType, ownOnly, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs, found, foundListings, lockedDeal]);
+  }, [results, listingType, ownOnly, sourceFilter, activeSources, homelyConnected, advancedFilter, leadFilter, filterLeadConfigs, found, foundListings, lockedDeal, deals]);
 
 
   const sortedResults = useMemo(() => {
