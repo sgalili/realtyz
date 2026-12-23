@@ -106,6 +106,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261223300000_welcome_credits_20', what: 'מתנת הצטרפות 20 קרדיטים (ועוד 5 בונוס יומי)' },
   { name: '20261223400000_leads_last_message', what: 'ההודעה האחרונה עם כל לקוח בכרטיסיות הקונים והמוכרים' },
   { name: '20261223500000_dismiss_scan_task', what: 'מחיקת המלצת משימה מסריקת וואטסאפ' },
+  { name: '20261223600000_leads_last_activity', what: 'הפעילות האחרונה בכרטיסיות הלקוחות' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

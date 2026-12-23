@@ -844,7 +844,8 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
     const real = (isDemoMode && selectedVoterId?.startsWith('demo-lead-'))
       ? demoMessages.filter(m => m.lead_id === selectedVoterId)
       : (dbChatMessages ?? []);
-    const imported = isDemoMode ? [] : selectedThread.ids.flatMap(id => [...(crmActivitiesByLead.get(id) ?? []), ...(crmTasksByLead.get(id) ?? [])].map(crmTimelineMessage));
+    // Inside a client card the chats panel shows real conversations only, not imported CRM notes and tasks.
+    const imported = isDemoMode || embedded ? [] : selectedThread.ids.flatMap(id => [...(crmActivitiesByLead.get(id) ?? []), ...(crmTasksByLead.get(id) ?? [])].map(crmTimelineMessage));
     const base = [...real, ...imported].sort(
       (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
     );
@@ -853,7 +854,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
     // SMS (and email) rows may carry only `platform`; fall back so those
     // conversations never disappear behind an active channel chip.
     return visible.filter((m: any) => channelFilter.has(String(m?.channel || m?.platform || '').toLowerCase()));
-  }, [isDemoMode, selectedVoterId, selectedThread.ids, dbChatMessages, demoMessages, channelFilter, disabledChannels, crmActivitiesByLead, crmTasksByLead]);
+  }, [isDemoMode, embedded, selectedVoterId, selectedThread.ids, dbChatMessages, demoMessages, channelFilter, disabledChannels, crmActivitiesByLead, crmTasksByLead]);
 
 
   // `voters` only contains threads that already have messages. When the broker

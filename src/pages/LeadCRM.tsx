@@ -20,7 +20,8 @@ import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties, useBuyerMatchCount } from '@/components/leads/BuyerMatchedProperties';
 import { ClientLinkedProperties, useClientLinkedProperties } from '@/components/leads/ClientLinkedProperties';
 import { ClientCardsList } from '@/components/leads/ClientCardsList';
-import { Activity, CircleUserRound, MoreVertical } from 'lucide-react';
+import { Activity } from 'lucide-react';
+import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
 import { cn } from '@/lib/utils';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
@@ -2380,8 +2381,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               selectedIds={selectedIds}
               pressHandlers={rowPressHandlers}
               onCaptureClick={(id) => { const afterPress = consumePressClick(); if (!afterPress && !selectMode) return false; if (!afterPress) toggleOne(id); return true; }}
-              renderTools={(id, openOn) => { const row = (filtered ?? []).find((l: any) => l.id === id); return row ? <ListCardTools lead={row} lockedKind={isClientPageKind(lockedKind) ? lockedKind : null} listingsEnabled={listingsEnabled} ritaSettings={ritaWsSettings} saveTask={saveCardTask} setRitaMode={setCardRitaMode} onOpenCard={openLeadCard} onDelete={setSingleDeleteId} openOn={openOn} /> : null; }}
+              renderTools={(id, openOn) => { const row = (filtered ?? []).find((l: any) => l.id === id); return row ? <ListCardTools lead={row} lockedKind={isClientPageKind(lockedKind) ? lockedKind : null} listingsEnabled={listingsEnabled} ritaSettings={ritaWsSettings} saveTask={saveCardTask} setRitaMode={setCardRitaMode} onDelete={setSingleDeleteId} openOn={openOn} activities={Number(timelineCounts?.[id] ?? 0)} /> : null; }}
               onToggle={toggleOne}
+              onOpenCard={openLeadCard}
             />
             {isFetchingNextPage && <p className="py-4 text-center text-sm text-muted-foreground">טוען עוד...</p>}
           </div>}
@@ -3293,19 +3295,18 @@ export default function LeadCRMPage({ activityOnly = false, lockedKind, allClien
 
 type ListToolPanel = 'rita' | 'task' | 'signature' | 'matching' | 'clientMatching' | 'whatsappScan' | 'whatsapp' | 'activity';
 /** The client list's expanded card: the same tools, colors and counters as the client card, each opening its panel right below. */
-function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTask, setRitaMode, onOpenCard, onDelete, openOn }: {
-  openOn?: 'task';
+function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTask, setRitaMode, onDelete, openOn, activities = 0 }: {
+  openOn?: 'task' | 'activity';
+  activities?: number;
   lead: any;
   lockedKind?: ClientPageKind | null;
   listingsEnabled: boolean;
   ritaSettings: unknown;
   saveTask: (values: TaskFormValues) => Promise<void>;
   setRitaMode: (id: string, mode: RitaMode) => Promise<void>;
-  onOpenCard: (id: string) => void;
   onDelete: (id: string) => void;
 }) {
   const [panel, setPanel] = useState<ListToolPanel | null>(openOn ?? null);
-  const [more, setMore] = useState(false);
   const [taskType, setTaskType] = useState<string | null>(null);
   const [signatureTitle, setSignatureTitle] = useState<string | null>(null);
   const name = lead.full_name || 'ללא שם';
@@ -3323,36 +3324,25 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
   const close = () => setPanel(null);
   const clientCard = { id: lead.id, full_name: lead.full_name, phone_number: lead.phone_number, city: lead.city, deal_type: lead.deal_type, profile_picture_url: lead.profile_picture_url } as any;
 
-  // The tools in order of use; past 6 the rest (and the delete) fold into the three dots.
+  // Exactly the client card's order (right to left), then the recent activity with its count; the delete closes the row on the left.
   const tools: { key: string; node: ReactNode }[] = [
-    { key: 'card', node: <CardToolButton tone="profile" active={false} label={`הכרטיס של ${name}`} onClick={() => onOpenCard(lead.id)}><CircleUserRound className="h-[24px] w-[24px]" strokeWidth={1.8} /></CardToolButton> },
-    ...(phone ? [{ key: 'chats', node: <CardToolButton tone="chats" active={panel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${name}`} onClick={() => toggle('whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={unread} /></CardToolButton> }] : []),
-    { key: 'task', node: <CardToolButton tone="task" active={panel === 'task'} label={tasks?.open.length ? `${tasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => toggle('task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={tasks?.open.length ?? 0} /></CardToolButton> },
-    ...(matchKind ? [{ key: 'matching', node: <CardToolButton tone="matching" active={panel === 'matching'} label="איתור נכסים" onClick={() => toggle('matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={linked.length + matched} /></CardToolButton> }] : []),
-    ...(ownerSide ? [{ key: 'clientMatching', node: <ClientMatchButton leadId={lead.id} inline open={panel === 'clientMatching'} onOpenChange={open => setPanel(open ? 'clientMatching' : null)} /> }] : []),
     { key: 'rita', node: <CardToolButton tone={RITA_TONE[ritaMode as RitaMode] ?? 'rita'} active={panel === 'rita'} label="מצב טיפול אוטומטי ללקוח זה" onClick={() => toggle('rita')}><RitaAutomationIcon showPlus mode={ritaMode} scopes={[`lead:${lead.id}`]} /></CardToolButton> },
-    { key: 'activity', node: <CardToolButton tone="activity" active={panel === 'activity'} label="פעילות אחרונה" onClick={() => toggle('activity')}><Activity className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton> },
-    ...(phone ? [{ key: 'call', node: <a href={`tel:${String(lead.phone_number ?? phone).replace(/\D/g, '')}`} aria-label={`חיוג אל ${name}`} title="חיוג" className={cardToolButtonClass('call', false)}><Phone className="h-[22px] w-[22px]" strokeWidth={1.8} /></a> }] : []),
     ...(listingsEnabled ? [{ key: 'signature', node: <CardToolButton tone="signature" active={panel === 'signature'} label="חתימה דיגיטלית" onClick={() => toggle('signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={signatures?.open.length ?? 0} /></CardToolButton> }] : []),
+    { key: 'task', node: <CardToolButton tone="task" active={panel === 'task'} label={tasks?.open.length ? `${tasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => toggle('task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={tasks?.open.length ?? 0} /></CardToolButton> },
     { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
+    ...(ownerSide ? [{ key: 'clientMatching', node: <ClientMatchButton leadId={lead.id} inline open={panel === 'clientMatching'} onOpenChange={open => setPanel(open ? 'clientMatching' : null)} /> }] : []),
+    ...(matchKind ? [{ key: 'matching', node: <CardToolButton tone="matching" active={panel === 'matching'} label="איתור נכסים" onClick={() => toggle('matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={linked.length + matched} /></CardToolButton> }] : []),
+    ...(phone ? [{ key: 'chats', node: <CardToolButton tone="chats" active={panel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${name}`} onClick={() => toggle('whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={unread} /></CardToolButton> }] : []),
+    { key: 'activity', node: <CardToolButton tone="activity" active={panel === 'activity'} label={activities ? `${activities} פעילויות` : 'פעילות אחרונה'} onClick={() => toggle('activity')}><span className="relative inline-flex"><Activity className="h-[23px] w-[23px]" strokeWidth={1.8} />{activities > 0 && <ToolCountBadge count={activities} />}</span></CardToolButton> },
   ];
-  const MAX = 6;
-  const overflow = tools.length > MAX;
-  const shown = overflow ? tools.slice(0, MAX) : tools;
-  const extra = overflow ? tools.slice(MAX) : [];
-  const deleteButton = <button type="button" aria-label={`מחיקת ${name}`} title="מחיקת הלקוח" onClick={() => onDelete(lead.id)} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>;
+  const deleteButton = <button type="button" aria-label={`מחיקת ${name}`} title="מחיקת הלקוח" onClick={() => onDelete(lead.id)} className="inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>;
 
   return <div className="space-y-3" onClick={event => event.stopPropagation()}>
-    <div role="toolbar" aria-label={`פעולות עבור ${name}`} className="relative flex items-center gap-1 pt-2">
-      <div className="flex min-w-0 flex-1 items-center justify-center gap-1 sm:gap-2">{shown.map(tool => <span key={tool.key} className="inline-flex">{tool.node}</span>)}</div>
-      {overflow
-        ? <button type="button" aria-label="פעולות נוספות" title="פעולות נוספות" aria-expanded={more} onClick={() => setMore(v => !v)} className={cn('inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted', more && 'bg-muted text-foreground')}><MoreVertical className="h-5 w-5" /></button>
-        : deleteButton}
-    </div>
-    {overflow && more && <div role="toolbar" aria-label="פעולות נוספות" className="flex items-center justify-center gap-1 rounded-lg bg-muted/40 py-1 sm:gap-2">
-      {extra.map(tool => <span key={tool.key} className="inline-flex">{tool.node}</span>)}
+    {/* One row, evenly spread; pinned right under the open card's head so it never scrolls out of view. */}
+    <div role="toolbar" aria-label={`פעולות עבור ${name}`} className="sticky z-[9] -mx-3 flex items-center justify-between bg-card px-2 pb-2 pt-4" style={{ top: 'var(--card-head-h, 0px)' }}>
+      {tools.map(tool => <span key={tool.key} className="inline-flex">{tool.node}</span>)}
       {deleteButton}
-    </div>}
+    </div>
     {panel === 'whatsapp' && <CardToolPanel tone="chats" icon={<MessageSquare className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`צ׳אטים עם ${name}`} onClose={close}>
       <div className="h-[70dvh]"><Suspense fallback={<div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}><EmbeddedClientChat embeddedLeadId={lead.id} embeddedName={name} /></Suspense></div>
     </CardToolPanel>}
@@ -3360,7 +3350,7 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
     {panel === 'matching' && <CardToolPanel tone="matching" icon={<HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`איתור נכסים עבור ${name}`} onClose={close}><BrokerBuyerDetails lead={lead} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} linked={<ClientLinkedProperties leadId={lead.id} kind={matchKind ?? 'buyer'} />} /></CardToolPanel>}
     {panel === 'clientMatching' && <CardToolPanel tone="matching" icon={<PersonPlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="איתור קונים ושוכרים" onClose={close}><ClientMatchInlineResults leadId={lead.id} /></CardToolPanel>}
     {panel === 'rita' && <CardToolPanel tone={RITA_TONE[ritaMode as RitaMode] ?? 'rita'} icon={<RitaAutomationIcon mode={ritaMode} scopes={[`lead:${lead.id}`]} />} title={`מצב טיפול: ${ritaMode === 'semi' ? 'חצי אוטומטי' : RITA_MODE_LABEL[ritaMode as RitaMode]}`} onClose={close}><div className="p-3"><RitaModeSelector label="מצב טיפול אוטומטי ללקוח זה" identityScopes={[`lead:${lead.id}`]} value={ritaMode} onChange={mode => void setRitaMode(lead.id, mode)} /></div></CardToolPanel>}
-    {panel === 'activity' && <CardToolPanel tone="activity" icon={<Activity className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="פעילות אחרונה" onClose={close}><div className="p-2"><SmartTimelineCard leadId={lead.id} title="פעילות אחרונה" /></div></CardToolPanel>}
+    {panel === 'activity' && <CardToolPanel tone="activity" icon={<Activity className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="פעילות אחרונה" heading={<span className="flex items-center gap-2">פעילות אחרונה{activities > 0 && <span className="rounded-full border border-border px-2 py-0.5 text-sm font-medium">{activities} אירועים</span>}</span>} onClose={close}><div className="p-3"><SmartTimelineCard leadId={lead.id} title="פעילות אחרונה" inPanel /></div></CardToolPanel>}
     {panel === 'signature' && listingsEnabled && <CardToolPanel tone="signature" icon={<FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={signatureTitle ?? 'חתימה דיגיטלית'} onClose={close}><ClientSignaturePanelBody leadId={lead.id} form={<ClosingRoomDialog inline onTitleChange={setSignatureTitle} lead={lead} open onOpenChange={(v) => { if (!v) close(); }} defaultTemplate={defaultSignatureTemplate(String(lockedKind ?? lead.preferences?.lead_kind ?? lead.lead_category ?? ''))} />} /></CardToolPanel>}
     {panel === 'whatsappScan' && <CardToolPanel tone="scan" icon={<WhatsAppScanIcon className="h-[25px] w-[25px]" />} title={`סריקת וואטסאפ (${name})`} onClose={close}><ClientWhatsAppScanPanel leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={name} phone={effectiveWhatsApp(lead) || null} ritaMode={ritaMode} onRitaModeChange={mode => void setRitaMode(lead.id, mode)} onClose={close} /></CardToolPanel>}
   </div>;

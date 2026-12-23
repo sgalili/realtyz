@@ -1,7 +1,7 @@
 // Buyers / sellers pages as cards, in the same layout as the Super Admin users list: a folded card with the photo,
 // name, heat and the last message with the client, opening in place to the full message and the action buttons.
 // Everything here reads with the broker's own permissions (RLS): only the current workspace's clients show.
-import { useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
@@ -70,6 +70,26 @@ function useNextTasks(ids: string[]) {
   });
 }
 
+type LastActivity = { lead_id: string; kind: string; content: string; created_at: string };
+/** The latest non-message activity per client (task, meeting, logged action), for the card's activity line. */
+function useLastActivities(ids: string[]) {
+  return useQuery({
+    queryKey: ['leads-last-activity', ids],
+    enabled: ids.length > 0,
+    staleTime: 20_000,
+    queryFn: async () => {
+      const out: Record<string, LastActivity> = {};
+      for (let i = 0; i < ids.length; i += 200) {
+        const { data, error } = await (supabase.rpc as any)('leads_last_activity', { _lead_ids: ids.slice(i, i + 200) });
+        if (error) throw error;
+        for (const row of (data ?? []) as LastActivity[]) out[row.lead_id] = row;
+      }
+      return out;
+    },
+  });
+}
+const ACTIVITY_KIND: Record<string, string> = { task: 'משימה', meeting: 'פגישה', activity: 'פעילות' };
+
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || 'הלקוח';
 function when(iso: string) {
   const d = new Date(iso);
@@ -92,7 +112,7 @@ function taskWhen(iso: string) {
 }
 const tickStatus = (s: string | null) => (s === 'read' || s === 'delivered' || s === 'failed' ? s : 'sent') as 'read' | 'delivered' | 'failed' | 'sent';
 
-export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers, onCaptureClick, onToggle, renderTools }: {
+export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers, onCaptureClick, onToggle, renderTools, onOpenCard }: {
   leads: ClientCardLead[];
   selectMode: boolean;
   selectedIds: Set<string>;
@@ -101,15 +121,31 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
   /** True when the click was taken by a long press or a selection. */
   onCaptureClick: (id: string) => boolean;
   /** The expanded card's tools row and its panels (the client card's own tools). */
-  renderTools: (id: string, openOn?: 'task') => ReactNode;
+  renderTools: (id: string, openOn?: 'task' | 'activity') => ReactNode;
+  /** The photo opens the client's full card. */
+  onOpenCard: (id: string) => void;
   onToggle: (id: string) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   // The pinned task strip opens the card with its tasks panel already open (a fresh mount each time).
-  const [taskOpen, setTaskOpen] = useState<{ id: string; n: number } | null>(null);
-  const openOnTask = (id: string) => { setOpenId(id); setTaskOpen(current => ({ id, n: (current?.n ?? 0) + 1 })); };
+  const [taskOpen, setTaskOpen] = useState<{ id: string; n: number; panel: 'task' | 'activity' } | null>(null);
+  const openOnPanel = (id: string, panel: 'task' | 'activity') => { setOpenId(id); setTaskOpen(current => ({ id, panel, n: (current?.n ?? 0) + 1 })); };
+  const openOnTask = (id: string) => openOnPanel(id, 'task');
+  // The open card's head stays pinned and its tools row pins right under it, so the tools never slide out of view.
+  const headRef = useRef<HTMLDivElement | null>(null);
+  const [headH, setHeadH] = useState(0);
+  useEffect(() => {
+    const el = headRef.current;
+    if (!el || !openId) return;
+    const measure = () => setHeadH(el.getBoundingClientRect().height);
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [openId]);
   const { data: last = {} } = useLastMessages(leads.map(l => l.id));
   const { data: nextTasks = {} } = useNextTasks(leads.map(l => l.id));
+  const { data: activities = {} } = useLastActivities(leads.map(l => l.id));
 
   return <ul className="space-y-2" dir="rtl" aria-label="לקוחות">
     {leads.map(lead => {
@@ -119,25 +155,31 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
       const fromClient = msg?.direction === 'inbound';
       const author = msg ? (fromClient ? firstName(lead.name) : msg.channel === 'rita' ? 'ריטה' : 'אני') : '';
       const phoneOk = isValidIsraeliPhone(lead.phone);
-      return <li key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined}
+      const act = activities[lead.id];
+      return <li key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} style={open ? { ['--card-head-h' as string]: `${headH}px` } : undefined}
         className={cn('overflow-clip rounded-xl border bg-card transition-colors', picked ? 'border-primary bg-primary/5' : 'border-border')}>
-        <div role="button" tabIndex={0} aria-expanded={open} {...pressHandlers(lead.id)}
+        <div ref={open ? headRef : undefined} role="button" tabIndex={0} aria-expanded={open} {...pressHandlers(lead.id)}
           onClickCapture={event => { if (onCaptureClick(lead.id)) { event.stopPropagation(); event.preventDefault(); } }}
           onClick={() => { if (selectMode) { onToggle(lead.id); return; } setOpenId(open ? null : lead.id); }}
           onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selectMode) onToggle(lead.id); else setOpenId(open ? null : lead.id); } }}
           className={cn('flex cursor-pointer select-none items-start gap-3 p-3 [-webkit-touch-callout:none]', open && 'sticky top-0 z-10 rounded-t-xl bg-card')}>
-          <VoterAvatar fullName={lead.name} profilePictureUrl={lead.photo} className="h-11 w-11 shrink-0" textClassName="text-sm" />
+          <span role="link" tabIndex={-1} title="כרטיס הלקוח" aria-label={`הכרטיס של ${lead.name || 'הלקוח'}`} className="shrink-0" onClick={event => { if (selectMode) return; event.stopPropagation(); onOpenCard(lead.id); }}>
+            <VoterAvatar fullName={lead.name} profilePictureUrl={lead.photo} className="h-11 w-11" textClassName="text-sm" />
+          </span>
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-base font-bold" style={{ color: temperatureColor(stagePosition(lead.stage, lead.score)) }}>{lead.name || 'ללא שם'}</span>
               {lead.kind && <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[11px]', lead.kind.cls)}>{lead.kind.label}</span>}
+              {phoneOk && <span dir="ltr" className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatPhoneDisplay(lead.phone)}</span>}
               <span className="ms-auto shrink-0 text-[11px] text-muted-foreground">{msg ? when(msg.created_at) : ''}</span>
             </span>
-            <span className="mt-0.5 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-              {phoneOk && <span dir="ltr">{formatPhoneDisplay(lead.phone)}</span>}
-              {lead.city && <span>{lead.city}</span>}
-              {lead.activities ? <span>{lead.activities.toLocaleString('he-IL')} פעילויות</span> : null}
-            </span>
+            {/* The latest activity in one line; a tap opens the card on its activity panel. */}
+            {act && <span role="button" tabIndex={0} title="הפעילות האחרונה" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'activity'); }}
+              onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); openOnPanel(lead.id, 'activity'); } }}
+              className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
+              <span className="min-w-0 flex-1 truncate"><b className="font-semibold">{ACTIVITY_KIND[act.kind] ?? 'פעילות'}: </b>{act.content}</span>
+              {lead.activities ? <span dir="ltr" className="shrink-0 tabular-nums">1/{lead.activities}</span> : null}
+            </span>}
             {msg?.content
               ? <span className={cn('mt-1 flex items-start gap-1 text-sm leading-6', fromClient ? 'text-primary' : 'text-foreground/80')}>
                   {!fromClient && msg.channel !== 'rita' && <WhatsAppTicks status={tickStatus(msg.status)} />}
@@ -154,14 +196,14 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
             </span>; })()}
             {lead.extra}
           </span>
-          <span className="flex shrink-0 flex-col items-center gap-1">
-            <span title={`${lead.stage} · ציון חום ${lead.score}/100`}><TemperatureGauge stage={lead.stage} score={lead.score} /></span>
-            <span className="text-[11px] font-medium leading-none text-muted-foreground">{lead.stage.replace(/^ליד /, '')}</span>
+          {/* The gauge alone (no stage word); the arrow sits right under it, or at the bottom when the card runs longer. */}
+          <span className="flex shrink-0 flex-col items-center justify-between gap-1 self-stretch">
+            <span title={`${lead.stage} · ציון חום ${lead.score}/100`} aria-label={lead.stage}><TemperatureGauge stage={lead.stage} score={lead.score} /></span>
             <ChevronDown aria-hidden="true" className={cn('h-5 w-5 text-muted-foreground transition-transform', open && 'rotate-180')} />
           </span>
         </div>
-        {open && <div className="space-y-3 border-t border-border px-3 pb-3 pt-2">
-          <div key={taskOpen?.id === lead.id ? `t${taskOpen.n}` : 'tools'}>{renderTools(lead.id, taskOpen?.id === lead.id ? 'task' : undefined)}</div>
+        {open && <div className="space-y-3 border-t border-border px-3 pb-3">
+          <div key={taskOpen?.id === lead.id ? `t${taskOpen.n}` : 'tools'}>{renderTools(lead.id, taskOpen?.id === lead.id ? taskOpen.panel : undefined)}</div>
         </div>}
       </li>;
     })}

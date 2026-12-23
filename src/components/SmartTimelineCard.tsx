@@ -9,7 +9,9 @@ import { resolveLeadGender } from '@/lib/hebrewGender';
 import { useEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { normalizeTimelinePanelHeight, shouldCollapseTimelinePanel, TIMELINE_PANEL_DEFAULT_HEIGHT, timelinePanelHeightFromDrag, timelinePanelStorageKey } from '@/lib/timelinePanelSize';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { toast } from 'sonner';
+import { Check as CheckIcon, ChevronLeft as ArrowLeftIcon, ChevronRight as ArrowRightIcon, X as XIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -90,6 +92,7 @@ export default function SmartTimelineCard({
   collapsible = false,
   forceOpenKey = 0,
   resizable = false,
+  inPanel = false,
 }: {
   leadId?: string | null;
   listingId?: string | null;
@@ -98,6 +101,8 @@ export default function SmartTimelineCard({
   collapsible?: boolean;
   forceOpenKey?: number;
   resizable?: boolean;
+  /** Inside a tool panel whose head already names it: no own title, count or fold arrow; always open. */
+  inPanel?: boolean;
 }) {
   const { user } = useAuth();
   const workspaceOwnerId = useActiveWorkspaceOwnerId();
@@ -111,7 +116,32 @@ export default function SmartTimelineCard({
   const [channelFilters, setChannelFilters] = useState<string[]>([]);
   const [kindFilters, setKindFilters] = useState<string[]>([]);
   const [limit, setLimit] = useState(20);
-  const [timelineOpen, setTimelineOpen] = useState(!collapsible);
+  const [timelineOpen, setTimelineOpen] = useState(!collapsible || inPanel);
+  // The open task in view can be closed from here: V asks whether it was done, X asks why it is cancelled.
+  const queryClient = useQueryClient();
+  const [taskAction, setTaskAction] = useState<{ id: string; mode: 'done' | 'cancel' } | null>(null);
+  const [cancelReason, setCancelReason] = useState<string | null>(null);
+  const [taskBusy, setTaskBusy] = useState(false);
+  const closeTask = async (eventId: string, mode: 'done' | 'cancel') => {
+    const id = eventId.replace(/^task-/, '');
+    setTaskBusy(true);
+    try {
+      let patch: Record<string, unknown> = { status: mode === 'done' ? 'completed' : 'cancelled' };
+      if (mode === 'cancel') {
+        const { data: row } = await (supabase as any).from('scheduled_items').select('metadata').eq('id', id).maybeSingle();
+        patch = { ...patch, metadata: { ...((row?.metadata ?? {}) as Record<string, unknown>), cancel_reason: cancelReason, cancelled_at: new Date().toISOString() } };
+      }
+      const { error } = await (supabase as any).from('scheduled_items').update(patch).eq('id', id);
+      if (error) throw error;
+      toast.success(mode === 'done' ? 'המשימה סומנה כבוצעה' : 'המשימה בוטלה');
+      setTaskAction(null); setCancelReason(null);
+      for (const key of ['smart-timeline', 'client-tasks', 'command-center-tasks', 'leads-next-task', 'lead-timeline-counts']) void queryClient.invalidateQueries({ queryKey: [key] });
+    } catch {
+      toast.error(mode === 'done' ? 'לא ניתן לסמן כבוצע. נסו שוב.' : 'לא ניתן לבטל את המשימה. נסו שוב.');
+    } finally {
+      setTaskBusy(false);
+    }
+  };
   const [carouselApi, setCarouselApi] = useState<CarouselApi>();
   const [slide, setSlide] = useState(0);
   // Which way the folded ticker moved last: the next item comes in from the left, a swipe back from the right.
@@ -337,8 +367,8 @@ export default function SmartTimelineCard({
   ><svg viewBox="0 0 10 10" className={`h-2.5 w-2.5 ${side === 'left' ? '-scale-x-100' : ''}`} aria-hidden="true"><path d="M9 3 3 9M9 6 6 9" stroke="currentColor" strokeWidth="1.2" strokeLinecap="round" fill="none" /></svg></button>;
 
   return <div className={`flex flex-col gap-4 ${className ?? ''}`} dir="rtl">
-    <div className={`rounded-xl border border-border bg-card p-3 ${!timelineOpen && resizable ? 'cursor-pointer' : ''}`} onClick={!timelineOpen && resizable ? () => setTimelineOpen(true) : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
-      <div className={`relative flex w-full items-center gap-2 text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`}>
+    <div className={`${inPanel ? '' : 'rounded-xl border border-border bg-card p-3'} ${!timelineOpen && resizable ? 'cursor-pointer' : ''}`} onClick={!timelineOpen && resizable ? () => setTimelineOpen(true) : undefined} onMouseEnter={() => setHovered(true)} onMouseLeave={() => setHovered(false)} onFocusCapture={() => setFocused(true)} onBlurCapture={event => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}>
+      {!inPanel && <div className={`relative flex w-full items-center gap-2 text-lg font-bold ${timelineOpen ? 'mb-3' : ''}`}>
         <button type="button" className="flex min-w-0 flex-1 touch-pan-y items-center gap-2 text-start" aria-expanded={timelineOpen}
           onClick={event => { if (swipeRef.current?.swiped) { event.stopPropagation(); swipeRef.current = null; return; } setTimelineOpen(value => !value); }}
           onTouchStart={event => { const touch = event.touches[0]; if (touch) swipeRef.current = { x:touch.clientX,y:touch.clientY,swiped:false }; }}
@@ -382,7 +412,7 @@ export default function SmartTimelineCard({
           </>}
           <button type="button" onClick={() => setTimelineOpen(value => !value)} aria-expanded={timelineOpen} aria-label={timelineOpen ? 'כיווץ היסטוריית הפעילות' : 'הרחבת היסטוריית הפעילות'} title={timelineOpen ? 'כיווץ' : 'הרחבה'} className="inline-flex h-7 w-7 items-center justify-center text-muted-foreground hover:text-foreground"><ChevronDown className={`h-4 w-4 transition-transform motion-reduce:transition-none ${timelineOpen ? 'rotate-180' : ''}`} /></button>
         </div>
-      </div>
+      </div>}
       {!timelineOpen && !resizable && <button type="button" className="mt-3 flex w-full items-start gap-3 rounded-lg bg-muted/40 p-4 text-start focus-visible:outline focus-visible:outline-ring" onClick={() => setTimelineOpen(true)} aria-expanded={false} aria-label="הרחבת ציר הזמן">
         {summary ? <><EventIcon event={summary} /><span className="min-w-0 flex-1"><span className="block text-xl font-bold">{summary.label}</span>{timelineTextOutsideLabel(summary.label,summary.detail) && <span className="mt-1 block line-clamp-2 text-lg text-foreground/80">{timelineTextOutsideLabel(summary.label,summary.detail)}</span>}<span className="mt-2 block text-base font-medium text-muted-foreground">{format(new Date(summary.at),'dd/MM/yyyy HH:mm')} · {recent.length > 1 ? `${rotation % recent.length + 1}/${recent.length}` : 'פעילות אחרונה'}</span></span></> : <span className="text-base text-muted-foreground">{isLoading ? 'טוען פעילות…' : 'אין אירועים מתועדים'}</span>}
       </button>}
@@ -398,7 +428,21 @@ export default function SmartTimelineCard({
           {isLoading && <div className="flex flex-1 items-center justify-center py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>}
           {!isLoading && !filtered.length && <p className="flex flex-1 items-center justify-center py-4 text-center text-base text-muted-foreground">אין אירועים מתועדים</p>}
           {!!visible.length && <>
-            {!resizable && <div className="mb-3 flex shrink-0 items-center gap-3"><h3 className="min-w-0 flex-1 text-xl font-bold">{isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!) ? 'משימות פתוחות · מה לעשות עכשיו' : 'היסטוריית פעילות'}</h3>{visible.length > 1 && <button type="button" onClick={() => setAutoplay(value => !value)} aria-label={autoplay ? 'עצירת מעבר אוטומטי' : 'הפעלת מעבר אוטומטי'} title={autoplay ? 'עצירת מעבר אוטומטי' : 'הפעלת מעבר אוטומטי'} className="shrink-0 text-muted-foreground hover:text-foreground">{autoplay ? <Pause className="h-4 w-4" /> : <Play className="h-4 w-4" />}</button>}<span dir="ltr" className="shrink-0 text-sm text-muted-foreground tabular-nums">{Math.min(slide + 1,visible.length)} / {visible.length}</span></div>}
+            {!resizable && <div className="mb-3 flex shrink-0 items-center gap-3"><h3 className="min-w-0 flex-1 text-xl font-bold">{isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!) ? 'משימות פתוחות · מה לעשות עכשיו' : 'היסטוריית פעילות'}</h3>{(() => { const current = visible[Math.min(slide, visible.length - 1)]; return current && isOpenTimelineTask(current) && current.id.startsWith('task-') ? <span className="flex shrink-0 items-center gap-1.5">
+              <button type="button" aria-label="המשימה בוצעה" title="בוצעה" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === current.id && a.mode === 'done' ? null : { id: current.id, mode: 'done' }); }} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#16a34a]/40 bg-[#16a34a]/10 text-[#16a34a] hover:bg-[#16a34a]/20"><CheckIcon className="h-5 w-5" strokeWidth={2.5} /></button>
+              <button type="button" aria-label="ביטול המשימה" title="ביטול" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === current.id && a.mode === 'cancel' ? null : { id: current.id, mode: 'cancel' }); }} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600 hover:bg-red-100"><XIcon className="h-5 w-5" strokeWidth={2.5} /></button>
+            </span> : null; })()}</div>}
+            {!resizable && taskAction && visible.some(e => e.id === taskAction.id) && <div role="alert" className={`mb-3 space-y-2 rounded-lg border p-3 ${taskAction.mode === 'done' ? 'border-[#16a34a]/30 bg-[#16a34a]/5' : 'border-red-200 bg-red-50/60'}`}>
+              <p className="text-base font-semibold">{taskAction.mode === 'done' ? 'האם המשימה בוצעה?' : 'למה מבטלים את המשימה?'}</p>
+              {taskAction.mode === 'cancel' && <div className="flex flex-wrap gap-2" role="group" aria-label="סיבת הביטול">
+                {['הלקוח ביטל', 'כבר לא רלוונטי', 'נקבע מועד אחר', 'בוצעה בדרך אחרת', 'נוצרה בטעות'].map(reason => <button key={reason} type="button" aria-pressed={cancelReason === reason} onClick={() => setCancelReason(reason)} className={`rounded-full border px-3 py-1 text-sm ${cancelReason === reason ? 'border-red-500 bg-red-500 text-white' : 'border-border bg-card hover:bg-muted'}`}>{reason}</button>)}
+              </div>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => { setTaskAction(null); setCancelReason(null); }}>חזרה</Button>
+                <Button type="button" variant="success" size="sm" disabled={taskBusy || (taskAction.mode === 'cancel' && !cancelReason)} onClick={() => void closeTask(taskAction.id, taskAction.mode)}>{taskBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}{taskAction.mode === 'done' ? 'כן, בוצעה' : 'ביטול המשימה'}</Button>
+              </div>
+            </div>}
+            <div className="relative">
             <Carousel onPointerDown={() => setHolding(true)} onPointerUp={() => setHolding(false)} onPointerCancel={() => setHolding(false)} onPointerLeave={() => setHolding(false)} onTouchStart={() => setHolding(true)} onTouchEnd={() => setHolding(false)} opts={{ direction:'rtl',align:'start',loop:false,duration:40 }} setApi={setCarouselApi} className={`w-full ${resizable ? 'min-h-0 flex-1 [&>div]:h-full' : ''}`} aria-label="גלריית אירועי ציר הזמן">
               <CarouselContent className={`ml-0 ${resizable ? 'h-full' : ''}`}>
                 {visible.map(evt => {
@@ -421,6 +465,12 @@ export default function SmartTimelineCard({
                 })}
               </CarouselContent>
             </Carousel>
+            {/* Arrows on both sides, at the panel's middle, so it is clear the items swipe left and right. */}
+            {!resizable && visible.length > 1 && <>
+              <button type="button" aria-label="הפעילות הקודמת" title="הקודמת" disabled={slide <= 0} onClick={() => carouselApi?.scrollPrev()} className="absolute right-0 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 translate-x-1/3 items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-sm disabled:opacity-30"><ArrowRightIcon className="h-5 w-5" /></button>
+              <button type="button" aria-label="הפעילות הבאה" title="הבאה" disabled={slide >= visible.length - 1} onClick={() => carouselApi?.scrollNext()} className="absolute left-0 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 -translate-x-1/3 items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-sm disabled:opacity-30"><ArrowLeftIcon className="h-5 w-5" /></button>
+            </>}
+            </div>
           </>}
           {filtered.length > limit && <Button variant="outline" size="sm" className="mt-3 w-full shrink-0 text-base" onClick={() => setLimit(value => value + 30)}>הצג עוד {filtered.length - limit} אירועים</Button>}
           {resizable && <>{resizeHandle('right')}{resizeHandle('left')}</>}
