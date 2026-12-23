@@ -1050,6 +1050,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
         <h1 className="text-2xl sm:text-3xl font-bold tracking-tight text-primary">נכסים</h1>
       </header>
 
+      {/* Brokers: the + in the hero opens the add property panel inline, right here under it. */}
+      {brokersOnly && <PublicListingPublisher autoResume hideTrigger inline />}
       <BrokerOnboardingCue key={activeWorkspaceId} workspaceId={activeWorkspaceId} />
 
       {/* Compact unified control bar */}
@@ -1388,7 +1390,6 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
         autoHydrate={!!quickLinkSeed}
         defaultSource="manual"
       />
-      {brokersOnly && <PublicListingPublisher autoResume hideTrigger />}
       <ManualPropertyDialog open={manualOpen} onOpenChange={setManualOpen} onCreated={runSearch} />
       <ImportPropertiesDialog open={importOpen} onOpenChange={setImportOpen} onImported={runSearch} />
       {homelyConnected && <HomelyBulkSyncDialog open={homelyBulkOpen} onOpenChange={setHomelyBulkOpen} onImported={runSearch} mode="properties" />}

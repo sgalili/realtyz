@@ -40,7 +40,7 @@ import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, 
 // "פרסום חינם" — multi-step listing wizard (Yad2-style flow) for the public board.
 // Every step is saved to an IndexedDB draft, so an unauthenticated visitor can fill
 // everything, sign up through /auth, and have the listing auto-published on return.
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -179,7 +179,7 @@ export function PublicListingPublisher(props: Parameters<typeof ScopedPublicList
   return <ScopedPublicListingPublisher key={previous.key} {...props} disabled={props.disabled || (!!user && loading)} />;
 }
 
-function ScopedPublicListingPublisher({ autoResume = false, disabled = false, resumeDraft, onRecovered, label = 'פרסום חינם', triggerClassName = '', pricingOnly = false, adminOnlyEdit = false, hideTrigger = false }: { hideTrigger?: boolean; pricingOnly?: boolean; adminOnlyEdit?: boolean; label?: string; triggerClassName?: string; autoResume?: boolean; disabled?: boolean; resumeDraft?: import('@/lib/publicListingDraft').PublicListingDraft; onRecovered?: () => void }) {
+function ScopedPublicListingPublisher({ autoResume = false, disabled = false, resumeDraft, onRecovered, label = 'פרסום חינם', triggerClassName = '', pricingOnly = false, adminOnlyEdit = false, hideTrigger = false, inline = false }: { hideTrigger?: boolean; inline?: boolean; pricingOnly?: boolean; adminOnlyEdit?: boolean; label?: string; triggerClassName?: string; autoResume?: boolean; disabled?: boolean; resumeDraft?: import('@/lib/publicListingDraft').PublicListingDraft; onRecovered?: () => void }) {
   const { user, loading: authLoading } = useAuth();
   const { gender } = usePersonalLanguage();
   const { activeWorkspaceId, activeWorkspace, loading: workspaceLoading } = useWorkspace();
@@ -216,6 +216,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const [seeker, setSeeker] = useState(false);
   const [manualDeal, setManualDeal] = useState(false);
   const [importSlide, setImportSlide] = useState(false);
+  // Slide 1 of the import: which property is added. Slide 2: the import cards.
+  const [targetChosen, setTargetChosen] = useState(false);
   const [otpOpen, setOtpOpen] = useState(false);
   const authThenConfirm = useRef(false);
   const awaitingCertificate = useRef(false);
@@ -239,6 +241,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     if (licenseFromProfile && fields.brokerLicense !== profileLicense) setFields(current => ({ ...current, brokerLicense: profileLicense }));
   }, [licenseFromProfile, profileLicense, fields.brokerLicense]);
   const brokersOnlyImport = useBrokersOnly();
+  const pickTarget = brokersOnlyImport || fields.publisherType === 'broker';
   const showImportChoices = !brokersOnlyImport && brokerInventoryChoices(ownerRoles, isBroker, readyProperties?.length ?? 0) && fields.publisherType === 'broker';
   const roleNeedsOwnerDeclaration = publisherRequiresOwnership(fields.publisherType, pricingOnly);
   const [files, setFiles] = useState<File[]>([]);
@@ -309,8 +312,17 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     : ownerRoles.some(r => ['managing_broker', 'lead_agent', 'agent'].includes(r)) ? 'broker'
     : ownerRoles.includes('developer') || isDeveloper ? 'developer'
     : ownerRoles.includes('property_owner') || isPropertyOwner ? 'private' : '';
+  const inlinePanel = useRef<HTMLDivElement>(null);
+  const onMainOpenChange = (value: boolean) => { if (entryPending) return; if (!value && !publishing) void saveDraft().then(() => onRecovered?.()).catch(() => {}); if (value && !pricingOnly && !resumeDraft) { openNewPublication(); return; } setOpen(value); };
+  const closeInlineRef = useRef(() => onMainOpenChange(false));
+  closeInlineRef.current = () => onMainOpenChange(false);
+  const inlineOpenRef = useRef(false);
+  inlineOpenRef.current = inline && open;
+  // Inline: the panel opens under the hero, so it scrolls into view.
+  useEffect(() => { if (inline && open) requestAnimationFrame(() => inlinePanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }, [inline, open]);
   const openNewPublication = () => {
     resetEntryNavigation();
+    setTargetChosen(false);
     setFields(current => ({ ...current, publisherType: knownPublisherRole, ownerDeclarationAccepted: false }));
     if (knownPublisherRole) { setRolePicked(true); setImportSlide(true); }
     const path = typeof window === 'undefined' ? '' : window.location.pathname;
@@ -328,6 +340,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     if (!autoResume || pricingOnly) return;
     const handler = (e: Event) => {
       const entry = (e as CustomEvent<{ entry?: 'manual' | 'yad2' }>).detail?.entry;
+      // The inline panel toggles: a second tap on + closes it.
+      if (inlineOpenRef.current) { closeInlineRef.current(); return; }
       openNewRef.current();
       const target = (e as CustomEvent<{ target?: 'sale' | 'rent' | 'found' }>).detail?.target;
       if (target) setImportTarget(target);
@@ -972,24 +986,46 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           {step === 0 && importSlide && (
             <div className="flex h-full min-h-[55dvh] flex-col justify-center space-y-4">
               <div className="space-y-4 pt-1">
-                  {(brokersOnlyImport || fields.publisherType === 'broker') && <div className="space-y-1.5">
-                    <p className="text-sm font-bold">איזה נכס מוסיפים?</p>
+                  {pickTarget && !targetChosen && <div className="space-y-2.5">
+                    <p className="text-center text-[19px] font-semibold">איזה נכס מוסיפים?</p>
                     <div role="radiogroup" aria-label="סוג הנכס" className="grid grid-cols-3 gap-2">
                       {([['sale', 'נכס למכירה', 'saleProperties'], ['rent', 'נכס להשכרה', 'rentProperties'], ['found', 'נכס שמצאתי', 'foundProperties']] as const).map(([value, label, entity]) => { const E = ENTITY_ICONS[entity]; const on = importTarget === value; return (
-                        <button key={value} type="button" role="radio" aria-checked={on} onClick={() => { setImportTarget(value); if (value !== 'found') setFields(f => ({ ...f, dealType: value })); }}
+                        <button key={value} type="button" role="radio" aria-checked={on} onClick={() => { setImportTarget(value); if (value !== 'found') setFields(f => ({ ...f, dealType: value })); setImportCard(c => c ?? 'single'); setTargetChosen(true); }}
                           className={`flex flex-col items-center gap-1 rounded-xl border-2 px-1 py-2.5 text-sm font-bold transition ${on ? 'border-success bg-success/10' : 'border-border bg-background hover:bg-muted/50'}`}>
                           <E.icon className={`h-5 w-5 ${E.color}`} aria-hidden />{label}
                         </button>); })}
                     </div>
                     {importTarget === 'found' && <p className="text-xs text-muted-foreground">דירה שראית ביד2 או ששמרת עבור קונים. אפשר לשייך אותה ללקוחות אחרי הייבוא.</p>}
                   </div>}
-                  {showImportChoices && !importOption && <div className="grid grid-cols-2 gap-2">
+                  {(!pickTarget || targetChosen) && showImportChoices && !importOption && <div className="grid grid-cols-2 gap-2">
                     <Button type="button" variant="outline" className="h-16 text-base font-bold" aria-expanded={importOption === 'yad2'} onClick={() => setImportOption('yad2')}>ייבוא מיד2</Button>
                     <Button type="button" variant="outline" className="h-16 text-base font-bold" aria-expanded={importOption === 'mine'} onClick={() => setImportOption('mine')}>הנכסים שלי ({readyProperties?.length ?? 0})</Button>
                   </div>}
-                  {(!showImportChoices || importOption === 'yad2') && (
-                    <CollapsibleCard title="יבוא מודעה מיד 2" open={importCard === 'single' || importing} onToggle={() => setImportCard(c => c === 'single' ? null : 'single')}>
-                      <p className="flex items-start gap-1.5 text-[15px] leading-6 text-muted-foreground">
+                  {(!pickTarget || targetChosen) && (!showImportChoices || importOption === 'yad2') && (
+                    <CollapsibleCard title="יבוא מודעה בודדת מיד 2" open={importCard === 'single' || importing} onToggle={() => setImportCard(c => c === 'single' ? null : 'single')}>
+                                            <div role="tablist" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
+                        <button type="button" role="tab" aria-selected={yad2Mode === 'url'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'url' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('url')}>קישור למודעה</button>
+                        <button type="button" role="tab" aria-selected={yad2Mode === 'search'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'search' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('search')}>חיפוש חופשי ביד2</button>
+                      </div>
+                      {yad2Mode === 'search' ? <Yad2FreeTextSearch key={yad2Seed} initialQuery={yad2Seed} importing={importing} onImport={url => { setImportOption('yad2'); setImportUrl(url); void importYad2(url); }} /> : null}
+                      {yad2Mode === 'search' && <p className="flex items-start gap-1.5 text-[14px] leading-6 text-muted-foreground/70">
+                        <TooltipProvider delayDuration={150}>
+                          <Tooltip>
+                            <TooltipTrigger asChild>
+                              <button type="button" aria-label="פירוט על הזכויות לנכס שמיובא" className="mt-0.5 shrink-0 rounded-full text-muted-foreground/70 transition-colors hover:text-foreground focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
+                                <Info className="h-3.5 w-3.5" />
+                              </button>
+                            </TooltipTrigger>
+                            <TooltipContent side="top" className="max-w-[260px] text-[13px] leading-6">
+                              <p>TORAFF היא פלטפורמה טכנולוגית לאחסון ולשיתוף פעולה בלבד. יש להוסיף רק נכסים שבבלעדיותך או שהוסמכת לשווק; האחריות על הנכס, התמונות והפרטים חלה עליך. פירוט מלא בתקנון.</p>
+                            </TooltipContent>
+                          </Tooltip>
+                        </TooltipProvider>
+                        <span>בהדבקת הקישור {gender === 'female' ? 'את מצהירה' : 'אתה מצהיר'} שיש לך הזכות המלאה לשווק את הנכס ולהשתמש בתמונות ובפרטיו.</span>
+                      </p>}
+                      {yad2Mode === 'url' && <>
+                      <Input id="yad2-import-url" dir="ltr" type="url" placeholder="https://www.yad2.co.il/realestate/item/tel-aviv-area/abc123" className="text-[16px] placeholder:text-muted-foreground/35" value={importUrl} onChange={e => { setImportOption('yad2'); setImportUrl(cleanYad2Paste(e.target.value)); }} onFocus={e => e.currentTarget.select()} onPaste={e => { e.preventDefault(); setImportOption('yad2'); const pasted = e.clipboardData.getData('text').trim(); setImportUrl(pasted.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*yad2\.co\.il\/[^\s<>]+/i)?.[0] ?? pasted); setPublishError(''); }} />
+                      <p className="flex items-start gap-1.5 text-[14px] leading-6 text-muted-foreground/70">
                         <TooltipProvider delayDuration={150}>
                           <Tooltip>
                             <TooltipTrigger asChild>
@@ -1004,19 +1040,13 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                         </TooltipProvider>
                         <span>בהדבקת הקישור {gender === 'female' ? 'את מצהירה' : 'אתה מצהיר'} שיש לך הזכות המלאה לשווק את הנכס ולהשתמש בתמונות ובפרטיו.</span>
                       </p>
-                      <div role="tablist" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
-                        <button type="button" role="tab" aria-selected={yad2Mode === 'url'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'url' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('url')}>קישור למודעה</button>
-                        <button type="button" role="tab" aria-selected={yad2Mode === 'search'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'search' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('search')}>חיפוש חופשי ביד2</button>
-                      </div>
-                      {yad2Mode === 'search' ? <Yad2FreeTextSearch key={yad2Seed} initialQuery={yad2Seed} importing={importing} onImport={url => { setImportOption('yad2'); setImportUrl(url); void importYad2(url); }} /> : <>
-                      <Input id="yad2-import-url" dir="ltr" type="url" placeholder="לדוגמה: https://www.yad2.co.il/realestate/item/tel-aviv-area/abc123" className="text-[16px] placeholder:text-muted-foreground/35" value={importUrl} onChange={e => { setImportOption('yad2'); setImportUrl(cleanYad2Paste(e.target.value)); }} onFocus={e => e.currentTarget.select()} onPaste={e => { e.preventDefault(); setImportOption('yad2'); const pasted = e.clipboardData.getData('text').trim(); setImportUrl(pasted.match(/(?:https?:\/\/)?(?:[a-z0-9-]+\.)*yad2\.co\.il\/[^\s<>]+/i)?.[0] ?? pasted); setPublishError(''); }} />
                       {!importing && <Button type="button" className="h-11 w-full gap-2 bg-success text-base font-bold text-success-foreground hover:bg-success/90" disabled={!importUrl.trim()} onClick={() => { const v = importUrl.trim(); if (isYad2ItemUrl(v)) void importYad2(v); else { setYad2Seed(v); setYad2Mode('search'); } }}>{importUrl.trim() && !isYad2ItemUrl(importUrl) ? <><Search className="h-4 w-4" />חיפוש ביד2</> : 'יבוא המודעה'}</Button>}</>}
                       {importing && <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{importStage}</div>}
                     </CollapsibleCard>
                   )}
-                  {(fields.publisherType === 'broker' || fields.publisherType === 'developer') && (!showImportChoices || importOption === 'yad2') && <Yad2AgencyImport publisherType={fields.publisherType} open={importCard === 'agency'} onToggle={() => setImportCard(c => c === 'agency' ? null : 'agency')} />}
-                  {showImportChoices && importOption === 'mine' && <MyPropertiesPicker key={draftScope} />}
-                  <Button type="button" variant="outline" className="mx-auto mt-6 block w-full max-w-xs" onClick={() => { setPublishError(''); setImportSlide(false); setImportOption(null); setManualDeal(true); if (importTarget !== 'found') setFields(f => ({ ...f, dealType: importTarget })); }}>הזנה ידנית בלי יבוא</Button>
+                  {(!pickTarget || targetChosen) && (fields.publisherType === 'broker' || fields.publisherType === 'developer') && (!showImportChoices || importOption === 'yad2') && <Yad2AgencyImport publisherType={fields.publisherType} open={importCard === 'agency'} onToggle={() => setImportCard(c => c === 'agency' ? null : 'agency')} />}
+                  {(!pickTarget || targetChosen) && showImportChoices && importOption === 'mine' && <MyPropertiesPicker key={draftScope} />}
+                  {(!pickTarget || targetChosen) && <Button type="button" variant="outline" className="mx-auto mt-6 block w-full max-w-xs" onClick={() => { setPublishError(''); setImportSlide(false); setImportOption(null); setManualDeal(true); if (importTarget !== 'found') setFields(f => ({ ...f, dealType: importTarget })); }}>הזנה ידנית בלי יבוא</Button>}
 
                 </div>
             </div>
@@ -1184,67 +1214,23 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const adminTier4Type: 'percent' | 'fixed' = (Number(adminRow.affiliate_tier4_amount ?? 0) > 0 ? String(adminRow.affiliate_tier4_type ?? 'fixed') : String(adminDcc?.type ?? 'fixed')) === 'percent' ? 'percent' : 'fixed';
   const adminTypes: RewardTypes = (adminRow.reward_types as RewardTypes | undefined) ?? { form: adminTier1 > 0, whatsapp: adminTier2 > 0, phone: adminTier3 > 0, closing: adminTier4 > 0 };
 
-  return (
-    <>
-    {!resumeDraft && !hideTrigger && <Button disabled={disabled || entryPending} onClick={openNewPublication} className={`h-9 whitespace-nowrap text-[15px] sm:text-[19px] font-bold leading-none bg-success text-success-foreground hover:bg-success/90 ${triggerClassName}`}>{label}</Button>}
-    <Dialog open={otpOpen} onOpenChange={(value) => { if (!value) { if (guestStage === 'certificate') return; pendingAuthPublish.current = null; authThenConfirm.current = false; awaitingCertificate.current = false; } setOtpOpen(value); }}>
-      <DialogContent dir="rtl" className="sm:max-w-sm">
-        <DialogHeader><DialogTitle className="text-right">{guestStage === 'certificate' ? 'צילום רישיון התיווך' : 'אימות ופרסום המודעה'}</DialogTitle></DialogHeader>
-        {guestStage === 'certificate' && licenseReview ? <div className="space-y-3">
-          <BrokerLicensePhotoUpload file={reviewPhoto} onFile={setReviewPhoto} />
-          <Button type="button" className="h-12 w-full text-lg font-bold" disabled={!reviewPhoto || reviewBusy || !user} onClick={async () => {
-            const pending = pendingAuthPublish.current;
-            if (!pending || !reviewPhoto || !user) return;
-            setReviewBusy(true);
-            try {
-              await requestBrokerLicenseReview(pending.fields.brokerLicense || guestLicense, await uploadBrokerLicensePhoto(user.id, reviewPhoto));
-              const next = { ...pending.fields, brokerLicense: pending.fields.brokerLicense || guestLicense, brokerLicenseReview: true };
-              awaitingCertificate.current = false; pendingAuthPublish.current = null; setLicenseReview(false); setGuestStage('otp'); setOtpOpen(false);
-              setFields(next); setFiles(pending.files); setVideos(pending.videos);
-              await publish(next, pending.files, pending.videos);
-            } catch (e) { toast.error(e instanceof Error ? e.message : 'השליחה לבדיקה נכשלה'); }
-            finally { setReviewBusy(false); }
-          }}>{reviewBusy ? 'שולח...' : 'המשך'}</Button>
-        </div> : guestStage === 'certificate' ? <BrokerCertificateCheck onResult={(result) => {
-          const pending = pendingAuthPublish.current;
-          if (!result?.matched || !pending || !awaitingCertificate.current) return;
-          if (result.licenseNumber && result.licenseNumber.replace(/^0+/, '') !== (pending.fields.brokerLicense ?? '').replace(/^0+/, '')) return;
-          awaitingCertificate.current = false; setGuestStage('otp'); setOtpOpen(false);
-          // Re-trigger the post-auth publication effect now that the certificate matched.
-          void (async () => { pendingAuthPublish.current = null; setFields(pending.fields); setFiles(pending.files); setVideos(pending.videos); publicationAudio.current = preparePublicationSound(); await publish(pending.fields, pending.files, pending.videos); })();
-        }} /> : <>
-        {fields.publisherType === 'broker' && !isBroker && <Input aria-label="מספר רישיון תיווך *" placeholder="* מספר רישיון תיווך" inputMode="numeric" dir="ltr" className="text-right placeholder:[direction:rtl]" value={guestLicense} onChange={(e) => setGuestLicense(brokerLicenseDigits(e.target.value))} />}
-        {(fields.publisherType !== 'broker' || isBroker || brokerLicenseSchema.safeParse(guestLicense).success) && <WhatsAppOtpVerify smsOnly title="אימות ב-SMS" onEmailFallback={() => { setOtpOpen(false); pendingAuthPublish.current = null; authThenConfirm.current = false; setOpen(false); navigate('/auth', { state: { tab: 'signup', returnTo: window.location.pathname } }); }} defaultPhone={fields.contactWhatsapp} description="נשלח אליך קוד בן 6 ספרות ב-SMS. לאחר האימות החשבון ייפתח והמודעה תפורסם מיד." onVerified={async (result) => {
-          const brokerFlow = fields.publisherType === 'broker' && !isBroker;
-          if (brokerFlow && pendingAuthPublish.current) { pendingAuthPublish.current = { ...pendingAuthPublish.current, fields: { ...pendingAuthPublish.current.fields, brokerLicense: guestLicense } }; awaitingCertificate.current = true; }
-          const tokenHash = result.token_hash;
-          const { error } = result.session ? await supabase.auth.setSession(result.session) : tokenHash ? (await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' }).then(r => r.error ? supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' }) : r)) : { error: new Error('missing session') };
-          if (error) { awaitingCertificate.current = false; throw new Error('האימות הצליח אך הכניסה נכשלה. נסו שוב.'); }
-          if (!brokerFlow) { setOtpOpen(false); return; }
-          // Broker license is checked against the official registry, then a matching certificate photo is mandatory.
-          try { await verifyBrokerLicense(guestLicense, 'verify'); await refetchRoles(); setGuestStage('certificate'); }
-          catch { await refetchRoles(); setLicenseReview(true); setReviewPhoto(null); setGuestStage('certificate'); }
-        }} />}
-        </>}
-      </DialogContent>
-    </Dialog>
-    <Dialog open={open && !entryPending} onOpenChange={value => { if (entryPending) return; if (!value && !publishing) void saveDraft().then(() => onRecovered?.()).catch(() => {}); if (value && !pricingOnly && !resumeDraft) { openNewPublication(); return; } setOpen(value); }}>
-      <DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()} onClick={event => event.stopPropagation()} className={cn("h-[100dvh] w-screen max-w-none translate-x-[-50%] translate-y-[-50%] grid grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none border-0 p-4 sm:rounded-none sm:p-6 [&>button:last-child]:top-4 [&>button:last-child]:left-4 [&>button:last-child]:right-auto [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:top-6 sm:[&>button:last-child]:left-6", pricingOnly && "!flex !flex-col !overflow-y-auto mx-auto h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-2xl rounded-2xl bg-muted sm:rounded-2xl [&>button:last-child]:left-auto [&>button:last-child]:right-4 [&>button:last-child]:top-4 [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-6 sm:[&>button:last-child]:top-6", pricingOnly && adminOnlyEdit && !adminUnlocked && "grid-rows-[auto_minmax(0,1fr)]")}>
+  const mainBody = (<>
          <DialogHeader className="relative shrink-0 px-10 pb-4 !text-center">
           {pricingOnly && adminOnlyEdit && isSuperAdmin && <Button type="button" variant="ghost" className="absolute left-0 top-0 h-10 gap-1 px-0" aria-label={adminUnlocked ? 'חזרה למצב קריאה בלבד' : 'עריכת מחיר והגדרת תגמולים'} title={adminUnlocked ? 'חזרה למצב קריאה בלבד' : 'עריכה בהרשאת מנהל-על'} onClick={() => setAdminUnlocked(value => !value)}><Pencil className="h-5 w-5" /><span className="h-2.5 w-2.5 rounded-full bg-destructive" aria-hidden /></Button>}
-          {!pricingOnly && (reviewMode || step > 0 || manualDeal || seeker || importOption || (importSlide && !knownPublisherRole)) && <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-10 w-10" aria-label="חזרה לבחירת מקור הנכס" title="חזרה לבחירת מקור הנכס" disabled={publishing || importing} onClick={() => {
+          {!pricingOnly && (reviewMode || step > 0 || manualDeal || seeker || (importOption && !brokersOnlyImport) || (importSlide && pickTarget && targetChosen) || (importSlide && !knownPublisherRole)) && <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-10 w-10" aria-label="חזרה לבחירת מקור הנכס" title="חזרה לבחירת מקור הנכס" disabled={publishing || importing} onClick={() => {
             setConfirming(false);
             // Back walks: form → sale/rent → import options → role choice (only when the role was asked).
             if (reviewMode || step > 0) { setReviewMode(false); setStep(0); setImportSlide(false); setManualDeal(true); return; }
             if (manualDeal) { setManualDeal(false); setImportSlide(true); return; }
             // A chosen import source hides its two buttons: back reopens them.
-            if (importOption) { setImportOption(null); setImportCard(null); return; }
+            if (importOption && !brokersOnlyImport && (!pickTarget || showImportChoices)) { setImportOption(null); setImportCard(null); return; }
+            if (importSlide && pickTarget && targetChosen) { setTargetChosen(false); return; }
             if (importSlide && !knownPublisherRole) { setImportSlide(false); setRolePicked(false); return; }
             setSeeker(false); setRolePicked(false); setImportSlide(false);
           }}><ArrowRight className="h-5 w-5" /></Button>}
-          <DialogTitle>
-            {pricingOnly ? <span>{brokersOnlyMode ? 'מחיר' : 'מחיר והגדרת תגמולים'}</span> : reviewMode ? 'פרסום מודעה' : step > 0 ? `${step} / 8 · ${step === 8 && brokersOnlyMode ? 'מחיר' : STEP_TITLES[step]}` : brokersOnlyImport ? 'הוספת נכס' : STEP_TITLES[step]}
-          </DialogTitle>
+          <MainTitle inline={inline}>
+            {pricingOnly ? <span>{brokersOnlyMode ? 'מחיר' : 'מחיר והגדרת תגמולים'}</span> : reviewMode ? 'פרסום מודעה' : step > 0 ? `${step} / 8 · ${step === 8 && brokersOnlyMode ? 'מחיר' : STEP_TITLES[step]}` : importSlide && pickTarget ? '' : STEP_TITLES[step]}
+          </MainTitle>
           {pricingOnly && <p className="text-sm text-muted-foreground">{(fields.importedListing as { property_title?: string } | undefined)?.property_title || [addressLine, fields.city].filter(Boolean).join(', ')}</p>}
         </DialogHeader>
 
@@ -1322,7 +1308,59 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
             <Button type="button" onClick={() => void goNext()}>לשלב הבא <ArrowLeft className="h-4 w-4" /></Button>
           ) : <span />}
         </div>}
+  </>);
+
+  return (
+    <>
+    {!resumeDraft && !hideTrigger && <Button disabled={disabled || entryPending} onClick={openNewPublication} className={`h-9 whitespace-nowrap text-[15px] sm:text-[19px] font-bold leading-none bg-success text-success-foreground hover:bg-success/90 ${triggerClassName}`}>{label}</Button>}
+    <Dialog open={otpOpen} onOpenChange={(value) => { if (!value) { if (guestStage === 'certificate') return; pendingAuthPublish.current = null; authThenConfirm.current = false; awaitingCertificate.current = false; } setOtpOpen(value); }}>
+      <DialogContent dir="rtl" className="sm:max-w-sm">
+        <DialogHeader><DialogTitle className="text-right">{guestStage === 'certificate' ? 'צילום רישיון התיווך' : 'אימות ופרסום המודעה'}</DialogTitle></DialogHeader>
+        {guestStage === 'certificate' && licenseReview ? <div className="space-y-3">
+          <BrokerLicensePhotoUpload file={reviewPhoto} onFile={setReviewPhoto} />
+          <Button type="button" className="h-12 w-full text-lg font-bold" disabled={!reviewPhoto || reviewBusy || !user} onClick={async () => {
+            const pending = pendingAuthPublish.current;
+            if (!pending || !reviewPhoto || !user) return;
+            setReviewBusy(true);
+            try {
+              await requestBrokerLicenseReview(pending.fields.brokerLicense || guestLicense, await uploadBrokerLicensePhoto(user.id, reviewPhoto));
+              const next = { ...pending.fields, brokerLicense: pending.fields.brokerLicense || guestLicense, brokerLicenseReview: true };
+              awaitingCertificate.current = false; pendingAuthPublish.current = null; setLicenseReview(false); setGuestStage('otp'); setOtpOpen(false);
+              setFields(next); setFiles(pending.files); setVideos(pending.videos);
+              await publish(next, pending.files, pending.videos);
+            } catch (e) { toast.error(e instanceof Error ? e.message : 'השליחה לבדיקה נכשלה'); }
+            finally { setReviewBusy(false); }
+          }}>{reviewBusy ? 'שולח...' : 'המשך'}</Button>
+        </div> : guestStage === 'certificate' ? <BrokerCertificateCheck onResult={(result) => {
+          const pending = pendingAuthPublish.current;
+          if (!result?.matched || !pending || !awaitingCertificate.current) return;
+          if (result.licenseNumber && result.licenseNumber.replace(/^0+/, '') !== (pending.fields.brokerLicense ?? '').replace(/^0+/, '')) return;
+          awaitingCertificate.current = false; setGuestStage('otp'); setOtpOpen(false);
+          // Re-trigger the post-auth publication effect now that the certificate matched.
+          void (async () => { pendingAuthPublish.current = null; setFields(pending.fields); setFiles(pending.files); setVideos(pending.videos); publicationAudio.current = preparePublicationSound(); await publish(pending.fields, pending.files, pending.videos); })();
+        }} /> : <>
+        {fields.publisherType === 'broker' && !isBroker && <Input aria-label="מספר רישיון תיווך *" placeholder="* מספר רישיון תיווך" inputMode="numeric" dir="ltr" className="text-right placeholder:[direction:rtl]" value={guestLicense} onChange={(e) => setGuestLicense(brokerLicenseDigits(e.target.value))} />}
+        {(fields.publisherType !== 'broker' || isBroker || brokerLicenseSchema.safeParse(guestLicense).success) && <WhatsAppOtpVerify smsOnly title="אימות ב-SMS" onEmailFallback={() => { setOtpOpen(false); pendingAuthPublish.current = null; authThenConfirm.current = false; setOpen(false); navigate('/auth', { state: { tab: 'signup', returnTo: window.location.pathname } }); }} defaultPhone={fields.contactWhatsapp} description="נשלח אליך קוד בן 6 ספרות ב-SMS. לאחר האימות החשבון ייפתח והמודעה תפורסם מיד." onVerified={async (result) => {
+          const brokerFlow = fields.publisherType === 'broker' && !isBroker;
+          if (brokerFlow && pendingAuthPublish.current) { pendingAuthPublish.current = { ...pendingAuthPublish.current, fields: { ...pendingAuthPublish.current.fields, brokerLicense: guestLicense } }; awaitingCertificate.current = true; }
+          const tokenHash = result.token_hash;
+          const { error } = result.session ? await supabase.auth.setSession(result.session) : tokenHash ? (await supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'magiclink' }).then(r => r.error ? supabase.auth.verifyOtp({ token_hash: tokenHash, type: 'email' }) : r)) : { error: new Error('missing session') };
+          if (error) { awaitingCertificate.current = false; throw new Error('האימות הצליח אך הכניסה נכשלה. נסו שוב.'); }
+          if (!brokerFlow) { setOtpOpen(false); return; }
+          // Broker license is checked against the official registry, then a matching certificate photo is mandatory.
+          try { await verifyBrokerLicense(guestLicense, 'verify'); await refetchRoles(); setGuestStage('certificate'); }
+          catch { await refetchRoles(); setLicenseReview(true); setReviewPhoto(null); setGuestStage('certificate'); }
+        }} />}
+        </>}
       </DialogContent>
+    </Dialog>
+    <MaybeDialog inline={inline} open={open && !entryPending} onOpenChange={onMainOpenChange}>
+      {inline ? (open && !entryPending && <div ref={inlinePanel} dir="rtl" data-publisher-inline className="relative mx-auto flex w-full max-w-2xl flex-col rounded-2xl border bg-card p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
+        <Button type="button" variant="ghost" size="icon" className="absolute left-2 top-2 z-10 h-10 w-10" aria-label="סגירה" onClick={() => onMainOpenChange(false)}><X className="h-5 w-5" /></Button>
+        {mainBody}
+      </div>) : <DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()} onClick={event => event.stopPropagation()} className={cn("h-[100dvh] w-screen max-w-none translate-x-[-50%] translate-y-[-50%] grid grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none border-0 p-4 sm:rounded-none sm:p-6 [&>button:last-child]:top-4 [&>button:last-child]:left-4 [&>button:last-child]:right-auto [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:top-6 sm:[&>button:last-child]:left-6", pricingOnly && "!flex !flex-col !overflow-y-auto mx-auto h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-2xl rounded-2xl bg-muted sm:rounded-2xl [&>button:last-child]:left-auto [&>button:last-child]:right-4 [&>button:last-child]:top-4 [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-6 sm:[&>button:last-child]:top-6", pricingOnly && adminOnlyEdit && !adminUnlocked && "grid-rows-[auto_minmax(0,1fr)]")}>
+        {mainBody}
+      </DialogContent>}
       <ImageDeleteConfirmation open={pendingFileDelete !== null} onOpenChange={open => { if (!open) setPendingFileDelete(null); }} onConfirm={() => { setFiles(current => current.filter(file => file !== pendingFileDelete)); setVideos(current => current.filter(file => file !== pendingFileDelete)); setPendingFileDelete(null); }} />
       <Dialog open={legalSection !== null} onOpenChange={value => { if (!value) setLegalSection(null); }}>
         <DialogContent dir="rtl" className="grid h-[100dvh] w-screen max-w-none grid-rows-[auto_minmax(0,1fr)] overflow-hidden rounded-none p-4 sm:max-w-3xl" onOpenAutoFocus={event => { event.preventDefault(); if (false) requestAnimationFrame(() => document.querySelector('[data-publisher-legal] #brokerage-commissions')?.scrollIntoView({ block: 'start' })); }}>
@@ -1363,7 +1401,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
         {user && !brokersOnlyMode && <AccountLeadBudget key={activeWorkspaceId} ownerId={activeWorkspaceId} />}
         <div className="flex justify-between gap-2"><Button variant="outline" disabled={publishing} onClick={() => setConfirming(false)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()}>{publishing ? 'מפרסם…' : brokersOnlyMode ? 'פרסום הנכס' : 'שמירת מחירים ופרסום'}</Button></div>
       </DialogContent></Dialog>
-    </Dialog>
+    </MaybeDialog>
     </>
   );
 }
@@ -1376,3 +1414,11 @@ const decimalInput = (v: string) => { const c = v.replace(/[^\d.]/g, ''); const 
 const toInt = (raw: unknown): number | null => { const n = toNum(raw); return n == null ? null : Math.round(n); };
 
 export default PublicListingPublisher;
+
+/** The publisher opens as a dialog, or inline as a panel under the page's add button. */
+function MaybeDialog({ inline, open, onOpenChange, children }: { inline: boolean; open: boolean; onOpenChange: (value: boolean) => void; children: ReactNode }) {
+  return inline ? <>{children}</> : <Dialog open={open} onOpenChange={onOpenChange}>{children}</Dialog>;
+}
+function MainTitle({ inline, children }: { inline: boolean; children: ReactNode }) {
+  return inline ? <h2 className="text-lg font-semibold leading-none tracking-tight">{children}</h2> : <DialogTitle>{children}</DialogTitle>;
+}

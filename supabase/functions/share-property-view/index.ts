@@ -6,6 +6,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { cleanPayload } from "../_shared/cleanValues.ts";
 import { maskContactText } from "../_shared/publicMask.ts";
+import { reportDeployed } from '../_shared/deployMark.ts';
+
+reportDeployed('share-property-view', '2026-12-23a');
 
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
@@ -176,7 +179,9 @@ Deno.serve(async (req) => {
       canonicalWorkspace = Array.isArray(result.workspace_properties) ? result.workspace_properties : [];
       return result.property;
     };
-    const safeProperty = property ? await canonical(property) : null;
+    // A property the broker shared on purpose shows even when it is not published
+    // (e.g. a found property): the masked row stands in for the public projection.
+    const safeProperty = property ? (await canonical(property)) ?? maskProperty(property) : null;
     const safeWorkspaceProperties = canonicalWorkspace;
     return new Response(JSON.stringify({
       workspace_name: safeProperty?.attribution?.office_name ?? null,
