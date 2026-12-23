@@ -127,7 +127,7 @@ describe('first reply with a link button',()=>{
     const {brokerVoiceChoice}=await import('./brokerVoiceChoice');
     expect(brokerPostInviteText('יואב',null,8,true,true,true)).not.toContain('קישור להתחברות?');
     expect(brokerPostInviteText('דנה','female',8,true,true,true)).toContain('8 הנכסים שלך');
-    expect(brokerPostInviteText('יואב',null,8,true,true,true)).toContain('איתור קונים ומוכרים');
+    expect(brokerPostInviteText('יואב',null,8,true,true,true)).toContain('בלי מנוי');
     expect(BROKER_LINK_BUTTON_TITLE.length).toBeLessThanOrEqual(20);
     expect(brokerVoiceChoice(BROKER_LINK_BUTTON_TITLE)).toBe('accept');
   });
