@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
 import { personalWaAvatar } from './personalWaAvatar';
+import { personalWaLookupAllowed } from './personalWaProfileScope';
 
 const ws = z.object({ workspace: z.string().uuid() });
 const phone = z.string().regex(/^05\d{8}$/);
@@ -115,7 +116,7 @@ export const disconnectPersonalWa = createServerFn({ method: 'POST' }).middlewar
 export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => ws.extend({ phone: phone.optional(), accountId }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa } = await import('./personalWhatsAppCampaign.server');
   await authorizePersonalWa(context.supabase, context.userId, data.workspace, true);
-  const { data: profile, error } = await context.supabase.from('profiles').select('full_name,avatar_url').eq('id', context.userId).maybeSingle();
+  const { data: profile, error } = await context.supabase.from('profiles').select('full_name,avatar_url,phone').eq('id', context.userId).maybeSingle();
   if (error) throw new Error('לא ניתן לטעון את פרטי הפרופיל');
   const fullName = String(profile?.full_name ?? '').trim();
   {
@@ -136,6 +137,20 @@ export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middlewar
   if (!data.phone || data.accountId) return { fullName, phone: data.phone ? `972${data.phone.slice(1)}` : null, avatarUrl: profile?.avatar_url ?? null, photoStatus: profile?.avatar_url ? 'available' as const : 'unavailable' as const };
 
   const normalized = `972${data.phone.slice(1)}`;
+  const savedPhoto = { fullName, phone: normalized, avatarUrl: profile?.avatar_url ?? null, photoStatus: profile?.avatar_url ? 'available' as const : 'unavailable' as const };
+  {
+    // Only the caller's own saved numbers or a client of the caller's workspace may be looked up.
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const [settings, trial, progress, proof, lead] = await Promise.all([
+      supabaseAdmin.from('workspace_whatsapp_settings').select('qr_phone').eq('workspace_owner_id', context.userId).maybeSingle(),
+      supabaseAdmin.from('personal_whatsapp_trials').select('phone').eq('user_id', context.userId).maybeSingle(),
+      supabaseAdmin.from('personal_wa_link_progress').select('phone').eq('user_id', context.userId).eq('workspace_owner_id', context.userId).maybeSingle(),
+      supabaseAdmin.from('personal_wa_phone_verifications').select('phone').eq('user_id', context.userId).maybeSingle(),
+      context.supabase.from('leads').select('id').eq('workspace_owner_id', data.workspace).eq('phone_number', normalized).limit(1),
+    ]);
+    const own = [profile?.phone, settings.data?.qr_phone, trial.data?.phone, progress.data?.phone, proof.data?.phone];
+    if (!personalWaLookupAllowed(data.phone, own, !lead.error && !!lead.data?.length)) return savedPhoto;
+  }
   const instance = process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '';
   const token = process.env['GREEN_SCANNER_API_TOKEN'] ?? '';
   if (!instance || !token) return { fullName, phone: normalized, avatarUrl: profile?.avatar_url ?? null, photoStatus: 'unavailable' as const };

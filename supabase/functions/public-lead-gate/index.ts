@@ -15,7 +15,7 @@ import { normalizePhone } from "../_shared/leadIntake.ts";
 import { toPublicCard } from "../_shared/publicMask.ts";
 import { hasVerifiedCallbackPhone } from "../_shared/callbackVerification.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("public-lead-gate", "2026-12-23a");
+reportDeployed("public-lead-gate", "2026-12-23b");
 import { sendInquiryFollowup } from "../_shared/ritaInquiryFollowup.ts";
 
 const OFFICIAL_WA = "972537983832";
@@ -69,6 +69,20 @@ async function phoneOwnershipProven(admin: any, phone: string): Promise<boolean>
   return !error && hasVerifiedCallbackPhone(data);
 }
 
+/**
+ * An inquiry joins a customer already saved in the workspace only after the visitor proved this exact
+ * phone with a code. A clearance earned by the same device or network for another phone never counts.
+ */
+// deno-lint-ignore no-explicit-any
+async function existingLeadGate(admin: any, ownerId: string, phone: string, geo: ReturnType<typeof geoOf>, verification: unknown): Promise<{ leadId?: string; challenge?: Record<string, unknown> }> {
+  const { data: existing } = await admin.from("leads").select("id").eq("workspace_owner_id", ownerId).eq("phone_number", phone).maybeSingle();
+  const leadId = existing?.id as string | undefined;
+  if (!leadId || await phoneOwnershipProven(admin, phone)) return { leadId };
+  const challenge = await checkGuard(admin, { phone, device: null, ip: null }, geo, verification, ownerId, true);
+  if (challenge) return { challenge };
+  return (await phoneOwnershipProven(admin, phone)) ? { leadId } : { challenge: { blocked: true, error: "האימות אינו זמין כרגע. נסו שוב מאוחר יותר." } };
+}
+
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "method not allowed" }, 405);
@@ -112,8 +126,12 @@ Deno.serve(async (req) => {
       const referred = !brokersOnly && /^[a-z0-9]{4,32}$/i.test(str(body?.ref, 40));
       const guard = await checkGuard(admin, gid, geoOf(listing), body?.verification, listing.workspace_owner_id ?? listing.user_id, referred);
       if (guard) return json(guard, guard.blocked ? 429 : 200);
-      await recordGuard(admin, gid, listing.id, geoOf(listing), "register");
       const ownerId = listing.workspace_owner_id ?? listing.user_id;
+      // The account owner and the team are never clients of their own workspace.
+      if (await isMemberPhone(admin, ownerId, phone)) return json({ error: SELF_PHONE_MESSAGE }, 400);
+      const known = await existingLeadGate(admin, ownerId, phone, geoOf(listing), body?.verification);
+      if (known.challenge) return json(known.challenge, known.challenge.blocked ? 429 : 200);
+      await recordGuard(admin, gid, listing.id, geoOf(listing), "register");
       // Publisher-defined extra form fields: validated against the stored
       // definition only, never against anything the visitor claims.
       const defs: any[] = Array.isArray((listing as any).contact_options?.form_fields) ? (listing as any).contact_options.form_fields.slice(0, 20) : [];
@@ -137,18 +155,9 @@ Deno.serve(async (req) => {
         }
       }
 
-      // The account owner and the team are never clients of their own workspace.
-      if (await isMemberPhone(admin, ownerId, phone)) return json({ error: SELF_PHONE_MESSAGE }, 400);
       // CRM contact inside the listing's workspace (never a global contact).
-      const { data: existing } = await admin
-        .from("leads")
-        .select("id, full_name")
-        .eq("workspace_owner_id", ownerId)
-        .eq("phone_number", phone)
-        .maybeSingle();
-
-      let leadId = existing?.id as string | undefined;
-      // Unverified public visitors never modify an existing CRM contact; the
+      let leadId = known.leadId;
+      // A verified returning visitor never modifies the existing CRM contact; the
       // inquiry is recorded as a new message/interest linked to it instead.
       if (!leadId) {
         const { data: inserted, error: insertError } = await admin
@@ -225,8 +234,11 @@ Deno.serve(async (req) => {
       const gid = await guardIdentity(req, body, phone);
       const guard = await checkGuard(admin, gid, geoOf(listing), body?.verification, listing.workspace_owner_id ?? listing.user_id, true);
       if (guard) return json(guard, guard.blocked ? 429 : 200);
-      await recordGuard(admin, gid, listing.id, geoOf(listing), "callback");
       const ownerId = listing.workspace_owner_id ?? listing.user_id;
+      if (await isMemberPhone(admin, ownerId, phone)) return json({ error: SELF_PHONE_MESSAGE }, 400);
+      const known = await existingLeadGate(admin, ownerId, phone, geoOf(listing), body?.verification);
+      if (known.challenge) return json(known.challenge, known.challenge.blocked ? 429 : 200);
+      await recordGuard(admin, gid, listing.id, geoOf(listing), "callback");
       const refCode = str(body?.ref, 40);
       let affiliateId: string | null = null;
       if (refCode) {
@@ -234,9 +246,7 @@ Deno.serve(async (req) => {
         affiliateId = (referral?.affiliate_id as string | undefined) ?? null;
       }
 
-      if (await isMemberPhone(admin, ownerId, phone)) return json({ error: SELF_PHONE_MESSAGE }, 400);
-      const { data: existing } = await admin.from("leads").select("id, full_name").eq("workspace_owner_id", ownerId).eq("phone_number", phone).maybeSingle();
-      let leadId = existing?.id as string | undefined;
+      let leadId = known.leadId;
       if (!leadId) {
         const { data: inserted, error: insertError } = await admin.from("leads").insert({ workspace_owner_id: ownerId, phone_number: phone, full_name: name, city: listing.city ?? null, deal_type: listing.deal_type === "rent" ? "rent" : "sale", lead_stage: "new", status: "new", last_interaction_at: new Date().toISOString() }).select("id").single();
         if (insertError) throw insertError;
