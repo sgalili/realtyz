@@ -15359,6 +15359,15 @@ export type Database = {
         Args: { _candidates: Json; _lead_id: string }
         Returns: Json
       }
+      apply_listing_contact_automation: {
+        Args: {
+          _button: string
+          _lead: string
+          _listing: string
+          _owner: string
+        }
+        Returns: boolean
+      }
       approve_invite_verified_deal: {
         Args: { _source_id: string; _source_type: string; _user_id: string }
         Returns: string
