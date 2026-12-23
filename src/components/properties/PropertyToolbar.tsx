@@ -1,3 +1,4 @@
+import { EditPropertyDialog } from './EditPropertyDialog';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -26,13 +27,16 @@ import { CardToolPanel, cardToolButtonClass, CardToolArrow, type CardToolTone } 
 import { ListingActivityDialog } from './ListingActivityDialog';
 import { PropertyShareMenu } from './PropertyShareMenu';
 import { PropertyContactVisibilityDialog } from './PropertyContactVisibilityDialog';
-import { PROPERTY_EDIT_INLINE_EVENT } from './PropertyRowActions';
 import { RewardDialog } from '@/components/affiliate/RewardDialog';
 import { PropertyRitaFace } from './PropertyRitaButton';
 import { PROPERTY_RITA_EVENT } from '@/lib/propertyAutomation';
 import type { ContactOptions } from '@/components/public/PropertyContactActions';
 
-type Tool = 'activity' | 'clients' | 'share' | 'campaign' | 'contact' | 'delete';
+type Tool = 'activity' | 'clients' | 'share' | 'campaign' | 'contact' | 'edit' | 'delete';
+/** The property was saved in the tools' edit panel: lists reload it. */
+export const PROPERTY_EDITED_EVENT = 'property:edited';
+/** The edit panel opened or closed (the card hides its contact buttons meanwhile). */
+export const PROPERTY_EDIT_PANEL_EVENT = 'property:edit-panel';
 
 /**
  * The property's tools in one frozen row at the center, the same pattern as the client card toolbar:
@@ -65,12 +69,13 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   const [rewardOpen, setRewardOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
   useEffect(() => { onPanelChange?.(tool !== null); }, [tool]);
+  useEffect(() => { window.dispatchEvent(new CustomEvent(PROPERTY_EDIT_PANEL_EVENT, { detail: { listingId, open: tool === 'edit' } })); }, [tool, listingId]);
   useEffect(() => { if (closeSignal) setTool(null); }, [closeSignal]);
   // "שיוך ללקוח" from the row's swipe strip or menu opens this tool, also when the card opens only now.
   useEffect(() => {
     const pending = takePendingAssign(listingId);
     if (pending) setTool(pending);
-    const onAssign = (event: Event) => { const detail = (event as CustomEvent<{ listingId?: string; tool?: 'clients' | 'share' }>).detail; if (detail?.listingId === listingId) { takePendingAssign(listingId); setTool(detail.tool ?? 'clients'); } };
+    const onAssign = (event: Event) => { const detail = (event as CustomEvent<{ listingId?: string; tool?: 'clients' | 'share' | 'edit' }>).detail; if (detail?.listingId === listingId) { takePendingAssign(listingId); setTool(detail.tool ?? 'clients'); } };
     window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
     // Rita's button in the card's head opens (or closes) her panel here.
     const onRita = (event: Event) => { if ((event as CustomEvent<{ listingId?: string }>).detail?.listingId === listingId) setTool(current => current === 'contact' ? null : 'contact'); };
@@ -107,17 +112,14 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   const title = row.title || 'הנכס';
   const affiliateActive = !!raw.affiliate_enabled && Number(raw.affiliate_reward_amount ?? 0) > 0;
   const toggle = (next: Tool) => setTool(current => current === next ? null : next);
-  const openEdit = () => {
-    setTool(null);
-    if (!window.dispatchEvent(new CustomEvent(PROPERTY_EDIT_INLINE_EVENT, { detail: { listingId }, cancelable: true }))) return;
-    navigate(`/properties/${listingId}`, { state: { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true } });
-  };
+  // Editing opens under the tools like every other tool; the tools row stays.
+  const openEdit = () => toggle('edit');
 
   const button = (key: Tool | null, tone: CardToolTone, label: string, icon: ReactNode, onClick: () => void, pressed = false, count = 0) => {
     const active = key ? tool === key : pressed;
     return <button key={label} type="button" aria-label={count > 0 ? `${label} (${count})` : label} title={label} aria-expanded={key ? active : undefined} aria-pressed={active} onClick={onClick} className={cn(cardToolButtonClass(tone, active), 'relative')}>
       {icon}
-      {count > 0 && <span aria-hidden="true" className="absolute -right-1 -top-1 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold leading-none text-white">{count > 99 ? '99+' : count}</span>}
+      {count > 0 && <span aria-hidden="true" className="absolute -right-1 top-0 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold leading-none text-white">{count > 99 ? '99+' : count}</span>}
       {key && active && <CardToolArrow tone={tone} />}
     </button>;
   };
@@ -130,7 +132,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         {button('activity', 'activity', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
         {!hideAssign && button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'share', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
-        {button(null, 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
+        {button('edit', 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
         {button('campaign', 'campaign', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
         {!brokersOnly && button(null, 'signature', affiliateActive ? 'שיווק שותפים פעיל' : 'הגדרת שיווק שותפים', <Handshake className={cn(icon, affiliateActive && 'text-success')} strokeWidth={1.8} />, () => setRewardOpen(true))}
         {/* Everything that has no button in this row: favorites, the full page, the original ad, photo order and deleting. */}
@@ -170,8 +172,11 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         </Select>
       </div>
     </CardToolPanel>}
-    {tool === 'contact' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<PropertyRitaFace options={(raw.contact_options ?? null) as ContactOptions | null} size={26} />} title="אוטומציה של ריטה" onClose={() => setTool(null)}>
+    {tool === 'contact' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<PropertyRitaFace options={(raw.contact_options ?? null) as ContactOptions | null} size={26} />} title="מענה אוטומטי לפניות" onClose={() => setTool(null)}>
       <PropertyContactVisibilityDialog inline listingId={listingId} workspaceOwnerId={String(raw.workspace_owner_id ?? activeWorkspaceId ?? '')} options={(raw.contact_options ?? null) as ContactOptions | null} open onOpenChange={open => { if (!open) setTool(null); }} onSaved={options => { window.dispatchEvent(propertyContactOptionsEvent(listingId, options)); setReloadKey(key => key + 1); }} />
+    </CardToolPanel>}
+    {tool === 'edit' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<Pencil className={icon} strokeWidth={1.8} />} title="עריכת הנכס" heading={<span className="flex min-w-0 items-center justify-between gap-2"><span className="shrink-0">עריכת הנכס</span><span data-edit-save-slot={listingId} className="flex shrink-0" /></span>} onClose={() => setTool(null)}>
+      <EditPropertyDialog inline saveSlot={listingId} open property={{ ...raw, id: listingId } as never} onOpenChange={open => { if (!open) setTool(null); }} onSaved={() => { setTool(null); setReloadKey(key => key + 1); window.dispatchEvent(new CustomEvent(PROPERTY_EDITED_EVENT, { detail: { listingId } })); }} />
     </CardToolPanel>}
     {tool === 'delete' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="ritaOff" icon={<Trash2 className={cn(icon, 'text-destructive')} strokeWidth={1.8} />} title="מחיקת הנכס" onClose={() => setTool(null)}>
       <div className="space-y-3 p-3 text-sm">

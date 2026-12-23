@@ -25,7 +25,7 @@ export function PropertyRitaButton({ listingId, options: initial, beforeOpen }: 
     return () => window.removeEventListener(PROPERTY_CONTACT_OPTIONS_EVENT, on);
   }, [listingId]);
   const { count } = propertyAutomationVariants(options);
-  return <button type="button" aria-label={count > 1 ? `אוטומציה של ריטה בנכס (${count} הגדרות שונות)` : 'אוטומציה של ריטה בנכס'} title="אוטומציה של ריטה" className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted"
+  return <button type="button" aria-label={count > 1 ? `מענה אוטומטי לפניות בנכס (${count} הגדרות שונות)` : 'מענה אוטומטי לפניות בנכס'} title="מענה אוטומטי לפניות" className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted"
     onClick={event => { event.stopPropagation(); const open = () => window.dispatchEvent(new CustomEvent(PROPERTY_RITA_EVENT, { detail: { listingId } })); if (beforeOpen) { beforeOpen(); window.setTimeout(open, 500); } else open(); }}>
     <PropertyRitaFace options={options} />
   </button>;

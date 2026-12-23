@@ -56,12 +56,12 @@ export function PropertyContactVisibilityDialog({ listingId, workspaceOwnerId, o
   const checks = <div className="space-y-3">{rows.map(row => <div key={row.key} className="space-y-2">
     <div className="flex items-center gap-3">
       <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3 text-base"><Checkbox checked={draft[row.key] !== false} onCheckedChange={checked => setDraft(current => ({ ...current, [row.key]: checked === true }))} /><row.icon className={`h-5 w-5 ${row.tone}`} /><span className={row.tone}>{row.label}</span></label>
-      {inline && <button type="button" aria-expanded={editing === row.key} aria-label={`אוטומציה של ריטה: ${row.label}`} title="אוטומציה של ריטה" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-muted" onClick={() => setEditing(current => current === row.key ? null : row.key)}>{face(auto[row.key])}</button>}
+      {inline && <button type="button" aria-expanded={editing === row.key} aria-label={`מענה אוטומטי: ${row.label}`} title="מענה אוטומטי" className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md hover:bg-muted" onClick={() => setEditing(current => current === row.key ? null : row.key)}>{face(auto[row.key])}</button>}
     </div>
     {inline && editing === row.key && <div className="rounded-xl border border-border bg-muted/20 p-2"><ActivityModeCubes compact label={`אוטומציה עבור ${row.label}`} value={{ mode: TO_CUBE[auto[row.key].mode], identity: auto[row.key].identity }} onChange={next => setAuto(current => ({ ...current, [row.key]: { ...current[row.key], mode: FROM_CUBE[next.mode], identity: next.identity ?? current[row.key].identity } }))} account={auto[row.key].account} onAccountChange={account => setAuto(current => ({ ...current, [row.key]: { ...current[row.key], account } }))} /></div>}
   </div>)}</div>;
   if (inline) return open ? <section dir="rtl" className="space-y-3 p-3" onClick={e => e.stopPropagation()}>
-    <p className="text-sm text-muted-foreground">כל שלושת הכפתורים מוצגים כברירת מחדל. ליד כל כפתור אפשר לבחור איך ריטה מטפלת בפנייה ממנו.</p>
+    <p className="text-sm text-muted-foreground">כל שלושת הכפתורים מוצגים כברירת מחדל. ליד כל כפתור אפשר לבחור מי עונה לפונה (הוואטסאפ שלי או של ריטה), באיזה אופן ובשם מי.</p>
     {checks}
     {dirty && <div className="flex items-center justify-between gap-2"><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={saving} onClick={() => void save()}>שמירת השינויים ({visibilityChanges + autoChanges})</Button><Button variant="outline" disabled={saving} onClick={() => { setDraft(baseline); setAuto(Object.fromEntries(PROPERTY_CONTACT_KEYS.map(k => [k, propertyAutomation(options, k)])) as Record<PropertyContactKey, PropertyAutomation>); setEditing(null); }}>ביטול</Button></div>}
   </section> : null;
