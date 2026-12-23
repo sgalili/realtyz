@@ -15,7 +15,6 @@ import { useNotificationPreferences, panelCategoryEnabled } from '@/hooks/useNot
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { ScrollArea } from '@/components/ui/scroll-area';
 import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
 import VoterAvatar from '@/components/VoterAvatar';
@@ -190,15 +189,20 @@ export default function NotificationCenter() {
     enabled: !!user?.id && visitorPhones.length > 0,
     staleTime: 5 * 60_000,
     queryFn: async () => {
-      const [profiles, leads] = await Promise.all([
+      const [profiles, leads, sessions] = await Promise.all([
         supabase.from('profiles').select('id, full_name, avatar_url, phone').or(visitorPhones.map(d => `phone.ilike.${phoneLast9Pattern(d)}`).join(',')).limit(60),
         supabase.from('leads').select('id, full_name, profile_picture_url, phone_number').eq('assigned_to', user!.id).or(visitorPhones.map(d => `phone_number.ilike.${phoneLast9Pattern(d)}`).join(',')).limit(60),
+        // The WhatsApp number Rita talks with often differs from the profile's phone (a number from the listing): her chat links it to the user.
+        supabase.from('rita_live_sessions').select('user_id, phone').not('user_id', 'is', null).or(visitorPhones.map(d => `phone.ilike.${phoneLast9Pattern(d)}`).join(',')).order('last_message_at', { ascending: false }).limit(60),
       ]);
+      const sessionUser: Record<string, string> = {};
+      for (const row of (sessions.data ?? []) as any[]) { const k = phoneLast9(row.phone); if (k && row.user_id && !sessionUser[k]) sessionUser[k] = row.user_id; }
       const out: Record<string, NotifPerson> = {};
       for (const p of (profiles.data ?? []) as any[]) {
         const k = phoneLast9(p.phone);
         if (k && !out[k]) out[k] = { profileId: p.id, name: p.full_name, avatarUrl: p.avatar_url };
       }
+      for (const [k, profileId] of Object.entries(sessionUser)) if (!out[k]?.profileId) out[k] = { ...(out[k] ?? {}), profileId };
       for (const l of (leads.data ?? []) as any[]) {
         const k = phoneLast9(l.phone_number);
         if (!k) continue;
@@ -524,7 +528,7 @@ export default function NotificationCenter() {
           ))}
         </div>}
         {/* Radix renders the viewport child as display:table, which lets long text push past the edge; block keeps it inside. */}
-        <ScrollArea className="h-[min(70vh,28rem)] max-h-[calc(100vh-8rem)] bg-muted/40 [&>[data-radix-scroll-area-viewport]>div]:!block">
+        <div data-notification-scroll className="max-h-[calc(100dvh-13rem)] min-h-[6rem] overflow-y-auto overscroll-contain bg-muted/40 [-webkit-overflow-scrolling:touch] [touch-action:pan-y]">
           <div className="space-y-2 p-2">
           {showAdmin && visibleAdminPending.length > 0 && (
             <NotifRow {...rowProps(visibleAdminPending.map((r: any) => `admin-lic-${r.id}`), '/super-admin', visibleAdminPending[0]?.created_at)}>
@@ -700,7 +704,7 @@ export default function NotificationCenter() {
             <p className="py-8 text-center text-sm text-muted-foreground">אין התראות</p>
           )}
           </div>
-        </ScrollArea>
+        </div>
       </PopoverContent>
     </Popover><Dialog open={settingsOpen} onOpenChange={setSettingsOpen}><DialogContent dir="rtl" className="max-h-[90dvh] overflow-y-auto sm:max-w-md"><DialogHeader><DialogTitle>הגדרות התראות</DialogTitle><DialogDescription>סוגי הודעות וערוצי קבלה</DialogDescription></DialogHeader><NotificationPreferencesPanel compact onSaved={() => setSettingsOpen(false)} /></DialogContent></Dialog></>
   );
@@ -775,7 +779,10 @@ function NotifRow({
       )}
     >
       <div className="mb-1.5 flex items-center gap-2">
-        {unread && <span aria-hidden className="h-2 w-2 shrink-0 rounded-full bg-primary" />}
+        {/* The envelope shows the state (closed: not read yet, open: read) and toggles it. */}
+        <button type="button" aria-label={unread ? 'סימון כנקרא' : 'סימון כלא נקרא'} title={unread ? 'לא נקרא, לחיצה לסימון כנקרא' : 'נקרא, לחיצה לסימון כלא נקרא'} onClick={onToggleRead} className={cn(iconBtn, '-ms-1 h-6 w-6 text-muted-foreground hover:bg-primary/10 hover:text-primary', unread && 'text-primary')}>
+          {unread ? <Mail className="h-4 w-4" /> : <MailOpen className="h-4 w-4" />}
+        </button>
         <span className="min-w-0 flex-1 truncate text-[11px] text-muted-foreground">
           {at ? formatDistanceToNow(new Date(at), { addSuffix: true, locale: he }) : ''}
         </span>
@@ -785,10 +792,7 @@ function NotifRow({
               <ExternalLink className="h-3.5 w-3.5" />
             </button>
           )}
-          <button type="button" aria-label={unread ? 'סימון כנקרא' : 'סימון כלא נקרא'} title={unread ? 'סימון כנקרא' : 'סימון כלא נקרא'} onClick={onToggleRead} className={cn(iconBtn, 'text-muted-foreground hover:bg-primary/10 hover:text-primary')}>
-            {unread ? <MailOpen className="h-3.5 w-3.5" /> : <Mail className="h-3.5 w-3.5" />}
-          </button>
-          <button type="button" aria-label="מחיקת ההתראה" title="מחיקה" onClick={onDelete} className={cn(iconBtn, 'text-gray-300 hover:bg-muted hover:text-gray-600')}>
+          <button type="button" aria-label="מחיקת ההתראה" title="מחיקה" onClick={onDelete} className={cn(iconBtn, 'text-muted-foreground hover:bg-destructive/10 hover:text-destructive')}>
             <Trash2 className="h-3.5 w-3.5" />
           </button>
         </div>

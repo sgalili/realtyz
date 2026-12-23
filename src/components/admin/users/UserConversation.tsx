@@ -267,9 +267,10 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   // Back exactly to where the chat was opened from; with no page before it, the hero shows no arrow at all.
   const backState = location.state as { returnTo?: string; returnScroll?: number; __TSR_index?: number } | null;
   const canGoBack = !!backState?.returnTo || (typeof backState?.__TSR_index === 'number' && backState.__TSR_index > 0);
-  back.current = () => { if (backState?.returnTo) navigate(backState.returnTo, { state: { restoreScroll: backState.returnScroll ?? 0 } }); else if (canGoBack) navigate(-1); };
+  // With no page before it (a link opened straight), back leads to the list of Rita's chats and calls.
+  back.current = () => { if (backState?.returnTo) navigate(backState.returnTo, { state: { restoreScroll: backState.returnScroll ?? 0 } }); else if (canGoBack) navigate(-1); else navigate('/super-admin?section=rita-chats'); };
   useEffect(() => {
-    setRitaChatHero({ name, avatarUrl: avatar, onAvatar: () => openCrm.current(), onBack: canGoBack ? () => back.current() : undefined, backLabel: 'חזרה לכרטיס המשתמש',
+    setRitaChatHero({ name, avatarUrl: avatar, onAvatar: () => openCrm.current(), onBack: () => back.current(), backLabel: canGoBack ? 'חזרה למסך הקודם' : "חזרה לצ'אטים ושיחות עם ריטה",
       extra: myLead.data ? <LeadRitaModeBadge key={myLead.data.id ?? 'new'} leadId={myLead.data.id} leadName={name} leadMode={myLead.data.mode ?? null} leadAutopilot={myLead.data.autopilot ?? null} iconSize={32} ensureLead={ensureMyLead} /> : null });
     return () => setRitaChatHero(null);
   }, [name, avatar, myLead.data, canGoBack]);

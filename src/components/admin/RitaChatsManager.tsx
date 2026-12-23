@@ -320,7 +320,8 @@ export function RitaChatsManager() {
   const q = useSessions();
   const [params, setParams] = useSearchParams();
   const openId = params.get('session');
-  const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, { replace: true }); };
+  // Opening a chat is a step forward (back returns to this list); closing it replaces.
+  const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, id ? undefined : { replace: true }); };
   const allSessions = q.data?.sessions ?? [];
   const search = useChatSearch();
   const sessions = search.filter(allSessions, q.data?.profiles);

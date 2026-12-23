@@ -42,6 +42,7 @@ import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as Task
   ScanSearch,
 } from "lucide-react";
 import { SuperAdminSectionSelect } from "@/components/admin/SuperAdminSectionSelect";
+import { useHeroBackTarget } from "@/lib/heroBackStack";
 import { adminSectionFromParams } from "@/lib/superAdminViewState";
 import { useRitaChatHero } from "@/lib/ritaChatHero";
 import { UsersAutomationButton } from "@/components/admin/users/UsersAutomationButton";
@@ -560,6 +561,8 @@ export function PageHero() {
     return () => ts.forEach(clearTimeout);
   }, [location.key]);
   const ritaChatHero = useRitaChatHero();
+  // Any page reached from another page in the app offers a way back to it; a more specific back arrow, when there is one, wins.
+  const heroBackTarget = useHeroBackTarget(location.pathname, typeof location.search === 'string' ? location.search : JSON.stringify(location.search ?? ''));
   const crmChatReturn = (() => { if (!/^\/(lead-crm|broker)\/[^/]+/.test(location.pathname)) return null; const v = (location.state as { crmReturnTo?: unknown } | null)?.crmReturnTo; return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : null; })();
   const dashboardDestination = origin?.ret.returnTo?.split('?')[0] === '/dashboard' ? location.pathname : null;
   const goBackToOrigin = async () => {
@@ -675,6 +678,8 @@ export function PageHero() {
       >
         {/* Visual right (RTL flex start): Burger / nav toggle + AI response + optional history */}
         <div className="flex items-center gap-1">
+          {/* The general way back: first in the hero, so the de-duplication keeps any specific back arrow instead of it. */}
+          {heroBackTarget && <Button size="icon" variant="ghost" onClick={() => navigate(heroBackTarget)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowRight className="!h-6 !w-6" strokeWidth={2.2} /></Button>}
           {/* Chats: the search and the saved favorites (their count inside the star) sit on the right side of the hero. */}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && !inboxListEmpty && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-[30px] !w-[30px]" strokeWidth={1.8} /><span aria-hidden className="absolute inset-0 flex items-center justify-center pt-[2px] text-[10px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
