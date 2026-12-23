@@ -7,7 +7,7 @@ type ChatLine = { role?: string | null; content?: string | null; message?: strin
 type Msg = { direction?: string | null; sender_type?: string | null; content?: string | null; created_at?: string | null };
 
 const SOURCE: Record<string, string> = { whatsapp: 'וואטסאפ', facebook: 'פייסבוק', instagram: 'אינסטגרם', homely: 'הומלי', yad2: 'יד2', email: 'אימייל', sms: 'SMS', form: 'טופס פנייה', phone: 'שיחת טלפון', manual: 'ידנית', import: 'ייבוא' };
-const STATUS: Record<string, string> = { touring: 'בסיור נכסים', cold: 'ליד קר', lead: 'ליד קר', contacted: 'נוצר קשר', qualified: 'ליד מוסמך', active: 'ליד מוסמך', negotiation: 'במשא ומתן', closed: 'נסגר', supporter: 'נסגר', voted: 'נסגר', inactive: 'לא רלוונטי' };
+const STATUS: Record<string, string> = { touring: 'בסיור נכסים', cold: 'לקוח קר', lead: 'לקוח קר', contacted: 'נוצר קשר', qualified: 'ליד מוסמך', active: 'ליד מוסמך', negotiation: 'במשא ומתן', closed: 'נסגר', supporter: 'נסגר', voted: 'נסגר', inactive: 'לא רלוונטי' };
 const PROPERTY_TYPES: Record<string,string> = {apartment:'דירה',house:'בית פרטי',penthouse:'פנטהאוז',duplex:'דופלקס',land:'מגרש',office:'משרד'};
 
 function sourceOf(lead: any): string {
@@ -39,14 +39,14 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
 
   const rows: { icon: LucideIcon; label: string; value: string; tone?: string }[] = [
     { icon: Signpost, label: 'מקור', value: sourceOf(lead) },
-    { icon: Bot, label: 'ריטה', value: ritaHandled ? 'טיפלה בליד' : 'עוד לא טיפלה', tone: ritaHandled ? 'text-success' : 'text-muted-foreground' },
+    { icon: Bot, label: 'ריטה', value: ritaHandled ? 'טיפלה בלקוח' : 'עוד לא טיפלה', tone: ritaHandled ? 'text-success' : 'text-muted-foreground' },
     { icon: CircleDot, label: 'סטטוס פנייה', value: STATUS[status] ?? (status || 'חדש') },
     { icon: PhoneCall, label: female ? 'חזרה ללקוחה' : 'חזרה ללקוח', value: followUp ? 'נדרשת' : 'לא נדרשת כרגע', tone: followUp ? 'text-destructive' : 'text-muted-foreground' },
     { icon: Search, label: female ? 'מחפשת' : 'מחפש', value: looking },
   ];
 
   return (
-    <details dir="rtl" className="group relative mb-3 py-1" aria-label="תמונת מצב של הליד">
+    <details dir="rtl" className="group relative mb-3 py-1" aria-label="תמונת מצב של הלקוח">
       <summary className="absolute left-4 top-1.5 flex h-8 w-8 cursor-pointer list-none items-center justify-center [&::-webkit-details-marker]:hidden" aria-label="הרחבת תמונת מצב">
         <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
       </summary>
@@ -65,7 +65,7 @@ export function LeadSnapshot({ lead, chat, messages }: { lead: any; chat?: ChatL
         <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground"><MessageSquareText className="h-3.5 w-3.5" strokeWidth={1.75} />עיקרי השיחה</p>
         {highlights.length ? (
           <ul className="space-y-1 text-sm">{highlights.map((h, i) => <li key={i} className="line-clamp-2">“{h}”</li>)}</ul>
-        ) : <p className="text-sm text-muted-foreground">אין עדיין שיחה עם הליד</p>}
+        ) : <p className="text-sm text-muted-foreground">אין עדיין שיחה עם הלקוח</p>}
       </div>
     </details>
   );

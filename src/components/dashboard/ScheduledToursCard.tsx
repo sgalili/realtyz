@@ -425,7 +425,7 @@ export function ScheduledToursCard({
               if (leadId) navigate(`/lead-crm/${leadId}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } });
             }}
             disabled={!leadId}
-            aria-label={`פתיחת כרטיס ליד של ${t.client_name}`}
+            aria-label={`פתיחת כרטיס לקוח של ${t.client_name}`}
           >
             <span className="h-10 w-10 shrink-0" />
             <span className="truncate hover:underline">{t.client_name}</span>

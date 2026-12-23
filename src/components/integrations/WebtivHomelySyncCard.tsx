@@ -110,7 +110,7 @@ export function WebtivHomelySyncCard() {
         <div>
           <p className="text-sm font-semibold">סנכרון Webtiv ⇄ Homely (אוטומטי)</p>
           <p className="text-xs text-muted-foreground mt-0.5">
-            משיכת לידים חיים מערוצי קונים ומוכרים של Webtiv ישירות לכרטיסי Open Card בחשבון Homely שלך, עם דה דופליקציה לפי טלפון/אימייל.
+            משיכת לקוחות חיים מערוצי קונים ומוכרים של Webtiv ישירות לכרטיסי Open Card בחשבון Homely שלך, עם דה דופליקציה לפי טלפון/אימייל.
           </p>
         </div>
         {statusBadge()}
@@ -161,7 +161,7 @@ export function WebtivHomelySyncCard() {
         <p className="text-[10px] text-red-600 dir-ltr break-all">{state.last_error}</p>
       )}
       <p className="text-[10px] text-muted-foreground">
-        לכל ליד מסונכרן נשמר קישור עומק לWebtiv OpenCard לפי מספר הסידור — נגיש מתוך כרטיס הליד בלוח המרכזי.
+        לכל ליד מסונכרן נשמר קישור עומק לWebtiv OpenCard לפי מספר הסידור — נגיש מתוך כרטיס הלקוח בלוח המרכזי.
       </p>
     </div>
   );

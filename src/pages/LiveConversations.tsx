@@ -323,7 +323,7 @@ const LiveConversations = () => {
     <div className="space-y-4">
       <div>
         <h1 className="text-2xl font-bold tracking-tight text-primary">שיחות חיות</h1>
-        <p className="text-muted-foreground text-sm">צפייה בשיחות AI עם לידים בזמן אמת</p>
+        <p className="text-muted-foreground text-sm">צפייה בשיחות AI עם לקוחות בזמן אמת</p>
       </div>
 
       {isDemoMode && (

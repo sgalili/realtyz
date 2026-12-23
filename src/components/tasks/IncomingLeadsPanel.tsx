@@ -154,7 +154,7 @@ export function IncomingLeadsPanel({ mode, view, month, onMonthChange, openDay, 
   const renderCard = (row: any) => {
         const isLead = mode === 'leads';
         const name = isLead
-          ? row.full_name || 'ליד חדש'
+          ? row.full_name || 'לקוח חדש'
           : [row.first_name, row.last_name].filter(Boolean).join(' ') || 'מתווך חדש';
         const phone = isLead ? row.phone_number : row.phone;
         const target = isLead ? `/lead-crm/${row.id}` : row.lead_id ? `/lead-crm/${row.lead_id}` : '/clients/buyers';
@@ -220,7 +220,7 @@ export function IncomingLeadsPanel({ mode, view, month, onMonthChange, openDay, 
     id: row.id,
     at: intakeScheduleAt(mode, row),
     hasTime: mode !== 'leads' || row.received_at_has_time !== false,
-    label: mode === 'leads' ? row.full_name || 'ליד חדש' : [row.first_name, row.last_name].filter(Boolean).join(' ') || 'מתווך חדש',
+    label: mode === 'leads' ? row.full_name || 'לקוח חדש' : [row.first_name, row.last_name].filter(Boolean).join(' ') || 'מתווך חדש',
     row,
   }));
   const undated = items.filter(item => !item.at);

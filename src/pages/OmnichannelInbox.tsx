@@ -774,7 +774,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
       .limit(1);
     const found = (data ?? [])[0]?.id;
     if (found) openCrmContact(found);
-    else toast.error('אין כרטיס ליד לשיחה הזו');
+    else toast.error('אין כרטיס לקוח לשיחה הזו');
   };
 
   const openCrmContact = (leadId: string) => {
@@ -1333,12 +1333,12 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
         void refreshInbox();
         void supabase.functions.invoke('lead-first-whatsapp', { body: { lead_id: lead.id } }).then(async ({ data, error }) => {
           if (error || data?.error) {
-            toast.error('הליד נשמר, אך הודעת הפתיחה לא נשלחה', { description: data?.error === 'approved_opt_in_template_required' ? 'נדרשת תבנית פתיחה מאושרת בMeta.' : 'יש לבדוק את חיבור WhatsApp ואת תבנית הפתיחה.' });
+            toast.error('הלקוח נשמר, אך הודעת הפתיחה לא נשלחה', { description: data?.error === 'approved_opt_in_template_required' ? 'נדרשת תבנית פתיחה מאושרת בMeta.' : 'יש לבדוק את חיבור WhatsApp ואת תבנית הפתיחה.' });
           } else if (data?.success && !data?.skipped) {
             await refreshInbox();
             await queryClient.invalidateQueries({ queryKey: ['chat-messages'] });
           }
-        }).catch(() => toast.error('הליד נשמר, אך לא ניתן לאשר את שליחת הודעת הפתיחה'));
+        }).catch(() => toast.error('הלקוח נשמר, אך לא ניתן לאשר את שליחת הודעת הפתיחה'));
       }} />
       <div className={`${favoritesOpen || addClientOpen ? "hidden" : "grid"} min-h-0 flex-1 w-full grid-cols-1 overflow-hidden bg-card ${embedded ? '' : 'lg:grid-cols-[20rem_minmax(0,1fr)]'}`}>
         {/* Right panel - Contact List */}
@@ -1720,7 +1720,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
           <AlertDialogHeader>
             <AlertDialogTitle>למחוק את השיחה?</AlertDialogTitle>
             <AlertDialogDescription>
-              פעולה זו תמחק את כל ההודעות בשיחה לצמיתות. הליד עצמו יישאר ב-CRM. לא ניתן לשחזר את ההודעות.
+              פעולה זו תמחק את כל ההודעות בשיחה לצמיתות. הלקוח עצמו יישאר ב-CRM. לא ניתן לשחזר את ההודעות.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter className="flex flex-row justify-between items-center w-full gap-4 mt-6 sm:flex-row sm:justify-between sm:space-x-0">

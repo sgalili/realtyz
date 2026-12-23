@@ -17,31 +17,31 @@ vi.mock('@/hooks/useAffiliate', () => ({
 
 describe('lead direction tabs', () => {
   beforeEach(() => { mocks.brokersOnly = false; mocks.affiliate = true; mocks.loading = false; mocks.error = false; mocks.licensed = false; mocks.submissions = []; });
-  const show = (path = '/clients/buyers?filter=untreated') => render(<MemoryRouter initialEntries={[path]}><LeadDirectionTabs><p>לידים במרחב הנוכחי</p></LeadDirectionTabs></MemoryRouter>);
+  const show = (path = '/clients/buyers?filter=untreated') => render(<MemoryRouter initialEntries={[path]}><LeadDirectionTabs><p>לקוחות במרחב הנוכחי</p></LeadDirectionTabs></MemoryRouter>);
   it('hides the partner sold-leads tab in brokers-only mode', () => {
     mocks.brokersOnly = true; show();
-    expect(screen.queryByRole('tab', { name: '0 לידים שמכרתי' })).toBeNull();
-    expect(screen.getByText('לידים במרחב הנוכחי')).toBeVisible();
+    expect(screen.queryByRole('tab', { name: '0 לקוחות שמכרתי' })).toBeNull();
+    expect(screen.getByText('לקוחות במרחב הנוכחי')).toBeVisible();
   });
   it('defaults to received and lets an existing partner view sent leads then return', () => {
     show();
     expect(mocks.incoming).toHaveBeenCalledWith('workspace');
-    expect(screen.getByText('לידים במרחב הנוכחי')).toBeVisible();
-    fireEvent.mouseDown(screen.getByRole('tab', { name: '0 לידים שמכרתי' }), { button: 0, ctrlKey: false });
-    expect(screen.getByText('לא מכרת לידים עדיין')).toBeVisible();
-    expect(screen.queryByText('לידים במרחב הנוכחי')).not.toBeInTheDocument();
-    fireEvent.mouseDown(screen.getByRole('tab', { name: '7 לידים שקיבלתי' }), { button: 0, ctrlKey: false });
-    expect(screen.getByText('לידים במרחב הנוכחי')).toBeVisible();
+    expect(screen.getByText('לקוחות במרחב הנוכחי')).toBeVisible();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: '0 לקוחות שמכרתי' }), { button: 0, ctrlKey: false });
+    expect(screen.getByText('לא מכרת לקוחות עדיין')).toBeVisible();
+    expect(screen.queryByText('לקוחות במרחב הנוכחי')).not.toBeInTheDocument();
+    fireEvent.mouseDown(screen.getByRole('tab', { name: '7 לקוחות שקיבלתי' }), { button: 0, ctrlKey: false });
+    expect(screen.getByText('לקוחות במרחב הנוכחי')).toBeVisible();
   });
   it.each([{ affiliate: false }, { loading: true }, { error: true }])('hides partner tabs without verified membership: %s', (state) => {
     Object.assign(mocks, state);
     show('/clients/buyers?direction=sent');
     expect(screen.queryByRole('tab')).not.toBeInTheDocument();
-    expect(screen.getByText('לידים במרחב הנוכחי')).toBeVisible();
+    expect(screen.getByText('לקוחות במרחב הנוכחי')).toBeVisible();
   });
   it('restores the sent tab from the URL', () => {
     show('/clients/buyers?filter=untreated&direction=sent');
-    expect(screen.getByRole('tab', { name: '0 לידים שמכרתי' })).toHaveAttribute('data-state', 'active');
+    expect(screen.getByRole('tab', { name: '0 לקוחות שמכרתי' })).toHaveAttribute('data-state', 'active');
   });
   it('shows authorized submission rows and searches without revealing closing status to unlicensed partners', () => {
     mocks.submissions = [{ id: '1', lead_name: 'ליד בדיקה', status: 'closed', partner_net_amount: 4, settlement_status: 'paid', created_at: '2026-10-11T05:00:00Z' }];
@@ -51,6 +51,6 @@ describe('lead direction tabs', () => {
     expect(screen.queryByText('עסקה נסגרה')).not.toBeInTheDocument();
     expect(screen.getByText('16 קרדיטים')).toBeVisible();
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'לא קיים' } });
-    expect(screen.getByText('לא נמצאו לידים בחיפוש.')).toBeVisible();
+    expect(screen.getByText('לא נמצאו לקוחות בחיפוש.')).toBeVisible();
   });
 });

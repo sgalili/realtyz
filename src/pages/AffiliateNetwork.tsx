@@ -561,7 +561,7 @@ loading ? (
               value="submissions"
               className="h-9 min-w-0 rounded-lg px-2 py-2 text-[14px] font-semibold data-[state=active]:bg-muted data-[state=active]:text-foreground data-[state=active]:shadow-none"
             >
-              {submissions.length} לידים
+              {submissions.length} לקוחות
             </TabsTrigger>
           </TabsList>
 
@@ -616,7 +616,7 @@ loading ? (
           </TabsContent>
 
           <TabsContent value="submissions" className="space-y-2.5 pt-4">
-            <Tabs defaultValue="received"><TabsList><TabsTrigger value="received">לידים שקיבלתי</TabsTrigger><TabsTrigger value="leftover">לידים עודפים</TabsTrigger></TabsList><TabsContent value="leftover"><LeftoverLeadsDialog inline /></TabsContent><TabsContent value="received" className="space-y-2.5">
+            <Tabs defaultValue="received"><TabsList><TabsTrigger value="received">לקוחות שקיבלתי</TabsTrigger><TabsTrigger value="leftover">לקוחות עודפים</TabsTrigger></TabsList><TabsContent value="leftover"><LeftoverLeadsDialog inline /></TabsContent><TabsContent value="received" className="space-y-2.5">
             {(subsLoading || submissions.length > 0) && <div className="flex h-10 max-w-sm items-center gap-2 rounded-md border border-input bg-background px-3">
               <Search className="pointer-events-none h-4 w-4 shrink-0 text-muted-foreground" />
               <Input
@@ -631,7 +631,7 @@ loading ? (
             ) : filteredSubmissions.length === 0 ? (
               <Card className="border-dashed border-slate-200">
                 <CardContent className="p-10 text-center text-sm text-slate-500">
-                  {submissions.length > 0 ? 'לא נמצאו לידים' : 'שותפים עוד לא הגישו לידים לנכסים שלכם.'}
+                  {submissions.length > 0 ? 'לא נמצאו לקוחות' : 'שותפים עוד לא הגישו לקוחות לנכסים שלכם.'}
                 </CardContent>
               </Card>
             ) : (
@@ -770,7 +770,7 @@ loading ? (
             ) : filteredReferrals.length === 0 ? (
               <Card className="border-dashed border-slate-200">
                 <CardContent className="p-10 text-center text-sm text-slate-500">
-                  עוד לא נכנסו לידים דרך שותפים.
+                  עוד לא נכנסו לקוחות דרך שותפים.
                 </CardContent>
               </Card>
             ) : (
@@ -789,7 +789,7 @@ loading ? (
                             {" · "}
                             {r.clicks} כניסות
                             {" · "}
-                            {submissions.filter((sub: any) => sub.referral_id === r.id).length} לידים
+                            {submissions.filter((sub: any) => sub.referral_id === r.id).length} לקוחות
                           </div>
                         </div>
 

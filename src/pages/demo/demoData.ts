@@ -17,7 +17,7 @@ export interface DemoConfig { headline: string; subtitle: string; stats: DemoSta
 
 const campaigns: DemoRow[] = [
   { title: 'רוטציה ל-48 קבוצות פייסבוק', meta: 'לפני 12 דק׳ · 1,240 צפיות', status: 'פעיל' },
-  { title: 'WhatsApp רשמי ל-320 לידים', meta: 'אתמול · 41 תגובות', status: 'הושלם' },
+  { title: 'WhatsApp רשמי ל-320 לקוחות', meta: 'אתמול · 41 תגובות', status: 'הושלם' },
   { title: 'פוסט מתוזמן לדף העסקי', meta: 'מחר 09:00', status: 'מתוזמן' },
   { title: 'שיחות IVR בקול ריטה', meta: 'לפני 3 ימים · 87 מענים', status: 'הושלם' },
 ];
@@ -25,7 +25,7 @@ const campaigns: DemoRow[] = [
 export const DEMO_CONFIGS: Record<DemoType, DemoConfig> = {
   broker: {
     headline: 'ניהול נכסים ורשת שותפים', subtitle: 'כך נראה החשבון של מתווך פעיל בטוראף',
-    stats: [{ label: 'צפיות היום', base: 3420, perTick: 3 }, { label: 'לידים מסוננים', base: 58, perTick: 0.2 }, { label: 'שותפים משווקים', base: 23, perTick: 0.03 }, { label: 'עמלות צפויות', base: 184000, perTick: 40, suffix: '₪' }],
+    stats: [{ label: 'צפיות היום', base: 3420, perTick: 3 }, { label: 'לקוחות מסוננים', base: 58, perTick: 0.2 }, { label: 'שותפים משווקים', base: 23, perTick: 0.03 }, { label: 'עמלות צפויות', base: 184000, perTick: 40, suffix: '₪' }],
     tableTitle: 'הנכסים שלי', rows: [
       { title: '4 חד׳ ברחוב הרצל, רמת גן', meta: '₪2,850,000 · 7 שותפים', status: 'מפורסם' },
       { title: '3 חד׳ בנווה צדק, תל אביב', meta: '₪8,900 לחודש · 4 שותפים', status: 'מפורסם' },
@@ -35,11 +35,11 @@ export const DEMO_CONFIGS: Record<DemoType, DemoConfig> = {
   },
   marketing: {
     headline: 'היזמים והקמפיינים שלנו', subtitle: 'מבט של מנהל חברת שיווק על כל הלקוחות',
-    stats: [{ label: 'יזמים פעילים', base: 14, perTick: 0.01 }, { label: 'פרויקטים בשיווק', base: 41, perTick: 0.02 }, { label: 'לידים החודש', base: 1290, perTick: 1.2 }, { label: 'קמפיינים רצים', base: 9, perTick: 0 }],
+    stats: [{ label: 'יזמים פעילים', base: 14, perTick: 0.01 }, { label: 'פרויקטים בשיווק', base: 41, perTick: 0.02 }, { label: 'לקוחות החודש', base: 1290, perTick: 1.2 }, { label: 'קמפיינים רצים', base: 9, perTick: 0 }],
     tableTitle: 'קמפיינים לפי יזם', rows: [
-      { title: 'מגדלי הים, בת ים', meta: '312 לידים · 18 פגישות', status: 'פעיל' },
-      { title: 'פארק הדרים, נס ציונה', meta: '204 לידים · 11 פגישות', status: 'פעיל' },
-      { title: 'שכונת האלה, בית שמש', meta: '96 לידים', status: 'מתוזמן' },
+      { title: 'מגדלי הים, בת ים', meta: '312 לקוחות · 18 פגישות', status: 'פעיל' },
+      { title: 'פארק הדרים, נס ציונה', meta: '204 לקוחות · 11 פגישות', status: 'פעיל' },
+      { title: 'שכונת האלה, בית שמש', meta: '96 לקוחות', status: 'מתוזמן' },
     ], campaigns, showDevelopers: true,
   },
   developer: {
@@ -70,10 +70,10 @@ export const DEMO_CONFIGS: Record<DemoType, DemoConfig> = {
   },
   affiliate: {
     headline: 'מרוויחים משיווק נכסים של אחרים', subtitle: 'שותף שמפיץ נכסים ומקבל עמלה על כל עסקה',
-    stats: [{ label: 'קליקים על הקישורים שלי', base: 1530, perTick: 2 }, { label: 'לידים שהבאתי', base: 34, perTick: 0.08 }, { label: 'נכסים בהפצה', base: 48, perTick: 0 }, { label: 'תגמולים צפויים', base: 12400, perTick: 6, suffix: '₪' }],
+    stats: [{ label: 'קליקים על הקישורים שלי', base: 1530, perTick: 2 }, { label: 'לקוחות שהבאתי', base: 34, perTick: 0.08 }, { label: 'נכסים בהפצה', base: 48, perTick: 0 }, { label: 'תגמולים צפויים', base: 12400, perTick: 6, suffix: '₪' }],
     tableTitle: 'נכסים שאני משווק', rows: [
       { title: 'פנטהאוז, הרצליה פיתוח', meta: 'תגמול ₪6,000 בסגירה', status: 'בהפצה' },
-      { title: 'מגדלי הים, בת ים', meta: 'תגמול ₪150 לליד', status: 'בהפצה' },
+      { title: 'מגדלי הים, בת ים', meta: 'תגמול ₪150 ללקוח', status: 'בהפצה' },
       { title: '3 חד׳ בנווה צדק', meta: 'תגמול 20% מחודש ראשון', status: 'בהפצה' },
     ], campaigns: campaigns.slice(0, 2), showDevelopers: true,
   },

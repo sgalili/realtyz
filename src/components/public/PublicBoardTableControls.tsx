@@ -107,7 +107,7 @@ export function BoardColumnHeader({ id, controls, leading, hideLabel = false }: 
           <span className="block h-[5px] w-full rounded-full [background:var(--closing-track)]" aria-hidden />
           <div className="flex items-center justify-between text-[10px] text-muted-foreground"><span>חם</span><span>קר</span></div>
         </div>
-        <Button asChild size="sm" className="w-full"><Link to="/auth" state={{ tab: 'signup', returnTo: location.pathname + location.search }}>הרשמה לצפייה במחירי הלידים</Link></Button>
+        <Button asChild size="sm" className="w-full"><Link to="/auth" state={{ tab: 'signup', returnTo: location.pathname + location.search }}>הרשמה לצפייה במחירי הלקוחות</Link></Button>
       </PopoverContent></Popover>}
       <Button variant="ghost" size="icon" {...attributes} {...listeners} aria-label={`הזזת עמודת ${label}`} title={`הזזת עמודת ${label}`} className="h-7 w-5 shrink-0 touch-none text-muted-foreground"><GripVertical className="h-3 w-3" /></Button>
     </div>

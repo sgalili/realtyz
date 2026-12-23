@@ -14,7 +14,7 @@ const events: { key: NotificationEvent; label: string; Icon: typeof Bell }[] = [
   { key: 'critical_question', label: 'שאלה הדורשת התערבות', Icon: AlertTriangle },
 ];
 const categories: { key: PanelCategory; label: string }[] = [
-  { key: 'new_lead', label: 'לידים חדשים' }, { key: 'inbound', label: 'הודעות נכנסות' },
+  { key: 'new_lead', label: 'לקוחות חדשים' }, { key: 'inbound', label: 'הודעות נכנסות' },
   { key: 'rita_sms_reply', label: 'תשובות ריטה בSMS' }, { key: 'tour', label: 'סיורים' },
   { key: 'critical', label: 'התראות שיחה' }, { key: 'budget', label: 'תקציב' },
 ];

@@ -1,6 +1,6 @@
 // Locale-aware micro-strings for loading/status UI in the campaigns feed.
 // Reads `kalpiz_locale` from localStorage; defaults to Hebrew (he).
-// Hebrew sales terminology: ליד/לידים for leads, פנייה/פניות for inquiries.
+// Hebrew sales terminology: ליד/לקוחות for leads, פנייה/פניות for inquiries.
 import { personalCommand } from './personalLanguage';
 
 export type Locale = "he" | "en";

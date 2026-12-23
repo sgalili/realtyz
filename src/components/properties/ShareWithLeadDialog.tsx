@@ -109,7 +109,7 @@ export function ShareWithLeadDialog({ property, open, onOpenChange }: Props) {
                 ))
               ) : filtered.length === 0 ? (
                 <p className="text-center text-sm text-muted-foreground py-8">
-                  לא נמצאו לידים פעילים.
+                  לא נמצאו לקוחות פעילים.
                 </p>
               ) : (
                 filtered.map((p) => (

@@ -45,22 +45,22 @@ async function identity(admin: RitaAdmin, workspaceId: string | null) {
 
 export async function resolveLeadCallContext(admin: RitaAdmin, leadId: string, requestedPropertyId?: string | null): Promise<ResolvedContext> {
   const { data: lead, error } = await admin.from('leads').select(LEAD_COLUMNS).eq('id', leadId).maybeSingle();
-  if (error || !lead) throw new Error('הליד לא נמצא');
+  if (error || !lead) throw new Error('הלקוח לא נמצא');
   const workspaceId = lead.workspace_owner_id;
-  if (!workspaceId) throw new Error('הליד אינו משויך למרחב עבודה');
+  if (!workspaceId) throw new Error('הלקוח אינו משויך למרחב עבודה');
   const propertyId = requestedPropertyId || lead.linked_listing_id || null;
   let property: ReturnType<typeof propertyContextFromListing> = {};
   if (propertyId) {
     const { data: listing, error: listingError } = await admin.from('listings').select(PROPERTY_COLUMNS).eq('id', propertyId).eq('workspace_owner_id', workspaceId).maybeSingle();
     if (listingError) throw listingError;
-    if (!listing) throw new Error('הנכס אינו שייך למרחב העבודה של הליד');
+    if (!listing) throw new Error('הנכס אינו שייך למרחב העבודה של הלקוח');
     property = propertyContextFromListing(listing as unknown as Record<string, unknown>);
   }
   const ownerIdentity = await identity(admin, workspaceId);
   const fullName = lead.full_name?.trim() ?? '';
-  if (fullName.length < 2) throw new Error('יש להשלים שם מלא בליד לפני שיחה עם ריטה');
+  if (fullName.length < 2) throw new Error('יש להשלים שם מלא בלקוח לפני שיחה עם ריטה');
   const phone = ritaPhoneE164(lead.phone_number);
-  if (!phone) throw new Error('מספר הטלפון של הליד אינו תקין');
+  if (!phone) throw new Error('מספר הטלפון של הלקוח אינו תקין');
   const savedGender = lead.gender ?? (lead.preferences && typeof lead.preferences === 'object' && !Array.isArray(lead.preferences) ? (lead.preferences as Record<string, unknown>)['gender'] : null);
   return { workspaceId, leadId, propertyId, fullName, phone, ...ownerIdentity, property, gender: typeof savedGender === 'string' ? savedGender : null };
 }
@@ -161,8 +161,8 @@ export async function startRitaOutboundCall({ admin, userClient, userId, rawInpu
     resolved = { workspaceId: null, leadId: null, propertyId: null, fullName: input.full_name?.trim() || '', phone, agencyName: 'TORAFF', agentName: 'TORAFF', property: {}, gender: input.gender ?? 'male' };
   } else if (input.lead_id) {
     const { data: authorizedLead, error } = await userClient.from('leads').select('id,workspace_owner_id').eq('id', input.lead_id).maybeSingle();
-    if (error || !authorizedLead) throw new Error('הליד אינו זמין במרחב העבודה שלך');
-    if (input.workspace_owner_id && authorizedLead.workspace_owner_id !== input.workspace_owner_id) throw new Error('הליד אינו שייך למרחב העבודה שצוין');
+    if (error || !authorizedLead) throw new Error('הלקוח אינו זמין במרחב העבודה שלך');
+    if (input.workspace_owner_id && authorizedLead.workspace_owner_id !== input.workspace_owner_id) throw new Error('הלקוח אינו שייך למרחב העבודה שצוין');
     resolved = await resolveLeadCallContext(admin, input.lead_id, input.property_id || null);
   } else {
     resolved = await resolveGeneralContext(admin, input, userId, service);

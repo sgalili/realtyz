@@ -165,7 +165,7 @@ export default function BusinessPerformance() {
     const f = perf?.funnel;
     if (!f) return [];
     return [
-      { key: 'leads',     label: 'לידים',  value: f.leads,     color: 'hsl(217 91% 60%)' },
+      { key: 'leads',     label: 'לקוחות',  value: f.leads,     color: 'hsl(217 91% 60%)' },
       { key: 'qualified', label: 'מוסמכים',     value: f.qualified, color: 'hsl(199 89% 48%)' },
       { key: 'meetings',  label: 'פגישות',      value: f.meetings,  color: 'hsl(43 96% 56%)'  },
       { key: 'offers',    label: 'הצעות',       value: f.offers,    color: 'hsl(24 95% 53%)'  },
@@ -281,7 +281,7 @@ export default function BusinessPerformance() {
                         borderRadius: '6px',
                         fontSize: '12px',
                       }}
-                      formatter={(v: number) => [v, 'לידים']}
+                      formatter={(v: number) => [v, 'לקוחות']}
                     />
                     <Bar dataKey="value" radius={[0, 6, 6, 0]}>
                       {funnelData.map((d) => (
@@ -329,7 +329,7 @@ export default function BusinessPerformance() {
             <Skeleton className="h-32 w-full" />
           ) : !perf || perf.efficiency.length === 0 ? (
             <div className="text-sm text-muted-foreground py-6 text-center">
-              עדיין אין נתוני הסמכה. תייג לידים כ"מוסמך" כדי שהמערכת תחשב את הזמן הממוצע.
+              עדיין אין נתוני הסמכה. תייג לקוחות כ"מוסמך" כדי שהמערכת תחשב את הזמן הממוצע.
             </div>
           ) : (
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
@@ -372,7 +372,7 @@ export default function BusinessPerformance() {
             <Skeleton className="h-48 w-full" />
           ) : !leadsForCommission || leadsForCommission.length === 0 ? (
             <div className="text-sm text-muted-foreground py-6 text-center">
-              אין לידים בחלון הזמן הנוכחי.
+              אין לקוחות בחלון הזמן הנוכחי.
             </div>
           ) : (
             <ScrollArea className="h-80">

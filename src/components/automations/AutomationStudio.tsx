@@ -64,7 +64,7 @@ const TEMPLATES = [
   {
     key: 'followup_48h',
     name: 'מעקב לאחר 48 שעות',
-    description: 'חיברו מחדש לידים ששתקו יומיים.',
+    description: 'חיברו מחדש לקוחות ששתקו יומיים.',
     trigger_type: 'followup_after_hours',
     action_type: 'send_whatsapp',
     action_config: {
@@ -235,7 +235,7 @@ export function AutomationStudio() {
                   <Input
                     value={draft.name}
                     onChange={(e) => setDraft({ ...draft, name: e.target.value })}
-                    placeholder="לדוגמה: ברכת לידים חדשים"
+                    placeholder="לדוגמה: ברכת לקוחות חדשים"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-3">

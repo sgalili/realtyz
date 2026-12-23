@@ -9,8 +9,8 @@ type CatalogEntry = { label: string; audiences: WaTemplateAudience[] };
 export const WA_TEMPLATE_CATALOG: Record<string, CatalogEntry> = {
   invitation_to_realestate_brokers: { label: 'הזמנת מתווכים ל-TORAFF', audiences: ['admin'] },
   new_exclusive_listing_alert: { label: 'נכס בלעדי חדש', audiences: ['broker', 'owner', 'developer', 'admin'] },
-  new_lead_immediate_response: { label: 'מענה מהיר לליד חדש', audiences: ['broker', 'developer', 'admin'] },
-  new_lead_property_match: { label: 'נכס שמתאים לליד', audiences: ['broker', 'developer', 'admin'] },
+  new_lead_immediate_response: { label: 'מענה מהיר ללקוח חדש', audiences: ['broker', 'developer', 'admin'] },
+  new_lead_property_match: { label: 'נכס שמתאים ללקוח', audiences: ['broker', 'developer', 'admin'] },
   postviewing_feedback_request: { label: 'משוב אחרי סיור', audiences: ['broker', 'admin'] },
   reengagement: { label: 'חידוש קשר עם ליד', audiences: ['broker', 'owner', 'developer', 'partner', 'admin'] },
   property_open_house: { label: 'הזמנה ליום פתוח', audiences: ['broker', 'admin'] },

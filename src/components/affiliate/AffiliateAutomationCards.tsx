@@ -27,7 +27,7 @@ export default function AffiliateAutomationCards() {
             <div className="text-sm font-semibold">ריטה, הסוכנת האישית</div>
             <div className="text-xs text-muted-foreground">
               {preferences.rita_auto_mode
-                ? "מצב אוטומטי: ריטה עונה לכל פנייה, מציגה נכסים ומחממת את הלידים"
+                ? "מצב אוטומטי: ריטה עונה לכל פנייה, מציגה נכסים ומחממת את הלקוחות"
                 : "מצב ידני: ריטה מכינה תשובה ואתם שולחים"}
             </div>
           </div>

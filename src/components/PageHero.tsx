@@ -1,4 +1,6 @@
 import { Link2, Pencil, Phone } from 'lucide-react';
+import { BrandIcon } from '@/components/BrandIcon';
+import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
 import { useInboxFavorites } from '@/hooks/useInboxFavorites';
 import { useHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { useCreditWallet } from '@/hooks/useSubscription';
@@ -92,6 +94,8 @@ type ClientHeroIdentity = {
   female?: boolean;
   avatarUrl: string | null;
   phone?: string | null;
+  /** WhatsApp messages with this client, shown as a count on the hero's WhatsApp button. */
+  chats?: number;
 };
 
 const SOURCE_LABELS_HE: Record<string, string> = {
@@ -125,7 +129,7 @@ function EventHeroSearchButton({ prefix, toggleEvent, label, controls, emptyKey 
 }
 
 const PropertiesHeroSearchButton = () => <EventHeroSearchButton prefix="properties" toggleEvent="properties:toggle-search" label="חיפוש נכסים" controls="inventory-search-row" />;
-const LeadsHeroSearchButton = () => <EventHeroSearchButton prefix="leads" toggleEvent="leads:toggle-search" label="חיפוש לידים" controls="lead-search-drawer" />;
+const LeadsHeroSearchButton = () => <EventHeroSearchButton prefix="leads" toggleEvent="leads:toggle-search" label="חיפוש לקוחות" controls="lead-search-drawer" />;
 
 function usePropertyHeroSuffix(pathname: string): string {
   const { connected } = useHomelyConnection();
@@ -245,7 +249,7 @@ function LeadsHeroAddButton() {
           <FileSpreadsheet className="h-4 w-4" /> {copy.importLabel}
         </DropdownMenuItem>
         {connected && !lockedKind && <DropdownMenuItem onClick={() => dispatch("homely")} className="gap-2" disabled={busy}>
-          <DownloadCloud className="h-4 w-4" /> משיכת לידים מ-Homely
+          <DownloadCloud className="h-4 w-4" /> משיכת לקוחות מ-Homely
         </DropdownMenuItem>}
 
       </DropdownMenuContent>
@@ -348,7 +352,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/team/, title: "ניהול צוות" },
   { match: /^\/partner\/posts/, title: "קמפיינים" },
   { match: /^\/partner\/chats/, title: "צ׳אטים" },
-  { match: /^\/partner\/contacts/, title: "לידים" },
+  { match: /^\/partner\/contacts/, title: "לקוחות" },
   { match: /^\/affiliate-pricing/, title: "חבילות שותפים" },
   { match: /^\/affiliate-network/, title: "שיווק שותפים" },
   { match: /^\/affiliate$/, title: "שיווק שותפים" },
@@ -585,7 +589,7 @@ export function PageHero() {
   const taskTabLive = useTaskTabCountsLive();
   const isTasksPage = /^\/(command-center|tasks)/.test(location.pathname);
   const tasksTab = isTasksPage ? searchParams.get('tab') ?? '' : '';
-  const TASK_TAB_LABELS: Record<string, string> = { tours: 'סיורים', tasks: 'משימות', calls: 'שיחות', notes: 'הערות', leads: 'לידים', demos: 'הדגמות' };
+  const TASK_TAB_LABELS: Record<string, string> = { tours: 'סיורים', tasks: 'משימות', calls: 'שיחות', notes: 'הערות', leads: 'לקוחות', demos: 'הדגמות' };
   const categoryCountKey = location.pathname.startsWith('/clients/all') ? 'clients'
     : location.pathname.startsWith('/clients/sellers') ? 'sellers'
     : location.pathname.startsWith('/clients/buyers') ? 'buyers'
@@ -720,6 +724,8 @@ export function PageHero() {
           {/* A user's chat in Super Admin: Rita's mode for this person, the same size and place as Rita's button elsewhere in the hero. */}
           {location.pathname.startsWith('/super-admin') && ritaChatHero?.extra && <span className="grid h-11 w-11 shrink-0 place-items-center">{ritaChatHero.extra}</span>}
           {/* Calling the client lives in the band, white, on the right, opposite the back arrow: one tap dials. */}
+          {/* The client's WhatsApp chats: white logo beside the phone, with the number of WhatsApp messages; opens the chat panel in the card. */}
+          {clientHeroIdentity?.phone && <button type="button" aria-label={`צ׳אט וואטסאפ עם ${clientHeroIdentity.name}`} title="צ׳אט וואטסאפ" onClick={() => window.dispatchEvent(new Event('client-card:chats'))} className="relative inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><BrandIcon name="whatsapp" className="h-6 w-6 [&_path]:fill-white" />{(clientHeroIdentity.chats ?? 0) > 0 && <ToolCountBadge count={clientHeroIdentity.chats ?? 0} />}</button>}
           {clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}
           {/* An open chat: the back arrow sits on the right, pointing right; the chat menu moves to the left. */}
           {location.pathname.startsWith('/inbox') && inboxChatOpen && (

@@ -53,7 +53,7 @@ function Frame({ title, note, children }: { title: string; note: string; childre
 export function BenefitCharts() {
   return (
     <div className="grid gap-5 lg:grid-cols-3">
-      <Frame title="זמן תגובה לליד חדש" note="דקות מרגע הפנייה ועד המענה הראשון">
+      <Frame title="זמן תגובה ללקוח חדש" note="דקות מרגע הפנייה ועד המענה הראשון">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={RESPONSE} barSize={54}>
             <CartesianGrid stroke="hsl(var(--border))" strokeDasharray="3 3" vertical={false} />
@@ -69,7 +69,7 @@ export function BenefitCharts() {
         </ResponsiveContainer>
       </Frame>
 
-      <Frame title="צמיחת פייפ העסקאות" note="לידים מנוהלים ועסקאות שנסגרו לפי חודש">
+      <Frame title="צמיחת פייפ העסקאות" note="לקוחות מנוהלים ועסקאות שנסגרו לפי חודש">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={PIPELINE}>
             <defs>
@@ -83,7 +83,7 @@ export function BenefitCharts() {
             <YAxis tickLine={false} axisLine={false} {...axis} />
             <Tooltip contentStyle={tooltipStyle} />
             <Legend wrapperStyle={{ fontSize: 12, direction: 'rtl' }} />
-            <Area name="לידים" type="monotone" dataKey="leads" stroke={NAVY} strokeWidth={2.5} fill="url(#rz-leads)" />
+            <Area name="לקוחות" type="monotone" dataKey="leads" stroke={NAVY} strokeWidth={2.5} fill="url(#rz-leads)" />
             <Line name="עסקאות" type="monotone" dataKey="deals" stroke={GOLD} strokeWidth={3} dot={false} />
           </AreaChart>
         </ResponsiveContainer>

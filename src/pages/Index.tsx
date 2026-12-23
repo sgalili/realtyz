@@ -248,7 +248,7 @@ const RealEstateDashboard = () => {
           id: `inq-${r.id}`,
           type: 'inquiry',
           title: 'פנייה חדשה לנכס',
-          detail: [r.full_name || 'ליד חדש', formatPhoneDisplay(r.phone_number)].filter(Boolean).join(' · '),
+          detail: [r.full_name || 'לקוח חדש', formatPhoneDisplay(r.phone_number)].filter(Boolean).join(' · '),
           at: r.created_at,
           leadId: r.lead_id,
         });
@@ -402,7 +402,7 @@ const RealEstateDashboard = () => {
       <CollapsibleSection
         id="kpis"
         title="מדדים מרכזיים"
-        description="נכסים, לידים, פגישות ועסקאות"
+        description="נכסים, לקוחות, פגישות ועסקאות"
         icon={<Trophy />}
         tone="primary"
         badge={sidebarCounts?.listings}
@@ -419,10 +419,10 @@ const RealEstateDashboard = () => {
         />
         <KpiCard
           icon={Flame}
-          label="לידים חמים"
+          label="לקוחות חמים"
           value={hotLeads ?? 0}
           loading={loadingHot}
-          tooltip="לידים שיצרו אינטראקציה ב-24 השעות האחרונות."
+          tooltip="לקוחות שיצרו אינטראקציה ב-24 השעות האחרונות."
           accent="warning"
           to="/clients/buyers"
         />
@@ -451,7 +451,7 @@ const RealEstateDashboard = () => {
       <CollapsibleSection
         id="activity-and-neighborhoods"
         title="פעילות נדל״ן והתפלגות שכונות"
-        description="פניות, סיורים, חוזים ותגובות לידים"
+        description="פניות, סיורים, חוזים ותגובות לקוחות"
         icon={<Home />}
         tone="nav-chats"
         badge={activityFeed?.length}
@@ -464,7 +464,7 @@ const RealEstateDashboard = () => {
               <Home className="h-4 w-4 text-primary" />
               פעילות נדל״ן בזמן אמת
             </CardTitle>
-            <CardDescription>פניות, סיורים, חוזים ותגובות לידים</CardDescription>
+            <CardDescription>פניות, סיורים, חוזים ותגובות לקוחות</CardDescription>
           </CardHeader>
           <CardContent>
             {!activityFeed ? (
@@ -488,7 +488,7 @@ const RealEstateDashboard = () => {
             <div className="flex items-center justify-between gap-3">
               <CardTitle className="text-base flex items-center gap-2">
                 <MapPin className="h-4 w-4 text-primary" />
-                לידים לפי שכונה
+                לקוחות לפי שכונה
               </CardTitle>
               <CardDescription className="text-xs">6 שכונות מובילות</CardDescription>
             </div>
@@ -547,7 +547,7 @@ const RealEstateDashboard = () => {
           <CollapsibleSection id="pending-listings" title="נכסים שזוהו אוטומטית" description={brokersOnly ? undefined : "אישור, עריכה או מחיקה של נכסים שהופקו על ידי ה-AI"} icon={<Sparkles />} tone="nav-properties">
             <PendingListingsCard />
           </CollapsibleSection>
-          <CollapsibleSection id="match-progress" title="התאמות לידים ונכסים" description={brokersOnly ? undefined : "מצב ההתאמות בין לידים לנכסים"} icon={<Users />} tone="success">
+          <CollapsibleSection id="match-progress" title="התאמות לקוחות ונכסים" description={brokersOnly ? undefined : "מצב ההתאמות בין לקוחות לנכסים"} icon={<Users />} tone="success">
             <MatchProgressCard />
           </CollapsibleSection>
           {!brokersOnly && <CollapsibleSection id="listing-visibility" title="ניהול חשיפת נכסים" description="נכסים מקודמים ומודגשים">
@@ -591,7 +591,7 @@ const RealEstateDashboard = () => {
                     </p>
                   </div>
                   <Button size="sm" variant="outline" className="shrink-0" onClick={() => navigate(alert.lead_id ? `/lead-crm/${alert.lead_id}` : '/inbox')}>
-                    {alert.lead_id ? 'לכרטיס הליד' : 'לצ׳אטים'}
+                    {alert.lead_id ? 'לכרטיס הלקוח' : 'לצ׳אטים'}
                   </Button>
                 </div>
               ))}

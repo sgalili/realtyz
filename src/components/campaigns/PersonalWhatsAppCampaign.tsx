@@ -728,7 +728,7 @@ async function loadPersonalContactInfo(workspace: string, phones: string[]) {
   }
   return map;
 }
-const PERSONAL_STAGE_LABELS: Record<string, string> = { new: 'ליד חדש', contacted: 'נוצר קשר', qualified: 'מתאים', negotiation: 'משא ומתן', closed: 'נסגר', lost: 'לא רלוונטי' };
+const PERSONAL_STAGE_LABELS: Record<string, string> = { new: 'לקוח חדש', contacted: 'נוצר קשר', qualified: 'מתאים', negotiation: 'משא ומתן', closed: 'נסגר', lost: 'לא רלוונטי' };
 function personalDisplayPhone(id: string) {
   const digits = (id.split('@')[0] ?? '').replace(/\D/g, '');
   const local = digits.startsWith('972') ? `0${digits.slice(3)}` : digits;

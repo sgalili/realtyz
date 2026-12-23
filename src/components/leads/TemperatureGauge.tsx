@@ -1,9 +1,9 @@
 import { useId, type ReactNode } from 'react';
 /** Where a stage sits on the dial (0 cold, 1 hot); the pipeline stages are the hottest end. */
 const STAGE_POSITION: Record<string, number> = {
-  'ליד קר': 0.1,
+  'לקוח קר': 0.1,
   'ליד פושר': 0.38,
-  'ליד חם': 0.62,
+  'לקוח חם': 0.62,
   'ליד רותח': 0.82,
   'בסיור נכסים': 0.74,
   'במשא ומתן': 0.9,

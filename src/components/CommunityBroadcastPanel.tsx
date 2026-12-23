@@ -44,7 +44,7 @@ const UPDATE_TYPES: { value: UpdateType; label: string; icon: React.ComponentTyp
 ];
 
 const ARCHETYPES: { value: Archetype; label: string; hint: string }[] = [
-  { value: 'all',              label: 'כל הלידים', hint: 'ללא חיתוך אבטיפוס' },
+  { value: 'all',              label: 'כל הלקוחות', hint: 'ללא חיתוך אבטיפוס' },
   { value: 'buyers_in_city',   label: 'קונים',          hint: 'pipeline = מכירה' },
   { value: 'renters',          label: 'שוכרים',         hint: 'pipeline = השכרה' },
   { value: 'investors',        label: 'משקיעים',        hint: 'תג "השקעה" או שלב qualified' },
@@ -112,7 +112,7 @@ export function CommunityBroadcastPanel() {
     try {
       const data = await callBroadcast('preview') as PreviewResp;
       setPreview(data);
-      if (data.recipient_count === 0) toast.message('הסגמנט לא מצא לידים מתאימים');
+      if (data.recipient_count === 0) toast.message('הסגמנט לא מצא לקוחות מתאימים');
     } catch (e: any) {
       toast.error(e?.message || 'התצוגה המקדימה נכשלה');
     } finally {
@@ -142,7 +142,7 @@ export function CommunityBroadcastPanel() {
           בחר/י סגמנט, נסח/י עדכון אחד מקצועי, וה-AI יכתוב הודעה אישית לכל ליד בסגנון שלך. אין שליחות גנריות.
         </p>
         {typeof totalLeads === 'number' && (
-          <p className="text-[11px] text-muted-foreground mt-1">סה"כ לידים פעילים במערכת: {totalLeads}</p>
+          <p className="text-[11px] text-muted-foreground mt-1">סה"כ לקוחות פעילים במערכת: {totalLeads}</p>
         )}
       </div>
 
@@ -336,7 +336,7 @@ export function CommunityBroadcastPanel() {
               תוצאת התצוגה המקדימה
             </CardTitle>
             <CardDescription className="text-xs">
-              {preview.recipient_count} לידים תואמים את הסגמנט (תקרה: {preview.capped_at}).
+              {preview.recipient_count} לקוחות תואמים את הסגמנט (תקרה: {preview.capped_at}).
             </CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -376,7 +376,7 @@ export function CommunityBroadcastPanel() {
           <AlertDialogHeader>
             <AlertDialogTitle>אישור שיגור</AlertDialogTitle>
             <AlertDialogDescription>
-              ה-AI יכתוב הודעה אישית לכל אחד מ-{preview?.recipient_count ?? 0} הלידים בסגמנט ויכניס אותן לתור השיגור של {channel === 'whatsapp' ? 'WhatsApp' : 'SMS'}. האם להמשיך?
+              ה-AI יכתוב הודעה אישית לכל אחד מ-{preview?.recipient_count ?? 0} הלקוחות בסגמנט ויכניס אותן לתור השיגור של {channel === 'whatsapp' ? 'WhatsApp' : 'SMS'}. האם להמשיך?
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

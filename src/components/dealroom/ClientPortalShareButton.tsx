@@ -131,7 +131,7 @@ export default function ClientPortalShareButton({
             <DialogTitle>פורטל לקוח · קישור משותף</DialogTitle>
             <DialogDescription>
               קישור מאובטח אישי ללקוח לעקוב אחרי שלב העסקה והנכסים. כל כניסה
-              נרשמת בציר הזמן של הליד.
+              נרשמת בציר הזמן של הלקוח.
             </DialogDescription>
           </DialogHeader>
 

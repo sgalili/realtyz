@@ -6,11 +6,11 @@ import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServi
 
 const modules = [
   {
-    title: 'לידים',
+    title: 'לקוחות',
     icon: Users,
     iconClass: 'text-[hsl(var(--nav-contacts))]',
     backgroundClass: 'bg-success/10',
-    description: 'כותבים שאלות שמאתרות את הצורך האמיתי של הליד, למשל עיר או אזור, תקציב, מספר חדרים ומועד כניסה. כך ריטה יכולה להבין מי מתאים להמשך טיפול.',
+    description: 'כותבים שאלות שמאתרות את הצורך האמיתי של הלקוח, למשל עיר או אזור, תקציב, מספר חדרים ומועד כניסה. כך ריטה יכולה להבין מי מתאים להמשך טיפול.',
   },
   {
     title: 'קמפיינים',
@@ -29,7 +29,7 @@ const modules = [
 ];
 
 const steps = [
-  { icon: ListChecks, text: 'בוחרים את הלשונית המתאימה: לידים, קמפיינים או צ׳אטים.' },
+  { icon: ListChecks, text: 'בוחרים את הלשונית המתאימה: לקוחות, קמפיינים או צ׳אטים.' },
   { icon: PencilLine, text: 'כותבים שאלה אחת ברורה בכל שורה ומוסיפים שאלות נוספות לפי הצורך.' },
   { icon: Save, text: 'לוחצים על שמירת שאלות. ההגדרות נשמרות בנפרד לכל מודול ולמרחב העבודה הפעיל.' },
 ];
