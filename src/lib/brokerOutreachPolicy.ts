@@ -3,7 +3,7 @@ import { normalizeRitaGender } from './ritaVoice';
 export const BROKER_CALL_DELAY_MS = 60_000;
 export const BROKER_DEMO_MAX_SECONDS = 90;
 
-export { outreachReply, isBrokerAutoReply } from '../../supabase/functions/_shared/brokerOutreachReply';
+export { outreachReply, isBrokerAutoReply, autoReplyPersonName } from '../../supabase/functions/_shared/brokerOutreachReply';
 
 export function stripHebrewNiqqud(value: string): string {
   return value.normalize('NFKC').replace(/[\u0591-\u05C7]/g, '');
