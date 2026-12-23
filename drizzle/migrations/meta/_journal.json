@@ -4537,6 +4537,13 @@
       "when": 1798011229284,
       "tag": "0646_run_pending_listing_campaigns",
       "breakpoints": true
+    },
+    {
+      "idx": 647,
+      "version": "7",
+      "when": 1798011289284,
+      "tag": "0647_invite_funnel_range",
+      "breakpoints": true
     }
   ]
 }

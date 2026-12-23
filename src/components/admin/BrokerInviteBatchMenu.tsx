@@ -1,6 +1,9 @@
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Filter, Layers, ListChecks, Mail, MessageCircle } from 'lucide-react';
+import { AlertTriangle, Bot, Check, CheckCheck, Filter, Layers, Link2, ListChecks, Loader2, LogIn, Mail, MessageCircle, Phone, Sparkles, ThumbsDown, ThumbsUp, UserX } from 'lucide-react';
+import { useServerFn } from '@tanstack/react-start';
+import { cn } from '@/lib/utils';
+import { inviteFunnelReport } from '@/lib/inviteFunnelReport.functions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -84,22 +87,53 @@ function InviteTrackingDialog({ open, onOpenChange, items, pending }: { open: bo
   </DialogContent></Dialog>;
 }
 
-type FunnelRow = { template_name: string; first_sent: string; sent: number; delivered: number; read: number; failed: number; replied: number; positive: number; opted_out: number; auto_reply: number; link_requested: number; logged_in: number };
-const FUNNEL_STEPS: [keyof FunnelRow, string][] = [['sent', 'נשלחו'], ['delivered', 'נמסרו'], ['read', 'נקראו'], ['replied', 'ענו'], ['positive', 'ענו בחיוב'], ['link_requested', 'ביקשו קישור כניסה'], ['logged_in', 'נכנסו לחשבון'], ['opted_out', 'ביקשו הסרה'], ['auto_reply', 'מענה אוטומטי'], ['failed', 'לא נמסרו']];
+type FunnelRow = { sent: number; delivered: number; read: number; failed: number; replied: number; positive: number; negative: number; called: number; opted_out: number; auto_reply: number; link_requested: number; logged_in: number };
+type StepIcon = (props: { className?: string }) => JSX.Element;
+const FUNNEL_STEPS: [keyof FunnelRow, string, StepIcon][] = [
+  ['sent', 'נשלחו', p => <Check {...p} className={cn(p.className, 'text-slate-500')} />],
+  ['delivered', 'נמסרו', p => <CheckCheck {...p} className={cn(p.className, 'text-slate-500')} />],
+  ['read', 'נקראו', p => <CheckCheck {...p} className={cn(p.className, 'text-[#53bdeb]')} />],
+  ['replied', 'ענו', p => <MessageCircle {...p} className={cn(p.className, 'text-sky-600')} />],
+  ['positive', 'ענו בחיוב', p => <ThumbsUp {...p} className={cn(p.className, 'text-[#16a34a]')} />],
+  ['negative', 'ענו בשלילה', p => <ThumbsDown {...p} className={cn(p.className, 'text-[#ef4444]')} />],
+  ['called', 'שיחת טלפון עם ריטה', p => <Phone {...p} className={cn(p.className, 'text-[#ef4444]')} />],
+  ['link_requested', 'ביקשו קישור כניסה', p => <Link2 {...p} className={cn(p.className, 'text-violet-600')} />],
+  ['logged_in', 'נכנסו לחשבון', p => <LogIn {...p} className={cn(p.className, 'text-[#16a34a]')} />],
+  ['opted_out', 'ביקשו הסרה', p => <UserX {...p} className={cn(p.className, 'text-orange-600')} />],
+  ['auto_reply', 'מענה אוטומטי', p => <Bot {...p} className={cn(p.className, 'text-slate-500')} />],
+  ['failed', 'לא נמסרו', p => <AlertTriangle {...p} className={cn(p.className, 'text-[#ef4444]')} />],
+];
+const FUNNEL_RANGES = [['today', 'היום'], ['week', 'שבוע אחרון'], ['month', 'חודש אחרון'], ['all', 'הכול']] as const;
+type FunnelRange = typeof FUNNEL_RANGES[number][0];
+const rangeStart = (r: FunnelRange) => { if (r === 'all') return null; const d = new Date(); if (r === 'today') d.setHours(0, 0, 0, 0); else d.setDate(d.getDate() - (r === 'week' ? 7 : 30)); return d.toISOString(); };
 
-/** Every broker once, by the latest invitation: how far each template got them, with the share of those sent. */
+/** Every broker once, by the latest invitation in the range: how far they got, with the share of those sent, and a report with suggestions. */
 function InviteFunnelDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const data = useQuery({ queryKey: ['invite-funnel'], enabled: open, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel'); if (error) throw error; return (data ?? []) as FunnelRow[]; } });
-  const rows = data.data ?? [];
-  const total = rows.reduce((t, r) => { for (const [k] of FUNNEL_STEPS) (t as any)[k] = ((t as any)[k] ?? 0) + Number(r[k] ?? 0); return t; }, { template_name: 'סך הכול' } as FunnelRow);
-  const cols = rows.length > 1 ? [...rows.map((r, i) => ({ ...r, template_name: `נוסח ${'אבגדהוזחטי'[i] ?? i + 1}` })), total] : rows.length ? [total] : [];
+  const [range, setRange] = useState<FunnelRange>('all');
+  const from = useMemo(() => rangeStart(range), [range]);
+  const data = useQuery({ queryKey: ['invite-funnel', range], enabled: open, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
+  const row = data.data;
   const pct = (n: number, of: number) => of > 0 ? `${Math.round((n / of) * 100)}%` : '';
+  const runReport = useServerFn(inviteFunnelReport);
+  const report = useMutation({ mutationFn: () => runReport({ data: { from, label: FUNNEL_RANGES.find(r => r[0] === range)?.[1] ?? '' } }), onError: e => toast.error(e instanceof Error ? e.message : 'יצירת הדוח נכשלה') });
+  const chip = (active: boolean) => cn('rounded-full px-3 py-1 text-xs font-semibold transition-colors', active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground');
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
-    <DialogHeader><DialogTitle>משפך הזמנות</DialogTitle><DialogDescription>כל מתווך נספר פעם אחת, לפי ההזמנה האחרונה שנשלחה אליו. האחוז הוא מתוך מי שנשלח אליו.</DialogDescription></DialogHeader>
-    {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !cols.length ? <p className="text-sm text-muted-foreground">עדיין לא נשלחו הזמנות</p> :
+    <DialogHeader><DialogTitle>משפך הזמנות</DialogTitle></DialogHeader>
+    <div className="flex flex-wrap gap-1.5" role="tablist">{FUNNEL_RANGES.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={range === k} className={chip(range === k)} onClick={() => { setRange(k); report.reset(); }}>{label}</button>)}</div>
+    {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !row || !Number(row.sent) ? <p className="text-sm text-muted-foreground">לא נשלחו הזמנות בטווח הזה</p> :
     <table className="w-full text-sm tabular-nums">
-      <thead><tr className="border-b text-muted-foreground"><th className="py-1.5 text-start font-medium">שלב</th>{cols.map(c => <th key={c.template_name} className="py-1.5 text-center font-medium">{c.template_name}</th>)}</tr></thead>
-      <tbody>{FUNNEL_STEPS.map(([k, label]) => <tr key={k} className="border-b last:border-0"><td className="py-1.5">{label}</td>{cols.map(c => <td key={c.template_name} className="py-1.5 text-center"><b>{Number(c[k] ?? 0)}</b>{k !== 'sent' && <span className="ms-1 text-xs text-muted-foreground">{pct(Number(c[k] ?? 0), Number(c.sent ?? 0))}</span>}</td>)}</tr>)}</tbody>
+      <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => <tr key={k} className="border-b last:border-0">
+        <td className="py-2"><span className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" />{label}</span></td>
+        <td className="py-2 text-start"><b>{Number(row[k] ?? 0).toLocaleString('en-US')}</b>{k !== 'sent' && <span className="ms-2 text-xs text-muted-foreground">{pct(Number(row[k] ?? 0), Number(row.sent ?? 0))}</span>}</td>
+      </tr>)}</tbody>
     </table>}
+    {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.data ? report.reset() : report.mutate()}>
+      {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : report.data ? 'סגירת הדוח' : 'דוח והצעות לשיפור ההמרה'}
+    </Button>}
+    {report.data && <div className="space-y-1 rounded-lg border border-border bg-muted/30 p-3 text-sm leading-relaxed">{report.data.text.split('\n').map((line, i) => {
+      const t = line.trim(); if (!t) return null;
+      if (t.startsWith('##')) return <p key={i} className="pt-2 font-bold first:pt-0">{t.replace(/^#+\s*/, '')}</p>;
+      return <p key={i} className={cn('whitespace-pre-wrap', /^[•*-]\s/.test(t) && 'ps-3')}>{t.replace(/^[*-]\s/, '• ')}</p>;
+    })}</div>}
   </DialogContent></Dialog>;
 }
