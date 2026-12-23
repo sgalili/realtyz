@@ -41,11 +41,12 @@ export type TaskFormValues = {
   calendarSync?: boolean;
 };
 
-export const TASK_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string; icon: LucideIcon }> = [
-  { value: 'meeting', label: 'סיור', icon: Footprints },
-  { value: 'follow_up', label: 'משימה', icon: BellRing },
-  { value: 'call_summary', label: 'שיחה', icon: MessagesSquare },
-  { value: 'note', label: 'הערה', icon: StickyNote },
+/** Each type keeps the color it has on the tasks screen: tours green, tasks purple, calls blue, notes navy. */
+export const TASK_TYPE_OPTIONS: ReadonlyArray<{ value: string; label: string; icon: LucideIcon; text: string; solid: string }> = [
+  { value: 'meeting', label: 'סיור', icon: Footprints, text: 'text-sale', solid: 'border-sale bg-sale text-white' },
+  { value: 'follow_up', label: 'משימה', icon: BellRing, text: 'text-lead-task', solid: 'border-lead-task bg-lead-task text-white' },
+  { value: 'call_summary', label: 'שיחה', icon: MessagesSquare, text: 'text-lead-phone', solid: 'border-lead-phone bg-lead-phone text-white' },
+  { value: 'note', label: 'הערה', icon: StickyNote, text: 'text-[#0b3982]', solid: 'border-[#0b3982] bg-[#0b3982] text-white' },
 ];
 
 /** Panel title for a new item of each type ("משימה חדשה", "הערה חדשה"...). */
@@ -225,10 +226,10 @@ export default function TaskFormDialog({
           <D.Title className="sr-only">{title}</D.Title>
           {/* Four equal tiles across the full width; the calendar lives with the date below. */}
           <div role="radiogroup" aria-label="סוג המשימה" className="grid w-full grid-cols-4 gap-2">
-            {TASK_TYPE_OPTIONS.map(({ value, label, icon: Icon }) => {
+            {TASK_TYPE_OPTIONS.map(({ value, label, icon: Icon, text: tone, solid }) => {
               const chosen = actionType === value;
-              return <button key={value} type="button" role="radio" aria-checked={chosen} title={label} onClick={() => setActionType(chosen ? '' : value)} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 text-xs font-semibold transition-colors', chosen ? 'border-lead-task bg-lead-task text-white' : 'border-input bg-background text-foreground hover:bg-muted')}>
-                <Icon className="h-5 w-5" aria-hidden="true" />
+              return <button key={value} type="button" role="radio" aria-checked={chosen} title={label} onClick={() => setActionType(chosen ? '' : value)} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 text-xs font-semibold transition-colors', chosen ? solid : 'border-input bg-background text-foreground hover:bg-muted')}>
+                <Icon className={cn('h-5 w-5', !chosen && tone)} aria-hidden="true" />
                 <span className="w-full text-center leading-tight">{label}</span>
               </button>;
             })}
@@ -297,7 +298,8 @@ export default function TaskFormDialog({
             )}
           </div>}
 
-          <Textarea aria-label="משימה או תזכורת" placeholder="משימה או תזכורת" value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />
+          {/* The text opens only once a type is chosen; an edited item with text keeps it open. */}
+          {(actionType || text) && <Textarea aria-label="משימה או תזכורת" placeholder={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? 'משימה או תזכורת'} value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />}
 
           {/* Day in words (today by default, or tomorrow); beyond 48 hours a date is picked. */}
           <div className={cn('grid min-w-0 gap-2', personal ? 'grid-cols-[minmax(0,1fr)_92px]' : 'grid-cols-[minmax(0,1fr)_92px_40px]')}>
