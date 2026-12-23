@@ -8813,6 +8813,40 @@ export type Database = {
           },
         ]
       }
+      listing_campaigns: {
+        Row: {
+          batch: string
+          channel: string
+          created_at: string
+          created_by: string
+          id: string
+          listing_id: string
+          name: string | null
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          batch: string
+          channel: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          listing_id: string
+          name?: string | null
+          workspace_owner_id: string
+        }
+        Update: {
+          batch?: string
+          channel?: string
+          created_at?: string
+          created_by?: string
+          id?: string
+          listing_id?: string
+          name?: string | null
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       listing_favorites: {
         Row: {
           created_at: string
