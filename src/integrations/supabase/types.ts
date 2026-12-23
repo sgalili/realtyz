@@ -18593,20 +18593,20 @@ export type Database = {
         }[]
       }
       super_admin_invite_funnel: {
-        Args: Record<PropertyKey, never>
+        Args: { _from?: string }
         Returns: {
           auto_reply: number
+          called: number
           delivered: number
           failed: number
-          first_sent: string
           link_requested: number
           logged_in: number
+          negative: number
           opted_out: number
           positive: number
           read: number
           replied: number
           sent: number
-          template_name: string
         }[]
       }
       super_admin_mark_functions_deployed: {

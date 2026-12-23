@@ -4544,6 +4544,13 @@
       "when": 1798011289284,
       "tag": "0647_invite_funnel_range",
       "breakpoints": true
+    },
+    {
+      "idx": 648,
+      "version": "7",
+      "when": 1798020757530,
+      "tag": "0648_run_pending_invite_funnel_range",
+      "breakpoints": true
     }
   ]
 }
