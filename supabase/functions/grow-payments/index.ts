@@ -4,13 +4,14 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import { adminClient, isSuperAdmin, requireCaller, safeEqual } from '../_shared/authz.ts';
 import { GROW_CUSTOMER_FIELDS, GROW_PAYMENT_METHODS, GROW_SUBSCRIPTION_AMOUNT_ILS, growConfigurationReady, isMakeWebhookUrl, validGrowPaymentUrl, extractGrowPaymentUrl, describeMakeResponse, personalWaPaymentSuccessUrl } from '../_shared/growPayment.ts';
 import { deliverPaymentSms } from './paymentSms.ts';
+import { sendSms019 } from '../_shared/sms019.ts';
 import { callGrowMake, growMakeReady, growMakeTarget } from '../_shared/growMake.ts';
 import { canSaveGrowCard } from '../_shared/growLeadBilling.ts';
 import { validWalletPackage, walletPackage } from '../_shared/walletPackage.ts';
 import { developerPlanQuote } from '../_shared/developerSubscription.ts';
 import { notifyPersonalWhatsAppRequest } from './personalWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('grow-payments', '2026-12-23d');
+reportDeployed('grow-payments', '2026-12-23e');
 const PERSONAL_WA_AMOUNT_ILS = 59;
 
 const capabilitySchema = z.object({ methods: z.array(z.object({ id: z.enum(GROW_PAYMENT_METHODS), fields: z.array(z.enum(GROW_CUSTOMER_FIELDS)).max(4) })).max(5) });
@@ -33,6 +34,10 @@ async function capabilities(environment: string) {
   return DEFAULT_METHODS;
 }
 
+async function cancelCodeHash(userId: string, code: string) {
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(`personal-wa-cancel:${userId}:${code}`));
+  return Array.from(new Uint8Array(digest), b => b.toString(16).padStart(2, '0')).join('');
+}
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('status') }), z.object({ action: z.literal('test') }),
@@ -45,6 +50,9 @@ const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('personal_wa_offer') }),
   z.object({ action: z.literal('personal_wa_create'), terms_accepted: z.literal(true), connection_id: z.string().uuid().optional(), full_name: z.string().trim().max(150).default(''), phone: z.string().regex(/^05\d{8}$/), email: z.string().max(254).optional(), national_id: z.string().max(9).optional() }),
   z.object({ action: z.literal('personal_wa_cancel'), connection_id: z.string().uuid() }),
+  // Cancelling the main personal WhatsApp: an SMS code to the account's phone first, then the code confirms.
+  z.object({ action: z.literal('personal_wa_cancel_code') }),
+  z.object({ action: z.literal('personal_wa_cancel_verify'), code: z.string().regex(/^\d{6}$/) }),
   // Super Admin one-off card charge; it was missing here, so every quick charge was rejected as invalid_request.
   z.object({ action: z.literal('quick_charge'), amount_ils: z.number(), full_name: z.string().max(150).default(''), phone: z.string(), title: z.string().max(150).default('') }),
   // Super Admin end-to-end check of one environment, step by step, without charging anyone.
@@ -299,6 +307,41 @@ Deno.serve(async req => {
       const { data: cancelled, error: cancelError } = await admin.rpc('cancel_personal_wa_additional_billing', { _owner: caller.userId, _account: account.id });
       if (cancelError || !cancelled) return json({ error: 'cancellation_save_failed' }, 503);
       return json({ ok: true, cancelled: true });
+    }
+    if (body.action === 'personal_wa_cancel_code') {
+      const { data: prev } = await admin.from('personal_wa_cancel_codes').select('sent_at').eq('user_id', caller.userId).maybeSingle();
+      if (prev && Date.now() - new Date(prev.sent_at).getTime() < 60_000) return json({ error: 'code_recently_sent' }, 429);
+      const { data: profile } = await admin.from('profiles').select('phone').eq('id', caller.userId).maybeSingle();
+      const phone = String(profile?.phone ?? '').trim();
+      if (!phone) return json({ error: 'no_phone' }, 409);
+      const code = String(crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000).padStart(6, '0');
+      const { error: saveError } = await admin.from('personal_wa_cancel_codes').upsert({ user_id: caller.userId, code_hash: await cancelCodeHash(caller.userId, code), sent_at: new Date().toISOString(), expires_at: new Date(Date.now() + 10 * 60_000).toISOString(), attempts: 0 });
+      if (saveError) return json({ error: 'code_save_failed' }, 503);
+      const sent = await sendSms019(admin, phone, `קוד האימות לביטול הוואטסאפ האישי: ${code}\nהקוד בתוקף 10 דקות. אם לא ביקשת לבטל, אפשר להתעלם.`, null, 'authentication');
+      if (!sent.ok) return json({ error: 'sms_failed' }, 502);
+      return json({ ok: true, phone_tail: phone.replace(/\D/g, '').slice(-3) });
+    }
+    if (body.action === 'personal_wa_cancel_verify') {
+      const { data: row } = await admin.from('personal_wa_cancel_codes').select('code_hash,expires_at,attempts').eq('user_id', caller.userId).maybeSingle();
+      if (!row || new Date(row.expires_at).getTime() < Date.now()) return json({ error: 'code_expired' }, 410);
+      if (row.attempts >= 5) return json({ error: 'too_many_attempts' }, 429);
+      if (!safeEqual(row.code_hash, await cancelCodeHash(caller.userId, body.code))) {
+        await admin.from('personal_wa_cancel_codes').update({ attempts: row.attempts + 1 }).eq('user_id', caller.userId);
+        return json({ error: 'wrong_code' }, 400);
+      }
+      // Stop the monthly renewal first; nothing is marked cancelled unless the payment side confirmed it.
+      const { data: entitlement } = await admin.from('grow_subscription_entitlements').select('order_id,auto_renew,cancelled_at').eq('user_id', caller.userId).eq('plan_code', 'personal_whatsapp_monthly').is('personal_account_id', null).is('cancelled_at', null).order('expires_at', { ascending: false }).limit(1).maybeSingle();
+      if (entitlement?.auto_renew) {
+        const { data: paidOrder } = await admin.from('grow_payment_orders').select('id,parent_order_id,environment,provider_subscription_id').eq('id', entitlement.order_id).maybeSingle();
+        if (paidOrder) {
+          const rootId = paidOrder.parent_order_id ?? paidOrder.id;
+          const cancellation = await callMake(paidOrder.environment, { action: 'cancel_recurring', order_id: rootId, provider_subscription_id: paidOrder.provider_subscription_id ?? '' }, 15000).catch(() => null) as Record<string, unknown> | null;
+          if (cancellation?.cancelled !== true || cancellation?.order_id !== rootId) return json({ error: 'recurring_cancellation_not_confirmed' }, 502);
+        }
+      }
+      if (entitlement) await admin.from('grow_subscription_entitlements').update({ auto_renew: false, cancelled_at: new Date().toISOString() }).eq('order_id', entitlement.order_id).eq('user_id', caller.userId);
+      await admin.from('personal_wa_cancel_codes').delete().eq('user_id', caller.userId);
+      return json({ ok: true, verified: true });
     }
     if (body.action === 'diagnose') {
       if (!superAdmin) return json({ error: 'forbidden' }, 403);

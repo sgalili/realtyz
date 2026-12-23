@@ -108,6 +108,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261223500000_dismiss_scan_task', what: 'מחיקת המלצת משימה מסריקת וואטסאפ' },
   { name: '20261223600000_leads_last_activity', what: 'הפעילות האחרונה בכרטיסיות הלקוחות' },
   { name: '20261223700000_timeline_counts_no_signup', what: 'מונה הפעילויות בלי "נוסף למערכת"' },
+  { name: '20261223800000_personal_wa_cancel_codes', what: 'קודי SMS לביטול הוואטסאפ האישי' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -133,7 +134,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'super-admin-delete-users', rev: '2026-12-20a' },
   { name: 'rita-engage', rev: '2026-12-23d' },
   { name: 'license-status-notify', rev: '2026-12-20b' },
-  { name: 'grow-payments', rev: '2026-12-23d' },
+  { name: 'grow-payments', rev: '2026-12-23e' },
   { name: 'sync-owner-wa-avatar', rev: '2026-12-18c' },
   { name: 'green-instances-watch', rev: '2026-12-18a' },
   { name: 'broker-whatsapp-scanner', rev: '2026-12-20c' },
