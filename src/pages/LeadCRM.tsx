@@ -620,8 +620,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   // Pills shown depend on the signed-in account type; partners appear only after accepted affiliate terms.
   const leadKindOptions = useMemo(() => {
     const all: { v: LeadKind; label: string }[] = [
-      { v: 'buyer', label: 'קונים' }, { v: 'seller', label: 'מוכרים' }, { v: 'renter', label: 'שוכרים' },
-      { v: 'landlord', label: 'משכירים' }, { v: 'broker', label: 'מתווכים' }, { v: 'affiliate', label: 'שותפים' },
+      // Right to left: sellers, buyers, landlords, renters.
+      { v: 'seller', label: 'מוכרים' }, { v: 'buyer', label: 'קונים' }, { v: 'landlord', label: 'משכירים' },
+      { v: 'renter', label: 'שוכרים' }, { v: 'broker', label: 'מתווכים' }, { v: 'affiliate', label: 'שותפים' },
     ];
     if (allClients) return all.filter((option) => isClientPageKind(option.v));
     const allowed = visibleLeadKinds({
@@ -2084,8 +2085,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   void peopleCount; void propertiesCount;
   const propertiesTabLabel = lockedKind === 'seller' ? 'נכסים למכירה' : lockedKind === 'landlord' ? 'נכסים להשכרה' : 'נכסים';
   // Kept in the URL (no new hook this deep in the component): ?deal=sale|rent.
-  const propertyDeal: 'sale' | 'rent' | null = ownerSearch.get('deal') === 'sale' ? 'sale' : ownerSearch.get('deal') === 'rent' ? 'rent' : null;
-  const setPropertyDeal = (d: 'sale' | 'rent' | null) => setOwnerSearch(current => { const next = new URLSearchParams(current); if (d) next.set('deal', d); else next.delete('deal'); return next; }, { replace: true });
+  // Several labels at once, like the client type labels: ?deal=sale,found.
+  const propertyDeals = (ownerSearch.get('deal') ?? '').split(',').filter((d): d is 'sale' | 'rent' | 'found' => d === 'sale' || d === 'rent' || d === 'found');
+  const togglePropertyDeal = (d: 'sale' | 'rent' | 'found') => setOwnerSearch(current => { const next = new URLSearchParams(current); const cur = (current.get('deal') ?? '').split(',').filter(Boolean); const list = cur.includes(d) ? cur.filter(x => x !== d) : [...cur, d]; if (list.length) next.set('deal', list.join(',')); else next.delete('deal'); return next; }, { replace: true });
   const setOwnerView = (v: 'properties' | 'clients') => setOwnerSearch(current => { const next = new URLSearchParams(current); next.set('view', v); return next; }, { replace: true });
   // Once the counts are in, the chosen tab is written to the address, so the hero (search, add) follows the same tab.
   const ownerViewResolved = !ownerKind || savedOwnerView || !ownerCounts ? null : ownerView;
@@ -2209,7 +2211,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       <input type="file" ref={fileInputRef} accept=".csv,.xlsx,.xls,.json,.pdf,application/json,text/csv" className="hidden" onChange={handleFileSelect} />
       {/* Desktop: rotating sentences, the clients / properties tabs and the trial summary share one row that scrolls away with the page. Phone: sentences, then the tabs. */}
-      {((!activityOnly && !managedLeadOpen && freemium.isTrial) || (!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen)) && <div className={`${!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen ? 'mt-2.5 flex' : 'hidden sm:flex'} mb-2 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:mt-1 sm:flex-nowrap`}>
+      {((!activityOnly && !managedLeadOpen && freemium.isTrial) || (!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen)) && <div className={`${!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen ? 'mt-2.5 flex' : 'hidden sm:flex'} mb-2 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:mt-1 sm:flex-nowrap max-sm:[&:has(>.order-1:empty)]:hidden`}>
         {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="order-1 flex min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1"><TypewriterBanner brokersOnly /></div>}
         {!activityOnly && !managedLeadOpen && freemium.isTrial && (
           <div className="order-3 hidden shrink-0 sm:order-none sm:flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground w-fit ms-auto">
@@ -2224,15 +2226,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {/* All clients, properties tab: sale / rent chips under the tabs, like the client type chips. */}
-      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="scrollbar-none mb-2 flex flex-nowrap justify-center gap-1.5 overflow-x-auto">
-        {([['sale', 'למכירה', ownerCounts?.sellers, 'saleProperties'], ['rent', 'להשכרה', ownerCounts?.landlords, 'rentProperties'], ['found', 'שמצאתי', ownerCounts?.foundListings, 'foundProperties']] as const).map(([deal, label, n, entity]) => { const on = propertyDeal === deal; const E = ENTITY_ICONS[entity as EntityIconKey]; return <button key={deal ?? 'all'} type="button" aria-pressed={on} onClick={() => deal === 'found' ? navigate('/properties/found') : setPropertyDeal(on ? null : deal)} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}><E.icon className={`h-3.5 w-3.5 ${on ? '' : E.color}`} aria-hidden /><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
+      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="scrollbar-none -mb-2 mt-1 flex flex-nowrap justify-center gap-1.5 overflow-x-auto">
+        {([['sale', 'למכירה', ownerCounts?.sellers, 'saleProperties'], ['rent', 'להשכרה', ownerCounts?.landlords, 'rentProperties'], ['found', 'שמצאתי', ownerCounts?.foundListings, 'foundProperties']] as const).map(([deal, label, n, entity]) => { const on = propertyDeals.includes(deal); const E = ENTITY_ICONS[entity as EntityIconKey]; return <button key={deal} type="button" aria-pressed={on} onClick={() => togglePropertyDeal(deal)} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}><E.icon className={`h-3.5 w-3.5 ${on ? '' : E.color}`} aria-hidden /><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
       </div>}
       {/* Add Lead: inside the page, not a popup. A real row is inserted only after the broker fills the form. */}
       {addVoterOpen && <NewLeadDialog inline={!embeddedLeadId && !managedLeadOpen} open onOpenChange={setAddVoterOpen} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />}
-      {!addVoterOpen && !embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage key={propertyDeal ?? 'all'} lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : propertyDeal ?? undefined} ownOnly hideBanner /></Suspense>}
+      {!addVoterOpen && !embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage key={lockedKind ?? 'all'} lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} deals={lockedKind === 'seller' || lockedKind === 'landlord' ? undefined : propertyDeals} ownOnly hideBanner /></Suspense>}
       {/* Data Table */}
       {!addVoterOpen && !embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
-        {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-3">
+        {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-1">
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
             {!lockedKind && <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label={`סינון ${typeCopy.plural}`}>

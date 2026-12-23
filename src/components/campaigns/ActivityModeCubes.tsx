@@ -1,9 +1,13 @@
 import { Bell, Bot, PencilLine } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { supabase } from "@/integrations/supabase/client";
+import { useActiveWorkspaceOwnerId } from "@/hooks/useWorkspace";
+import { formatPhoneDisplay } from "@/lib/formatPhone";
+import { OFFICIAL_WABA_PHONE } from "@/lib/officialWa";
 import { AutomationAvatar } from "@/components/AutomationAvatar";
 import {
-  ACTIVITY_IDENTITY_LABELS,
   ACTIVITY_MODE_HINTS,
   ACTIVITY_MODE_LABELS,
   ACTIVITY_MODE_ORDER,
@@ -30,7 +34,7 @@ const FILL: Record<ActivityMode, string> = { ...COLOR, alert: "#e2e8f0" };
 const LIGHT_FILL: Record<ActivityMode, boolean> = { alert: true, semi: false, auto: false };
 const IDENTITIES: readonly ActivityIdentity[] = ["self", "rita"];
 
-/** The only control for "המשך ואופן הפעילות": three cubes, then "בשמי / בשם ריטה" for semi and auto. No dropdowns. */
+/** The only control for "המשך ואופן הפעילות": the WhatsApp account tabs (mine / Rita's), then three cubes. No dropdowns. */
 export function ActivityModeCubes({
   value,
   onChange,
@@ -53,8 +57,51 @@ export function ActivityModeCubes({
   // "In my name" needs the personal WhatsApp; until it is connected Rita answers in her name and selfOffer invites to connect.
   const personalOff = !!selfOffer;
   const identity: ActivityIdentity = personalOff ? "rita" : value?.identity ?? "self";
+  const ownerId = useActiveWorkspaceOwnerId();
+  // The number of the workspace's personal WhatsApp, shown under "הוואטסאפ שלי".
+  const personalPhone = useQuery({
+    queryKey: ["activity-cubes-personal-phone", ownerId],
+    enabled: !!ownerId,
+    staleTime: 60_000,
+    queryFn: async () => {
+      const { data } = await supabase.from("workspace_whatsapp_settings" as never).select("qr_phone, qr_status").eq("workspace_owner_id", ownerId!).maybeSingle();
+      const row = data as { qr_phone?: string | null; qr_status?: string | null } | null;
+      return row?.qr_status === "connected" && row.qr_phone ? String(row.qr_phone) : "";
+    },
+  }).data ?? "";
+  const phones: Record<ActivityIdentity, string> = { self: personalPhone ? formatPhoneDisplay(personalPhone) : "לא מחובר", rita: formatPhoneDisplay(OFFICIAL_WABA_PHONE) };
+  const pickIdentity = (who: ActivityIdentity) => onChange({ mode: value?.mode ?? "semi", identity: who });
   return (
     <div className="space-y-2" dir="rtl">
+    {/* Always first: which WhatsApp this client is handled from, chosen per client so it never mixes with another setting. */}
+    <div role="radiogroup" aria-label="מאיזה וואטסאפ פועלים מול הלקוח" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+      {IDENTITIES.map((who) => {
+        const chosen = identity === who;
+        return (
+          <button
+            key={who}
+            type="button"
+            role="radio"
+            aria-checked={chosen}
+            disabled={disabled || (personalOff && who === "self")}
+            data-account={who}
+            className={cn(
+              "flex min-h-14 min-w-0 items-center justify-center gap-2 rounded-lg px-1.5 py-1.5 text-start transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+              chosen ? "bg-white shadow-sm" : "opacity-60 hover:opacity-90",
+            )}
+            style={{ backgroundImage: "none" }}
+            onClick={() => pickIdentity(who)}
+          >
+            <AutomationAvatar mode={chosen ? (value?.mode ?? "semi") : "off"} who={who} size={32} />
+            <span className="flex min-w-0 flex-col leading-tight">
+              <span className={cn("truncate text-[15px] font-semibold", chosen ? "text-foreground" : "text-muted-foreground")}>{who === "self" ? "הוואטסאפ שלי" : "הוואטסאפ של ריטה"}</span>
+              <span dir="ltr" className="truncate text-end text-xs tabular-nums text-muted-foreground">{phones[who]}</span>
+            </span>
+          </button>
+        );
+      })}
+    </div>
+    {personalOff && selfOffer && <div className="flex justify-center">{selfOffer}</div>}
     <div
       className="grid gap-2"
       style={{ gridTemplateColumns: `repeat(${modes.length}, minmax(0, 1fr))` }}
@@ -125,41 +172,6 @@ export function ActivityModeCubes({
         );
       })}
     </div>
-    {value && value.mode !== "alert" && (
-      <div
-        role="radiogroup"
-        aria-label="בשם מי נשלחות התשובות"
-        className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1"
-      >
-        {IDENTITIES.map((who) => {
-          const chosen = identity === who;
-          return (
-            <button
-              key={who}
-              type="button"
-              role="radio"
-              aria-checked={chosen}
-              disabled={disabled || (personalOff && who === "self")}
-              data-identity={who}
-              className={cn(
-                "flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
-                chosen ? "shadow-sm" : "hover:opacity-90",
-              )}
-              style={{
-                backgroundColor: chosen ? "#ffffff" : "transparent",
-                backgroundImage: "none",
-                color: chosen ? COLOR[value.mode] : "#64748b",
-              }}
-              onClick={() => onChange({ mode: value.mode, identity: who })}
-            >
-              <AutomationAvatar mode={chosen ? value.mode : "off"} who={who} size={30} />
-              {ACTIVITY_IDENTITY_LABELS[who]}
-            </button>
-          );
-        })}
-      </div>
-    )}
-    {value && value.mode !== "alert" && selfOffer && <div className="flex justify-center">{selfOffer}</div>}
     </div>
   );
 }

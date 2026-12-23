@@ -176,7 +176,7 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
               {/* Send and import sit on the folded card's top corner; the clicks never fold or unfold it. */}
               <span className="flex items-center gap-0.5" onClick={event => event.stopPropagation()}>
                 {property.source === 'yad2' && property.url && <button type="button" className={iconButton} aria-label={imported[key] ? 'יובא למאגר' : 'ייבוא למאגר הנכסים'} title={imported[key] ? 'יובא למאגר' : 'ייבוא למאגר הנכסים'} disabled={!!busy || !!imported[key]} onClick={() => void importOnly(property)}>{busy === `import:${key}` ? <Loader2 className="h-4 w-4 animate-spin" /> : imported[key] ? <Check className="h-4 w-4 text-success" /> : <Download className="h-4 w-4" />}</button>}
-                <button type="button" className={`${iconButton} text-primary`} aria-label="שליחה ללקוח" title="שליחה ללקוח" aria-expanded={composing === key} disabled={!!busy} onClick={() => setComposing(current => current === key ? null : key)}><Send className="h-4 w-4" /></button>
+                <button type="button" className="inline-flex h-8 w-8 items-center justify-center rounded-full bg-[#16a34a] text-white hover:bg-[#15803d] disabled:opacity-50" aria-label="שליחה ללקוח" title="שליחה ללקוח" aria-expanded={composing === key} disabled={!!busy} onClick={() => setComposing(current => current === key ? null : key)}><Send className="h-4 w-4 text-white" /></button>
               </span>
               {price(property.price) && <span className="text-base font-semibold">{price(property.price)}</span>}
             </span>
