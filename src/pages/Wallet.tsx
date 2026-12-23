@@ -30,7 +30,7 @@ type Card = { id: string; brand: string | null; last4: string | null; exp_month:
 
 const TYPE_LABEL: Record<string, string> = {
   topup: 'הפקדה', launch_bonus: 'מתנת הצטרפות', referral_reward: 'תגמול הפניה', manual_adjustment: 'התאמה ידנית',
-  usage_deduction: 'שימוש בשירותים', affiliate_lead_charge: 'תשלום על פנייה', affiliate_lead_reward: 'תגמול שותף על פנייה',
+  usage_deduction: 'חיוב קרדיטים', affiliate_lead_charge: 'תשלום על פנייה', affiliate_lead_reward: 'תגמול שותף על פנייה',
   dispute_refund: 'החזר מחלוקת', action_charge: 'שימוש בפעולה',
 };
 /**
@@ -123,7 +123,9 @@ export default function Wallet() {
   const target = (r: LedgerRow) => [r.listing_title, r.listing_city].filter(Boolean).join(' · ') || r.lead_name || '—';
   const purpose = (r: LedgerRow) => {
     const a = parseActionNote(r.note);
-    if (r.type === 'action_charge' && a) return a.quantity !== 1 ? `${a.label} × ${a.quantity}` : a.label;
+    // Every charge names the action itself (for example "יצירת פוסט Facebook / Instagram"), whatever its ledger type.
+    if (a && r.amount_ils < 0) return a.quantity !== 1 ? `${a.label} × ${a.quantity}` : a.label;
+    if (r.amount_ils < 0 && r.details?.summary) return r.details.summary.split('\n')[0]!.slice(0, 80);
     return r.tier ? `${TYPE_LABEL[r.type] ?? r.type} · ${TIER_LABEL[r.tier]}` : TYPE_LABEL[r.type] ?? r.note ?? r.type;
   };
   const iconFor = (r: LedgerRow) => {
@@ -145,7 +147,7 @@ export default function Wallet() {
       {credits(ils)}
     </span>
   );
-  const who = (r: LedgerRow) => r.actor_name || (r.amount_ils > 0 ? 'המערכת' : 'פעולה אוטומטית של ריטה');
+  const who = (r: LedgerRow) => r.actor_name || (r.amount_ils > 0 ? 'המערכת' : 'ריטה');
   const length = (r: LedgerRow) => {
     const sec = Number(r.details?.seconds ?? 0);
     return sec > 0 ? `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, '0')} דקות` : null;
@@ -171,7 +173,7 @@ export default function Wallet() {
   );
   const single = (r: LedgerRow, withTarget: boolean, nested = false) => {
     const status = statusOf(r);
-    const sub = [withTarget && target(r) !== '—' ? target(r) : null, when(r.created_at), who(r), status !== 'הושלם' ? status : null].filter(Boolean).join(' · ');
+    const sub = [withTarget && target(r) !== '—' ? target(r) : null, when(r.created_at), r.actor_name || null, status !== 'הושלם' ? status : null].filter(Boolean).join(' · ');
     const open = openRow === r.id;
     return (
       <li key={r.id}>
