@@ -121,6 +121,8 @@ export default function TaskFormDialog({
   const [leadResults, setLeadResults] = useState<TaskLeadLite[]>([]);
   const [searching, setSearching] = useState(false);
   const [when, setWhen] = useState(localDefaultDue());
+  // A new task starts "עכשיו" (saved with the moment it is saved) until a time is picked.
+  const [isNow, setIsNow] = useState(true);
   const [priority, setPriority] = useState('medium');
   const [actionType, setActionType] = useState('follow_up');
   useEffect(() => { onTypeChange?.(actionType || null); }, [actionType]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -149,6 +151,7 @@ export default function TaskFormDialog({
     if (!open) return;
     setLead(initial?.lead ?? null);
     setWhen(initial?.when || localDefaultDue());
+    setIsNow(!initial?.when);
     setPriority(initial?.priority || '');
     setActionType(initial?.actionType || '');
     setWhatsappRecipient((initial?.whatsappRecipient || '') as TaskWhatsappRecipient);
@@ -210,7 +213,7 @@ export default function TaskFormDialog({
     if (!when) { toast.error('בחר מועד'); return; }
     setSaving(true);
     try {
-      await onSubmit({ lead, when, priority: priority || 'medium', text: text.trim(), actionType: actionType || 'follow_up', whatsappRecipient: (whatsappRecipient || 'none') as TaskWhatsappRecipient, calendarSync: calendarSync && calendarConnected });
+      await onSubmit({ lead, when: isNow ? toLocalDateTime(new Date().toISOString()) : when, priority: priority || 'medium', text: text.trim(), actionType: actionType || 'follow_up', whatsappRecipient: (whatsappRecipient || 'none') as TaskWhatsappRecipient, calendarSync: calendarSync && calendarConnected });
       onOpenChange(false);
     } catch (e: any) {
       toast.error(e?.message ?? 'שמירת המשימה נכשלה');
@@ -303,7 +306,7 @@ export default function TaskFormDialog({
 
           {/* Day in words (today by default, or tomorrow); beyond 48 hours a date is picked. */}
           <div className={cn('grid min-w-0 gap-2', personal ? 'grid-cols-[minmax(0,1fr)_92px]' : 'grid-cols-[minmax(0,1fr)_92px_40px]')}>
-            <Select value={dayChoice(when)} onValueChange={v => { const time = when.slice(11, 16) || '09:00'; if (v === 'today') setWhen(`${localDay(0)}T${time}`); else if (v === 'tomorrow') setWhen(`${localDay(1)}T${time}`); else setWhen(`${localDay(2)}T${time}`); }}>
+            <Select value={dayChoice(when)} onValueChange={v => { if (v !== 'today') setIsNow(false); const time = when.slice(11, 16) || '09:00'; if (v === 'today') setWhen(`${localDay(0)}T${time}`); else if (v === 'tomorrow') setWhen(`${localDay(1)}T${time}`); else setWhen(`${localDay(2)}T${time}`); }}>
               <SelectTrigger aria-label="יום" className="min-w-0"><SelectValue /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="today">היום</SelectItem>
@@ -311,13 +314,15 @@ export default function TaskFormDialog({
                 <SelectItem value="other">{dayChoice(when) === 'other' ? otherDayLabel(when) : 'תאריך אחר'}</SelectItem>
               </SelectContent>
             </Select>
-            <Input aria-label="שעה" dir="ltr" type="time" value={when.slice(11, 16)} onChange={(e) => e.target.value && setWhen(`${when.slice(0, 10)}T${e.target.value}`)} className="min-w-0 px-2 text-center" />
+            {isNow ? <button type="button" aria-label="שעה: עכשיו" onClick={() => { setWhen(toLocalDateTime(new Date().toISOString())); setIsNow(false); }} className="h-10 min-w-0 rounded-md border border-input bg-background px-2 text-center text-base">עכשיו</button>
+            : <Input aria-label="שעה" dir="ltr" type="time" value={when.slice(11, 16)} onChange={(e) => e.target.value && setWhen(`${when.slice(0, 10)}T${e.target.value}`)} className="min-w-0 px-2 text-center" />}
             {!personal && <Button type="button" variant="outline" size="icon" className={cn('h-10 w-10', calendarOpen && 'bg-muted')} aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
           </div>
           {dayChoice(when) === 'other' && <Input aria-label="תאריך" dir="ltr" type="date" min={localDay(0)} value={when.slice(0, 10)} onChange={(e) => e.target.value && setWhen(`${e.target.value}T${when.slice(11, 16) || '09:00'}`)} />}
           {!personal && calendarOpen && <TaskCalendarPanel actionType={actionType} typeLabel={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? null} when={when} onPick={(v) => { setWhen(v); setCalendarOpen(false); }} onCheckAvailability={loadCalendarSlots} checking={calendarLoading} slots={calendarSlots} />}
 
-          {!personal && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
+          {/* Calendar and WhatsApp reminder show once one of the four task types is chosen. */}
+          {!personal && !!actionType && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">
             <span className="text-base font-semibold">פרסום ביומן גוגל</span>
             <Switch checked={calendarSync && calendarConnected} disabled={calendarConnection.isPending} onCheckedChange={checked => { setCalendarSync(checked); setCalendarConnectOpen(checked && !calendarConnected); }} aria-label="פרסום ביומן גוגל" />
           </label>}
@@ -325,7 +330,7 @@ export default function TaskFormDialog({
           {!personal && calendarConnection.isError && <div className="flex items-center justify-between gap-3 rounded-md border border-destructive/30 p-3 text-sm text-destructive"><span>לא ניתן לבדוק את חיבור היומן</span><Button type="button" variant="outline" size="sm" onClick={() => void calendarConnection.refetch()}>ניסיון חוזר</Button></div>}
           {calendarError && <p role="status" className="text-sm text-destructive">{calendarError}</p>}
 
-          {!personal && <Select value={whatsappRecipient || MENU} onValueChange={value => setWhatsappRecipient((value === MENU ? '' : value) as TaskWhatsappRecipient)}>
+          {!personal && !!actionType && <Select value={whatsappRecipient || MENU} onValueChange={value => setWhatsappRecipient((value === MENU ? '' : value) as TaskWhatsappRecipient)}>
             <SelectTrigger aria-label="תזכורת וואטסאפ" className="relative pr-9"><BrandIcon name="whatsapp" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-social-whatsapp" /><SelectValue /></SelectTrigger>
             <SelectContent>
               <SelectItem value={MENU}>תזכורת וואטסאפ</SelectItem>
@@ -334,7 +339,7 @@ export default function TaskFormDialog({
           </Select>}
 
           {footerNote && <p className="text-sm text-muted-foreground">{footerNote}</p>}
-          <Button className="w-full font-bold" onClick={submit} disabled={saving}>
+          <Button className="w-full text-[17px] font-bold" onClick={submit} disabled={saving}>
             {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
             {submitLabel}
           </Button>
