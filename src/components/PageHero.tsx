@@ -1030,7 +1030,7 @@ export function PageHero() {
 export default PageHero;
 
 
-/** Live wallet balance as the wallet page title: credits plus the daily bonus, with the shekel value under it. */
+/** Live wallet balance as the wallet page title, on one line: "יתרה:", the credits and the daily bonus. */
 function WalletHeroBalance({ fallback }: { fallback: string }) {
   const { data: wallet, isLoading } = useCreditWallet();
   if (isLoading || !wallet) return <>{fallback}</>;
@@ -1038,8 +1038,10 @@ function WalletHeroBalance({ fallback }: { fallback: string }) {
   // The daily bonus is spent first: it shows beside the rest, and the shekel value of the rest sits under it.
   const daily = Math.max(0, Math.min(balance, wallet.dailyBonus ?? 0));
   const main = balance - daily;
-  return <span className="inline-flex flex-col items-start text-right leading-tight">
-    <span>{fmtCompactCredits(ilsToCredits(main), 2)}{daily > 0 && <span className="ms-1.5 text-sm font-semibold text-primary-foreground/80">+{fmtCompactCredits(ilsToCredits(daily), 2).replace(' קרדיטים', '')} ק׳ בונוס יומי</span>}</span>
-    <span className="text-sm font-semibold text-primary-foreground/80">{main.toLocaleString('he-IL', { maximumFractionDigits: 2 })} ₪</span>
+  // One line, right to left: a small "יתרה:", the credits, then the daily bonus. No shekel line.
+  return <span dir="rtl" className="inline-flex items-baseline gap-1.5 whitespace-nowrap leading-tight">
+    <span className="text-sm font-normal text-primary-foreground/80">יתרה:</span>
+    <span>{fmtCompactCredits(ilsToCredits(main), 2)}</span>
+    {daily > 0 && <span className="text-sm font-semibold text-primary-foreground/80">+{fmtCompactCredits(ilsToCredits(daily), 2).replace(' קרדיטים', '')} ק׳ בונוס יומי</span>}
   </span>;
 }
