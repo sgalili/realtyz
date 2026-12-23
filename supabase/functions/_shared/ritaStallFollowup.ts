@@ -14,7 +14,7 @@ export const STALL_TEMPLATE = {
 
 export type StallClaim = {
   followup_id: string; user_id: string; phone: string; attempt: number; window_open: boolean;
-  first_name: string | null; gender: string | null; logged_in: boolean; has_whatsapp: boolean; has_listings: boolean;
+  first_name: string | null; gender: string | null; logged_in: boolean; has_whatsapp: boolean; has_listings: boolean; last_user_text?: string | null;
 };
 
 type Offer = { key: string; text: string; choices: string[] };
@@ -85,12 +85,25 @@ async function signedInByOtp(admin: any, userId: string): Promise<boolean> {
   return (count ?? 0) > 0;
 }
 
+// A polite no (he already has a system, does not need it) or Rita's own farewell ends the conversation: no more follow-ups.
+export const SOFT_NO_RE = /(יש לי (כבר )?(מערכת|תוכנה|crm)|אני (כבר )?עובד עם|לא צריך|לא צריכה|אין לי צורך|אין צורך|מסתדר|מסתדרת|לא מתאים לי|לא בשבילי|לא תודה)/i;
+export const FAREWELL_RE = /(מאחלת לך|הרבה הצלחה|בהצלחה רבה|מכבדת את (הבחירה|ההחלטה)|לא אנסה לשכנע|אם בעתיד|אני כאן בשמחה|נשמח לראות אותך בעתיד)/;
+async function conversationClosed(admin: any, c: StallClaim): Promise<boolean> {
+  if (SOFT_NO_RE.test(c.last_user_text ?? '')) return true;
+  const { data: sessions } = await admin.from('rita_live_sessions').select('id').eq('user_id', c.user_id);
+  const ids = (sessions ?? []).map((r: { id: string }) => r.id);
+  if (!ids.length) return false;
+  const { data } = await admin.from('rita_live_messages').select('content').in('session_id', ids).eq('role', 'assistant').order('created_at', { ascending: false }).limit(2);
+  return (data ?? []).some((m: { content: string | null }) => FAREWELL_RE.test(m.content ?? ''));
+}
+
 export async function sendStallFollowup(admin: any, c: StallClaim): Promise<{ sent: boolean; reason?: string }> {
   const release = () => admin.from('rita_stall_followups').delete().eq('id', c.followup_id).eq('status', 'claimed');
   // Invited brokers who have not signed in get only the invitation's own reminders: no second, longer message on top.
   // An OTP code that went out (or a verified one) means he is inside: never offer him a sign in link again.
   if (!c.logged_in) c.logged_in = await signedInByOtp(admin, c.user_id);
   if (!c.logged_in) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: invitee not signed in, invitation reminders only' }).eq('id', c.followup_id); return { sent: false, reason: 'invitee' }; }
+  if (await conversationClosed(admin, c)) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: conversation closed (polite no or farewell)' }).eq('id', c.followup_id); return { sent: false, reason: 'closed' }; }
   let text: string; let offer: string; let res: { ok: boolean; status: number; body: string };
   if (c.window_open) {
     const o = stallOffer(c);
