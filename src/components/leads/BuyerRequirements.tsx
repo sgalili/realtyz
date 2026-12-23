@@ -133,11 +133,15 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
     </div>
     <PropertyAttributeControls value={preferences} onChange={patch => void save('attributes',patch)} /></>}
     {!owner && <>{['buyer','renter'].includes(kind) && !matchingOnly && <div className="flex items-center gap-2 border-t border-border pt-4"><Search className="h-4 w-4 text-[#ff7100]" /><h3 className="flex-1 text-base font-semibold">{`איתור נכסים להתאמה עבור ${fullName}`}</h3></div>}
-    <div ref={panelRef} className={`scroll-mt-24 rounded-xl border bg-muted/20 p-4 transition-colors ${reviewing ? 'border-2 border-success' : 'border-border'}`} aria-label="דרישות ומילות מפתח">
+    <div ref={panelRef} className={`scroll-mt-24 rounded-xl border bg-muted/20 px-4 py-2.5 transition-colors ${reviewing ? 'border-2 border-success' : 'border-border'}`} aria-label="דרישות ומילות מפתח">
       {reviewing && preparing && <p className="mb-2 text-sm font-semibold text-success" role="status">אוספת דרישות מכל ההיסטוריה…</p>}
-      <h4 className="mb-3 text-base font-semibold">דרישות ומילות מפתח</h4>
+      {/* The plus sits at the far end of the title row: while there are no keywords the box is a single line. */}
+      <div className="flex items-center justify-between gap-2">
+        <h4 className="text-base font-semibold">דרישות ומילות מפתח</h4>
+        {!adding && <button type="button" aria-label="הוספת דרישה או מילת מפתח" title="הוספת דרישה או מילת מפתח" className="inline-flex h-8 w-8 shrink-0 items-center justify-center text-foreground/70 hover:text-foreground" onClick={() => setAdding(true)}><Plus className="h-5 w-5" strokeWidth={2.2} /></button>}
+      </div>
       {/* The saved keywords show as removable tags; the plus opens a free field (comma separates keywords). Save appears only after a change. */}
-      <div className="flex flex-wrap items-center gap-2">
+      {(adding || parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText).length > 0) && <div className="mt-3 flex flex-wrap items-center gap-2">
         {parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText).map(tag => <span key={tag} className="inline-flex max-w-full items-center gap-1 rounded-full bg-primary/10 px-3 py-1 text-base font-medium text-foreground">
           <span className="min-w-0 break-words">{tag}</span>
           <button type="button" aria-label={`מחיקת ${tag}`} className="shrink-0 rounded-full p-0.5 text-muted-foreground hover:bg-primary/20 hover:text-foreground" onClick={() => { const base = parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText); setRequirementsDraft(base.filter(item => item !== tag).join('\n')); setEditingRequirements(true); }}><X className="h-4 w-4" /></button>
@@ -146,8 +150,8 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
           onChange={event => { const { tags, rest } = splitTagInput(event.target.value); if (tags.length) addTags(tags); setAddText(rest); }}
           onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); addTags([addText]); setAddText(''); } else if (event.key === 'Escape') { setAdding(false); setAddText(''); } }}
           onBlur={() => { addTags([addText]); setAddText(''); setAdding(false); }} />
-          : <button type="button" aria-label="הוספת דרישה או מילת מפתח" title="הוספת דרישה או מילת מפתח" className="inline-flex h-8 w-8 items-center justify-center text-foreground/70 hover:text-foreground" onClick={() => setAdding(true)}><Plus className="h-5 w-5" strokeWidth={2.2} /></button>}
-      </div>
+          : null}
+      </div>}
       {editingRequirements && requirementsChanged && <div className="mt-3 flex justify-end">
         <Button type="button" variant="success" data-primary-action="false" disabled={savingRequirements} onClick={() => void saveRequirements()}>{savingRequirements && <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />}שמירת דרישות</Button>
       </div>}
@@ -160,7 +164,7 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
         <Button type="button" variant="success" className="shrink-0" disabled={savingCity} onClick={() => void confirmCity()}>{savingCity && <Loader2 className="h-4 w-4 animate-spin" />}המשך חיפוש</Button>
       </div>
     </div>}
-    {(reviewing || ['buyer','renter'].includes(kind)) && <Button type="button" className="h-12 w-full text-lg bg-[#ff7100] text-white hover:bg-[#ff7100]/90" disabled={preparing || savingRequirements} onClick={() => void startMatching()}>{savingRequirements || preparing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}התחל חיפוש התאמות</Button>}</>}
+    {(reviewing || ['buyer','renter'].includes(kind)) && <Button type="button" className="mb-1.5 h-12 w-full text-lg bg-[#ff7100] text-white hover:bg-[#ff7100]/90 disabled:opacity-40" disabled={preparing || savingRequirements || (!reviewing && parseUnifiedRequirements(editingRequirements ? requirementsDraft : requirementsText).length === 0)} onClick={() => void startMatching()}>{savingRequirements || preparing ? <Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : <Search className="h-4 w-4" />}התחל חיפוש התאמות</Button>}</>}
     {!matchingOnly && <dl className="space-y-1 text-sm">{Object.entries(preferences).filter(([key,value]) => (labels[key] || key === 'notes') && !internalKeys.has(key) && !numericKeys.includes(key) && (owner || key !== 'requirements') && value !== null && value !== '').map(([key,value]) => <div key={key} className="flex gap-3 items-start"><dt className="text-muted-foreground shrink-0">{labels[key] ?? 'הערות'}</dt><dd className="min-w-0 whitespace-pre-wrap break-words">{display(value)}</dd></div>)}</dl>}
   </section>;
 }
