@@ -408,7 +408,7 @@ export async function sendBrokerFollowup(admin: Admin, brokerId: string) {
   const claim=data as unknown as {phone:string;full_name:string|null;gender:string|null;created_by:string;invitation_link_token:string}|null;
   if(!claim)return {handled:false,sent:false};
   const link=shortInvitationLink(publicSiteOrigin(process.env['PUBLIC_SITE_URL']??''),claim.invitation_link_token);
-  const text=brokerFollowupText(claim.full_name??'',claim.gender,link,false);
+  const text=brokerFollowupText((await brokerAddressName(admin,brokerId,claim.full_name))??'',claim.gender,link,false);
   try{
     const messageId=await officialOutreachSend(admin,claim.created_by,{phone_number:claim.phone,message:text,cta_url:link,cta_label:BROKER_LOGIN_CTA_LABEL});
     await admin.rpc('finish_import_invitation_followup',{_user:brokerId,_message:text,_message_id:messageId,_error:''});
