@@ -232,10 +232,19 @@ export default function SmartTimelineCard({
     return () => window.clearInterval(timer);
   },[recent.length,timelineOpen,hovered,focused,reducedMotion,scopeKey,workspaceScope]);
   const [autoplay,setAutoplay] = useState(false);
-  /** The folded ticker runs by default; the pause button above the arrow stops it. */
-  const [tickerPaused,setTickerPaused] = useState(false);
+  /** The folded ticker stands still by default. Play (top left, on the date's line) advances at once, then every 10 seconds;
+   * the choice is kept for every client card in the same workspace. */
+  const tickerKey = `toraff:timeline-ticker-play:${workspaceScope ?? 'none'}`;
+  const [tickerPaused,setTickerPaused] = useState(true);
+  useEffect(() => { try { setTickerPaused(window.localStorage.getItem(tickerKey) !== '1'); } catch { setTickerPaused(true); } },[tickerKey]);
+  const toggleTicker = () => {
+    const next = !tickerPaused;
+    setTickerPaused(next);
+    try { window.localStorage.setItem(tickerKey,next ? '0' : '1'); } catch { /* storage unavailable */ }
+    if (!next && visible.length > 1) { setTickerFrom('left'); setSlide(value => (value + 1) % visible.length); }
+  };
   const [holding,setHolding] = useState(false);
-  useEffect(() => { setAutoplay(!reducedMotion); },[reducedMotion]);
+  useEffect(() => { setAutoplay(!reducedMotion && !tickerPaused); },[reducedMotion,tickerPaused]);
   useEffect(() => {
     if (!carouselApi || !autoplay || holding || !timelineOpen || visible.length < 2) return;
     const timer = window.setInterval(() => carouselApi.scrollTo(nextTimelineSlide(carouselApi.selectedScrollSnap(),visible.length)),TIMELINE_AUTOPLAY_MS);
@@ -244,9 +253,9 @@ export default function SmartTimelineCard({
   // Collapsed, the counter keeps running in a loop; opening shows the same activity.
   useEffect(() => {
     if (timelineOpen || !resizable || reducedMotion || tickerPaused || visible.length < 2) return;
-    const timer = window.setInterval(() => { setTickerFrom('left'); setSlide(value => (value + 1) % visible.length); },TIMELINE_AUTOPLAY_MS);
+    const timer = window.setInterval(() => { setTickerFrom('left'); setSlide(value => (value + 1) % visible.length); },10_000);
     return () => window.clearInterval(timer);
-  },[timelineOpen,resizable,reducedMotion,tickerPaused,visible.length]);
+  },[timelineOpen,resizable,reducedMotion,tickerPaused,visible.length,slide]);
   useEffect(() => { if (timelineOpen && carouselApi) carouselApi.scrollTo(slide,true); },[timelineOpen,carouselApi]); // eslint-disable-line react-hooks/exhaustive-deps
   const openSource = (event: TimelineEvent) => {
     if (event.messageTarget) { openMessage(event); return; }
@@ -364,7 +373,7 @@ export default function SmartTimelineCard({
           {!resizable && <Badge variant="outline" className="text-sm">{events.length} אירועים</Badge>}
         </button>
         {/* Folded ticker: pause / play sits right above the expand arrow; the date ends in line with the counter's left side. */}
-        {resizable && !timelineOpen && visible.length > 1 && <button type="button" onClick={event => { event.stopPropagation(); setTickerPaused(value => !value); }} onPointerDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} aria-label={tickerPaused ? 'הפעלת ההרצה האוטומטית' : 'עצירת ההרצה האוטומטית'} title={tickerPaused ? 'הפעלה' : 'עצירה'} className="absolute left-0 top-0 inline-flex h-6 w-7 items-center justify-center text-muted-foreground hover:text-foreground">{tickerPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>}
+        {resizable && !timelineOpen && visible.length > 1 && <button type="button" onClick={event => { event.stopPropagation(); toggleTicker(); }} onPointerDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} aria-label={tickerPaused ? 'הפעלת ההרצה האוטומטית' : 'עצירת ההרצה האוטומטית'} title={tickerPaused ? 'הפעלה' : 'עצירה'} className="absolute left-0 top-0 inline-flex h-6 w-7 items-center justify-center text-muted-foreground hover:text-foreground">{tickerPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>}
         {/* Folded ticker: the date runs to the card's left edge, so the counter and arrow drop to the content line below it. */}
         <div className={`flex shrink-0 items-center gap-1 ${resizable && !timelineOpen && visible.length > 0 ? 'absolute bottom-0 left-0' : 'ms-auto'}`}>
           {resizable && visible.length > 0 && <>

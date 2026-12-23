@@ -33,6 +33,17 @@ function scrollBelowToolbar(el: HTMLElement | null) {
 }
 const propertyKey = (property:BuyerProperty) => `${property.source}:${property.id}`;
 
+/** How many matched properties the client's "איתור נכסים" button counts: the saved matches of every search. */
+export function useBuyerMatchCount(leadId: string): number {
+  const { data: all } = useBuyerSearch(leadId || undefined);
+  const data = leadId ? (all ?? []).filter(j => (j as { lead_id?: string }).lead_id === leadId) : [];
+  const job = data[0];
+  const first = (Array.isArray(job?.matches) ? job.matches : []) as unknown as BuyerProperty[];
+  const earlier = data.slice(1).filter(j => j.status === 'complete' || j.status === 'partial');
+  const merged = mergeBuyerSearchHistory(first, earlier.map(j => (Array.isArray(j.matches) ? j.matches : []) as unknown as BuyerProperty[]));
+  return merged.length + Math.max(0, (job?.matched_count ?? 0) - first.length);
+}
+
 export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:string;preferences?:Record<string,unknown>;kind:'buyer' | 'renter' }) {
   const { data,isLoading } = useBuyerSearch(leadId);
   const [expanded,setExpanded] = useState<string | null>(null);
@@ -142,14 +153,15 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
     {lastChecked && <p className="text-sm text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('he-IL')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
     {!active && job?.status === 'failed' && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-base text-destructive"><span className="min-w-0 break-words">{job.error || 'החיפוש נכשל'}</span><Button type="button" size="sm" variant="ghost" className="shrink-0 text-base text-destructive" onClick={() => trigger.mutate()}>ניסיון חוזר</Button></div>}
     {!active && job && (job.status === 'complete' || job.status === 'partial') && !matches.length && <p role="status" className="text-base text-muted-foreground">לא נמצאו נכסים באותה עיר, סוג עסקה ותקציב ביד2 או במאגר הפנימי לפי הדרישות בכרטיס ובשיחות.</p>}
+    {matches.length > 0 && <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">נכסים מותאמים ({Math.max(latestTotal - latestMatches.length, 0) + matches.length})</p>}
     {matches.length > 0 && <p className="text-sm text-muted-foreground">מוצגות {matches.length.toLocaleString('he-IL')} התאמות שמורות. תוצאות האיתור האחרון מופיעות ראשונות.</p>}
-    <div className="divide-y divide-border">
+    <div className="space-y-2">
       {matches.map(property => {
         const key = propertyKey(property);
         const isExpanded = expanded === key;
         const toggle = () => setExpanded(current => current === key ? null : key);
         const iconButton = 'inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground disabled:opacity-50';
-        return <article key={key} className="bg-card text-card-foreground">
+        return <article key={key} className="overflow-clip rounded-lg border border-border bg-card px-2 text-card-foreground">
           <div role="button" tabIndex={0} aria-expanded={isExpanded} className="flex min-h-16 w-full cursor-pointer items-start gap-3 py-3 text-start hover:bg-muted/30" onClick={toggle} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); toggle(); } }}>
             <span className="flex shrink-0 flex-col items-center gap-0.5 self-start">
               {property.photos[0] ? <img src={property.photos[0]} alt="" className="h-16 w-20 rounded-sm object-cover" loading="lazy" /> : <span className="h-16 w-20 rounded-sm bg-muted" />}
