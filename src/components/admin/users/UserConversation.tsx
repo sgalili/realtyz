@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hand, Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap } from 'lucide-react';
+import { Hand, Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap, Phone, Play, FileText, ListChecks } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
@@ -147,11 +147,68 @@ function BubbleTail({ side, bordered }: { side: 'left' | 'right'; bordered: bool
 }
 
 /** The whole conversation, oldest first, with day dividers. */
-export function ConversationList({ rows, contact, me, compact = false }: { rows: ConvRow[]; contact: Side; me: Side; compact?: boolean }) {
-  return <>{rows.map((row, i) => <div key={row.id}>
-    {shouldShowChatDateDivider(row.at, i > 0 ? rows[i - 1]?.at : null) && <ChatDateDivider date={row.at} />}
-    <ConversationBubble row={row} contact={contact} me={me} compact={compact} seen={row.direction !== 'in' && rows.slice(i + 1).some(r => r.direction === 'in' && r.source === row.source)} />
+export function ConversationList({ rows, contact, me, compact = false, calls = [] }: { rows: ConvRow[]; contact: Side; me: Side; compact?: boolean; /** Rita's phone calls with this person, shown in time order among the messages. */ calls?: CallRow[] }) {
+  type Item = { at: string; row?: ConvRow; call?: CallRow; i?: number };
+  const items: Item[] = [...rows.map((row, i) => ({ at: row.at, row, i })), ...calls.map(call => ({ at: call.created_at, call }))].sort((x, y) => x.at.localeCompare(y.at));
+  return <>{items.map((item, k) => <div key={item.row?.id ?? `call-${item.call!.id}`}>
+    {shouldShowChatDateDivider(item.at, k > 0 ? items[k - 1]?.at : null) && <ChatDateDivider date={item.at} />}
+    {item.call ? <CallCard call={item.call} /> : <ConversationBubble row={item.row!} contact={contact} me={me} compact={compact} seen={item.row!.direction !== 'in' && rows.slice(item.i! + 1).some(r => r.direction === 'in' && r.source === item.row!.source)} />}
   </div>)}</>;
+}
+
+export type CallRow = { id: string; created_at: string; direction: string | null; status: string | null; duration_seconds: number | null; transcript_text: string | null; summary: string | null; needs_callback: boolean | null; callback_reason: string | null };
+
+/** Rita's phone calls with one user, newest 50. */
+export function useUserCalls(userId: string | null | undefined) {
+  const gate = useSuperAdminGate();
+  return useQuery({ queryKey: ['user-rita-calls', userId], enabled: gate.enabled && !!userId, staleTime: 30_000, queryFn: async () => {
+    const { data, error } = await supabase.from('call_records').select('id,created_at,direction,status,duration_seconds,transcript_text,summary,needs_callback,callback_reason').eq('user_id', userId!).order('created_at', { ascending: false }).limit(50);
+    if (error) throw error;
+    return (data ?? []) as CallRow[];
+  } });
+}
+
+/** One phone call inside the chat: what it was, play the recording, the full transcript, and the summary with what to do next. */
+function CallCard({ call }: { call: CallRow }) {
+  const [panel, setPanel] = useState<'transcript' | 'summary' | null>(null);
+  const [audio, setAudio] = useState<string | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [missing, setMissing] = useState(false);
+  const secs = call.duration_seconds ?? 0;
+  const length = `${Math.floor(secs / 60)}:${String(secs % 60).padStart(2, '0')}`;
+  const failed = call.status === 'failed' || secs === 0;
+  const play = async () => {
+    if (audio || loading) return;
+    setLoading(true);
+    try {
+      const { data: session } = await supabase.auth.getSession();
+      const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/rita-call-audio`, { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.session?.access_token ?? ''}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY ?? '' }, body: JSON.stringify({ call_id: call.id }) });
+      if (!res.ok) { setMissing(true); return; }
+      if ((res.headers.get('content-type') ?? '').includes('application/json')) { const body = await res.json(); if (body.url) setAudio(body.url); else setMissing(true); return; }
+      setAudio(URL.createObjectURL(await res.blob()));
+    } catch { setMissing(true); } finally { setLoading(false); }
+  };
+  const btn = (active: boolean) => cn('inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors', active ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted');
+  return <div className="mx-auto my-2 w-full max-w-[92%] rounded-xl border border-border bg-card p-3 text-right shadow-sm">
+    <div className="flex items-center gap-2">
+      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#ef4444]/10 text-[#ef4444]"><Phone className="h-4 w-4" /></span>
+      <div className="min-w-0 flex-1">
+        <p className="text-sm font-bold">{call.direction === 'inbound' ? 'שיחת טלפון נכנסת לריטה' : 'ריטה התקשרה בטלפון'}</p>
+        <p className="text-xs text-muted-foreground">{failed ? 'השיחה לא התקיימה' : `משך ${length}`} · {formatChatTime(call.created_at)}</p>
+      </div>
+    </div>
+    {!failed && <div className="mt-2 flex flex-wrap gap-2">
+      <button type="button" className={btn(!!audio)} onClick={() => void play()} disabled={loading || missing}>{loading ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <Play className="h-3.5 w-3.5" />}{missing ? 'אין הקלטה שמורה' : 'השמעה'}</button>
+      {call.transcript_text && <button type="button" className={btn(panel === 'transcript')} onClick={() => setPanel(panel === 'transcript' ? null : 'transcript')}><FileText className="h-3.5 w-3.5" />תמליל</button>}
+      {(call.summary || call.callback_reason) && <button type="button" className={btn(panel === 'summary')} onClick={() => setPanel(panel === 'summary' ? null : 'summary')}><ListChecks className="h-3.5 w-3.5" />תקציר</button>}
+    </div>}
+    {audio && <audio src={audio} controls autoPlay className="mt-2 w-full" />}
+    {panel === 'transcript' && <p className="mt-2 max-h-72 overflow-y-auto whitespace-pre-wrap rounded-lg bg-muted/50 p-2 text-sm leading-relaxed">{call.transcript_text}</p>}
+    {panel === 'summary' && <div className="mt-2 space-y-2 rounded-lg bg-muted/50 p-2 text-sm leading-relaxed">
+      {call.summary && <p className="whitespace-pre-wrap">{call.summary}</p>}
+      {(call.needs_callback || call.callback_reason) && <p className="font-semibold text-[#b45309]">להמשך: {call.callback_reason || 'לחזור אליו בטלפון'}</p>}
+    </div>}
+  </div>;
 }
 
 /**
@@ -164,6 +221,7 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const navigate = useNavigate();
   const location = useLocation();
   const conv = useUserConversation(userId, true);
+  const calls = useUserCalls(userId);
   const mine = useMyFace();
   const person = useQuery({ queryKey: ['conv-person', userId], enabled: gate.enabled, staleTime: 60_000, queryFn: async () => {
     const [{ data: p }, { data: sessions }] = await Promise.all([
@@ -289,8 +347,8 @@ export function UserConversationScreen({ userId }: { userId: string }) {
     </div>}
     <div ref={boxRef} className="min-h-0 flex-1 space-y-2 overflow-y-auto bg-muted/30 p-3">
       {conv.isLoading ? <Loader2 className="h-5 w-5 animate-spin" /> : conv.isError ? <p role="alert" className="text-sm text-destructive">טעינת השיחה נכשלה</p>
-        : !rows.length ? <p className="py-6 text-center text-sm text-muted-foreground">עדיין אין הודעות</p>
-        : <ConversationList rows={rows} contact={contact} me={me} />}
+        : !rows.length && !calls.data?.length ? <p className="py-6 text-center text-sm text-muted-foreground">עדיין אין הודעות</p>
+        : <ConversationList rows={rows} contact={contact} me={me} calls={shownView === 'personal' ? [] : calls.data ?? []} />}
       <div ref={endRef} />
     </div>
     {failed && <p role="alert" className="shrink-0 px-3 py-1 text-xs text-destructive">{failed}</p>}
