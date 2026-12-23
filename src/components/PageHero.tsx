@@ -1,4 +1,4 @@
-import { Link2, Pencil, Phone, Trash2 } from 'lucide-react';
+import { Link2, Pencil, Phone } from 'lucide-react';
 import { useInboxFavorites } from '@/hooks/useInboxFavorites';
 import { useHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { useCreditWallet } from '@/hooks/useSubscription';
@@ -715,7 +715,7 @@ export function PageHero() {
           {/* A user's chat in Super Admin: Rita's mode for this person, the same size and place as Rita's button elsewhere in the hero. */}
           {location.pathname.startsWith('/super-admin') && ritaChatHero?.extra && <span className="grid h-11 w-11 shrink-0 place-items-center">{ritaChatHero.extra}</span>}
           {/* Calling the client lives in the band, white, on the right, opposite the back arrow: one tap dials. */}
-          {clientCardOpen && clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}
+          {clientHeroIdentity?.phone && <a href={`tel:${clientHeroIdentity.phone}`} aria-label={`חיוג אל ${clientHeroIdentity.name}`} title="חיוג ללקוח" className="inline-flex h-10 w-10 items-center justify-center rounded-full text-white hover:bg-white/15"><Phone className="h-6 w-6" strokeWidth={2.2} /></a>}
           {/* An open chat: the back arrow sits on the right, pointing right; the chat menu moves to the left. */}
           {location.pathname.startsWith('/inbox') && inboxChatOpen && (
             <Button
@@ -970,12 +970,6 @@ export function PageHero() {
       </div>
       {clientHeroIdentity && (
         <div ref={clientStripRef} aria-hidden="true" className="pointer-events-none absolute inset-x-0 top-full z-[35] bg-background" style={{ height: 78 }} />
-      )}
-      {clientHeroIdentity && (
-        /* Deleting the client sits quietly on the name's row at the left, small and gray, and moves with the name. */
-        <button ref={clientTrashRef} type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" style={{ top: 104 }} onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-2 top-0 z-40 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground/45 transition-colors hover:bg-muted hover:text-destructive">
-          <Trash2 className="h-4 w-4" strokeWidth={1.8} />
-        </button>
       )}
       {clientHeroIdentity && (
         <div className="absolute left-1/2 top-4 z-40 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-col items-center text-foreground">

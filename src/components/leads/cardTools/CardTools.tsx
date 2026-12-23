@@ -45,10 +45,10 @@ export function CardToolButton({ tone, active, label, title, onClick, disabled, 
 const CornerSearch = () => <Search aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 text-current" strokeWidth={3} />;
 
 /** Find properties for the client: a house with a magnifying glass in the top right corner. */
-export function HousePlusIcon({ className, ...props }: LucideProps) {
+export function HousePlusIcon({ className, count = 0, ...props }: LucideProps & { count?: number }) {
   return <span className="relative inline-flex shrink-0">
     <House className={className} {...props} />
-    <CornerSearch />
+    {count > 0 ? <ToolCountBadge count={count} /> : <CornerSearch />}
   </span>;
 }
 

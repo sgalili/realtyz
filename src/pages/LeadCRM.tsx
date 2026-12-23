@@ -7,7 +7,7 @@ import { CardToolButton, CardToolPanel, FitToScreenBottom, ChatsIcon, HousePlusI
 import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
 const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
@@ -17,8 +17,8 @@ import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { phoneLast9, phoneLast9Pattern } from '@/lib/personalReplyRouting';
 import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings';
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
-import { BuyerMatchedProperties } from '@/components/leads/BuyerMatchedProperties';
-import { ClientLinkedProperties } from '@/components/leads/ClientLinkedProperties';
+import { BuyerMatchedProperties, useBuyerMatchCount } from '@/components/leads/BuyerMatchedProperties';
+import { ClientLinkedProperties, useClientLinkedProperties } from '@/components/leads/ClientLinkedProperties';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -32,12 +32,12 @@ import { InlineLabeledField } from '@/components/forms/InlineLabeledField';
 import { AiResponseToggle } from '@/components/AiResponseToggle';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 const RITA_TONE: Record<RitaMode, 'ritaSemi' | 'ritaAuto' | 'ritaOff'> = { semi: 'ritaSemi', autopilot: 'ritaAuto', off: 'ritaOff' };
-function BrokerBuyerDetails({ lead, lockedKind }: { lead:{ id:string;full_name:string;workspace_owner_id:string;lead_category?:string | null;address?:string | null;city?:string | null;preferences?:Record<string,unknown> }; lockedKind?: ClientPageKind }) {
+function BrokerBuyerDetails({ lead, lockedKind, linked }: { linked?: ReactNode; lead:{ id:string;full_name:string;workspace_owner_id:string;lead_category?:string | null;address?:string | null;city?:string | null;preferences?:Record<string,unknown> }; lockedKind?: ClientPageKind }) {
   const brokersOnly = useBrokersOnly();
   const preferences = lead.preferences ?? {};
   const kind = resolveBuyerLeadKind(preferences['lead_kind'], lead.lead_category, lockedKind) ?? String(lockedKind ?? preferences['lead_kind'] ?? lead.lead_category ?? '');
-  if (!brokersOnly || !['buyer','renter','seller','landlord','trader'].includes(kind)) return null;
-  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} leadCity={lead.city ?? null} matchingOnly={kind === 'buyer' || kind === 'renter'} {...(lead.address !== undefined ? { address:lead.address } : {})} />{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
+  if (!brokersOnly || !['buyer','renter','seller','landlord','trader'].includes(kind)) return <>{linked}</>;
+  return <><BuyerRequirements key={lead.id} leadId={lead.id} workspaceId={lead.workspace_owner_id} fullName={lead.full_name} kind={kind} preferences={preferences} leadCity={lead.city ?? null} matchingOnly={kind === 'buyer' || kind === 'renter'} {...(lead.address !== undefined ? { address:lead.address } : {})} />{linked}{(kind === 'buyer' || kind === 'renter') && <BuyerMatchedProperties key={`matches:${lead.id}`} leadId={lead.id} preferences={preferences} kind={kind} />}</>;
 }
 import SmartTimelineCard from '@/components/SmartTimelineCard';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
@@ -2086,6 +2086,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   // Every type the client holds: the main one first, then the extra ones (a client can be a seller and a buyer together).
   const selectedClientKinds: string[] = selectedVoter ? [...new Set([String(selectedVoter.preferences?.lead_kind ?? (selectedVoter as any).lead_category ?? lockedKind ?? ''), ...(Array.isArray(selectedVoter.preferences?.lead_kinds) ? selectedVoter.preferences.lead_kinds.map(String) : [])].filter(Boolean))] : [];
   const selectedMatchKind = selectedVoter ? (selectedClientKinds.find(k => k === 'buyer' || k === 'renter') as 'buyer' | 'renter' | undefined) ?? resolveBuyerLeadKind(selectedVoter.preferences?.lead_kind,(selectedVoter as any).lead_category,lockedKind) : null;
+  const { data: linkedForCount = [] } = useClientLinkedProperties(selectedVoter?.id ?? '');
+  const matchedForCount = useBuyerMatchCount(selectedMatchKind ? selectedVoter?.id ?? '' : '');
+  const matchToolCount = selectedVoter ? linkedForCount.length + matchedForCount : 0;
   const selectedOwnerSide = selectedClientKinds.some(k => k === 'seller' || k === 'landlord') || ['seller','landlord'].includes(String(lockedKind ?? ''));
   const selectedRitaMode = selectedVoter ? resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any)) : 'off';
   const [cardScrolled, setCardScrolled] = useState(false);
@@ -2701,7 +2704,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               <>
                 <div ref={cardTopRef} aria-hidden="true" className="h-px" style={heroGapFix ? { marginTop: heroGapFix } : undefined} />
                 <div ref={crmToolsRef} className="sticky top-0 z-30 bg-background" style={managedLeadOpen ? { top: 'var(--client-sticky-top, 0px)' } : undefined}>
-                <div className={`flex min-h-14 items-center justify-center pt-2 ${cardPanel ? 'pb-[22px]' : 'pb-[10px]'}`} role="toolbar" aria-label="פעולות לקוח">
+                <div className={`relative flex min-h-14 items-center justify-center pt-2 ${cardPanel ? 'pb-[22px]' : 'pb-[10px]'}`} role="toolbar" aria-label="פעולות לקוח">
+                  {/* Deleting the client: small and gray, at the left end of the tools row. */}
+                  <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
                     const inboundChannels = new Set(
@@ -2743,7 +2748,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         <CardToolButton tone="task" active={cardPanel === 'task'} label={clientTasks?.open.length ? `${clientTasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={clientTasks?.open.length ?? 0} /></CardToolButton>
                         <CardToolButton tone="scan" active={cardPanel === 'whatsappScan'} label="סריקת וואטסאפ" title="ייבוא וסריקת שיחת הוואטסאפ מול הלקוח" onClick={() => setCardPanel(p => p === 'whatsappScan' ? null : 'whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton>
                         {selectedOwnerSide && <ClientMatchButton leadId={selectedVoter.id} inline open={cardPanel === 'clientMatching'} onOpenChange={open => setCardPanel(open ? 'clientMatching' : null)} />}
-                        {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} /></CardToolButton>}
+                        {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={matchToolCount} /></CardToolButton>}
                         {channels.some(item => item.key === 'whatsapp') && <CardToolButton tone="chats" active={cardPanel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${selectedVoter.full_name || 'הלקוח'}`} disabled={channels.find(item => item.key === 'whatsapp')?.disabled} onClick={() => setCardPanel(p => p === 'whatsapp' ? null : 'whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={(activeVoterMessages ?? []).length} /></CardToolButton>}
                       </div>
                     );
@@ -2756,7 +2761,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   <FitToScreenBottom><Suspense fallback={<div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}><EmbeddedClientChat embeddedLeadId={selectedVoter.id} embeddedName={selectedVoter.full_name || 'ללא שם'} /></Suspense></FitToScreenBottom>
                 </CardToolPanel>}
                 {cardPanel === 'whatsappScan' && <CardToolPanel tone="scan" icon={<WhatsAppScanIcon className="h-[25px] w-[25px]" />} title={`סריקת וואטסאפ (${selectedVoter.full_name || 'ללא שם'})`} onClose={() => setCardPanel(null)}><ClientWhatsAppScanPanel leadId={selectedVoter.id} workspaceId={selectedVoter.workspace_owner_id} fullName={selectedVoter.full_name || 'ללא שם'} phone={effectiveWhatsApp(selectedVoter) || null} ritaMode={resolveRitaMode((selectedVoter as any).rita_mode, (selectedVoter as any).ai_autopilot, workspaceRitaMode(ritaWsSettings as any))} onRitaModeChange={mode => setCardRitaMode(selectedVoter.id, mode)} onClose={() => setCardPanel(null)} /></CardToolPanel>}
-                {cardPanel === 'matching' && <CardToolPanel tone="matching" icon={<HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`איתור נכסים עבור ${selectedVoter.full_name || "הלקוח"}`} onClose={() => setCardPanel(null)}><BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} /></CardToolPanel>}
+                {cardPanel === 'matching' && <CardToolPanel tone="matching" icon={<HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`איתור נכסים עבור ${selectedVoter.full_name || "הלקוח"}`} onClose={() => setCardPanel(null)}><BrokerBuyerDetails lead={selectedVoter as any} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} linked={<ClientLinkedProperties key={`linked:${selectedVoter.id}`} leadId={selectedVoter.id} kind={selectedMatchKind ?? 'buyer'} />} /></CardToolPanel>}
                 {cardPanel === 'clientMatching' && <CardToolPanel tone="matching" icon={<PersonPlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title="איתור קונים ושוכרים" onClose={() => setCardPanel(null)}><ClientMatchInlineResults leadId={selectedVoter.id} /></CardToolPanel>}
                 {cardPanel === 'task' && <CardToolPanel tone="task" icon={<TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={cardTaskType ? (TASK_TYPE_NEW_TITLE[cardTaskType] ?? 'מטלה חדשה') : clientTasks?.open.length ? 'מטלות' : 'מטלה חדשה'} onClose={() => setCardPanel(null)}><ClientTaskPanelBody leadId={selectedVoter.id} form={<TaskFormDialog inline lockLead onTypeChange={setCardTaskType} open onOpenChange={(v) => { if (!v) setCardPanel(null); }} title={`משימה חדשה: ${selectedVoter.full_name || 'ללא שם'}`} submitLabel="שמור משימה" initial={{ lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: selectedVoter.city, deal_type: selectedVoter.deal_type, profile_picture_url: selectedVoter.profile_picture_url } as any }} onSubmit={saveCardTask} />} /></CardToolPanel>}
                 {cardPanel === 'signature' && listingsEnabled && <CardToolPanel tone="signature" icon={<FileSignature className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={cardSignatureTitle ?? 'חתימה דיגיטלית'} onClose={() => setCardPanel(null)}><ClientSignaturePanelBody leadId={selectedVoter.id} form={<ClosingRoomDialog inline onTitleChange={setCardSignatureTitle} lead={selectedVoter as any} open onOpenChange={(v) => { if (!v) setCardPanel(null); }} defaultTemplate={defaultSignatureTemplate(selectedClientKind)} />} /></CardToolPanel>}
@@ -2932,6 +2937,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
                     return (
                       <div className="space-y-3">
+                        {/* Assigned properties come first; for a buyer or renter they live in the "איתור נכסים" panel instead. */}
+                        {!selectedMatchKind && !(isPropertyContact && listingsEnabled && !(brokersOnlyMode && isSeeker)) && <ClientLinkedProperties key={`linked:${selectedVoter.id}`} leadId={selectedVoter.id} kind={leadKind} />}
                         <div className="grid grid-cols-2 gap-3">
                           {/* Contact type now lives next to the gender field in the details panel; deal type removed. */}
 
@@ -2949,7 +2956,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                          </div>
                          {/* Property relation — link any number of properties to this contact */}
                          {/* Properties assigned to this client (from the properties pages, found properties or a match), each a collapsed card that opens in one tap. */}
-                         {!(isPropertyContact && listingsEnabled && !(brokersOnlyMode && isSeeker)) && <ClientLinkedProperties key={`linked:${selectedVoter.id}`} leadId={selectedVoter.id} kind={leadKind} />}
                          {isPropertyContact && listingsEnabled && !(brokersOnlyMode && isSeeker) && (
                            <div className="p-3 rounded-lg bg-slate-100 border border-slate-200">
                              <LinkedPropertiesField leadId={(selectedVoter as any).id} />

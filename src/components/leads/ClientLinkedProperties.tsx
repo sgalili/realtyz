@@ -31,14 +31,11 @@ const COLS = 'id,property_title,address,city,asking_price,deal_type,image_url,me
 export const listingOrigin = (l: Pick<Listing, 'source' | 'extracted_from_lead_id'>) => (l.source ?? '').toLowerCase().includes('yad2') && !l.extracted_from_lead_id ? 'מנכסים שמצאתי' : 'מנכסי המשרד';
 
 /** Every property tied to this client, each opening in one tap to the same details as the properties page. Nothing is sent to the client. */
-export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind: string }) {
-  const queryClient = useQueryClient();
-  const [openKey, setOpenKey] = useState<string | null>(null);
-  // The X asks first, in the card itself: removing the link keeps the property, only this client loses it.
-  const [confirmKey, setConfirmKey] = useState<string | null>(null);
-  const key = ['client-linked-properties', leadId];
-  const { data = [] } = useQuery({
-    queryKey: key,
+/** The properties tied to a client: also counted on the client's "איתור נכסים" button. */
+export function useClientLinkedProperties(leadId: string) {
+  return useQuery({
+    queryKey: ['client-linked-properties', leadId],
+    enabled: !!leadId,
     queryFn: async () => {
       const [{ data: links, error }, { data: owned }] = await Promise.all([
         (supabase.from('lead_listings') as any).select(`id, relation, listing:listings(${COLS})`).eq('lead_id', leadId).order('created_at', { ascending: false }),
@@ -51,6 +48,15 @@ export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind:
       return rows;
     },
   });
+}
+
+export function ClientLinkedProperties({ leadId, kind }: { leadId: string; kind: string }) {
+  const queryClient = useQueryClient();
+  const [openKey, setOpenKey] = useState<string | null>(null);
+  // The X asks first, in the card itself: removing the link keeps the property, only this client loses it.
+  const [confirmKey, setConfirmKey] = useState<string | null>(null);
+  const key = ['client-linked-properties', leadId];
+  const { data = [] } = useClientLinkedProperties(leadId);
   if (!data.length) return null;
   const unlink = async (linkId: string) => {
     await (supabase.from('lead_listings') as any).delete().eq('id', linkId);
