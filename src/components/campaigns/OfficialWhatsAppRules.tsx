@@ -7,10 +7,10 @@ import { BottomActionSheet } from '@/components/ui/bottom-action-sheet';
 export function OfficialWhatsAppRulesButton() {
   const [open, setOpen] = useState(false);
   return <>
-    <Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח בוואטסאפ רשמי" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => setOpen(true)}><ShieldCheck className="h-6 w-6" /></Button>
-    <BottomActionSheet handleOnly open={open} onOpenChange={setOpen} hideTitle title="כללי שימוש בטוח בוואטסאפ רשמי">
+    <Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח בוואטסאפ של ריטה" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => setOpen(true)}><ShieldCheck className="h-6 w-6" /></Button>
+    <BottomActionSheet handleOnly open={open} onOpenChange={setOpen} hideTitle title="כללי שימוש בטוח בוואטסאפ של ריטה">
       <section dir="rtl" className="space-y-3 rounded-xl border p-4 text-start" aria-labelledby="official-wa-rules-title">
-        <h3 id="official-wa-rules-title" className="text-lg font-bold">כללים לשימוש בטוח ונכון בוואטסאפ רשמי</h3>
+        <h3 id="official-wa-rules-title" className="text-lg font-bold">כללים לשימוש בטוח ונכון בוואטסאפ של ריטה</h3>
         <div>
           <p className="flex items-center gap-2 font-semibold text-success"><CheckCircle2 className="h-5 w-5" aria-hidden />מותר ומומלץ</p>
           <ul className="list-disc space-y-1 ps-5">

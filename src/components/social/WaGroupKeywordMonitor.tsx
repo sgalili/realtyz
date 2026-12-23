@@ -82,7 +82,7 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
   // The last scan's outcome stays on its monitor until the next scan.
   const [scanResults, setScanResults] = useState<Record<string, string | null>>({});
   const launch = async (id: string) => { setBusy(id); setScanResults(current => ({ ...current, [id]: null })); try { const result = await run({ data: { workspace, ids: [id], accountId: resolvedAccountId ?? undefined } }); refresh(); const text = result.created ? `נמצאו ${result.created} הודעות חדשות. הניטור ממשיך לרוץ ברקע` : `לא נמצאו תוצאות חדשות מתוך ${result.scanned} הודעות שנבדקו. הניטור ממשיך לרוץ ברקע ויתריע על כל הודעה מתאימה`; setScanResults(current => ({ ...current, [id]: text })); toast.success(text); } catch (e) { toast.error(e instanceof Error ? e.message : 'הסריקה נכשלה'); refresh(); } finally { setBusy(null); } };
-  const blocked = q.data && q.data.connection.status !== 'connected' ? 'הוואטסאפ האישי לא מחובר כרגע. חברו אותו כדי לסרוק.' : null;
+  const blocked = q.data && q.data.connection.status !== 'connected' ? 'הוואטסאפ שלי לא מחובר כרגע. חברו אותו כדי לסרוק.' : null;
   const rules = (q.data?.rules ?? []).filter(rule => !!rule.event_activation_at || rule.enabled === false);
   const findings = q.data?.findings ?? [];
   const orphans = findings.filter(f => !f.rule_ids.some(id => rules.some(rule => rule.id === id)));
@@ -96,7 +96,7 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
     const where = chosen ? `${chosen} קבוצות נבחרות` : `כל הקבוצות${groupOptions.length ? ` (${groupOptions.length})` : ''}`;
     const days = SCAN_DAYS[(r.scan_days ?? 1) as keyof typeof SCAN_DAYS] ?? 'יום אחרון';
     const last = r.last_run_at ? `נסרק לאחרונה ${new Date(r.last_run_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })} · נמצאו ${r.last_found_count ?? 0}` : 'עוד לא נסרק';
-    return `סורק בוואטסאפ האישי: ${where} · טווח: ${days} · ${last}`;
+    return `סורק בוואטסאפ שלי: ${where} · טווח: ${days} · ${last}`;
   };
   const monitorList = <MonitorList focusId={focusId} rows={rules.map(rule => ({ id: rule.id, title: rule.keywords.join(' · '), enabled: rule.enabled && !!rule.event_activation_at, settings: settingsOf(rule), terms: aiTermsText((rule as { ai_terms?: unknown }).ai_terms), error: rule.last_run_error, result: scanResults[rule.id], scanning: busy === rule.id, source: sourceOf(rule),
     actions: <MonitorAutomationButton value={settingsOf(rule).treatment} onChange={treatment => updateSettings(rule.id, { ...settingsOf(rule), treatment })} />,
@@ -180,7 +180,7 @@ function FindingCard({ finding: f, workspace, paused, onDone }: { finding: Findi
     </div> : !phone ? <p className="text-xs text-muted-foreground">מספר השולח לא זוהה, אפשר להגיב רק ידנית מתוך הקבוצה.</p> : null}
     {f.last_error && <p className={`text-xs ${f.last_error.startsWith('ריטה ממליצה') ? 'text-muted-foreground' : 'text-destructive'}`}>{f.last_error}</p>}
     <Dialog open={confirm} onOpenChange={setConfirm}><DialogContent dir="rtl" className="max-w-md"><DialogHeader><DialogTitle>שליחת הודעה פרטית</DialogTitle></DialogHeader>
-      <p className="text-sm">ההודעה תישלח מהוואטסאפ האישי שלך ל{who} (נמען אחד).</p>
+      <p className="text-sm">ההודעה תישלח מהוואטסאפ שלי ל{who} (נמען אחד).</p>
       <p className="whitespace-pre-wrap rounded-md bg-muted p-2 text-sm">{text.trim()}</p>
       <div className="flex justify-between gap-2"><Button variant="success" disabled={busy || paused} onClick={() => void send()}>אישור ושליחה</Button><Button variant="ghost" onClick={() => setConfirm(false)}>ביטול</Button></div>
     </DialogContent></Dialog>

@@ -121,7 +121,7 @@ export function RitaVoiceGuide({ open, onOpenChange }: { open: boolean; onOpenCh
             <p><strong>שיחה עם ריטה:</strong> {formatCampaignCredits(callPrice.credits)} לדקה לפי המחירון העדכני. משך השימוש בפועל משמש לחישוב העלות. המחיר והאומדן מוצגים לפני אישור החיוג.</p>
             <p><strong>הודעה טלפונית מוקלטת:</strong> {formatCampaignCredits(recordingPrice.credits)} לדקה. זהו שירות נפרד שמשמיע הקלטה ואינו מנהל שיחה.</p>
           </>}
-          <p>עלות הודעות בוואטסאפ ועלות החיבור האישי נפרדות מעלות שיחות הטלפון. ניסיון או מנוי לוואטסאפ אישי אינם כוללים שיחות עם ריטה ללא חיוב.</p>
+          <p>עלות הודעות בוואטסאפ ועלות החיבור האישי נפרדות מעלות שיחות הטלפון. ניסיון או מנוי לוואטסאפ שלי אינם כוללים שיחות עם ריטה ללא חיוב.</p>
         </section>
       </div>
       <div className="shrink-0 border-t border-border bg-background p-4">

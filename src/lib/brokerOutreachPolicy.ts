@@ -20,7 +20,7 @@ export const BROKER_LINK_BUTTON_TITLE = 'שלחו לי קישור כניסה';
 
 /** Short scannable first spec message; blank lines keep each emoji on its own paragraph. */
 export const BROKER_SHORT_BENEFITS = [
-  '🟢 חיבור הוואטסאפ האישי שלך: פרסום אוטומטי של הנכסים בקבוצות וואטסאפ',
+  '🟢 חיבור הוואטסאפ שלי: פרסום אוטומטי של הנכסים בקבוצות וואטסאפ',
   '🔎 ניטור קבוצות וואטסאפ ופייסבוק לפי מילות מפתח, ואיתור קונים ומוכרים',
   '💬 מענה אוטומטי או חצי אוטומטי ללקוחות ולהודעות בקבוצות',
   '📢 פרסום אוטומטי לקבוצות פייסבוק',
@@ -139,7 +139,7 @@ export function brokerPostCallSummary(gender: unknown, summary: string, loginLin
   const points = summary.split(/\n+/).map(line => line.trim()).filter(Boolean).slice(0, 3).map(line => `• ${line.slice(0, 260)}`);
   // Already signed in: no login link again, only the one concrete next step.
   const next = hasLoggedIn
-    ? `לחבר את הוואטסאפ האישי שלך בסריקת קוד אחת, כדי שאענה ללקוחות שלך. רוצה שאסביר איך?`
+    ? `לחבר את הוואטסאפ שלי בסריקת קוד אחת, כדי שאענה ללקוחות שלך. רוצה שאסביר איך?`
     : `${female ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום לחשבון וקוד האימות כדי להתחיל להשתמש בTORAFF.\n${loginLink}`;
   return stripHebrewNiqqud(`שמחתי לשוחח איתך!\n\nסיכום שיחת ההדגמה:\n${points.length ? points.join('\n') : 'שיחת ההדגמה שלך עם ריטה הסתיימה.'}\n\nהצעד הבא:\n${next}`);
 }

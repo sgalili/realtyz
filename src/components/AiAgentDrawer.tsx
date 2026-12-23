@@ -495,7 +495,7 @@ ${shareUrl}
         phone_number: normalized,
         message: buildOfferMessage(r, shareUrl),
       });
-      if (!res.ok) throw new Error(res.error || 'שליחה בוואטסאפ הרשמי נכשלה');
+      if (!res.ok) throw new Error(res.error || 'שליחה בוואטסאפ של ריטה נכשלה');
       toast.success('ההצעה נשלחה מהמספר הרשמי');
     } catch (e: any) {
       toast.error(e?.message ?? 'שליחת ההצעה נכשלה');
@@ -519,7 +519,7 @@ ${shareUrl}
       if (mode === 'whatsapp') {
         if (normalized) {
           const res = await sendViaOfficialWaba({ phone_number: normalized, message: text });
-          if (!res.ok) throw new Error(res.error || 'שליחה בוואטסאפ הרשמי נכשלה');
+          if (!res.ok) throw new Error(res.error || 'שליחה בוואטסאפ של ריטה נכשלה');
           toast.success('נשלח מהמספר הרשמי');
         } else {
           await openOfficialWhatsApp(text);

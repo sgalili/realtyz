@@ -37,8 +37,8 @@ type Tool = 'activity' | 'clients' | 'share' | 'campaign' | 'contact' | 'delete'
  */
 /** The same eight campaign types as the campaigns page; each opens its own creation screen with this property. */
 export const PROPERTY_CAMPAIGN_OPTIONS = [
-  { key: 'whatsapp-personal', label: 'וואטסאפ אישי', channel: 'whatsapp', wa: 'personal', icon: 'whatsapp' },
-  { key: 'whatsapp-official', label: 'וואטסאפ רשמי', channel: 'whatsapp', wa: 'official', icon: 'whatsapp_wba' },
+  { key: 'whatsapp-personal', label: 'הוואטסאפ שלי', channel: 'whatsapp', wa: 'personal', icon: 'whatsapp' },
+  { key: 'whatsapp-official', label: 'הוואטסאפ של ריטה', channel: 'whatsapp', wa: 'official', icon: 'whatsapp_wba' },
   { key: 'facebook', label: 'פייסבוק', channel: 'facebook', icon: 'facebook' },
   { key: 'instagram', label: 'אינסטגרם', channel: 'instagram', icon: 'instagram' },
   { key: 'sms', label: 'מסרון', channel: 'sms', icon: 'sms' },

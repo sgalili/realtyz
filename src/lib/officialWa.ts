@@ -108,11 +108,11 @@ async function readableWaError(error: { message?: string; context?: unknown }): 
     }
   } catch { /* keep the generic text */ }
   if (/[\u0590-\u05FF]/.test(reason)) return reason;
-  if (/not configured|phone_number_id/i.test(reason)) return 'הוואטסאפ הרשמי עדיין לא מחובר לחשבון. אפשר לשלוח מהוואטסאפ שלך.';
+  if (/not configured|phone_number_id/i.test(reason)) return 'הוואטסאפ של ריטה עדיין לא מחובר לחשבון. אפשר לשלוח מהוואטסאפ שלך.';
   if (/Invalid phone/i.test(reason)) return 'מספר הטלפון אינו תקין';
   if (/Authentication/i.test(reason)) return 'יש להתחבר מחדש ולנסות שוב';
-  if (/template|24|re-engage|131047|132/i.test(reason)) return 'הוואטסאפ הרשמי דחה את ההודעה ללקוח הזה. אפשר לשלוח מהוואטסאפ שלך.';
-  return 'השליחה בוואטסאפ הרשמי נכשלה. אפשר לשלוח מהוואטסאפ שלך.';
+  if (/template|24|re-engage|131047|132/i.test(reason)) return 'הוואטסאפ של ריטה דחה את ההודעה ללקוח הזה. אפשר לשלוח מהוואטסאפ שלך.';
+  return 'השליחה בוואטסאפ של ריטה נכשלה. אפשר לשלוח מהוואטסאפ שלך.';
 }
 
 export async function sendViaOfficialWaba(params: {

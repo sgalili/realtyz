@@ -51,7 +51,7 @@ export function LeadsBulkRitaPanel({ ids, onClose, onDone }: { ids: string[]; on
     <button type="button" className="absolute left-2 top-2 rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="סגירה" onClick={onClose}><X className="h-4 w-4" /></button>
     <p className="text-base font-semibold">אופן הפעילות של ריטה ל {ids.length} נבחרים</p>
     <ActivityModeCubes compact label="אופן הפעילות מול כל אחד מהם" disabled={busy} value={choice ?? { mode: 'semi', identity: personalOff ? 'rita' : 'self' }}
-      selfOffer={personalOff ? <PersonalWhatsAppGate source="מענה בשמי מהוואטסאפ האישי" /> : undefined} onChange={setChoice} />
+      selfOffer={personalOff ? <PersonalWhatsAppGate source="מענה בשמי מהוואטסאפ שלי" /> : undefined} onChange={setChoice} />
     {choice && <div className="flex justify-center gap-2">
       <Button type="button" className="bg-success px-6 text-success-foreground hover:bg-success/90" disabled={busy} onClick={() => void apply()}>{busy ? 'מעדכנת' : `אישור השינוי (${ids.length})`}</Button>
       <Button type="button" variant="ghost" disabled={busy} onClick={() => setChoice(null)}>ביטול</Button>

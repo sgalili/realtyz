@@ -282,7 +282,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
 
   return <section dir="rtl" aria-label="מציאת קבוצות חדשות" className={inline ? 'space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3' : 'space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm'}>
     {!inline && <div className="flex items-center gap-2"><Search className="h-5 w-5 text-emerald-700" aria-hidden /><h2 className="text-lg font-semibold">מציאת קבוצות וואטסאפ חדשות</h2></div>}
-    <p className="text-sm text-muted-foreground">ריטה מחפשת קבוצות ציבוריות לפי התיאור שלכם, כולל אזור או כל פרט אחר. ההצטרפות בלחיצה, מהוואטסאפ האישי שלכם.</p>
+    <p className="text-sm text-muted-foreground">ריטה מחפשת קבוצות ציבוריות לפי התיאור שלכם, כולל אזור או כל פרט אחר. ההצטרפות בלחיצה, מהוואטסאפ שלי שלכם.</p>
     <div className="flex items-end gap-2">
       <div className="relative min-w-0 flex-1">
         <textarea ref={fieldRef} rows={1} value={query} maxLength={300} onFocus={() => setFocused(true)} onBlur={() => setFocused(false)} onChange={e => setQuery(e.target.value)}

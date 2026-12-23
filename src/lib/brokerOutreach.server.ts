@@ -264,7 +264,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     const {data:existingLink,error:existingLinkError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id').eq('broker_id',brokerId).eq('kind','login_link_accepted'),j.run_started_at).limit(1).maybeSingle();
     if(existingLinkError)throw existingLinkError;
     if(existingLink)return {sent:false,status:'duplicate'};
-    if(!contact?.whatsapp_phone)throw new Error('לא נשמר מספר וואטסאפ אישי');
+    if(!contact?.whatsapp_phone)throw new Error('לא נשמר מספר הוואטסאפ שלי');
     try{
       const linkMessageId=await orderedRitaSend(admin,{flow:`broker-login-link:${brokerId}:${j.outreach_message_id}`,step:'text',phone:contact.whatsapp_phone,owner:j.created_by,payload:invitationPayload(brokerId,j.outreach_message_id,{phone_number:contact.whatsapp_phone,message:`${BROKER_LOGIN_CTA_LABEL}:\n${whatsAppLoginLink}`,cta_url:whatsAppLoginLink,cta_label:BROKER_LOGIN_CTA_LABEL})},payload=>officialOutreachSend(admin,j.created_by,payload));
       await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkMessageId,voice_message_id:j.voice_message_id,resumed:true});
@@ -318,7 +318,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
       const body=JSON.parse(raw) as {id?:string};if(!body.id)throw new Error('המייל לא החזיר מזהה הודעה');messageId=body.id;
       await ensureEmailTranscript(admin,brokerId,`הודעה קולית של ריטה\n${loginLink??''}`,messageId);
     }else{
-      if(!contact?.whatsapp_phone)throw new Error('לא נשמר מספר וואטסאפ אישי');
+      if(!contact?.whatsapp_phone)throw new Error('לא נשמר מספר הוואטסאפ שלי');
       messageId=await officialOutreachSend(admin,j.created_by,{phone_number:contact.whatsapp_phone,audio_url:signed.signedUrl});
       const {error:offerError}=await admin.from('broker_outreach_journeys').update({voice_status:'accepted',voice_message_id:messageId,last_error:null}).eq('broker_id',brokerId);if(offerError)throw offerError;
       await outreachEvent(admin,brokerId,'voice_accepted',{message_id:messageId});

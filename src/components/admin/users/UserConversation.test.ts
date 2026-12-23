@@ -20,7 +20,7 @@ describe('one conversation per user', () => {
   });
 
   it('turns a reminder I sent into a message with its line, sender and semi automatic mode', () => {
-    expect(noteToRow({ content: 'הוואטסאפ הרשמי של TORAFF, בשם ריטה:\nהיי יורם', created_at: '2026-12-20T10:00:00Z' }, 0)).toMatchObject({ source: 'official', sender: 'rita', mode: 'semi', content: 'היי יורם' });
+    expect(noteToRow({ content: 'הוואטסאפ של ריטה, בשם ריטה:\nהיי יורם', created_at: '2026-12-20T10:00:00Z' }, 0)).toMatchObject({ source: 'official', sender: 'rita', mode: 'semi', content: 'היי יורם' });
     expect(noteToRow({ content: 'הוואטסאפ שלי:\nהיי', created_at: '2026-12-20T10:00:00Z' }, 1)).toMatchObject({ source: 'personal', sender: 'admin' });
     expect(noteToRow({ content: 'הערה רגילה', created_at: '2026-12-20T10:00:00Z' }, 2)).toBeNull();
   });

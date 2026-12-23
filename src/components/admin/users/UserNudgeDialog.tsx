@@ -24,7 +24,7 @@ import { LOGIN_CTA_LABEL, LOGIN_CUE, createTrackedLink, loginLinkLines, trackedT
 export type NudgeStatus = 'new' | 'active' | 'dormant' | 'stuck';
 /** The next thing a user should do in TORAFF, from what they already did. */
 export type NextStep = 'login' | 'rita' | 'listing' | 'whatsapp' | 'buyers' | 'signing' | 'campaign' | 'monitor' | 'automation';
-export const NEXT_STEP_LABEL: Record<NextStep, string> = { login: 'כניסה ראשונה', rita: 'שיחה ראשונה עם ריטה', listing: 'נכס ראשון', whatsapp: 'חיבור הוואטסאפ האישי', buyers: 'לקוחות וקונים', signing: 'הסכם ראשון בחתימה דיגיטלית', campaign: 'קמפיין ראשון', monitor: 'ניטור קבוצות', automation: 'ריטה באוטומט' };
+export const NEXT_STEP_LABEL: Record<NextStep, string> = { login: 'כניסה ראשונה', rita: 'שיחה ראשונה עם ריטה', listing: 'נכס ראשון', whatsapp: 'חיבור הוואטסאפ שלי', buyers: 'לקוחות וקונים', signing: 'הסכם ראשון בחתימה דיגיטלית', campaign: 'קמפיין ראשון', monitor: 'ניטור קבוצות', automation: 'ריטה באוטומט' };
 
 /** How the message opens, by where the user stands: new, signed up and stuck, active, or away for a while. */
 function opener(status: NudgeStatus | undefined, account: NudgeAccount, credits: number) {
@@ -264,7 +264,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   // Both are tracked short links, made once per open, so we know if the user clicked and what followed.
   const wantsLogin = !invite && (!!target?.reminder || (free ? text : line).includes(LOGIN_CUE));
   // The link to Rita is shown as a button under the bubble, and goes out as its own last line.
-  const linkLabel = who === 'rita' ? 'להמשך איתי בוואטסאפ הרשמי' : 'לשיחה עם ריטה';
+  const linkLabel = who === 'rita' ? 'להמשך איתי בוואטסאפ של ריטה' : 'לשיחה עם ריטה';
   const hasLink = channel === 'personal' && withLink && !invite && !target?.reminder && !!target?.step && !wantsLogin;
   const linkPath = wantsLogin ? '/auth' : hasLink ? '/rita' : null;
   const linkSource = wantsLogin ? 'nudge_login' : 'nudge_rita_link';
@@ -282,14 +282,14 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
       } else {
         if (free) {
           const sent = await sendViaOfficialWaba({ phone_number: phone, message: preview.trim(), template: null, ...(wantsLogin ? { cta: { url: linkUrl, label: LOGIN_CTA_LABEL } } : {}) });
-          if (!sent.ok) throw new Error(sent.error || 'השליחה מהוואטסאפ הרשמי נכשלה');
+          if (!sent.ok) throw new Error(sent.error || 'השליחה מהוואטסאפ של ריטה נכשלה');
         } else {
           const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'send', via: 'official', ...(alt ? { template: alt.name } : who === 'self' ? { as_who: 'self', sender: adminFirst || 'צוות' } : { template: CHECKIN_TEMPLATE }), items: [{ user_id: account.id, text: oneLine(line) }] } });
           const r = (data as { results?: { whatsapp: string; error?: string }[] })?.results?.[0];
-          if (error || !r?.whatsapp?.startsWith('sent')) throw new Error(r?.error && /[\u0590-\u05FF]/.test(r.error) ? r.error : 'השליחה מהוואטסאפ הרשמי נכשלה');
+          if (error || !r?.whatsapp?.startsWith('sent')) throw new Error(r?.error && /[\u0590-\u05FF]/.test(r.error) ? r.error : 'השליחה מהוואטסאפ של ריטה נכשלה');
         }
-        toast.success(`ההודעה נשלחה אל ${name} מהוואטסאפ הרשמי של TORAFF`);
-        onSent(account, preview.trim(), who === 'rita' ? 'הוואטסאפ הרשמי של TORAFF, בשם ריטה' : 'הוואטסאפ הרשמי של TORAFF');
+        toast.success(`ההודעה נשלחה אל ${name} מהוואטסאפ של ריטה`);
+        onSent(account, preview.trim(), who === 'rita' ? 'הוואטסאפ של ריטה, בשם ריטה' : 'הוואטסאפ של ריטה');
       }
       onClose();
     } catch (error) {
@@ -320,7 +320,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
   const sendLabel = channel === 'official' ? 'שליחה מהרשמי של TORAFF' : 'שליחה מהוואטסאפ שלי';
   // What happens after this message: where the answer lands and who carries the conversation on.
   const after = channel === 'personal' && withLink
-    ? `כש${name} ${account?.gender === 'female' ? 'תלחץ' : 'ילחץ'} על הקישור, השיחה תמשיך בוואטסאפ הרשמי של TORAFF, וריטה תענה ותעדכן אותך. תשובה כאן בצ'אט הזה תטופל לפי הבחירה למטה.`
+    ? `כש${name} ${account?.gender === 'female' ? 'תלחץ' : 'ילחץ'} על הקישור, השיחה תמשיך בוואטסאפ של ריטה, וריטה תענה ותעדכן אותך. תשובה כאן בצ'אט הזה תטופל לפי הבחירה למטה.`
     : channel === 'personal'
     ? `כש${name} ${account?.gender === 'female' ? 'תענה' : 'יענה'}, התשובה תגיע לוואטסאפ שלך${replyMode === 'autopilot' ? ' וריטה תענה לבד' : replyMode === 'semi' ? ' וריטה תכין טיוטת תשובה לאישורך' : ' ותקבל התראה'}.`
     : `כש${name} ${account?.gender === 'female' ? 'תענה' : 'יענה'}, השיחה תמשיך בצ'אטים של ריטה${who === 'rita' ? ', וריטה תענה ותעדכן אותך' : ', ומשם אפשר להשתלט עליה ולענות בעצמך'}.`;
@@ -337,11 +337,11 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
           </button>
           <button type="button" role="radio" aria-checked={channel === 'official'} className={tile(channel === 'official')} onClick={() => setChannel('official')}>
             <img src="/favicon.ico" alt="" className="h-8 w-8 shrink-0 rounded-full border object-contain p-0.5" />
-            <span className="min-w-0 self-center"><span className="block">הוואטסאפ הרשמי של TORAFF</span><span className="block text-[12px] font-normal text-muted-foreground">{windowOpen.isLoading ? 'בודקת את חלון השיחה…' : windowOpen.data ? 'חלון פתוח, הודעה חופשית' : 'בתבנית מאושרת'}</span></span>
+            <span className="min-w-0 self-center"><span className="block">הוואטסאפ של ריטה</span><span className="block text-[12px] font-normal text-muted-foreground">{windowOpen.isLoading ? 'בודקת את חלון השיחה…' : windowOpen.data ? 'חלון פתוח, הודעה חופשית' : 'בתבנית מאושרת'}</span></span>
           </button>
         </div>
       </section>
-      {invite && channel === 'official' && account ? <OfficialBrokerInvitationPanel header={officialHeader} broker={{ id: account.id, full_name: account.full_name }} useDiscoveredWhatsApp onClose={onClose} onSent={() => onSent(account, 'הזמנה ראשונה', 'הוואטסאפ הרשמי של TORAFF')} /> : <>
+      {invite && channel === 'official' && account ? <OfficialBrokerInvitationPanel header={officialHeader} broker={{ id: account.id, full_name: account.full_name }} useDiscoveredWhatsApp onClose={onClose} onSent={() => onSent(account, 'הזמנה ראשונה', 'הוואטסאפ של ריטה')} /> : <>
       {channel === 'official' && officialHeader}
       {!invite && !(channel === 'official' && !free) && <section className="space-y-1.5">
         <h3 className="text-sm font-bold">בשם מי נשלחת ההודעה</h3>
@@ -382,7 +382,7 @@ export function UserNudgeDialog({ target, adminFirst, onClose, onSent, lead, ens
       </section>
       {channel === 'personal' && !invite && <label className="flex items-center gap-2 text-sm">
         <input type="checkbox" className="h-4 w-4 accent-[#25D366]" checked={withLink} onChange={e => setWithLink(e.target.checked)} />
-        קישור להמשך השיחה בוואטסאפ הרשמי של TORAFF
+        קישור להמשך השיחה בוואטסאפ של ריטה
       </label>}
       {channel === 'personal' && (lead || ensureLead) && <section className="space-y-1.5">
         <h3 className="text-sm font-bold">איך להמשיך אם {name} {account?.gender === 'female' ? 'תענה' : 'יענה'} בצ'אט הזה</h3>

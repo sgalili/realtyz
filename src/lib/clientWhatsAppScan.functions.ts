@@ -137,7 +137,7 @@ export const startClientWhatsAppScan = createServerFn({ method: 'POST' })
       catch (first) {
         console.error('[client-wa-scan] history_retry', { scan: scan.id, reason: first instanceof Error ? first.message.slice(0, 120) : 'unknown' });
         try { raw = await personalGreenRequest(connection, 'getChatHistory', { chatId, count: 100 }, fetch, 25_000); }
-        catch { throw new Error('הוואטסאפ האישי לא החזיר את השיחה בזמן. נסו שוב בעוד רגע'); }
+        catch { throw new Error('הוואטסאפ שלי לא החזיר את השיחה בזמן. נסו שוב בעוד רגע'); }
       }
       const imported = normalizeWhatsAppHistory(raw, chatId, window.start, window.end);
       for (let offset = 0; offset < imported.length; offset += 100) {

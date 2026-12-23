@@ -198,7 +198,7 @@ export function ClientWhatsAppScanPanel({
           {running ? 'סורקת ומנתחת את השיחה' : 'סרוק עכשיו'}
         </Button>
         {!phone && <p role="alert" className="text-base text-destructive">יש להוסיף מספר וואטסאפ ללקוח לפני הסריקה.</p>}
-        {range === 'all' && <p className="text-sm text-muted-foreground">עד 1,000 ההודעות האחרונות שהוואטסאפ האישי מספק.</p>}
+        {range === 'all' && <p className="text-sm text-muted-foreground">עד 1,000 ההודעות האחרונות שהוואטסאפ שלי מספק.</p>}
 
         {/* The automation mode is set only in the card's automation tool, never twice. */}
 

@@ -1596,7 +1596,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                         <p data-chat-timestamp className="mt-1 flex items-center justify-end gap-1 text-[10px] text-inherit">
                           <span>{msg.created_at ? format(new Date(msg.created_at), 'HH:mm') : ''}</span>
                           {/* The channel mark: blue WhatsApp for the official line, green for personal WhatsApp. */}
-                          {(msg as any).channel === 'whatsapp' && (() => { const md = (msg.metadata ?? {}) as Record<string, unknown>; const official = !!(md['waba_id'] || md['phone_number_id'] || md['official'] || md['is_official']); return <WhatsAppIcon className={official ? 'h-3.5 w-3.5 text-sky-600' : 'h-3.5 w-3.5 text-[#25D366]'} aria-label={official ? 'וואטסאפ רשמי' : 'וואטסאפ אישי'} />; })()}
+                          {(msg as any).channel === 'whatsapp' && (() => { const md = (msg.metadata ?? {}) as Record<string, unknown>; const official = !!(md['waba_id'] || md['phone_number_id'] || md['official'] || md['is_official']); return <WhatsAppIcon className={official ? 'h-3.5 w-3.5 text-sky-600' : 'h-3.5 w-3.5 text-[#25D366]'} aria-label={official ? 'הוואטסאפ של ריטה' : 'הוואטסאפ שלי'} />; })()}
                           {isOutbound && (
                             <WhatsAppTicks status={deliveryStatus} onFailureClick={() => setExpandedFailureId(current => current === String(msg.id) ? null : String(msg.id))} failureExpanded={failureOpen} failureControls={failureId} />
                           )}

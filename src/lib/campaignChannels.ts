@@ -19,8 +19,8 @@ export const CAMPAIGN_CHANNELS: readonly {
   { id: "instagram", label: "אינסטגרם", icon: "instagram" },
   { id: "ai-call", label: "שיחת טלפון", icon: "ai-call" },
   { id: "ivr", label: "הודעה מוקלטת", icon: "ivr" },
-  { id: "whatsapp-personal", label: "וואטסאפ אישי", icon: "whatsapp" },
-  { id: "whatsapp-official", label: "וואטסאפ רשמי", icon: "whatsapp" },
+  { id: "whatsapp-personal", label: "הוואטסאפ שלי", icon: "whatsapp" },
+  { id: "whatsapp-official", label: "הוואטסאפ של ריטה", icon: "whatsapp" },
 ];
 
 const ALIASES: Record<string, CampaignChannelId> = {
@@ -161,11 +161,11 @@ export function campaignHeaderCounts<T extends { channel?: string | null }>(
   return { total, channels };
 }
 
-/** Hero title for a channel, for example "קמפיינים בוואטסאפ אישי". */
+/** Hero title for a channel, for example "קמפיינים בוואטסאפ שלי". */
 export function campaignChannelTitle(channel: CampaignChannelId | null): string {
   if (!channel) return "קמפיינים";
   const label = CAMPAIGN_CHANNELS.find((item) => item.id === channel)?.label;
-  return label ? `קמפיינים ב${label}` : "קמפיינים";
+  return label ? `קמפיינים ב${label.replace(/^ה(?=וואטסאפ)/, "")}` : "קמפיינים";
 }
 
 /** The channel a /campaigns URL is about, if any. */

@@ -25,7 +25,7 @@ const LINES: Record<string, Line> = {
   campaign: { icon: Megaphone, one: ['הפעיל קמפיין', 'הפעילה קמפיין'], many: n => [`הפעיל ${n} קמפיינים`, `הפעילה ${n} קמפיינים`] },
   signature_sent: { icon: FileSignature, one: ['שלח מסמך לחתימה', 'שלחה מסמך לחתימה'], many: n => [`שלח ${n} מסמכים לחתימה`, `שלחה ${n} מסמכים לחתימה`] },
   signature_signed: { icon: FileCheck2, one: ['מסמך ששלח נחתם', 'מסמך ששלחה נחתם'], many: n => [`${n} מסמכים ששלח נחתמו`, `${n} מסמכים ששלחה נחתמו`] },
-  whatsapp_connected: { icon: Smartphone, one: ['חיבר וואטסאפ אישי', 'חיברה וואטסאפ אישי'] },
+  whatsapp_connected: { icon: Smartphone, one: ['חיבר הוואטסאפ שלי', 'חיברה הוואטסאפ שלי'] },
   message: { icon: MessageCircle, one: ['שלח הודעה ללקוח', 'שלחה הודעה ללקוח'], many: n => [`שלח ${n} הודעות ללקוחות`, `שלחה ${n} הודעות ללקוחות`] },
   meeting: { icon: CalendarDays, one: ['קבע פגישה', 'קבעה פגישה'], many: n => [`קבע ${n} פגישות`, `קבעה ${n} פגישות`] },
   tour: { icon: CalendarDays, one: ['קבע סיור בנכס', 'קבעה סיור בנכס'], many: n => [`קבע ${n} סיורים בנכסים`, `קבעה ${n} סיורים בנכסים`] },

@@ -96,7 +96,7 @@ function PersonalWaTrialDaysSetting() {
     onError: (e: Error) => toast.error(e.message),
   });
   return <Card><CardContent className="flex flex-wrap items-end justify-between gap-3 p-4">
-    <label htmlFor="personal-wa-trial-days" className="font-bold">ימי ניסיון חינם בוואטסאפ אישי</label>
+    <label htmlFor="personal-wa-trial-days" className="font-bold">ימי ניסיון חינם בוואטסאפ שלי</label>
     <div className="flex items-center gap-2">
       <Input id="personal-wa-trial-days" type="number" dir="ltr" min={1} max={90} className="w-24" value={value} onChange={e => setValue(e.target.value)} />
       <Button onClick={() => save.mutate()} disabled={!valid || save.isPending || query.isLoading}>שמירה</Button>

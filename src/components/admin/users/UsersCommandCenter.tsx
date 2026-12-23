@@ -790,8 +790,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     },
     onSuccess: ({ a, line, who }) => {
       setResendFor(null);
-      toast.success('התזכורת נשלחה שוב מהוואטסאפ הרשמי של TORAFF');
-      saveNote.mutate({ account: a, text: `${who === 'rita' ? 'הוואטסאפ הרשמי של TORAFF, בשם ריטה' : 'הוואטסאפ הרשמי של TORAFF'}:\n${line}`, kind: 'nudge' });
+      toast.success('התזכורת נשלחה שוב מהוואטסאפ של ריטה');
+      saveNote.mutate({ account: a, text: `${who === 'rita' ? 'הוואטסאפ של ריטה, בשם ריטה' : 'הוואטסאפ של ריטה'}:\n${line}`, kind: 'nudge' });
       void qc.invalidateQueries({ queryKey: ['admin-invite-delivery'] });
     },
     onError: (e: Error) => toast.error(e.message),
@@ -1131,7 +1131,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
               <p className="text-muted-foreground">{autoAt ? `ניסיון נוסף יישלח אוטומטית ${new Date(autoAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}. אפשר גם לשלוח עכשיו.` : 'אין ניסיון חוזר אוטומטי. אפשר לשלוח שוב ידנית.'}</p>
               {archiveFor === a.id && <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">להעביר לארכיון? אפשר להחזיר משם בכל רגע.</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={archiveOne.isPending} onClick={() => setArchiveFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={archiveOne.isPending} onClick={() => archiveOne.mutate(a.id)}>העברה לארכיון (1)</Button></div>}
               {phone && (resendFor === a.id
-                ? <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">תזכורת הצטרפות מהוואטסאפ הרשמי של TORAFF</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={resend.isPending} onClick={() => setResendFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={resend.isPending} onClick={() => resend.mutate(a)}>{resend.isPending ? 'שולחת…' : 'שליחה עכשיו (1)'}</Button></div>
+                ? <div className="flex items-center justify-end gap-2"><span className="min-w-0 flex-1">תזכורת הצטרפות מהוואטסאפ של ריטה</span><Button size="sm" variant="ghost" className="h-7 px-2 text-xs" disabled={resend.isPending} onClick={() => setResendFor(null)}>ביטול</Button><Button size="sm" className="h-7 bg-success px-2.5 text-xs text-success-foreground hover:bg-success/90" disabled={resend.isPending} onClick={() => resend.mutate(a)}>{resend.isPending ? 'שולחת…' : 'שליחה עכשיו (1)'}</Button></div>
                 : <div className="flex justify-end gap-2">
                     {/* The number may be wrong: Rita's scanner line asks Yad2 again and, if it differs, saves the new one. */}
                     <Button size="sm" variant="ghost" className="h-7 px-2 text-xs text-muted-foreground" disabled={archiveOne.isPending} onClick={() => setArchiveFor(a.id)}><Archive className="h-3.5 w-3.5" aria-hidden />לארכיון</Button>

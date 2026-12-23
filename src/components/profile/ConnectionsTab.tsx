@@ -540,7 +540,7 @@ export function ConnectionsTab() {
           {(
             // The personal number is an optional extra beside the official one, so it is always offered.
             <section className="space-y-2 border-t pt-4">
-              <h4 className="text-sm font-semibold">וואטסאפ אישי</h4>
+              <h4 className="text-sm font-semibold">הוואטסאפ שלי</h4>
               <PersonalWhatsAppAccountsManager />
             </section>
           )}

@@ -48,7 +48,7 @@ export function RitaModeSelector({ value, onChange, disabled, className, label =
   return <div dir="rtl" className={cn('flex flex-col gap-2', className)}>
     {showCurrent && <p className="text-center text-base font-semibold">מצב נוכחי: {RITA_MODE_LABEL[value]}{value === 'off' ? '' : identity === 'rita' ? ' בשם ריטה' : ' בשמי'}</p>}
     {/* Every change waits here as a draft until the green approve button under the cubes saves it. */}
-    <ActivityModeCubes compact label={label} account={accountDraft ?? account} onAccountChange={next => setAccountDraft(next === account ? null : next)} disabled={disabled || saving} value={shown} selfOffer={personalOff ? <PersonalWhatsAppGate source="מענה בשמי מהוואטסאפ האישי" /> : undefined} onChange={next => setDraft(next.mode === current.mode && next.identity === current.identity ? null : next)} />
+    <ActivityModeCubes compact label={label} account={accountDraft ?? account} onAccountChange={next => setAccountDraft(next === account ? null : next)} disabled={disabled || saving} value={shown} selfOffer={personalOff ? <PersonalWhatsAppGate source="מענה בשמי מהוואטסאפ שלי" /> : undefined} onChange={next => setDraft(next.mode === current.mode && next.identity === current.identity ? null : next)} />
     {(draft || accountDraft) && <div className="flex justify-center gap-2 pt-1">
       <Button type="button" className="bg-success px-6 text-success-foreground hover:bg-success/90" disabled={saving} onClick={() => void approve()}>אישור השינוי ({(draft ? 1 : 0) + (accountDraft ? 1 : 0)})</Button>
       <Button type="button" variant="ghost" disabled={saving} onClick={() => { setDraft(null); setAccountDraft(null); }}>ביטול</Button>

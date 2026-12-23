@@ -37,8 +37,8 @@ const OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
 
 // Regular users only choose: Rita's official number (shown) or their personal number. No credentials or settings.
 const MEMBER_OPTIONS: Array<{ value: Mode; title: string; hint: string }> = [
-  { value: 'official_meta', title: 'ריטה · וואטסאפ רשמי', hint: formatPhoneDisplay(OFFICIAL_WABA_PHONE) },
-  { value: 'qr_session', title: 'מספר וואטסאפ אישי', hint: '' },
+  { value: 'official_meta', title: 'ריטה · הוואטסאפ של ריטה', hint: formatPhoneDisplay(OFFICIAL_WABA_PHONE) },
+  { value: 'qr_session', title: 'מספר הוואטסאפ שלי', hint: '' },
 ];
 
 /**
@@ -142,11 +142,11 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
               <div className="space-y-3 text-base leading-relaxed text-foreground">
                 <p>שני המספרים עובדים במקביל. הבחירה כאן קובעת רק מאיזה מספר יוצאות הודעות רגילות מהמערכת, כמו הודעה מכרטיס לקוח. בכל קמפיין בוחרים בנפרד מאיזה מספר לשלוח.</p>
                 <div className="rounded-lg border p-3">
-                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="meta" size={18} />הוואטסאפ הרשמי של TORAFF (Meta): תמיד מחובר וחובה</p>
+                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="meta" size={18} />הוואטסאפ של ריטה (Meta): תמיד מחובר וחובה</p>
                   <p className="mt-1 text-sm text-muted-foreground">קודי אימות, התראות מהמערכת, תבניות וקמפיינים רשמיים, ושיחות של ריטה מהמספר הרשמי. ממשיך לעבוד גם כשבוחרים במספר האישי.</p>
                 </div>
                 <div className="rounded-lg border p-3">
-                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="whatsapp" size={18} />הוואטסאפ האישי: תוספת לבחירתך, לא חובה</p>
+                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="whatsapp" size={18} />הוואטסאפ שלי: תוספת לבחירתך, לא חובה</p>
                   <p className="mt-1 text-sm text-muted-foreground">בתשלום אחרי תקופת הניסיון. מאפשר קמפיינים לאנשי קשר ולקבוצות מהמספר שלך, סטורי, ניטור והתערבות בקבוצות, סריקת שיחות בכרטיס הלקוח ומענה של ריטה בשמך. כשבוחרים במספר הרשמי כברירת מחדל, כל אלה ממשיכים לעבוד מהמספר האישי.</p>
                 </div>
               </div>

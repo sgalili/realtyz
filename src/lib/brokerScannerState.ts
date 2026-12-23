@@ -51,7 +51,7 @@ export function scannerFailureReason(reason: string | null | undefined): string 
     primary_listing_missing: 'מודעת המקור אינה זמינה. נדרשת בדיקה ידנית',
     missing_message_correlation: 'התקבלה תשובה שלא ניתן לשייך בבטחה למתווך. המספר לא נשמר',
     worker_not_connected_no_progress_180s: 'שירות האיתור לא דיווח על התקדמות במשך שלוש דקות',
-    shared_yad2_whatsapp_contact_reset: 'נמצא מספר משותף של יד2, לא מספר וואטסאפ אישי',
+    shared_yad2_whatsapp_contact_reset: 'נמצא מספר משותף של יד2, לא מספר הוואטסאפ שלי',
     user_cancelled: 'האיתור בוטל ידנית',
     scanner_disconnected: 'קו הוואטסאפ מנותק',
     send_circuit_open: 'הקו הושהה בעקבות שגיאות שליחה',

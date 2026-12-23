@@ -470,7 +470,7 @@ export function ClosingRoomDialog({
               </div>
               <Label className="text-xs">שם המסמך בהודעה</Label>
               <Input value={sendTitle} maxLength={200} onChange={(e) => setSendTitle(e.target.value)} />
-              <p className="text-xs text-muted-foreground">ההודעה נשלחת בתבנית וואטסאפ רשמית ומאושרת, ולכן אפשר לערוך בה את שם המסמך. טקסט חופשי נוסף מוצג ללקוח בעמוד החתימה.</p>
+              <p className="text-xs text-muted-foreground">ההודעה נשלחת בתבנית הוואטסאפ של ריטה ומאושרת, ולכן אפשר לערוך בה את שם המסמך. טקסט חופשי נוסף מוצג ללקוח בעמוד החתימה.</p>
             </div>
           </div>
         ) : (

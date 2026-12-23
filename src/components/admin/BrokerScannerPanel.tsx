@@ -150,7 +150,7 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
       {status.error && <p className="text-xs text-muted-foreground">רענון המצב נכשל זמנית. מוצג המצב האחרון שנקרא; התור לא השתנה.</p>}
       <button type="button" aria-expanded={settingsOpen} onClick={() => setSettingsOpen(v => !v)} className="flex w-full items-center gap-1.5 rounded-md py-1 text-start text-sm font-semibold"><Settings2 className="h-4 w-4 shrink-0 text-muted-foreground" /><span className="min-w-0">הגדרות שליחה בקו הסריקה{s.scanner_phone ? <> <span dir="ltr" className="tabular-nums">{formatPhoneDisplay(s.scanner_phone)}</span></> : null}</span><ChevronDown className={`ms-auto h-4 w-4 transition-transform ${settingsOpen ? 'rotate-180' : ''}`} /></button>
       {settingsOpen && <>
-        <p className="text-xs text-muted-foreground">חלות רק על קו הסריקה. הוואטסאפ הרשמי נשלח לפי המגבלות של Meta.</p>
+        <p className="text-xs text-muted-foreground">חלות רק על קו הסריקה. הוואטסאפ של ריטה נשלח לפי המגבלות של Meta.</p>
         <div className="flex flex-nowrap items-end gap-1.5">
           {field('daily_cap','מכסה יומית',1,500,3)}{field('max_outstanding','במקביל',1,5,1,'פניות במקביל')}{field('jitter_min_seconds','השהיה מ',45,600,3,'השהיה מינימלית בשניות')}{field('jitter_max_seconds','עד (שנ׳)',45,600,3,'השהיה מקסימלית בשניות')}{field('error_threshold','שגיאות לעצירה',1,5,1,'עצירה אחרי מספר שגיאות')}
           <Button size="sm" className="ms-auto h-8 shrink-0 bg-success px-3 text-success-foreground hover:bg-success/90" disabled={act.isPending || !settingsValid} onClick={() => setConfirm('configure')}>שמירה</Button>

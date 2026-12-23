@@ -96,7 +96,7 @@ export function OfficialBrokerInvitationPanel({ broker, onClose, onSent, attachm
       {(state.isError && !status) ? <p role="status" className="text-sm text-muted-foreground">בדיקת אישור Meta נכשלה. <button type="button" className="font-semibold text-primary underline" onClick={() => { forceRefresh.current = true; void state.refetch({ cancelRefetch: true }); }}>לבדוק שוב</button></p>
         : status && status !== 'APPROVED' ? <p role="status" className={status === 'REJECTED' || status === 'DISABLED' ? 'text-sm font-medium text-destructive' : 'text-sm text-muted-foreground'}>{labels[status] || status}</p> : null}
       {state.error && !state.isFetching && <p role="alert" className="break-words text-sm text-destructive">{state.error.message}</p>}
-      {whatsappEligibility.isSuccess && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">{whatsappEligibility.data.reason || 'חסר מספר נייד תקין להזמנה. יש לשמור מספר וואטסאפ אישי או מספר נייד בפרופיל המתווך.'}</p>}
+      {whatsappEligibility.isSuccess && !hasSavedWhatsApp && <p role="alert" className="text-sm text-destructive">{whatsappEligibility.data.reason || 'חסר מספר נייד תקין להזמנה. יש לשמור מספר הוואטסאפ שלי או מספר נייד בפרופיל המתווך.'}</p>}
       {whatsappEligibility.isError && <p role="alert" className="text-sm text-destructive">לא ניתן לבדוק את מספר ההזמנה כרגע. נסו לרענן; הפרטים השמורים לא שונו.</p>}
       {hasSavedWhatsApp && !canSend && <p role="status" className="text-sm text-muted-foreground">{state.data?.reason || whatsappEligibility.data?.reason || 'בודק זכאות להזמנה ראשונה…'}</p>}
       {attachmentId === undefined && <InvitationAttachmentPicker compact value={ownAttachment} onChange={setOwnAttachment} recipientRole="broker" />}
