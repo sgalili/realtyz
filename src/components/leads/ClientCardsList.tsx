@@ -202,7 +202,7 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
             <ChevronDown aria-hidden="true" className={cn('h-5 w-5 text-muted-foreground transition-transform', open && 'rotate-180')} />
           </span>
         </div>
-        {open && <div className="space-y-3 border-t border-border px-3 pb-3">
+        {open && <div className="space-y-3 border-t border-border px-3 pb-1">
           <div key={taskOpen?.id === lead.id ? `t${taskOpen.n}` : 'tools'}>{renderTools(lead.id, taskOpen?.id === lead.id ? taskOpen.panel : undefined)}</div>
         </div>}
       </li>;
