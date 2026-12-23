@@ -2,7 +2,7 @@ import { isMaybeLaterReply } from '../../supabase/functions/_shared/brokerOutrea
 import { createServerFn, createServerOnlyFn } from '@tanstack/react-start';
 import { requireSupabaseAuth } from '@/integrations/supabase/auth-middleware';
 import { z } from 'zod';
-import { outreachReply, isBrokerAutoReply } from './brokerOutreachPolicy';
+import { outreachReply, isBrokerAutoReply, autoReplyPersonName } from './brokerOutreachPolicy';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { brokerVoiceChoice } from './brokerVoiceChoice';
@@ -176,8 +176,29 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
 
 /** Only called by a verified provider handoff; no browser-callable RPC. */
 export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:string;messageId:string;replyTo:string|null;text:string})=>{
+  // An automatic greeting often carries the broker's real name: keep it on his profile before Rita answers it.
+  if(isBrokerAutoReply(input.text)){
+    const realName=autoReplyPersonName(input.text);
+    if(realName){
+      try{
+        const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
+        const {data:contacts}=await admin.from('broker_whatsapp_contacts').select('broker_id,workspace_owner_id').eq('whatsapp_phone',input.phone);
+        const contact=contacts?.length===1?contacts[0]:null;
+        if(contact&&contact.broker_id===contact.workspace_owner_id){
+          const {data:prof}=await admin.from('profiles').select('full_name').eq('id',contact.broker_id).maybeSingle();
+          if(prof&&prof.full_name?.trim()!==realName){
+            await admin.from('profiles').update({full_name:realName}).eq('id',contact.broker_id);
+            const {outreachEvent}=await import('./brokerOutreach.server');
+            await outreachEvent(admin,contact.broker_id,'name_from_auto_reply',{previous:prof.full_name??null,name:realName,inbound_message_id:input.messageId});
+          }
+        }
+      }catch(error){console.error('[broker-reply] name update failed',error instanceof Error?error.message:error);}
+    }
+  }
   const result=await handleBrokerOutreachReplyFlow(input);
   if(result.handled)return result;
+  // An automatic reply the flow did not place needs no answer: never a fallback message to a robot.
+  if(isBrokerAutoReply(input.text))return {handled:true,auto_reply:true};
   // Any message the flow did not place still gets a real answer from Rita: the question itself, then back toward signing in.
   try{
     const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
