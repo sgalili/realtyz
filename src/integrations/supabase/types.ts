@@ -10560,6 +10560,31 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_wa_cancel_codes: {
+        Row: {
+          attempts: number
+          code_hash: string
+          expires_at: string
+          sent_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          attempts?: number
+          code_hash: string
+          expires_at: string
+          sent_at?: string
+          user_id: string
+        }
+        Update: {
+          attempts?: number
+          code_hash?: string
+          expires_at?: string
+          sent_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_connection_read_cache: {
         Row: {
           expires_at: string
