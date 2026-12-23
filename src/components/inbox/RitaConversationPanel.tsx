@@ -76,7 +76,7 @@ export function RitaConversationPanel({ kind, target }: { kind: RitaConversation
     <div className="flex shrink-0 flex-wrap items-center gap-2 border-b border-border p-3">
       <RitaAvatar className="h-9 w-9" /><span className="font-semibold">ריטה</span>
       <Button size="sm" variant="outline" className="ms-auto gap-1" disabled={busy} onClick={() => void ask('summary')}><ListChecks className="h-4 w-4" />סיכום</Button>
-      <Button size="sm" variant="outline" className="gap-1" disabled={busy} onClick={() => void ask('lead')}><Users className="h-4 w-4" />טיפול בליד</Button>
+      <Button size="sm" variant="outline" className="gap-1" disabled={busy} onClick={() => void ask('lead')}><Users className="h-4 w-4" />טיפול בלקוח</Button>
     </div>
     <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-3" role="log" aria-label="תשובות ריטה">
       {logs.isError && <p role="alert" className="text-sm text-destructive">טעינת השיחות עם ריטה נכשלה</p>}

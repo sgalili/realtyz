@@ -16,9 +16,9 @@ export type EditableWelcomeSlide = { title: string; highlight?: string; text: st
 export type WelcomeSlidesContent = { slides: EditableWelcomeSlide[] };
 /** The built-in slides as editable text, the starting point in the super admin editor. */
 export const DEFAULT_EDITABLE_WELCOME: EditableWelcomeSlide[] = [
-  { icon: 'network', theme: 1, title: 'המהפכה בעולם הנדל״ן', highlight: 'מתחילה כאן!', text: 'מערכת **TORAFF** מבוססת AI, מחברת אוטומטית בין מתווכים, בעלי נכסים ורשת שותפים ענקית שמוכרים ומשכירים את הנכסים שלכם על טייס אוטומטי 24/7 וכולם מרוויחים.\nיותר חשיפה, יותר לידים, יותר עסקאות סגורות באפס מאמץ. **זה מטורף!**' },
-  { icon: 'coins', theme: 2, title: 'כאן כולם מרוויחים', text: '**בעלי נכס / מתווכים** אתם קובעים מראש את עמלת הסגירה ומחיר הלידים שאתם מוכנים לשלם.\n**קונים** לא משלמים עמלת תיווך. **שוכרים** משלמים 10% מגובה השכירות החודשית לאחר חתימת חוזה.\n**חברים בתוכנית השותפים** משתפים נכסים מהמאגר, יוצרים ומפרסמים קמפיינים ברשתות ומרוויחים עמלות באוטומציה מלאה.' },
-  { icon: 'rita', theme: 3, title: 'היי, אני ריטה.', highlight: 'סוכנת ה-AI האישית שלכם', text: 'מייצגת אתכם נאמנה 24/7 בווטסאפ ובכל הערוצים.\nמאתרת עבורכם נכסים ולקוחות ומזהה התאמות.\nיוצרת ומפרסמת קמפיינים בכל הרשתות דרך השותפים שלנו, עונה לתגובות ומניעה לפעולה.\nבקיצור, אני מייצרת לכם לידים לוהטים גם בזמן שאתם ישנים 😍' },
+  { icon: 'network', theme: 1, title: 'המהפכה בעולם הנדל״ן', highlight: 'מתחילה כאן!', text: 'מערכת **TORAFF** מבוססת AI, מחברת אוטומטית בין מתווכים, בעלי נכסים ורשת שותפים ענקית שמוכרים ומשכירים את הנכסים שלכם על טייס אוטומטי 24/7 וכולם מרוויחים.\nיותר חשיפה, יותר לקוחות, יותר עסקאות סגורות באפס מאמץ. **זה מטורף!**' },
+  { icon: 'coins', theme: 2, title: 'כאן כולם מרוויחים', text: '**בעלי נכס / מתווכים** אתם קובעים מראש את עמלת הסגירה ומחיר הלקוחות שאתם מוכנים לשלם.\n**קונים** לא משלמים עמלת תיווך. **שוכרים** משלמים 10% מגובה השכירות החודשית לאחר חתימת חוזה.\n**חברים בתוכנית השותפים** משתפים נכסים מהמאגר, יוצרים ומפרסמים קמפיינים ברשתות ומרוויחים עמלות באוטומציה מלאה.' },
+  { icon: 'rita', theme: 3, title: 'היי, אני ריטה.', highlight: 'סוכנת ה-AI האישית שלכם', text: 'מייצגת אתכם נאמנה 24/7 בווטסאפ ובכל הערוצים.\nמאתרת עבורכם נכסים ולקוחות ומזהה התאמות.\nיוצרת ומפרסמת קמפיינים בכל הרשתות דרך השותפים שלנו, עונה לתגובות ומניעה לפעולה.\nבקיצור, אני מייצרת לכם לקוחות לוהטים גם בזמן שאתם ישנים 😍' },
 ];
 
 const richLines = (text: string) => text.split('\n').map((line, i) => <p key={i} className={i ? 'mt-3' : undefined}>{line.split(/(\*\*[^*]+\*\*)/g).map((part, k) => part.startsWith('**') ? <strong key={k} className="font-bold">{part.slice(2, -2)}</strong> : part)}</p>);
@@ -33,13 +33,13 @@ type Accent = 'gold' | 'red' | 'sky';
 const Hi = ({ children, tone }: { children: ReactNode; tone: Accent }) => <span className={`welcome-accent-${tone}`}>{children}</span>;
 
 const DEFAULT_SLIDES = [
-  { icon: NetworkHomes, theme: 1, title: <>המהפכה בעולם הנדל״ן<br /><span className="text-destructive">מתחילה כאן!</span></>, text: <>מערכת <strong className="font-bold text-destructive">TORAFF</strong> מבוססת AI - מחברת אוטומטית בין מתווכים, בעלי נכסים ורשת שותפים ענקית שמוכרים ומשכירים את הנכסים שלכם על טייס אוטמטי 24/7 וכולם מרוויחים.&nbsp;<br /><br />יותר חשיפה, יותר לידים, יותר עסקאות סגורות באפס מאמץ. <strong className="font-bold text-destructive">זה מטורף!</strong><br /></> },
+  { icon: NetworkHomes, theme: 1, title: <>המהפכה בעולם הנדל״ן<br /><span className="text-destructive">מתחילה כאן!</span></>, text: <>מערכת <strong className="font-bold text-destructive">TORAFF</strong> מבוססת AI - מחברת אוטומטית בין מתווכים, בעלי נכסים ורשת שותפים ענקית שמוכרים ומשכירים את הנכסים שלכם על טייס אוטמטי 24/7 וכולם מרוויחים.&nbsp;<br /><br />יותר חשיפה, יותר לקוחות, יותר עסקאות סגורות באפס מאמץ. <strong className="font-bold text-destructive">זה מטורף!</strong><br /></> },
   { icon: CoinsCurrency, theme: 2, title: <>כאן כולם <Hi tone="gold">מרוויחים</Hi></>, text: <div className="space-y-4">
-    <p><strong>בעלי נכס / מתווכים</strong><br />אתם קובעים מראש את עמלת הסגירה ומחיר הלידים שאתם מוכנים לשלם.</p>
+    <p><strong>בעלי נכס / מתווכים</strong><br />אתם קובעים מראש את עמלת הסגירה ומחיר הלקוחות שאתם מוכנים לשלם.</p>
     <p><strong>קונים / שוכרים</strong><br />קונים לא משלמים עמלת תיווך. שוכרים משלמים 10% מגובה השכירות החודשית לאחר חתימת חוזה.</p>
     <p><strong>חברים בתוכנית השותפים</strong><br />משתפים נכסים מהמאגר, יוצרים ומפרסמים קמפיינים ברשתות ומרוויחים עמלות באוטומציה מלאה.</p>
   </div> },
-  { icon: null, theme: 3, title: <>היי, אני <span className="text-destructive">ריטה</span>.<br />סוכנת ה-AI האישית שלכם</>, text: <>&nbsp;מייצגת אתכם נאמנה 24/7 בווטסאפ ובכל הערוצים.<br /><br />מאתרת עבורכם נכסים ולקוחות ומזהה התאמות.&nbsp;<br /><br />יוצרת ומפרסמת קמפיינים בכל הרשתות דרך השותפים שלנו, עונה לתגובות ומניעה לפעולה.<br /><br />בקיצור, אני מייצרת לכם לידים לוהטים גם בזמן שאתם ישנים 😍</> },
+  { icon: null, theme: 3, title: <>היי, אני <span className="text-destructive">ריטה</span>.<br />סוכנת ה-AI האישית שלכם</>, text: <>&nbsp;מייצגת אתכם נאמנה 24/7 בווטסאפ ובכל הערוצים.<br /><br />מאתרת עבורכם נכסים ולקוחות ומזהה התאמות.&nbsp;<br /><br />יוצרת ומפרסמת קמפיינים בכל הרשתות דרך השותפים שלנו, עונה לתגובות ומניעה לפעולה.<br /><br />בקיצור, אני מייצרת לכם לקוחות לוהטים גם בזמן שאתם ישנים 😍</> },
 ] as const;
 
 const GeminiSparkle = () => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={3} strokeLinejoin="round" className="h-full w-full"><path d="M12 2C12.6 7.4 16.6 11.4 22 12C16.6 12.6 12.6 16.6 12 22C11.4 16.6 7.4 12.6 2 12C7.4 11.4 11.4 7.4 12 2Z" /></svg>;

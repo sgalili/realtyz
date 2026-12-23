@@ -49,7 +49,7 @@ const HEADER_ALIASES: Record<string, FieldKey> = {
   'שם': 'full_name',
   'שם מלא': 'full_name',
   'שם פרטי ומשפחה': 'full_name',
-  'שם הליד': 'full_name',
+  'שם הלקוח': 'full_name',
   'name': 'full_name',
   'full name': 'full_name',
   'fullname': 'full_name',
@@ -237,7 +237,7 @@ export default function MassiveImporter() {
         .eq('is_demo', false);
       const existing = existingCount ?? 0;
       if (existing + parsed.rows.length > TRIAL_RECORD_CAP) {
-        toast.error('מסלול הניסיון מוגבל ל-100 רשומות. שדרג עכשיו כדי לנהל את כל מאגר הלידים שלך', {
+        toast.error('מסלול הניסיון מוגבל ל-100 רשומות. שדרג עכשיו כדי לנהל את כל מאגר הלקוחות שלך', {
           duration: 8000,
           action: { label: 'שדרג עכשיו', onClick: () => window.location.assign('/wallet') },
         });
@@ -314,7 +314,7 @@ export default function MassiveImporter() {
         s.errors += chunk.length;
         console.error('Chunk error:', error);
         if (typeof error.message === 'string' && error.message.includes('TRIAL_RECORD_LIMIT')) {
-          toast.error('מסלול הניסיון מוגבל ל-100 רשומות. שדרג עכשיו כדי לנהל את כל מאגר הלידים שלך', {
+          toast.error('מסלול הניסיון מוגבל ל-100 רשומות. שדרג עכשיו כדי לנהל את כל מאגר הלקוחות שלך', {
             duration: 8000,
             action: { label: 'שדרג עכשיו', onClick: () => window.location.assign('/wallet') },
           });

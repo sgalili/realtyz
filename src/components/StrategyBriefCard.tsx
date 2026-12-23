@@ -37,7 +37,7 @@ export function StrategyBriefCard({
 
 📊 נתונים:
 • יעד עסקאות: ${stats.mandate_target}
-• לידים נדרשים: ${stats.targetVoters.toLocaleString()}
+• לקוחות נדרשים: ${stats.targetVoters.toLocaleString()}
 • פער: ${stats.gap.toLocaleString()}
 • זמן למכירות: ${stats.months_to_election} חודשים
 
@@ -91,7 +91,7 @@ ${brief.signature_message}
         {/* Stats strip */}
         <div className="grid grid-cols-3 border-b text-center">
           <Stat label="יעד עסקאות" value={stats.mandate_target.toString()} />
-          <Stat label="לידים נדרשים" value={stats.targetVoters.toLocaleString()} divider />
+          <Stat label="לקוחות נדרשים" value={stats.targetVoters.toLocaleString()} divider />
           <Stat label="פער ליעד" value={stats.gap.toLocaleString()} />
         </div>
 

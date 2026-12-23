@@ -20,7 +20,7 @@ import { RitaScreeningGuide } from '@/components/RitaScreeningGuide';
 export type RitaAutomationModule = 'leads' | 'campaigns' | 'chats';
 
 const MODULES: Array<{ id: RitaAutomationModule; label: string }> = [
-  { id: 'leads', label: 'לידים' },
+  { id: 'leads', label: 'לקוחות' },
   { id: 'campaigns', label: 'קמפיינים' },
   { id: 'chats', label: 'צ׳אטים' },
 ];

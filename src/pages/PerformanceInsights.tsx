@@ -311,7 +311,7 @@ export default function PerformanceInsights() {
       <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
         <KpiTile
           icon={Users}
-          label="לידים בקשר"
+          label="לקוחות בקשר"
           value={isLoading ? null : String(stats.totalEngaged)}
           hint={range === 'week' ? '7 הימים האחרונים' : '30 הימים האחרונים'}
           tone="text-primary"

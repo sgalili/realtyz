@@ -75,17 +75,17 @@ export function BulkLeadWhatsAppScan() {
   };
 
   const done = rows.filter(row => row.state === 'done' || row.state === 'failed').length;
-  if (!ids.length) return <p dir="rtl" className="p-6 text-center text-base text-muted-foreground">לא נבחרו לידים לסריקה. אפשר לבקש בשיחה עם ריטה לסרוק את שיחות הוואטסאפ של הלידים האחרונים.</p>;
+  if (!ids.length) return <p dir="rtl" className="p-6 text-center text-base text-muted-foreground">לא נבחרו לקוחות לסריקה. אפשר לבקש בשיחה עם ריטה לסרוק את שיחות הוואטסאפ של הלקוחות האחרונים.</p>;
   return (
     <div dir="rtl" className="mx-auto max-w-3xl space-y-4 p-4">
       <div className="flex items-center gap-3 rounded-xl border border-border bg-card p-4">
         <ScanSearch className="h-6 w-6 shrink-0 text-primary" />
         <div className="min-w-0">
-          <p className="text-base font-semibold">סריקה של {ids.length} לידים · {rangeLabel}</p>
+          <p className="text-base font-semibold">סריקה של {ids.length} לקוחות · {rangeLabel}</p>
           <p className="text-sm text-muted-foreground">{done < rows.length || !rows.length ? `נסרקו ${done} מתוך ${rows.length || ids.length}. אפשר להישאר בעמוד עד הסיום` : 'הסריקה הושלמה. ללא שליחת הודעות'}</p>
         </div>
       </div>
-      {leads.isError && <p role="alert" className="text-base text-destructive">טעינת הלידים נכשלה. רעננו את העמוד.</p>}
+      {leads.isError && <p role="alert" className="text-base text-destructive">טעינת הלקוחות נכשלה. רעננו את העמוד.</p>}
       {rows.map(row => (
         <section key={row.id} aria-label={row.name} className="space-y-3 rounded-xl border border-border bg-card p-4">
           <div className="flex items-center justify-between gap-2">

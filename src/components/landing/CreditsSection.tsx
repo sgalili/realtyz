@@ -34,7 +34,7 @@ export default function CreditsSection() {
             <p className="flex items-start gap-2 text-sm">
               <Check className="mt-0.5 h-4 w-4 shrink-0 text-primary" />
               <span>
-                מגע נוסף: <PriceTag value={EXTRA_TC_PRICE_PER_CONTACT} fractionDigits={2} /> לליד
+                מגע נוסף: <PriceTag value={EXTRA_TC_PRICE_PER_CONTACT} fractionDigits={2} /> ללקוח
                 (ולא לפי נפח מצטבר). טעינת ארנק בתוך המערכת בכל רגע.{' '}
                 <TouchCreditsExplainerLink />
               </span>

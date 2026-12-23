@@ -60,7 +60,7 @@ export function ProductionPrepPanel() {
       if (error) throw error;
       const r = data as any;
       if (r?.status === 'exists') toast.info('נתוני דמו כבר טעונים');
-      else toast.success(`נטענו ${r?.leads ?? 0} לידים ו-${r?.listings ?? 0} נכסים לדוגמה`);
+      else toast.success(`נטענו ${r?.leads ?? 0} לקוחות ו-${r?.listings ?? 0} נכסים לדוגמה`);
       qc.invalidateQueries();
     } catch (e: any) {
       toast.error('שגיאה בטעינת דמו', { description: e.message });
@@ -73,7 +73,7 @@ export function ProductionPrepPanel() {
       const { data, error } = await supabase.rpc('wipe_demo_data' as any);
       if (error) throw error;
       const r = data as any;
-      toast.success(`נמחקו ${r?.leads ?? 0} לידים ו-${r?.listings ?? 0} נכסים מסומני דמו`);
+      toast.success(`נמחקו ${r?.leads ?? 0} לקוחות ו-${r?.listings ?? 0} נכסים מסומני דמו`);
       qc.invalidateQueries();
     } catch (e: any) {
       toast.error('שגיאה במחיקת דמו', { description: e.message });
@@ -198,7 +198,7 @@ export function ProductionPrepPanel() {
         <CardHeader className="pb-3">
           <CardTitle className="text-base flex items-center gap-2">
             <Download className="h-4 w-4 text-primary" />
-            ייצוא כל הלידים (גיבוי / Backup)
+            ייצוא כל הלקוחות (גיבוי / Backup)
           </CardTitle>
           <CardDescription className="text-xs">
             הנתונים שלך — בבעלותך. יצא לקובץ CSV או Excel בכל רגע.
@@ -250,7 +250,7 @@ export function ProductionPrepPanel() {
               <AlertDialogHeader>
                 <AlertDialogTitle>לאשר מחיקת פרטים אישיים?</AlertDialogTitle>
                 <AlertDialogDescription>
-                  הפעולה אינה הפיכה. כל פרטי הקשר וההודעות של הליד יוחלפו ב-[REDACTED] ויירשם תיעוד ב-audit log.
+                  הפעולה אינה הפיכה. כל פרטי הקשר וההודעות של הלקוח יוחלפו ב-[REDACTED] ויירשם תיעוד ב-audit log.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>

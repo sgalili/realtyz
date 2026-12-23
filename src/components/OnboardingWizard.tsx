@@ -460,7 +460,7 @@ export function OnboardingWizard({ open, onClose }: OnboardingWizardProps) {
                   value={initialMessage}
                   onChange={(e) => setInitialMessage(e.target.value)}
                   rows={8}
-                  placeholder="ההודעה הראשונה שתישלח לכל ליד חדש..."
+                  placeholder="ההודעה הראשונה שתישלח לכל לקוח חדש..."
                   className="text-sm leading-relaxed"
                   dir="rtl"
                 />

@@ -509,7 +509,7 @@ function MarketplaceCard({ listing, compact = false, referral, leadsCount, selec
             </span>
             <span className="inline-flex items-center gap-1 text-[11px] text-muted-foreground">
               <UserPlus className="h-3.5 w-3.5" />
-              {leadsCount ?? 0} לידים
+              {leadsCount ?? 0} לקוחות
             </span>
             <div className="ms-auto flex items-center gap-1">
               <PropertyShareMenu results={[marketplaceResult(listing)]} iconOnly />
@@ -852,7 +852,7 @@ export default function AffiliatePortal({ activityOnly = false, initialTab = 'ma
   }, [referralCampaigns, search, dealType]);
 
   const searchPlaceholder = activeTab === 'leads'
-    ? 'חיפוש לידים שהגשתי'
+    ? 'חיפוש לקוחות שהגשתי'
     : activeTab === 'mine'
       ? 'חיפוש נכסים בשיווק'
       : 'חיפוש נכסים לשיווק';
@@ -959,7 +959,7 @@ export default function AffiliatePortal({ activityOnly = false, initialTab = 'ma
                 <div className="text-sm font-semibold">ריטה, הסוכנת האישית</div>
                 <div className="text-xs text-muted-foreground">
                   {preferences.rita_auto_mode
-                    ? 'מצב אוטומטי: ריטה עונה לכל פנייה, מציגה נכסים ומחממת את הלידים שלכם'
+                    ? 'מצב אוטומטי: ריטה עונה לכל פנייה, מציגה נכסים ומחממת את הלקוחות שלכם'
                     : 'מצב ידני: ריטה מכינה תשובה ואתם שולחים'}
                 </div>
               </div>
@@ -1022,7 +1022,7 @@ export default function AffiliatePortal({ activityOnly = false, initialTab = 'ma
             <div className="min-w-0 justify-self-center max-w-full">
             <TabsList className="h-auto w-full gap-[3px] px-0.5 [&>button]:!text-[17px] [&>button]:px-1 [&>button]:py-2 sm:[&>button]:px-3">
               {!activityOnly && <TabsTrigger value="marketplace">{marketplace.length + projectRecords.length} נכסים</TabsTrigger>}
-              <TabsTrigger value="leads">{submissions.length} לידים</TabsTrigger>
+              <TabsTrigger value="leads">{submissions.length} לקוחות</TabsTrigger>
               <TabsTrigger value="mine">{referralCampaigns.filter((row) => row.listing).length} בשיווק</TabsTrigger>
               <TabsTrigger value="earnings">{earningRows.length} רווחים</TabsTrigger>
             </TabsList>
@@ -1117,7 +1117,7 @@ export default function AffiliatePortal({ activityOnly = false, initialTab = 'ma
           </TabsContent>
 
           <TabsContent value="leads" className="space-y-3 pt-4">
-            <Tabs defaultValue="submitted"><TabsList><TabsTrigger value="submitted">לידים שהגשתי</TabsTrigger><TabsTrigger value="leftover">לידים עודפים</TabsTrigger></TabsList><TabsContent value="leftover"><LeftoverLeadsDialog inline /></TabsContent><TabsContent value="submitted" className="space-y-3">
+            <Tabs defaultValue="submitted"><TabsList><TabsTrigger value="submitted">לקוחות שהגשתי</TabsTrigger><TabsTrigger value="leftover">לקוחות עודפים</TabsTrigger></TabsList><TabsContent value="leftover"><LeftoverLeadsDialog inline /></TabsContent><TabsContent value="submitted" className="space-y-3">
             {/* Automated AI callbacks, including failures only partners can see. */}
             <AffiliateCallAttemptsCard />
             <div className="grid gap-2 sm:grid-cols-3">
@@ -1148,7 +1148,7 @@ export default function AffiliatePortal({ activityOnly = false, initialTab = 'ma
             ) : filteredSubmissions.length === 0 ? (
               <Card className="border-dashed border-slate-200">
                 <CardContent className="p-10 text-center text-sm text-slate-500">
-                  עוד לא הגשתם לידים
+                  עוד לא הגשתם לקוחות
                 </CardContent>
               </Card>
             ) : (
@@ -1349,7 +1349,7 @@ export default function AffiliatePortal({ activityOnly = false, initialTab = 'ma
             <div className="space-y-6 py-6">
               <ClearFilterButton active={activeFilterCount > 0 || !!search.trim()} onClear={clearFilters} />
               <div className="space-y-3">
-                <Label>סוג הליד</Label>
+                <Label>סוג הלקוח</Label>
                 <div className="flex flex-wrap gap-2">
                   {LEAD_TYPE_ORDER.map((key) => {
                     const active = leadFilter.types.includes(key);

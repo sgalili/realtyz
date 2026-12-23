@@ -82,7 +82,7 @@ const PRIORITY_BORDER: Record<CommandTask['priority'], string> = {
 const TAB_LABEL: Record<SectionTab, string> = {
   tours: 'סיורים',
   tasks: 'משימות',
-  leads: 'לידים',
+  leads: 'לקוחות',
   demos: 'הדגמות',
   notes: 'הערות',
   calls: 'שיחות',
@@ -126,7 +126,7 @@ function dueLabel(dueAt: string | null) {
 const ADD_LABEL: Record<SectionTab, string> = {
   tours: 'סיור חדש',
   tasks: 'משימה חדשה',
-  leads: 'ליד חדש',
+  leads: 'לקוח חדש',
   demos: 'הדגמה חדשה',
   notes: 'הערה חדשה',
   calls: 'שיחה חדשה',

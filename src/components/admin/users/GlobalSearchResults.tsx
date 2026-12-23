@@ -12,7 +12,7 @@ const kindOf = (h: Hit) => (h.source === 'lead' || h.source === 'crm') && h.extr
 
 const SOURCE: Record<string, string> = {
   crm: 'איש קשר',
-  lead: 'ליד',
+  lead: 'לקוח',
   marketing: 'חברת שיווק',
   developer: 'יזם',
   partner: 'מתווך שותף',

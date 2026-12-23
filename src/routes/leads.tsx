@@ -3,7 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { LeadCRM, ProtectedRoute } from "@/app/AppRoutes";
 
 export const Route = createFileRoute("/leads")({
-  head: () => appRouteHead('ניהול לידים'),
+  head: () => appRouteHead('ניהול לקוחות'),
   component: () => (
     <ProtectedRoute allowGuestDemo><LeadCRM /></ProtectedRoute>
   ),

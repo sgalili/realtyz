@@ -30,7 +30,7 @@ type TourStep = {
 };
 
 const BROKER_STEPS: TourStep[] = [
-  { title: 'TORAFF מנהלת את הלידים שלך 24/7' },
+  { title: 'TORAFF מנהלת את הלקוחות שלך 24/7' },
   { title: 'נכיר אותך רגע לפני שמתחילים', profileForm: true },
   { title: 'לוח הבקרה אומר לך מה לעשות עכשיו', cta: { label: 'פתח את משימות היום', to: '/command-center' } },
   { title: 'תיבה אחת לכל הערוצים', cta: { label: 'פתח שיחות', to: '/live-conversations' } },
@@ -44,7 +44,7 @@ const PARTNER_STEPS: TourStep[] = [
   { title: 'נכיר אותך רגע לפני שמתחילים', profileForm: true },
   { title: 'בוחרים נכס ומקבלים קישור שיווק אישי', cta: { label: 'פתח שיווק שותפים', to: '/affiliate-network' } },
   { title: 'צ׳אטים ללקוחות וקהילה לשיתופי פעולה', cta: { label: 'פתח צ׳אטים', to: '/partner/chats' } },
-  { title: 'כל ליד, פנייה ותגמול במקום אחד', cta: { label: 'פתח לידים', to: '/partner/contacts' } },
+  { title: 'כל ליד, פנייה ותגמול במקום אחד', cta: { label: 'פתח לקוחות', to: '/partner/contacts' } },
 ];
 
 /** Private property owner flow: their own properties, leads and rewards. */

@@ -44,7 +44,7 @@ export default function PublishingHistory() {
       <Tabs defaultValue="posts" dir="rtl">
       <TabsList>
         <TabsTrigger value="posts">פוסטים שפורסמו</TabsTrigger>
-        <TabsTrigger value="leads">לידים שהתקבלו</TabsTrigger>
+        <TabsTrigger value="leads">לקוחות שהתקבלו</TabsTrigger>
       </TabsList>
       <TabsContent value="leads"><LeadsHistory /></TabsContent>
       <TabsContent value="posts" className="space-y-4">

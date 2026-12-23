@@ -666,7 +666,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       if (isDemoMode) {
         setMaxAvailableVoters(1_000_000);
         setTotalRecipients(DEMO_TOTAL_VOTERS);
-        setRecipientSource(`כל הלידים במערכת (${DEMO_TOTAL_VOTERS.toLocaleString('he-IL')})`);
+        setRecipientSource(`כל הלקוחות במערכת (${DEMO_TOTAL_VOTERS.toLocaleString('he-IL')})`);
         setFilterCount(DEMO_TOTAL_VOTERS);
         setCityOptions(DEMO_CITIES);
         setTagOptions(DEMO_TAGS);
@@ -755,7 +755,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     setRecipientSource('picker');
     setListFileName(null);
     setVoterPickerOpen(false);
-    toast.success(`נבחרו ${clamped.toLocaleString('he-IL')} לידים מהמערכת`);
+    toast.success(`נבחרו ${clamped.toLocaleString('he-IL')} לקוחות מהמערכת`);
   }, [filterCount]);
 
   const previewText = useMemo(() => personalize(messageBody), [messageBody]);
@@ -1394,7 +1394,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                     const handleCardClick = () => {
                       if (channel.id === 'ivr' && onIvrOpen && !disabledForLead) { onIvrOpen(); return; }
                       if (disabledForLead) {
-                        toast.info('לליד זה אין כתובת/מספר מתאים לערוץ זה.');
+                        toast.info('ללקוח זה אין כתובת/מספר מתאים לערוץ זה.');
                         return;
                       }
                       if (isPending) {
@@ -1409,7 +1409,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                       toggleChannel(channel.id);
                     };
                     const disabledTitle = disabledForLead
-                      ? 'אין יעד זמין לליד זה בערוץ הזה'
+                      ? 'אין יעד זמין ללקוח זה בערוץ הזה'
                       : disabledForIntegration
                         ? 'הערוץ אינו מחובר בהגדרות המשרד'
                         : undefined;
@@ -1833,7 +1833,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         <label className="flex items-center gap-2 rounded-md border border-border/60 bg-background px-2.5 py-1.5 cursor-pointer">
                           <Shield className={`h-3.5 w-3.5 ${humanOversight ? 'text-emerald-600 dark:text-emerald-400' : 'text-muted-foreground'}`} />
                           <span className="text-[11.5px] font-medium text-foreground leading-tight">
-                            העבר לטיפול אנושי אם הליד כועס
+                            העבר לטיפול אנושי אם הלקוח כועס
                           </span>
                           <Switch
                             checked={humanOversight}
@@ -1976,8 +1976,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
       <Dialog open={voterPickerOpen} onOpenChange={setVoterPickerOpen}>
         <DialogContent className="max-w-lg" dir="rtl">
           <DialogHeader>
-            <DialogTitle>בחירת לידים מהמערכת</DialogTitle>
-            <DialogDescription>סננו לפי עיר, תגית עניין, סטטוס ונאמנות. ברירת המחדל היא כלל הלידים.</DialogDescription>
+            <DialogTitle>בחירת לקוחות מהמערכת</DialogTitle>
+            <DialogDescription>סננו לפי עיר, תגית עניין, סטטוס ונאמנות. ברירת המחדל היא כלל הלקוחות.</DialogDescription>
           </DialogHeader>
           {dedicatedChannel === 'whatsapp' ? <WaAudiencePanel key={workspaceId} onApply={targets => {
             setWaAudienceTargets(targets.map(target => ({ id: target.leadId, full_name: target.name, phone_number: target.id.replace('@c.us', ''), city: target.city, email: null })));
@@ -2029,7 +2029,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
           </div>
           <div className="rounded-md bg-primary/5 p-3 text-center text-sm">
             {filterLoading ? 'מחשב...' : (
-              <>נמצאו <span className="font-bold text-primary">{filterCount.toLocaleString('he-IL')}</span> לידים תואמים</>
+              <>נמצאו <span className="font-bold text-primary">{filterCount.toLocaleString('he-IL')}</span> לקוחות תואמים</>
             )}
           </div>
           <DialogFooter>

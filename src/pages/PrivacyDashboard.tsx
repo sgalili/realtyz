@@ -116,7 +116,7 @@ export default function PrivacyDashboard() {
         _lead_id: lead.id,
       });
       if (error) throw error;
-      toast.success('כל ההיסטוריה של הליד נמחקה לצמיתות');
+      toast.success('כל ההיסטוריה של הלקוח נמחקה לצמיתות');
       await logAuditEvent({
         action: 'privacy_delete_lead',
         targetTable: 'leads',
@@ -195,7 +195,7 @@ export default function PrivacyDashboard() {
                   <div key={i} className="p-3"><Skeleton className="h-12 w-full" /></div>
                 ))
               ) : (leads ?? []).length === 0 ? (
-                <div className="p-6 text-sm text-muted-foreground text-center">לא נמצאו לידים</div>
+                <div className="p-6 text-sm text-muted-foreground text-center">לא נמצאו לקוחות</div>
               ) : (
                 (leads ?? []).map((lead) => (
                   <div key={lead.id} className="p-3 flex items-center justify-between gap-3 hover:bg-accent/30">
@@ -225,7 +225,7 @@ export default function PrivacyDashboard() {
                           <AlertDialogHeader>
                             <AlertDialogTitle>מחיקה לצמיתות של {lead.full_name ?? formatPhoneDisplay(lead.phone_number)}?</AlertDialogTitle>
                             <AlertDialogDescription>
-                              פעולה זו תמחק <strong>בלתי-הפיכה</strong> את הליד וכל ההיסטוריה הקשורה אליו:
+                              פעולה זו תמחק <strong>בלתי-הפיכה</strong> את הלקוח וכל ההיסטוריה הקשורה אליו:
                               הודעות, צ׳אטים, שיחות, פגישות, לינקים לקביעת פגישה והתראות.
                               <br />הפעולה תירשם ביומן הביקורת.
                             </AlertDialogDescription>

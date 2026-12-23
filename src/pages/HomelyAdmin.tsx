@@ -221,7 +221,7 @@ export default function HomelyAdmin() {
           <DialogHeader>
             <DialogTitle>השבתת אינטגרציית Homely</DialogTitle>
             <DialogDescription>
-              השבתה תמנע מ‑{disableTarget?.full_name || disableTarget?.email} לשלוח לידים אוטומטית ל‑Homely עד שתפעיל מחדש.
+              השבתה תמנע מ‑{disableTarget?.full_name || disableTarget?.email} לשלוח לקוחות אוטומטית ל‑Homely עד שתפעיל מחדש.
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2">

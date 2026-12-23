@@ -34,6 +34,6 @@ describe('isolated client-type presentation', () => {
 
   it('keeps generic terminology only outside the four locked pages', () => {
     expect(clientPageKindFromPath('/lead-crm')).toBeNull();
-    expect(clientTypePresentation(undefined).addLabel).toBe('הוספת ליד');
+    expect(clientTypePresentation(undefined).addLabel).toBe('הוספת לקוח');
   });
 });

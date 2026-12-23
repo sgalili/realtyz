@@ -25,7 +25,7 @@ const PORTALS: Portal[] = [
   {
     id: 'homely',
     label: 'Homely',
-    description: 'התחברות לחשבון Homely (Webtiv) + מפתח API לדחיפת לידים אוטומטית אל OpenCard',
+    description: 'התחברות לחשבון Homely (Webtiv) + מפתח API לדחיפת לקוחות אוטומטית אל OpenCard',
     link: 'https://www.homely.co.il/',
     fields: [
       { col: 'homely_agency', label: 'קוד משרד (Client)', dir: 'ltr', placeholder: 'agency code' },

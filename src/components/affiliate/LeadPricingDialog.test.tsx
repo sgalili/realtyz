@@ -9,7 +9,7 @@ vi.mock('@tanstack/react-query', () => ({ useQuery: () => ({ data: { editable: s
 vi.mock('@/hooks/useAuth', () => ({ useAuth: () => ({ user: state.user }) }));
 vi.mock('@/hooks/useWorkspace', () => ({ useActiveWorkspaceOwnerId: () => 'workspace' }));
 vi.mock('@/lib/router-compat', () => ({ useNavigate: () => vi.fn(), useLocation: () => ({ pathname: '/', search: '' }) }));
-vi.mock('./RewardDialog', () => ({ RewardDialog: () => <div role="dialog"><label>הגדרות לידים<input aria-label="מחיר ליד" /></label></div> }));
+vi.mock('./RewardDialog', () => ({ RewardDialog: () => <div role="dialog"><label>הגדרות לקוחות<input aria-label="מחיר ליד" /></label></div> }));
 vi.mock('@/hooks/useAffiliateLicense', () => ({ useAffiliateLicense: () => ({ level4Unlocked: state.level4Unlocked }) }));
 const listing = { tier1_amount: 100, tier2_amount: 150, tier3_amount: 0, tier4_amount: 10000 } as MarketplaceListing;
 afterEach(() => { cleanup(); state.level4Unlocked = false; state.roles = []; state.user = { id: 'poster' }; });
@@ -84,14 +84,14 @@ describe('partner lead pricing information', () => {
   it('opens editable settings when the workspace-scoped authored row is authorized', () => {
     state.editable = { id: 'listing' };
     render(<LeadPricingDialog listing={listing} />);
-    fireEvent.click(screen.getByRole('button', { name: 'מחירים לידים' }));
+    fireEvent.click(screen.getByRole('button', { name: 'מחירים לקוחות' }));
     expect(screen.getByRole('textbox', { name: 'מחיר ליד' })).toBeTruthy();
     state.editable = null;
   });
   it('opens read-only lead details for a partner without pricing inputs', () => {
     state.editable = null;
     render(<LeadPricingDialog listing={listing} />);
-    fireEvent.click(screen.getByRole('button', { name: 'מחירים לידים' }));
+    fireEvent.click(screen.getByRole('button', { name: 'מחירים לקוחות' }));
     expect(screen.queryByText('מקס׳ ב24 שעות')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
   });

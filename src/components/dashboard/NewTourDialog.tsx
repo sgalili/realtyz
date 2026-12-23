@@ -379,7 +379,7 @@ export function NewTourDialog({ open, onOpenChange, tour = null }: { open: boole
                       variant="ghost"
                       size="icon"
                       className="absolute left-1 top-1/2 h-7 w-7 -translate-y-1/2"
-                      title="הוספת ליד חדש"
+                      title="הוספת לקוח חדש"
                       onClick={() => setNewContactOpen(true)}
                     >
                       <Plus className="h-4 w-4" />

@@ -286,12 +286,12 @@ export function StrategicGrowthSlider() {
               const pct = Math.min(100, Math.round((activeLeads / leadsNeeded) * 100));
               const encouragement =
                 pct >= 100
-                  ? 'ניהול הלידים שלך מוכן ליעד 🎯'
+                  ? 'ניהול הלקוחות שלך מוכן ליעד 🎯'
                   : pct >= 66
-                    ? 'כמעט שם — המשך לטפח לידים'
+                    ? 'כמעט שם — המשך לטפח לקוחות'
                     : pct >= 33
-                      ? 'בדרך הנכונה — הוסף עוד לידים איכותיים'
-                      : 'בוא נמלא את ניהול הלידים יחד';
+                      ? 'בדרך הנכונה — הוסף עוד לקוחות איכותיים'
+                      : 'בוא נמלא את ניהול הלקוחות יחד';
               return (
                 <div
                   key={`pipeline-${projected}`}
@@ -299,21 +299,21 @@ export function StrategicGrowthSlider() {
                 >
                   <div className="flex items-center gap-1.5 text-[12px] font-medium text-primary/75">
                     <Activity className="h-3 w-3" />
-                    <span>בריאות ניהול הלידים</span>
+                    <span>בריאות ניהול הלקוחות</span>
                     <span className="text-primary/40">·</span>
                     <span className="tabular-nums">
-                      עסקה ≈ <span className="font-bold text-primary">{ACTIVE_LEADS_PER_DEAL}</span> לידים פעילים
+                      עסקה ≈ <span className="font-bold text-primary">{ACTIVE_LEADS_PER_DEAL}</span> לקוחות פעילים
                     </span>
                   </div>
                   <Progress
                     value={pct}
                     className="h-1.5 w-full transition-all duration-500"
-                    aria-label="התקדמות ניהול לידים"
+                    aria-label="התקדמות ניהול לקוחות"
                   />
                   <p className="text-[11px] tabular-nums text-muted-foreground">
                     <span className="font-semibold text-primary">{formatNumber(activeLeads)}</span>
                     {' / '}
-                    <span>{formatNumber(leadsNeeded)}</span> לידים בניהול לידים
+                    <span>{formatNumber(leadsNeeded)}</span> לקוחות בניהול לקוחות
                     <span className="text-primary/40"> · </span>
                     <span className="text-primary/80">{encouragement}</span>
                   </p>

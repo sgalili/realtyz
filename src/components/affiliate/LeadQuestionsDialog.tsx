@@ -24,7 +24,7 @@ export function LeadQuestionsEditor({ questions, onChange }: { questions: string
             <Plus className="h-4 w-4" />הוספת שאלה
           </Button>
           <p className="text-xs text-muted-foreground">
-            שלוש השאלות הראשונות כלולות במחיר הליד. כל שאלה נוספת מוסיפה ₪{EXTRA_QUESTION_COST} למחיר הליד
+            שלוש השאלות הראשונות כלולות במחיר הלקוח. כל שאלה נוספת מוסיפה ₪{EXTRA_QUESTION_COST} למחיר הלקוח
             {extra > 0 ? ` (כרגע ${extra} שאלות נוספות · ₪${extra * EXTRA_QUESTION_COST})` : ''}.
           </p>
         </div>);

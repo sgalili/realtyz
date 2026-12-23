@@ -326,13 +326,13 @@ export default function NotificationCenter() {
         // same burst can never produce a second toast later.
         alsoSeen: g.ids,
         msg: g.count > 1
-          ? `${g.count} הודעות חדשות מ${g.row.leads?.full_name || 'ליד'}`
-          : `הודעה חדשה מ${g.row.leads?.full_name || 'ליד'}`,
+          ? `${g.count} הודעות חדשות מ${g.row.leads?.full_name || 'לקוח'}`
+          : `הודעה חדשה מ${g.row.leads?.full_name || 'לקוח'}`,
       })),
       ...ritaSmsReplies.map((n: any) => ({ id: `rita-${n.id}`, at: n.created_at, msg: n.title || 'ריטה השיבה ב-SMS' })),
       ...visitorAlerts.filter(n => n.event_type === 'template_approved' || n.event_type === 'app_feedback').map(n => ({ id: n.event_type === 'app_feedback' ? `visitor-${n.id}` : `template-${n.id}`, at: n.created_at, msg: n.title })),
       ...tours.map((t: any) => ({ id: t.id, at: t.created_at, msg: `סיור חדש נקבע: ${t.client_name || 'לקוח'}` })),
-      ...newLeads.map((l: any) => ({ id: `lead-${l.id}`, at: l.created_at, msg: `ליד חדש נכנס: ${l.full_name || 'ליד חדש'}` })),
+      ...newLeads.map((l: any) => ({ id: `lead-${l.id}`, at: l.created_at, msg: `לקוח חדש נכנס: ${l.full_name || 'לקוח חדש'}` })),
     ];
     // First pass after mount: remember everything without notifying.
     const baseline = !baselinedRef.current;
@@ -619,10 +619,10 @@ export default function NotificationCenter() {
             return (
               <NotifRow key={key} {...rowProps([key], `/lead-crm/${l.id}`, l.created_at)}>
                 <div className="flex min-w-0 items-center gap-1.5 text-xs font-semibold text-primary">
-                  <UserPlus className="h-3.5 w-3.5 shrink-0" />ליד חדש
+                  <UserPlus className="h-3.5 w-3.5 shrink-0" />לקוח חדש
                 </div>
                 <div className="mt-1.5">
-                  <PersonLine name={l.full_name || 'ליד חדש'} phone={l.phone_number} avatarUrl={l.profile_picture_url} />
+                  <PersonLine name={l.full_name || 'לקוח חדש'} phone={l.phone_number} avatarUrl={l.profile_picture_url} />
                 </div>
                 {l.interest_tag && <p className="mt-1 text-xs text-muted-foreground">{l.interest_tag}</p>}
               </NotifRow>
@@ -648,7 +648,7 @@ export default function NotificationCenter() {
             <NotifRow key={m.lead_id ?? m.id} {...rowProps([m.id, ...extraIds], m.lead_id ? `/inbox?chat=${m.lead_id}&message=${m.id}` : null, m.created_at)}>
               <div className="flex min-w-0 items-center gap-2">
                 <div className="min-w-0 flex-1">
-                  <PersonLine name={m.leads?.full_name || 'ליד'} phone={m.leads?.phone_number} avatarUrl={m.leads?.profile_picture_url} />
+                  <PersonLine name={m.leads?.full_name || 'לקוח'} phone={m.leads?.phone_number} avatarUrl={m.leads?.profile_picture_url} />
                 </div>
                 {count > 1 && (
                   <span className="shrink-0 rounded-full bg-emerald-600/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">
@@ -668,7 +668,7 @@ export default function NotificationCenter() {
                 <div className="flex min-w-0 items-start gap-2.5">
                   <RitaSquareAvatar semi={isSemiMode(n.delivery_result)} />
                   <div className="min-w-0 flex-1 space-y-1">
-                    {lead ? <PersonLine name={lead.full_name || 'ליד'} phone={lead.phone_number} avatarUrl={lead.profile_picture_url} /> : null}
+                    {lead ? <PersonLine name={lead.full_name || 'לקוח'} phone={lead.phone_number} avatarUrl={lead.profile_picture_url} /> : null}
                     <p className="flex items-center gap-1 text-[11px] font-semibold text-muted-foreground"><MessageCircle className="h-3 w-3 shrink-0" />השיבה בהודעת SMS</p>
                     {n.body && <p className="whitespace-pre-wrap text-sm text-foreground/80">{n.body}</p>}
                   </div>
@@ -683,7 +683,7 @@ export default function NotificationCenter() {
               <NotifRow key={a.id} {...rowProps([a.id], a.lead_id ? `/inbox?chat=${a.lead_id}&message=${a.id}` : null, a.created_at)}>
                 <div className="flex min-w-0 items-center gap-1.5">
                   <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" />
-                  <span className="min-w-0 text-sm group-data-[unread=true]:font-bold">{voterMap[a.lead_id ?? ''] || 'ליד'}</span>
+                  <span className="min-w-0 text-sm group-data-[unread=true]:font-bold">{voterMap[a.lead_id ?? ''] || 'לקוח'}</span>
                   {keyword && (
                     <span className="shrink-0 rounded-full bg-destructive/15 px-1.5 py-0.5 text-[10px] font-medium text-destructive">
                       {keyword}

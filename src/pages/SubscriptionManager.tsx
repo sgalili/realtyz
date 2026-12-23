@@ -292,7 +292,7 @@ function CalculatorBody() {
   const unitSingular = terms.seat;          // עסקה / מושב
   const unitPlural = terms.seats;           // עסקאות / מושבים
   const voterPlural = terms.votes;          // קולות / מתפקדים
-  const memberPlural = terms.voters;        // לידים / מתפקדים
+  const memberPlural = terms.voters;        // לקוחות / מתפקדים
 
   const mandates = selectedMandates;
   const handleMandates = (n: number) => setSelectedMandates(n);
@@ -606,12 +606,12 @@ function CalculatorBody() {
                   </button>
                 </div>
                 <div className="mt-3 text-center text-[12.5px] font-medium text-muted-foreground">
-                  הערכת שיעור המרה: עסקה סגורה אחת לכל ~60 לידים מוסמכים
+                  הערכת שיעור המרה: עסקה סגורה אחת לכל ~60 לקוחות מוסמכים
                 </div>
                 <div className="mt-1 text-center text-[11px] text-muted-foreground/80">
                   {mandates === 1
-                    ? `יעד: עסקה סגורה אחת ≈ ${formatILS(60)} לידים מוסמכים בניהול לידים`
-                    : `יעד: ${mandates} עסקאות סגורות ≈ ${formatILS(mandates * 60)} לידים מוסמכים בניהול לידים`}
+                    ? `יעד: עסקה סגורה אחת ≈ ${formatILS(60)} לקוחות מוסמכים בניהול לקוחות`
+                    : `יעד: ${mandates} עסקאות סגורות ≈ ${formatILS(mandates * 60)} לקוחות מוסמכים בניהול לקוחות`}
                 </div>
               </div>
 
@@ -625,7 +625,7 @@ function CalculatorBody() {
                 >
                   <span className="flex items-center gap-2 text-[13px] font-semibold text-foreground">
                     <SlidersHorizontal className="h-4 w-4 text-primary" />
-                    פילוח קהל (Leading) · רשימות לידים
+                    פילוח קהל (Leading) · רשימות לקוחות
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="text-[11px] tabular-nums text-muted-foreground">{formatILS(listSize)}</span>
@@ -650,7 +650,7 @@ function CalculatorBody() {
                     >
                       <div className="mt-3 space-y-4 rounded-lg border border-border bg-secondary/40 p-4">
                         <div className="text-[12px] text-muted-foreground">
-                          כמה לידים יש לכם במאגר / ברשימות הפעילות?
+                          כמה לקוחות יש לכם במאגר / ברשימות הפעילות?
                         </div>
 
                         {/* Warm */}
@@ -684,7 +684,7 @@ function CalculatorBody() {
                               <span className="inline-block h-2 w-2 rounded-full bg-emerald-500" />
                               {isPrimaries ? 'פוטנציאל מתפקדים' : 'רשימה קרה'}
                               <InfoTip title={isPrimaries ? 'פוטנציאל מתפקדים' : 'רשימה קרה'}>
-                                לידים פוטנציאליים שעדיין לא מכירים אתכם. שיעור המרה נמוך ({coldPct}%) אך הקהל גדול בהרבה.
+                                לקוחות פוטנציאליים שעדיין לא מכירים אתכם. שיעור המרה נמוך ({coldPct}%) אך הקהל גדול בהרבה.
                               </InfoTip>
                             </div>
                             <span className="text-[12.5px] font-bold tabular-nums text-foreground">{formatILS(coldSize)}</span>
@@ -707,8 +707,8 @@ function CalculatorBody() {
 
                 {inputsTouched && listShortfall && (
                   <WarnBlock>
-                    התמהיל מניב <span className="font-black">{formatILS(projectedVotes)}</span> לידים מוסמכים, מתוך{' '}
-                    <span className="font-black">{formatILS(requiredVotes)}</span> לידים נדרשים ליעד של {mandates} עסקאות סגורות.
+                    התמהיל מניב <span className="font-black">{formatILS(projectedVotes)}</span> לקוחות מוסמכים, מתוך{' '}
+                    <span className="font-black">{formatILS(requiredVotes)}</span> לקוחות נדרשים ליעד של {mandates} עסקאות סגורות.
                     <button
                       type="button"
                       onClick={() => handleMandatesChange(Math.max(1, optimizedMandates))}
@@ -860,9 +860,9 @@ function CalculatorBody() {
 
                     <ResourceSlider
                       icon={<AudioLines className="h-4 w-4 text-primary" />}
-                      title="שיחות סינון לידים (AI)"
+                      title="שיחות סינון לקוחות (AI)"
                       rateNote={`₪${VOICE_RATE.toFixed(2)} / דקה`}
-                      info={<>סוכן AI קולי שמסנן לידים נכנסים, מאמת תקציב, צרכי דיור ולוחות זמנים — ומעביר אליך רק לידים חמים ומוכנים לפגישה. מחירים: דקות בפועל × ₪{VOICE_RATE.toFixed(2)}.</>}
+                      info={<>סוכן AI קולי שמסנן לקוחות נכנסים, מאמת תקציב, צרכי דיור ולוחות זמנים — ומעביר אליך רק לקוחות חמים ומוכנים לפגישה. מחירים: דקות בפועל × ₪{VOICE_RATE.toFixed(2)}.</>}
                       min={0} max={Math.max(suggestedVoiceMinutes * 3, 50_000)} step={500}
                       value={effectiveVoiceMinutes}
                       onChange={(v) => { setVoiceVolume(v); setVoiceTouched(true); }}
@@ -966,7 +966,7 @@ function CalculatorBody() {
                     {voiceEnabled && (
                       <FormulaRow
                         icon={<AudioLines className="h-3.5 w-3.5 text-violet-500" />}
-                        label={`${formatCompact(effectiveVoiceMinutes)} דקות שיחות סינון לידים (AI)`}
+                        label={`${formatCompact(effectiveVoiceMinutes)} דקות שיחות סינון לקוחות (AI)`}
                         value={monthlyVoiceCost}
                       />
                     )}
@@ -988,8 +988,8 @@ function CalculatorBody() {
                       <FormulaRow
                         icon={<AlertTriangle className="h-3.5 w-3.5 text-orange-500" />}
                         label={dbTier2Active
-                          ? `דמי אחסון מאגר לידים, מעל ${formatCompact(DB_TIER_2_THRESHOLD)} לידים`
-                          : `דמי אחסון מאגר לידים, מעל ${formatCompact(DB_TIER_1_THRESHOLD)} לידים`}
+                          ? `דמי אחסון מאגר לקוחות, מעל ${formatCompact(DB_TIER_2_THRESHOLD)} לקוחות`
+                          : `דמי אחסון מאגר לקוחות, מעל ${formatCompact(DB_TIER_1_THRESHOLD)} לקוחות`}
                         value={audienceScalingFee}
                       />
                     )}
@@ -1073,7 +1073,7 @@ function CalculatorBody() {
             />
             <ResourceFeatureCard
               icon={<AudioLines className="h-5 w-5" />}
-              title="שיחות סינון לידים (AI)"
+              title="שיחות סינון לקוחות (AI)"
               value={`${formatCompact(includedVoiceMinutes)} דקות`}
               note={`עלות מעבר: ₪${VOICE_RATE.toFixed(2)} לדקה`}
             />
@@ -1093,7 +1093,7 @@ function CalculatorBody() {
         </section>
 
         <p className="mx-auto mt-8 max-w-3xl text-center text-[11px] leading-relaxed text-muted-foreground">
-          החישוב מבוסס על תמהיל רשימות לידים: {warmPct}% המרה ללידים חמים ו-{coldPct}% ללידים קרים בעבודה אינטנסיבית עם TORAFF.
+          החישוב מבוסס על תמהיל רשימות לקוחות: {warmPct}% המרה ללידים חמים ו-{coldPct}% ללידים קרים בעבודה אינטנסיבית עם TORAFF.
           המספרים המוצגים הם הערכה מקצועית בלבד ואינם מהווים התחייבות לתוצאת מכירות. המחיר אינו כולל מע״מ ועלויות מדיה ישירות ל-Meta.
         </p>
       </div>

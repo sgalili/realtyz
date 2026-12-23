@@ -20,10 +20,10 @@ describe('sidebar wallet and incoming-lead counter', () => {
   it('shows credits, keeps the counter visible at zero and closes drawer on wallet navigation', () => {
     render(<SidebarWalletIndicator />);
     expect(screen.getByText('800')).toBeInTheDocument();
-    expect(screen.getByText('לידים')).toBeInTheDocument();
-    expect(screen.getByLabelText('מספר לידים שהתקבלו')).toHaveTextContent('0');
+    expect(screen.getByText('לקוחות')).toBeInTheDocument();
+    expect(screen.getByLabelText('מספר לקוחות שהתקבלו')).toHaveTextContent('0');
     expect(screen.queryByText('חדשים')).not.toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'הסבר על לידים חדשים' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'הסבר על לקוחות חדשים' })).not.toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'ארנק ותשלומים' }));
     expect(mocks.mobile).toHaveBeenCalledWith(false);
     expect(mocks.desktop).toHaveBeenCalledWith(false);
@@ -32,10 +32,10 @@ describe('sidebar wallet and incoming-lead counter', () => {
   it('puts the live counter before the label and closes on navigation', () => {
     mocks.count = 3;
     render(<SidebarWalletIndicator />);
-    const button = screen.getByRole('button', { name: 'לידים שהתקבלו: 3' });
-    const badge = screen.getByLabelText('מספר לידים שהתקבלו');
+    const button = screen.getByRole('button', { name: 'לקוחות שהתקבלו: 3' });
+    const badge = screen.getByLabelText('מספר לקוחות שהתקבלו');
     expect(button).toContainElement(badge);
-    expect(badge.compareDocumentPosition(screen.getByText('לידים')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(badge.compareDocumentPosition(screen.getByText('לקוחות')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByRole('button', { name: /מה מייצג/ })).not.toBeInTheDocument();
     fireEvent.click(button);
     expect(mocks.navigate).toHaveBeenCalledWith('/clients/buyers');
@@ -50,8 +50,8 @@ describe('sidebar wallet and incoming-lead counter', () => {
     mocks.brokersOnly = true;
     const dispatch = vi.spyOn(window, 'dispatchEvent');
     render(<SidebarWalletIndicator />);
-    expect(screen.queryByLabelText('מספר לידים שהתקבלו')).toBeNull();
-    expect(screen.queryByText('לידים')).toBeNull();
+    expect(screen.queryByLabelText('מספר לקוחות שהתקבלו')).toBeNull();
+    expect(screen.queryByText('לקוחות')).toBeNull();
     expect(screen.queryByRole('button', { name: 'הגדרות' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'הדרכה' }));
     expect(dispatch.mock.calls.some(([event]) => event.type === APP_TOUR_EVENT)).toBe(true);
@@ -62,9 +62,9 @@ describe('sidebar wallet and incoming-lead counter', () => {
     mocks.brokersOnly = true;
     mocks.count = 4;
     render(<SidebarWalletIndicator />);
-    expect(screen.queryByText('לידים')).toBeNull();
-    expect(screen.queryByLabelText('מספר לידים שהתקבלו')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'לידים שהתקבלו: 4' })).toBeNull();
+    expect(screen.queryByText('לקוחות')).toBeNull();
+    expect(screen.queryByLabelText('מספר לקוחות שהתקבלו')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'לקוחות שהתקבלו: 4' })).toBeNull();
     expect(screen.getByRole('button', { name: 'ארנק ותשלומים' })).toBeInTheDocument();
   });
 });

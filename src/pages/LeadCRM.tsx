@@ -190,11 +190,11 @@ const SOURCE_LABEL_HE: Record<string, string> = {
 
 /** Hebrew display dictionary for the "סטטוס לקוח" (lead_stage) dropdown. */
 const STAGE_LABEL_HE: Record<string, string> = {
-  new: 'ליד חדש',
-  new_lead: 'ליד חדש',
+  new: 'לקוח חדש',
+  new_lead: 'לקוח חדש',
   contacted: 'יצר קשר',
   engaging: 'בטיפול',
-  cold: 'ליד קר',
+  cold: 'לקוח קר',
   qualified: 'ליד מוסמך',
   touring: 'בסיור נכסים',
   offer_pending: 'ממתין להצעה',
@@ -299,9 +299,9 @@ const interestHebrew: Record<string, string> = {
 };
 const statusHebrew: Record<string, string> = {
   // Real-estate CRM lead statuses (Hebrew only in the UI)
-  new: 'ליד חדש',
-  lead: 'ליד חדש',
-  cold: 'ליד קר',
+  new: 'לקוח חדש',
+  lead: 'לקוח חדש',
+  cold: 'לקוח קר',
   qualified: 'ליד מוסמך',
   negotiation: 'במשא ומתן',
   closed: 'נסגרה עסקה',
@@ -317,14 +317,14 @@ const SENTIMENT_LABEL_HE: Record<string, string> = {
 };
 
 const loyaltyConfig: Record<string, { label: string; color: string }> = {
-  cold: { label: 'ליד קר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
+  cold: { label: 'לקוח קר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
   qualified: { label: 'ליד מוסמך', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   negotiation: { label: 'במשא ומתן', color: 'bg-amber-500/15 text-amber-700 border-amber-300' },
   closed: { label: 'נסגר', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   // Legacy
   supporter: { label: 'נסגר', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
   active: { label: 'ליד מוסמך', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
-  lead: { label: 'ליד קר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
+  lead: { label: 'לקוח קר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
   inactive: { label: 'לא רלוונטי', color: 'bg-red-500/15 text-red-700 border-red-300' },
   contacted: { label: 'נוצר קשר', color: 'bg-slate-500/15 text-slate-700 border-slate-300' },
   voted: { label: 'נסגר', color: 'bg-emerald-500/15 text-emerald-700 border-emerald-300' },
@@ -716,7 +716,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     if (homelySyncing || !homelyConnected) return;
     setHomelySyncing(true);
     window.dispatchEvent(new Event('leads:busy:on'));
-    const t = toast.loading('מסנכרן לידים מהומלי...');
+    const t = toast.loading('מסנכרן לקוחות מהומלי...');
     try {
       const { data, error } = await supabase.functions.invoke('homely-leads', { body: { wipe_first: true } });
       if (error) throw error;
@@ -1217,10 +1217,12 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     return leads.filter((v) => {
       const stage = String((v as any).lead_stage || v.status || '');
       const score = computeLeadTemp(v);
-      const badge = ['closed','supporter','voted'].includes(stage) ? 'נסגר' : stage === 'negotiation' ? 'במשא ומתן' : stage === 'touring' ? 'בסיור נכסים' : score >= 60 ? 'ליד מוסמך' : score >= 30 ? 'בטיפול' : 'ליד קר';
+      const badge = ['closed','supporter','voted'].includes(stage) ? 'נסגר' : stage === 'negotiation' ? 'במשא ומתן' : stage === 'touring' ? 'בסיור נכסים' : score >= 60 ? 'ליד מוסמך' : score >= 30 ? 'בטיפול' : 'לקוח קר';
       return badge === profileFilter;
     });
   }, [leads, profileFilter]);
+  // The delete confirmation names the client in full.
+  const singleDeleteName = singleDeleteId ? String(((filtered ?? []) as any[]).find((l: any) => l.id === singleDeleteId)?.full_name ?? (selectedVoter?.id === singleDeleteId ? selectedVoter?.full_name ?? '' : '')).trim() : '';
   const listEmpty = !isLoading && filtered?.length === 0;
   // Nothing to search in the list on screen (the account, or only this tab or type, with no filter set): the magnifier hides.
   const noListFilter = !search && interestFilter === 'all' && cityFilter === 'all' && statusFilter === 'all' && profileFilter === 'all';
@@ -1300,9 +1302,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     }
 
     if (score >= 80) return { ...sent, score, badge: 'ליד רותח', emoji: '🌋', badgeClass: 'bg-red-600 text-white border-red-700' };
-    if (score >= 60) return { ...sent, score, badge: 'ליד חם',   emoji: '🔥', badgeClass: 'bg-orange-500 text-white border-orange-600' };
+    if (score >= 60) return { ...sent, score, badge: 'לקוח חם',   emoji: '🔥', badgeClass: 'bg-orange-500 text-white border-orange-600' };
     if (score >= 30) return { ...sent, score, badge: 'ליד פושר', emoji: '🌤️', badgeClass: 'bg-amber-400 text-amber-950 border-amber-500' };
-    return { ...sent, score, badge: 'ליד קר', emoji: '❄️', badgeClass: 'bg-slate-500 text-white border-slate-600' };
+    return { ...sent, score, badge: 'לקוח קר', emoji: '❄️', badgeClass: 'bg-slate-500 text-white border-slate-600' };
   };
 
 
@@ -1495,7 +1497,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       queryClient.invalidateQueries({ queryKey: ['leads-infinite'] }); queryClient.invalidateQueries({ queryKey: ['incoming-leads-count'] });
       queryClient.invalidateQueries({ queryKey: ['lead-filter-options'] });
       setSelectedIds(new Set());
-      toast.success(`${count ?? ids.length} לידים עודכנו לתגית "${tag}"`);
+      toast.success(`${count ?? ids.length} לקוחות עודכנו לתגית "${tag}"`);
     } catch (err: any) {
       toast.error('שגיאה בעדכון תגית: ' + (err?.message || ''));
     }
@@ -1579,7 +1581,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       ]);
       setSelectedIds(new Set());
       
-      toast.success(`${deleted} לידים נמחקו בהצלחה`);
+      toast.success(`${deleted} לקוחות נמחקו בהצלחה`);
     } finally {
       setDeleting(false);
     }
@@ -1612,7 +1614,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       setSingleDeleteId(null);
       setSelectedVoterId(null);
       if (routeLeadId) navigate(leadCategoryRoute(resolveLeadKind(selectedVoter)));
-      toast.success('הליד נמחק לצמיתות');
+      toast.success('הלקוח נמחק לצמיתות');
     } catch (err: any) {
       toast.error('מחיקה נכשלה: ' + (err?.message || 'שגיאה'));
     } finally {
@@ -1675,7 +1677,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     } catch (err: any) {
       const msg = String(err?.message || '');
       if (msg.includes('TRIAL_RECORD_LIMIT')) {
-        toast.error('מסלול הניסיון מוגבל ל-100 רשומות. שדרג עכשיו כדי לנהל את כל מאגר הלידים שלך', {
+        toast.error('מסלול הניסיון מוגבל ל-100 רשומות. שדרג עכשיו כדי לנהל את כל מאגר הלקוחות שלך', {
           duration: 8000,
           action: { label: 'שדרג עכשיו', onClick: () => window.location.assign('/wallet') },
         });
@@ -1999,7 +2001,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         ]);
 
         toast.success(
-          `ייבוא JSON הושלם: ${updated.toLocaleString('he-IL')} מספרי טלפון עודכנו, ${inserted.toLocaleString('he-IL')} לידים חדשים נוספו`,
+          `ייבוא JSON הושלם: ${updated.toLocaleString('he-IL')} מספרי טלפון עודכנו, ${inserted.toLocaleString('he-IL')} לקוחות חדשים נוספו`,
           { duration: 7000 },
         );
 
@@ -2140,6 +2142,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   });
   const selectedClientFemale = selectedVoter ? resolveLeadGender(selectedVoter as any) === 'female' : false;
   const selectedClientKindLabel = (selectedClientKinds.length ? selectedClientKinds : [selectedClientKind]).map(k => clientKindLabel(k, selectedClientFemale)).join(' · ');
+  const heroWhatsAppCount = (activeVoterMessages ?? []).filter((m: any) => (m?.channel ?? 'whatsapp') === 'whatsapp').length;
+  // The hero's WhatsApp button opens the chats panel of the open card.
+  useEffect(() => {
+    const open = () => setCardPanel('whatsapp');
+    window.addEventListener('client-card:chats', open);
+    return () => window.removeEventListener('client-card:chats', open);
+  }, []);
   useEffect(() => {
     const publishHero = () => window.dispatchEvent(new CustomEvent('client-card:hero', {
       detail: managedLeadOpen && selectedVoter ? {
@@ -2152,12 +2161,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         female: selectedClientFemale,
         avatarUrl: selectedVoter.profile_picture_url || null,
         phone: (selectedVoter.phone_number || effectiveWhatsApp(selectedVoter) || '').replace(/[^\d+]/g, '') || null,
+        chats: heroWhatsAppCount,
       } : null,
     }));
     publishHero();
     window.addEventListener('client-card:request-hero', publishHero);
     return () => window.removeEventListener('client-card:request-hero', publishHero);
-  }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url, selectedVoter?.phone_number, selectedClientKindLabel, selectedClientKind, selectedClientKinds.join(','), selectedClientFemale]);
+  }, [managedLeadOpen, selectedVoter?.id, selectedVoter?.full_name, selectedVoter?.profile_picture_url, selectedVoter?.phone_number, selectedClientKindLabel, selectedClientKind, selectedClientKinds.join(','), selectedClientFemale, heroWhatsAppCount]);
   useEffect(() => () => { window.dispatchEvent(new CustomEvent('client-card:hero', { detail: null })); }, []);
   useEffect(() => {
     const rename = async (event: Event) => {
@@ -2314,7 +2324,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               <SelectTrigger className="w-[160px] h-8 text-xs"><SelectValue placeholder="שלב" /></SelectTrigger>
               <SelectContent>
                 <SelectItem value="all">כל השלבים</SelectItem>
-                <SelectItem value="ליד קר">ליד קר</SelectItem>
+                <SelectItem value="לקוח קר">לקוח קר</SelectItem>
                 <SelectItem value="ליד מוסמך">ליד מוסמך</SelectItem>
                 <SelectItem value="בטיפול">בטיפול</SelectItem><SelectItem value="בסיור נכסים">בסיור נכסים</SelectItem><SelectItem value="במשא ומתן">במשא ומתן</SelectItem>
                 <SelectItem value="נסגר">נסגר</SelectItem>
@@ -2349,7 +2359,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         <CardContent className="p-0">
           {selectMode && <BulkClientActions count={selectedIds.size} names={(filtered ?? []).filter(v => selectedIds.has(v.id)).map(v => v.full_name || '')} actions={bulkActions} onExit={exitSelectMode}>
           {selectMode && bulkRitaPanel && <LeadsBulkRitaPanel ids={[...selectedIds]} onClose={() => setBulkRitaPanel(false)} onDone={() => { setBulkRitaPanel(false); exitSelectMode(); }} />}
-            <PersonalWhatsAppGate source="לידים" compact />
+            <PersonalWhatsAppGate source="לקוחות" compact />
           </BulkClientActions>}
           {/* An empty list shows only the centered empty state: no column headers, no table. */}
           {listEmpty && (() => {
@@ -2416,13 +2426,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             const status = v?.status || 'cold';
             const cfg = getLoyalty(status);
             const descriptions: Record<string, string> = {
-              cold: 'ליד קר — נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית. ריטה תנסה ליצור קשר ראשוני.',
+              cold: 'לקוח קר — נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית. ריטה תנסה ליצור קשר ראשוני.',
               qualified: 'ליד מוסמך — נוצר קשר, אומתו צרכים בסיסיים (תקציב/אזור/סוג נכס). מוכן לשלב הצגת נכסים.',
               negotiation: 'במשא ומתן — התקיים סיור או הוצגה הצעה. שלב רגיש: הסוכן מעדיף תשובה אישית של הברוקר.',
               closed: 'נסגר — העסקה הושלמה. הלקוח עובר למאגר חיזוק קשר ולא ייפנה אוטומטית.',
               contacted: 'נוצר קשר — בוצעה פנייה ראשונית. ממתינים לתגובה כדי להעלות לשלב הבא.',
               inactive: 'לא רלוונטי — לא מתאים כרגע. לא תישלחנה פניות עד שינוי ידני של הסטטוס.',
-              lead: 'ליד קר — נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית.',
+              lead: 'לקוח קר — נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית.',
               supporter: 'נסגר — העסקה הושלמה.',
               active: 'ליד מוסמך — קשר פעיל ושוטף.',
               voted: 'נסגר — העסקה הושלמה.',
@@ -2493,7 +2503,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
             // Creation event
             if (selectedVoter.created_at) {
-              events.push({ id: 'created', date: selectedVoter.created_at, type: 'created', label: 'נוסף למערכת', detail: selectedVoter.full_name || 'ליד חדש' });
+              events.push({ id: 'created', date: selectedVoter.created_at, type: 'created', label: 'נוסף למערכת', detail: selectedVoter.full_name || 'לקוח חדש' });
             }
 
             // Messages from messages table
@@ -2601,8 +2611,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 <div ref={cardTopRef} aria-hidden="true" className="h-px" style={heroGapFix ? { marginTop: heroGapFix } : undefined} />
                 <div ref={crmToolsRef} className="sticky top-0 z-30 bg-background" style={managedLeadOpen ? { top: 'var(--client-sticky-top, 0px)' } : undefined}>
                 <div className={`relative flex min-h-16 items-center justify-center pt-4 ${cardPanel ? 'pb-[22px]' : 'pb-[10px]'}`} role="toolbar" aria-label="פעולות לקוח">
-                  {/* Deleting the client: small and gray, at the left end of the tools row. */}
-                  <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="absolute left-1 top-5 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
                   {(() => {
                     const phoneDigits = (selectedVoter.phone_number || '').replace(/\D/g, '');
                     const inboundChannels = new Set(
@@ -2630,7 +2638,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                       }));
                     return (
                       <div className="flex h-10 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap sm:gap-2">
-                        <CardToolButton tone={RITA_TONE[selectedRitaMode as RitaMode] ?? 'rita'} active={cardPanel === 'rita'} label="מצב טיפול אוטומטי ללקוח זה" onClick={() => setCardPanel(p => p === 'rita' ? null : 'rita')}><RitaAutomationIcon showPlus mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} /></CardToolButton>
+                        {/* One order in every tools row: activity first on the right, then tasks, matching, signature, scan; deleting, then Rita at the far left. */}
+                        <CardToolButton tone="task" active={cardPanel === 'task'} label={clientTasks?.open.length ? `${clientTasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={clientTasks?.open.length ?? 0} /></CardToolButton>
+                        {selectedOwnerSide && <ClientMatchButton leadId={selectedVoter.id} inline open={cardPanel === 'clientMatching'} onOpenChange={open => setCardPanel(open ? 'clientMatching' : null)} />}
+                        {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={matchToolCount} /></CardToolButton>}
+                        {listingsEnabled && (
+                          <CardToolButton tone="signature" active={cardPanel === 'signature'} label="חתימה דיגיטלית" onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={clientSignatures?.open.length ?? 0} /></CardToolButton>
+                        )}
+                        <CardToolButton tone="scan" active={cardPanel === 'whatsappScan'} label="סריקת וואטסאפ" title="ייבוא וסריקת שיחת הוואטסאפ מול הלקוח" onClick={() => setCardPanel(p => p === 'whatsappScan' ? null : 'whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton>
                         {channels.map((c) => {
                           const base = `inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md bg-transparent transition-colors hover:bg-muted ${c.textClass} ${c.active ? '' : 'opacity-55'}`;
                           const aria = { 'aria-label': c.label, title: c.label } as const;
@@ -2638,14 +2653,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           if (c.key === 'whatsapp') return null;
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
-                        {listingsEnabled && (
-                          <CardToolButton tone="signature" active={cardPanel === 'signature'} label="חתימה דיגיטלית" onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={clientSignatures?.open.length ?? 0} /></CardToolButton>
-                        )}
-                        <CardToolButton tone="task" active={cardPanel === 'task'} label={clientTasks?.open.length ? `${clientTasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={clientTasks?.open.length ?? 0} /></CardToolButton>
-                        <CardToolButton tone="scan" active={cardPanel === 'whatsappScan'} label="סריקת וואטסאפ" title="ייבוא וסריקת שיחת הוואטסאפ מול הלקוח" onClick={() => setCardPanel(p => p === 'whatsappScan' ? null : 'whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton>
-                        {selectedOwnerSide && <ClientMatchButton leadId={selectedVoter.id} inline open={cardPanel === 'clientMatching'} onOpenChange={open => setCardPanel(open ? 'clientMatching' : null)} />}
-                        {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={matchToolCount} /></CardToolButton>}
-                        {channels.some(item => item.key === 'whatsapp') && <CardToolButton tone="chats" active={cardPanel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${selectedVoter.full_name || 'הלקוח'}`} disabled={channels.find(item => item.key === 'whatsapp')?.disabled} onClick={() => setCardPanel(p => p === 'whatsapp' ? null : 'whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={(activeVoterMessages ?? []).length} /></CardToolButton>}
+                  <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="inline-flex shrink-0 h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
+                        <CardToolButton tone={RITA_TONE[selectedRitaMode as RitaMode] ?? 'rita'} active={cardPanel === 'rita'} label="מצב טיפול אוטומטי ללקוח זה" onClick={() => setCardPanel(p => p === 'rita' ? null : 'rita')}><RitaAutomationIcon showPlus mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} /></CardToolButton>
                       </div>
                     );
                   })()}
@@ -2722,11 +2731,11 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           { v: '10000000+',       l: 'מעל 10M ₪' },
                         ];
                     const defaultStageOpts = [
-                      { v: 'new', l: 'ליד חדש' },
-                      { v: 'new_lead', l: 'ליד חדש' },
+                      { v: 'new', l: 'לקוח חדש' },
+                      { v: 'new_lead', l: 'לקוח חדש' },
                       { v: 'contacted', l: resolveLeadGender(selectedVoter) === 'female' ? 'יצרה קשר' : 'יצר קשר' },
                       { v: 'engaging', l: 'בטיפול' },
-                      { v: 'cold', l: 'ליד קר' }, { v: 'qualified', l: 'ליד מוסמך' },
+                      { v: 'cold', l: 'לקוח קר' }, { v: 'qualified', l: 'ליד מוסמך' },
                       // Property-stage options belong to property workspaces only.
                       ...(listingsEnabled
                         ? [
@@ -3110,9 +3119,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       <AlertDialog open={!!singleDeleteId} onOpenChange={(o) => { if (!deletingSingle && !o) setSingleDeleteId(null); }}>
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader>
-            <AlertDialogTitle className="text-destructive">מחיקת ליד</AlertDialogTitle>
+            <AlertDialogTitle className="text-destructive">{`מחיקת הלקוח ${singleDeleteName}`.trim()}</AlertDialogTitle>
             <AlertDialogDescription className="text-right">
-              האם אתה בטוח שברצונך למחוק ליד זה לצמיתות? הפעולה בלתי הפיכה.
+              {`האם אתה בטוח שברצונך למחוק את הלקוח ${singleDeleteName} לצמיתות? הפעולה בלתי הפיכה.`.replace('  ', ' ')}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -3193,12 +3202,12 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
 
   // Exactly the client card's order (right to left), then the recent activity with its count; the delete closes the row on the left.
   const tools: { key: string; node: ReactNode }[] = [
-    ...(listingsEnabled ? [{ key: 'signature', node: <CardToolButton tone="signature" active={panel === 'signature'} label="חתימה דיגיטלית" onClick={() => toggle('signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={signatures?.open.length ?? 0} /></CardToolButton> }] : []),
+    { key: 'activity', node: <CardToolButton tone="activity" active={panel === 'activity'} label={activities ? `${activities} פעילויות` : 'פעילות אחרונה'} onClick={() => toggle('activity')}><span className="relative inline-flex"><Activity className="h-[23px] w-[23px]" strokeWidth={1.8} />{activities > 0 && <ToolCountBadge count={activities} />}</span></CardToolButton> },
     { key: 'task', node: <CardToolButton tone="task" active={panel === 'task'} label={tasks?.open.length ? `${tasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => toggle('task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={tasks?.open.length ?? 0} /></CardToolButton> },
-    { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
     ...(ownerSide ? [{ key: 'clientMatching', node: <ClientMatchButton leadId={lead.id} inline open={panel === 'clientMatching'} onOpenChange={open => setPanel(open ? 'clientMatching' : null)} /> }] : []),
     ...(matchKind ? [{ key: 'matching', node: <CardToolButton tone="matching" active={panel === 'matching'} label="איתור נכסים" onClick={() => toggle('matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={linked.length + matched} /></CardToolButton> }] : []),
-    { key: 'activity', node: <CardToolButton tone="activity" active={panel === 'activity'} label={activities ? `${activities} פעילויות` : 'פעילות אחרונה'} onClick={() => toggle('activity')}><span className="relative inline-flex"><Activity className="h-[23px] w-[23px]" strokeWidth={1.8} />{activities > 0 && <ToolCountBadge count={activities} />}</span></CardToolButton> },
+    ...(listingsEnabled ? [{ key: 'signature', node: <CardToolButton tone="signature" active={panel === 'signature'} label="חתימה דיגיטלית" onClick={() => toggle('signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={signatures?.open.length ?? 0} /></CardToolButton> }] : []),
+    { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
   ];
   const deleteButton = <button type="button" aria-label={`מחיקת ${name}`} title="מחיקת הלקוח" onClick={() => onDelete(lead.id)} className="inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>;
 

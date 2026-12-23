@@ -163,7 +163,7 @@ export default function LeadEnrichmentPanel({ lead, hideEnrichmentButton, locked
       const updated = (data as any)?.updated ?? 0;
       const failed = (data as any)?.failed ?? 0;
       if (updated > 0)      toast.success('תמונת פרופיל סונכרנה מוואטסאפ');
-      else if (failed > 0)  toast.warning('לא נמצאה תמונת פרופיל פעילה לליד זה');
+      else if (failed > 0)  toast.warning('לא נמצאה תמונת פרופיל פעילה ללקוח זה');
       else                  toast.info('סריקה הושלמה — אין נתונים חדשים להעשרה');
       qc.invalidateQueries({ queryKey: ['leads-infinite'] });
     } catch (e: any) {
@@ -408,7 +408,7 @@ export function LeadEnrichmentButton({ lead }: { lead: any }) {
       const updated = (data as any)?.updated ?? 0;
       const failed = (data as any)?.failed ?? 0;
       if (updated > 0)      toast.success('תמונת פרופיל סונכרנה מוואטסאפ');
-      else if (failed > 0)  toast.warning('לא נמצאה תמונת פרופיל פעילה לליד זה');
+      else if (failed > 0)  toast.warning('לא נמצאה תמונת פרופיל פעילה ללקוח זה');
       else                  toast.info('סריקה הושלמה — אין נתונים חדשים להעשרה');
       qc.invalidateQueries({ queryKey: ['leads-infinite'] });
     } catch (e: any) {

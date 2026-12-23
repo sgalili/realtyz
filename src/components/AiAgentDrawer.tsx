@@ -112,9 +112,9 @@ interface Message {
 
 // Hebrew translations for common SQL/aggregate column names returned by ai-agent
 const COLUMN_HE: Record<string, string> = {
-  total_leads: 'סך לידים',
-  new_leads_count: 'לידים חדשים',
-  active_leads: 'לידים פעילים',
+  total_leads: 'סך לקוחות',
+  new_leads_count: 'לקוחות חדשים',
+  active_leads: 'לקוחות פעילים',
   active_listings: 'נכסים פעילים',
   total_listings: 'סך נכסים',
   published_listings: 'נכסים שפורסמו',
@@ -483,7 +483,7 @@ ${shareUrl}
   const sendPropertyOffer = useCallback(async (r: WebtivResult, recipientPhone: string | null) => {
     const phone = (recipientPhone || '').replace(/\D/g, '');
     if (!phone) {
-      toast.error('חסר מספר טלפון של הליד');
+      toast.error('חסר מספר טלפון של הלקוח');
       return;
     }
     const normalized = phone.startsWith('972') ? phone

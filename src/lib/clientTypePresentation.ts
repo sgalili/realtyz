@@ -80,7 +80,7 @@ export function clientTypeCount(kind: ClientPageKind, counts?: ClientTypeCounts)
 const GENERIC = {
   singular: 'לקוח', plural: 'לקוחות', addLabel: 'הוספת לקוח', importLabel: 'ייבוא לקוחות',
   dialogTitle: 'לקוח חדש', searchPlaceholder: 'חיפוש לקוחות ואנשי קשר', loadingLabel: 'טוען לקוחות...',
-  emptyLabel: 'עדיין אין לקוחות', emptyHint: 'כאן יופיעו כל הלקוחות שלך: מוכרים, קונים, משכירים ושוכרים.', noResultsLabel: 'לא נמצאו לידים', detailsTitle: 'דרישות', moneyLabel: 'תקציב',
+  emptyLabel: 'עדיין אין לקוחות', emptyHint: 'כאן יופיעו כל הלקוחות שלך: מוכרים, קונים, משכירים ושוכרים.', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'דרישות', moneyLabel: 'תקציב',
 } as const;
 
 export function isClientPageKind(value: unknown): value is ClientPageKind {

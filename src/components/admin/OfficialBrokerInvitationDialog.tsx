@@ -11,7 +11,7 @@ import { BROKER_STAGE_LABELS, type BrokerOnboardingStatus } from '@/lib/brokerOn
 import { getOfficialWaNumber, OFFICIAL_WABA_PHONE } from '@/lib/officialWa';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { publicUrl } from '@/lib/publicUrl';
-const FIRST_CONTACT_PREVIEW = 'היי {{1}},\n\nראיתי את המודעה שלך ב{{2}} ורציתי לשאול בקצרה: האם יעניין אותך לקבל גישה בחינם למערכת AI מתקדמת למתווכים, שמרכזת נכסים, לידים וקמפיינים במקום אחד?\n\nאם כן, פשוט השב ״כן״ ונמשיך מכאן.\nאם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.\n\nריטה | TORAFF';
+const FIRST_CONTACT_PREVIEW = 'היי {{1}},\n\nראיתי את המודעה שלך ב{{2}} ורציתי לשאול בקצרה: האם יעניין אותך לקבל גישה בחינם למערכת AI מתקדמת למתווכים, שמרכזת נכסים, לקוחות וקמפיינים במקום אחד?\n\nאם כן, פשוט השב ״כן״ ונמשיך מכאן.\nאם לא מתאים, אפשר להשיב ״הסרה״ ולא נפנה שוב.\n\nריטה | TORAFF';
 import { brokerWhatsAppRequest, BrokerInvitationSkipped, BrokerInvitationUnresolved } from '@/lib/brokerWhatsAppRequest';
 import { InvitationAttachmentPicker } from './InvitationAttachmentPicker';
 import { useServerFn } from '@tanstack/react-start';

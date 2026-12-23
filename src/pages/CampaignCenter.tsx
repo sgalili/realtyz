@@ -3962,7 +3962,7 @@ const ConfirmDispatchDialog = ({
             </span>
           );
         } else {
-          toast.success(`שודר ל-${rows.length} לידים בערוץ ${channel.label}`);
+          toast.success(`שודר ל-${rows.length} לקוחות בערוץ ${channel.label}`);
         }
       }
       // Active-learning capture for manual edits to the AI-drafted post body.
@@ -7070,11 +7070,11 @@ const VoiceLeadPickerDialog = ({
     const targets = listGroup === 'manual'
       ? leads.filter((l) => selectedLeadIds.has(l.id))
       : leads;
-    if (targets.length === 0) { toast.error('אין לידים זמינים לחיוג'); return; }
+    if (targets.length === 0) { toast.error('אין לקוחות זמינים לחיוג'); return; }
     const agent = allAgents.find((a) => a.id === agentId);
     if (!agent) { toast.error('בחר/י קול לפני החיוג'); return; }
     setDialing(true);
-    toast.loading(`מחייג ל-${targets.length} לידים בקול ${agent.label}…`, { id: 'voice-dial' });
+    toast.loading(`מחייג ל-${targets.length} לקוחות בקול ${agent.label}…`, { id: 'voice-dial' });
     let ok = 0; let failed = 0;
     try {
       for (const l of targets) {
@@ -7203,7 +7203,7 @@ const VoiceLeadPickerDialog = ({
                 <div className="max-h-60 overflow-y-auto divide-y divide-border/50">
                   {loading && <div className="p-3 text-center text-xs text-muted-foreground">טוען…</div>}
                   {!loading && filteredLeads.length === 0 && (
-                    <div className="p-3 text-center text-xs text-muted-foreground">לא נמצאו לידים</div>
+                    <div className="p-3 text-center text-xs text-muted-foreground">לא נמצאו לקוחות</div>
                   )}
                   {!loading && filteredLeads.map((l) => {
                     const checked = selectedLeadIds.has(l.id);
@@ -7286,8 +7286,8 @@ const VoiceLeadPickerDialog = ({
               // sees a concrete example instead of a hard-coded street.
               const example = voiceListings[0];
               const examplePlaceholder = example
-                ? `לדוגמה: "בדוק האם הליד עדיין מחפש נכס דומה ל-${example.title}${example.city ? ` ב${example.city}` : ''}, ועדכן אותו על האפשרות החדשה הזאת"`
-                : 'לדוגמה: "בדוק האם הליד עדיין מחפש דירה לפי ההעדפות שלו, ועדכן אותו על נכס חדש שמתאים"';
+                ? `לדוגמה: "בדוק האם הלקוח עדיין מחפש נכס דומה ל-${example.title}${example.city ? ` ב${example.city}` : ''}, ועדכן אותו על האפשרות החדשה הזאת"`
+                : 'לדוגמה: "בדוק האם הלקוח עדיין מחפש דירה לפי ההעדפות שלו, ועדכן אותו על נכס חדש שמתאים"';
               return (
                 <>
                   {/* Property promotion picker — mirrors the FB post flow */}
@@ -7325,7 +7325,7 @@ const VoiceLeadPickerDialog = ({
                       className="text-right min-h-[88px] border-[#0f1b3d]/30 focus-visible:ring-[#C9A84C]"
                     />
                     <p className="text-[11px] text-muted-foreground text-right leading-snug">
-                      ללא הנחיות נוספות, המערכת תשתמש באסטרטגיה הרגילה שלה המבוססת על הפרסונה של הסוכן, על מאגר הידע ועל היסטוריית השיחות עם הליד.
+                      ללא הנחיות נוספות, המערכת תשתמש באסטרטגיה הרגילה שלה המבוססת על הפרסונה של הסוכן, על מאגר הידע ועל היסטוריית השיחות עם הלקוח.
                     </p>
                   </div>
 
@@ -8827,7 +8827,7 @@ const CampaignCenter = () => {
             <div className="flex justify-start">
               <Button variant="ghost" size="icon"
                 onClick={() => fromCrm ? navigate(`/lead-crm/${encodeURIComponent(leadId!)}`) : navigate('/clients/buyers')}
-                className="text-primary-foreground hover:bg-primary-foreground/10" aria-label="חזרה לפרופיל הליד">
+                className="text-primary-foreground hover:bg-primary-foreground/10" aria-label="חזרה לפרופיל הלקוח">
                 <ArrowRight className="h-5 w-5" />
               </Button>
             </div>

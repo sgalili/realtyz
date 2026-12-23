@@ -307,11 +307,11 @@ export default function AiDialer() {
                     </div>
                     <div className="text-[12.5px] text-[#0f1b3d] text-right font-medium">
                       {editingPill ? (
-                        <input autoFocus value={pillLabel || `רשימה נטענה · ${targets.length} לידים`}
+                        <input autoFocus value={pillLabel || `רשימה נטענה · ${targets.length} לקוחות`}
                           onChange={(e) => setPillLabel(e.target.value)} onBlur={() => setEditingPill(false)}
                           className="bg-transparent border-b border-[#0f1b3d]/30 text-right outline-hidden" />
                       ) : (
-                        pillLabel || `רשימה נטענה · ${targets.length} לידים`
+                        pillLabel || `רשימה נטענה · ${targets.length} לקוחות`
                       )}
                     </div>
                   </div>

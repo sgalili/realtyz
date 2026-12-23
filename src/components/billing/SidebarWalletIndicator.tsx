@@ -129,11 +129,11 @@ export function SidebarWalletIndicator() {
         variant="outline"
         onClick={() => go(leadsPath)}
         className="flex min-w-0 w-full items-center justify-center gap-1.5 rounded-lg border border-border bg-card px-1 py-2 text-[6px] font-semibold transition-colors hover:border-primary"
-        aria-label={`לידים שהתקבלו: ${incoming}`}
-        title="לידים שהתקבלו"
+        aria-label={`לקוחות שהתקבלו: ${incoming}`}
+        title="לקוחות שהתקבלו"
       >
-        <span aria-label="מספר לידים שהתקבלו" className={cn('flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[5px] font-bold', incoming > 0 ? 'bg-destructive text-destructive-foreground' : 'bg-muted text-muted-foreground')}>{incoming > 99 ? '99+' : incoming}</span>
-        <span className="min-w-0 whitespace-normal leading-tight">לידים</span>
+        <span aria-label="מספר לקוחות שהתקבלו" className={cn('flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full px-1 text-[5px] font-bold', incoming > 0 ? 'bg-destructive text-destructive-foreground' : 'bg-muted text-muted-foreground')}>{incoming > 99 ? '99+' : incoming}</span>
+        <span className="min-w-0 whitespace-normal leading-tight">לקוחות</span>
       </Button>}
     </div>
   );

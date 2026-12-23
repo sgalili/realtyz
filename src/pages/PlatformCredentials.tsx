@@ -139,7 +139,7 @@ const PLATFORMS: Platform[] = [
   {
     id: 'Homely',
     label: 'Homely (CRM חיצוני)',
-    hint: 'דחיפה אוטומטית של לידים לכרטיסיית Homely OpenCard.',
+    hint: 'דחיפה אוטומטית של לקוחות לכרטיסיית Homely OpenCard.',
     link: { url: 'https://www.homely.co.il/', label: 'אתר Homely' },
     instructions: ['פנה לתמיכת Homely לקבלת Client Code ומפתח API.'],
     fields: [

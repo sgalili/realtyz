@@ -11,7 +11,7 @@ describe('affiliate program help', () => {
     render(<AffiliateProgramHelp />);
     fireEvent.click(screen.getByRole('button', { name: 'איך עובד שיווק השותפים' }));
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getByText('לידים עודפים')).toBeInTheDocument();
+    expect(screen.getByText('לקוחות עודפים')).toBeInTheDocument();
     expect(screen.getByText('משתפים קישור אישי')).toBeInTheDocument();
     expect(screen.queryByText(/תגמול על סגירת עסקה/)).not.toBeInTheDocument();
     expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();

@@ -26,7 +26,7 @@ const GROUPS: { label: string; toggles: ToggleDef[] }[] = [
   {
     label: 'תקשורת ושיתוף',
     toggles: [
-      { key: 'enable_community_broadcasts', title: 'שידור לקהילה', description: 'הפעלת מודול שידור פרסונלי למקטעי לידים.' },
+      { key: 'enable_community_broadcasts', title: 'שידור לקהילה', description: 'הפעלת מודול שידור פרסונלי למקטעי לקוחות.' },
       { key: 'enable_client_portal', title: 'פורטל לקוח', description: 'יצירת לינקים שיתופיים מוגנים לעסקה.' },
       { key: 'enable_broker_referrals', title: 'הפניות בין מתווכים', description: 'שליחת הפניות לעסקאות לשותפים.' },
       { key: 'enable_voice_calls', title: 'שיחות AI קוליות', description: 'מענה קולי אוטומטי בזמן שאינך זמין.' },

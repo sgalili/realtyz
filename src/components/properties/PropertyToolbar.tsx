@@ -3,7 +3,9 @@ import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
-import { useQuery } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
+import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
 import { toast } from 'sonner';
 import { Activity, ExternalLink, Handshake, Megaphone, MoreVertical, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -31,7 +33,7 @@ import { PropertyRitaFace } from './PropertyRitaButton';
 import { PROPERTY_RITA_EVENT } from '@/lib/propertyAutomation';
 import type { ContactOptions } from '@/components/public/PropertyContactActions';
 
-type Tool = 'activity' | 'clients' | 'share' | 'campaign' | 'contact' | 'edit' | 'delete';
+type Tool = 'activity' | 'task' | 'clients' | 'share' | 'campaign' | 'contact' | 'edit' | 'delete';
 /** The property was saved in the tools' edit panel: lists reload it. */
 export const PROPERTY_EDITED_EVENT = 'property:edited';
 /** The edit panel opened or closed (the card hides its contact buttons meanwhile). */
@@ -105,6 +107,29 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
       return data;
     },
   });
+  // Open tasks tied to this property (scheduled_items.metadata.listing_id), counted on the bell like a client's tasks.
+  const queryClient = useQueryClient();
+  const { data: openTasks = 0 } = useQuery({
+    queryKey: ['listing-tasks', listingId], enabled: !!user?.id, staleTime: 30_000,
+    queryFn: async () => {
+      const { count, error } = await (supabase as any).from('scheduled_items').select('id', { count: 'exact', head: true }).eq('item_type', 'task').eq('status', 'pending').eq('metadata->>listing_id', listingId);
+      if (error) return 0;
+      return count ?? 0;
+    },
+  });
+  const saveListingTask = async (values: TaskFormValues, listingTitle: string) => {
+    const text = values.text.trim();
+    const { error } = await (supabase as any).from('scheduled_items').insert({
+      user_id: user!.id, title: text.slice(0, 120), content: text, item_type: 'task', channel: 'internal', status: 'pending',
+      scheduled_for: new Date(values.when).toISOString(),
+      metadata: { listing_id: listingId, listing_title: listingTitle, lead_id: values.lead?.id ?? null, lead_name: values.lead?.full_name ?? null, priority: values.priority, action_type: values.actionType ?? 'follow_up', whatsapp_reminder_recipient: values.whatsappRecipient ?? null, calendar_sync: values.calendarSync !== false },
+    });
+    if (error) throw error;
+    toast.success('המטלה נשמרה');
+    setTool(null);
+    void queryClient.invalidateQueries({ queryKey: ['listing-tasks', listingId] });
+    void queryClient.invalidateQueries({ queryKey: ['command-center-tasks'] });
+  };
   const row = useMemo(() => raw ? mapLocalListingRow(raw) : null, [raw]);
   if (!row || !raw) return null;
   const title = row.title || 'הנכס';
@@ -127,7 +152,9 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   return <div dir="rtl" className="contents" onClick={event => event.stopPropagation()}>
     <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div className="-mb-3 -mt-2.5 flex h-[62px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto pb-3 pt-2.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
+        {/* One order in every tools row: activity on the right, then tasks, assigning, sharing, editing, campaigns; more options at the left end. */}
         {button('activity', 'activity', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
+        {button('task', 'task', openTasks ? `${openTasks} מטלות פתוחות` : 'הוספת מטלה לנכס', <TaskBellIcon className={icon} strokeWidth={1.8} />, () => toggle('task'), false, openTasks)}
         {!hideAssign && button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'share', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button('edit', 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
@@ -152,6 +179,9 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     <div className="mb-3 empty:hidden">
     {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="activity" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
+    </CardToolPanel>}
+    {tool === 'task' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="task" icon={<TaskBellIcon className={icon} strokeWidth={1.8} />} title={`מטלה חדשה: ${title}`} onClose={() => setTool(null)}>
+      <TaskFormDialog inline open onOpenChange={(v) => { if (!v) setTool(null); }} title={`מטלה חדשה: ${title}`} submitLabel="שמירת המטלה" initial={{ text: '' }} onSubmit={(values) => saveListingTask(values, title)} />
     </CardToolPanel>}
     {tool === 'clients' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="signature" icon={<UserPlus className={icon} strokeWidth={1.8} />} title="שיוך ללקוח" heading={<AssignedClientsHeading listingId={listingId} />} onClose={() => setTool(null)}>
       <AssignListingToClients inline listingId={listingId} />

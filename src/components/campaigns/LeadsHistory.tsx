@@ -29,10 +29,10 @@ export default function LeadsHistory() {
     },
   });
   if (isLoading) return <div className="flex justify-center py-10"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>;
-  if (!data?.rows.length) return <p className="py-10 text-center text-muted-foreground">עדיין לא התקבלו לידים.</p>;
+  if (!data?.rows.length) return <p className="py-10 text-center text-muted-foreground">עדיין לא התקבלו לקוחות.</p>;
   return (
     <div className="space-y-4">
-      <p className="text-sm text-muted-foreground">סה״כ {data.total} לידים</p>
+      <p className="text-sm text-muted-foreground">סה״כ {data.total} לקוחות</p>
       <HorizontalTableScroll className="rounded-xl border border-border">
         <table className="w-full min-w-max text-sm">
           <thead className="sticky top-0 bg-muted text-muted-foreground">

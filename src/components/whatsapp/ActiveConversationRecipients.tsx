@@ -23,7 +23,7 @@ export function ActiveConversationRecipients({ account, value, onChange, onAvail
       if (!ids.length) return [];
       const { data: leads, error: leadError } = await supabase.from('leads').select('id,full_name,phone_number').eq('workspace_owner_id', ownerId ?? '').in('id', ids);
       if (leadError) throw leadError;
-      return (leads ?? []).map(lead => ({ id: lead.id, name: lead.full_name || lead.phone_number || 'ליד' }));
+      return (leads ?? []).map(lead => ({ id: lead.id, name: lead.full_name || lead.phone_number || 'לקוח' }));
     },
   });
   const rows = list.data ?? [];
