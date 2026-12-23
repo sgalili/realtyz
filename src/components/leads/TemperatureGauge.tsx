@@ -1,3 +1,4 @@
+import { useId, type ReactNode } from 'react';
 /** Where a stage sits on the dial (0 cold, 1 hot); the pipeline stages are the hottest end. */
 const STAGE_POSITION: Record<string, number> = {
   'ליד קר': 0.1,
@@ -45,4 +46,36 @@ export function TemperatureGauge({ stage, score, className }: { stage: string; s
     <line x1={cx} y1={cy} x2={x.toFixed(2)} y2={y.toFixed(2)} stroke={color} strokeWidth="2.4" strokeLinecap="round" />
     <circle cx={cx} cy={cy} r="2.6" fill={color} />
   </svg>;
+}
+
+/**
+ * The same dial as a 180 degree arc hugging the top half of the client's photo (cold blue on the left, hot red on the
+ * right), with a small triangle outside the arc pointing in at the client's spot.
+ */
+export function TemperatureRing({ stage, score, size = 44, children }: { stage: string; score: number; size?: number; children: ReactNode }) {
+  const gradient = `temperature-ring-${useId().replace(/[^a-zA-Z0-9_-]/g, '')}`;
+  const position = stagePosition(stage, score);
+  const color = temperatureColor(position);
+  const stroke = 3, gap = 3;
+  const r = size / 2 + gap + stroke / 2;
+  const tip = r + stroke / 2 + 1, base = tip + 6;
+  const box = Math.ceil((base + 2) * 2);
+  const c = box / 2;
+  const angle = Math.PI * (1 - position);
+  const spread = 4 / base;
+  const at = (radius: number, a: number) => `${(c + radius * Math.cos(a)).toFixed(2)},${(c - radius * Math.sin(a)).toFixed(2)}`;
+  return <span className="relative inline-flex shrink-0" style={{ width: size, height: size }}>
+    <svg aria-hidden="true" width={box} height={box} viewBox={`0 0 ${box} ${box}`} className="pointer-events-none absolute overflow-visible" style={{ left: size / 2 - c, top: size / 2 - c }}>
+      <defs>
+        <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x1={c - r} y1="0" x2={c + r} y2="0">
+          <stop offset="0%" stopColor={temperatureColor(0)} />
+          <stop offset="50%" stopColor={temperatureColor(0.5)} />
+          <stop offset="100%" stopColor={temperatureColor(1)} />
+        </linearGradient>
+      </defs>
+      <path d={`M${c - r} ${c} A${r} ${r} 0 0 1 ${c + r} ${c}`} fill="none" stroke={`url(#${gradient})`} strokeWidth={stroke} strokeLinecap="round" />
+      <polygon points={`${at(tip, angle)} ${at(base, angle + spread)} ${at(base, angle - spread)}`} fill={color} />
+    </svg>
+    {children}
+  </span>;
 }

@@ -3,10 +3,12 @@
 // Everything here reads with the broker's own permissions (RLS): only the current workspace's clients show.
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Phone } from 'lucide-react';
+import { BrandIcon } from '@/components/BrandIcon';
 import { supabase } from '@/integrations/supabase/client';
 import VoterAvatar from '@/components/VoterAvatar';
-import { TemperatureGauge, stagePosition, temperatureColor } from '@/components/leads/TemperatureGauge';
+import { TemperatureRing, stagePosition, temperatureColor } from '@/components/leads/TemperatureGauge';
+import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
 import { formatPhoneDisplay, isValidIsraeliPhone } from '@/lib/formatPhone';
@@ -22,6 +24,8 @@ export type ClientCardLead = {
   stage: string;
   score: number;
   activities?: number;
+  ritaMode?: string | null;
+  autopilot?: boolean | null;
   extra?: ReactNode;
 };
 
@@ -120,15 +124,15 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
   /** True when the click was taken by a long press or a selection. */
   onCaptureClick: (id: string) => boolean;
   /** The expanded card's tools row and its panels (the client card's own tools). */
-  renderTools: (id: string, openOn?: 'task' | 'activity') => ReactNode;
+  renderTools: (id: string, openOn?: 'task' | 'activity' | 'whatsapp') => ReactNode;
   /** The photo opens the client's full card. */
   onOpenCard: (id: string) => void;
   onToggle: (id: string) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
   // The pinned task strip opens the card with its tasks panel already open (a fresh mount each time).
-  const [taskOpen, setTaskOpen] = useState<{ id: string; n: number; panel: 'task' | 'activity' } | null>(null);
-  const openOnPanel = (id: string, panel: 'task' | 'activity') => { setOpenId(id); setTaskOpen(current => ({ id, panel, n: (current?.n ?? 0) + 1 })); };
+  const [taskOpen, setTaskOpen] = useState<{ id: string; n: number; panel: 'task' | 'activity' | 'whatsapp' } | null>(null);
+  const openOnPanel = (id: string, panel: 'task' | 'activity' | 'whatsapp') => { setOpenId(id); setTaskOpen(current => ({ id, panel, n: (current?.n ?? 0) + 1 })); };
   const openOnTask = (id: string) => openOnPanel(id, 'task');
   // The open card's head stays pinned and its tools row pins right under it, so the tools never slide out of view.
   const headRef = useRef<HTMLDivElement | null>(null);
@@ -162,8 +166,17 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
           onClick={() => { if (selectMode) { onToggle(lead.id); return; } setOpenId(open ? null : lead.id); }}
           onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selectMode) onToggle(lead.id); else setOpenId(open ? null : lead.id); } }}
           className={cn('flex cursor-pointer select-none items-start gap-3 p-3 [-webkit-touch-callout:none]', open && 'sticky top-0 z-10 rounded-t-xl bg-card')}>
+          <span className="flex shrink-0 flex-col items-center">
           <span role="link" tabIndex={-1} title="כרטיס הלקוח" aria-label={`הכרטיס של ${lead.name || 'הלקוח'}`} className="shrink-0" onClick={event => { if (selectMode) return; event.stopPropagation(); onOpenCard(lead.id); }}>
-            <VoterAvatar fullName={lead.name} profilePictureUrl={lead.photo} className="h-11 w-11" textClassName="text-sm" />
+            <span title={`${lead.stage} · ציון חום ${lead.score}/100`} className="mt-2 block"><TemperatureRing stage={lead.stage} score={lead.score}><VoterAvatar fullName={lead.name} profilePictureUrl={lead.photo} className="h-11 w-11" textClassName="text-sm" /></TemperatureRing></span>
+          </span>
+            {/* WhatsApp opens our chat panel on the card; the red receiver dials. */}
+            {phoneOk && <span className="mt-2 flex items-center justify-center gap-1.5">
+              <button type="button" aria-label={`וואטסאפ ל${lead.name || 'לקוח'}`} title="וואטסאפ" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'whatsapp'); }}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm"><BrandIcon name="whatsapp" className="h-4 w-4" /></button>
+              <a href={`tel:${String(lead.phone ?? '').replace(/[^\d+]/g, '')}`} aria-label={`חיוג ל${lead.name || 'לקוח'}`} title="חיוג" onClick={event => { if (selectMode) { event.preventDefault(); return; } event.stopPropagation(); }}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#ef4444] text-white shadow-sm"><Phone className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} /></a>
+            </span>}
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
@@ -197,9 +210,9 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
             </span>; })()}
             {lead.extra}
           </span>
-          {/* The gauge alone (no stage word); the arrow sits right under it, or at the bottom when the card runs longer. */}
+          {/* Rita's mode for this client (as on the Super Admin cards); the arrow sits under it, or at the bottom when the card runs longer. */}
           <span className="flex shrink-0 flex-col items-center justify-between gap-1 self-stretch">
-            <span title={`${lead.stage} · ציון חום ${lead.score}/100`} aria-label={lead.stage}><TemperatureGauge stage={lead.stage} score={lead.score} /></span>
+            <span onClick={event => { if (selectMode) return; event.stopPropagation(); }}><LeadRitaModeBadge leadId={lead.id} leadName={lead.name} leadMode={lead.ritaMode as never} leadAutopilot={lead.autopilot ?? undefined} iconSize={30} className="h-10 w-10 [&_[data-rita-mode-dot]]:!h-[17px] [&_[data-rita-mode-dot]]:!w-[17px]" /></span>
             <ChevronDown aria-hidden="true" className={cn('h-5 w-5 text-muted-foreground transition-transform', open && 'rotate-180')} />
           </span>
         </div>

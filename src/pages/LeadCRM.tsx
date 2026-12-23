@@ -22,6 +22,7 @@ import { ClientLinkedProperties, useClientLinkedProperties } from '@/components/
 import { ClientCardsList } from '@/components/leads/ClientCardsList';
 import { Activity } from 'lucide-react';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
+import { LeadsBulkRitaPanel } from '@/components/leads/LeadsBulkRitaPanel';
 import { cn } from '@/lib/utils';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
@@ -1366,6 +1367,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [bulkRitaBusy, setBulkRitaBusy] = useState(false);
   const { settings: ritaWsSettings } = usePlatformSettings();
   // Explicit per-card autopilot for every selected card; it overrides the workspace mode for those cards only.
+  const [bulkRitaPanel, setBulkRitaPanel] = useState(false);
   const handleBulkRitaAutopilot = async () => {
     const ids = [...selectedIds];
     if (!ids.length) return;
@@ -1536,9 +1538,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       },
     },
     {
-      key: 'rita', label: 'ריטה בטייס אוטומטי', icon: <AutomationAvatar mode="auto" size={26}><RitaAvatar className="h-full w-full rounded-none ring-0" /></AutomationAvatar>, confirmLabel: 'אשר והפעל את ריטה',
-      summary: (n: number) => `ריטה תענה ותמשיך בעצמה את השיחות עם ${n} הלקוחות, בלי לחכות לאישורך לכל הודעה. אפשר לשנות בכל כרטיס בנפרד.`,
-      run: () => handleBulkRitaAutopilot(),
+      key: 'rita', label: 'אופן הפעילות של ריטה', icon: <AutomationAvatar mode="auto" size={26}><RitaAvatar className="h-full w-full rounded-none ring-0" /></AutomationAvatar>, confirmLabel: '', ownConfirm: true,
+      summary: () => '',
+      run: () => setBulkRitaPanel(true),
     },
     ...(recruitmentMode ? [{
       key: 'outreach', label: 'הודעת פתיחה למתווכים', icon: <Send className="h-5 w-5 text-primary" />, confirmLabel: 'אשר ושלח',
@@ -2342,6 +2344,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         </CardHeader>}
         <CardContent className="p-0">
           {selectMode && <BulkClientActions count={selectedIds.size} names={(filtered ?? []).filter(v => selectedIds.has(v.id)).map(v => v.full_name || '')} actions={bulkActions} onExit={exitSelectMode}>
+          {selectMode && bulkRitaPanel && <LeadsBulkRitaPanel ids={[...selectedIds]} onClose={() => setBulkRitaPanel(false)} onDone={() => { setBulkRitaPanel(false); exitSelectMode(); }} />}
             <PersonalWhatsAppGate source="לידים" compact />
           </BulkClientActions>}
           {/* An empty list shows only the centered empty state: no column headers, no table. */}
@@ -2376,7 +2379,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                   renter: { label: 'שוכר', cls: 'bg-[#0b3982]/10 text-[#0b3982] border-[#0b3982]/40' },
                   landlord: { label: 'משכיר', cls: 'bg-purple-500/10 text-purple-700 border-purple-300' },
                 };
-                return { id: lead.id, name: lead.full_name || '', phone: lead.phone_number ?? null, city: lead.city ?? null, photo: rowPhoto(lead), kind: kind && kinds[kind] && kind !== lockedKind ? kinds[kind] : null, stage: profile.badge, score: profile.score, activities: Number(timelineCounts?.[lead.id] ?? 0) };
+                return { id: lead.id, name: lead.full_name || '', phone: lead.phone_number ?? null, city: lead.city ?? null, photo: rowPhoto(lead), kind: kind && kinds[kind] && kind !== lockedKind ? kinds[kind] : null, stage: profile.badge, score: profile.score, activities: Number(timelineCounts?.[lead.id] ?? 0), ritaMode: lead.rita_mode ?? null, autopilot: lead.ai_autopilot ?? null };
               })}
               selectMode={selectMode}
               selectedIds={selectedIds}
@@ -3150,7 +3153,7 @@ export default function LeadCRMPage({ activityOnly = false, lockedKind, allClien
 type ListToolPanel = 'rita' | 'task' | 'signature' | 'matching' | 'clientMatching' | 'whatsappScan' | 'whatsapp' | 'activity';
 /** The client list's expanded card: the same tools, colors and counters as the client card, each opening its panel right below. */
 function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTask, setRitaMode, onDelete, openOn, activities = 0 }: {
-  openOn?: 'task' | 'activity';
+  openOn?: 'task' | 'activity' | 'whatsapp';
   activities?: number;
   lead: any;
   lockedKind?: ClientPageKind | null;
@@ -3186,7 +3189,6 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
     { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
     ...(ownerSide ? [{ key: 'clientMatching', node: <ClientMatchButton leadId={lead.id} inline open={panel === 'clientMatching'} onOpenChange={open => setPanel(open ? 'clientMatching' : null)} /> }] : []),
     ...(matchKind ? [{ key: 'matching', node: <CardToolButton tone="matching" active={panel === 'matching'} label="איתור נכסים" onClick={() => toggle('matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={linked.length + matched} /></CardToolButton> }] : []),
-    ...(phone ? [{ key: 'chats', node: <CardToolButton tone="chats" active={panel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${name}`} onClick={() => toggle('whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={totalMessages} /></CardToolButton> }] : []),
     { key: 'activity', node: <CardToolButton tone="activity" active={panel === 'activity'} label={activities ? `${activities} פעילויות` : 'פעילות אחרונה'} onClick={() => toggle('activity')}><span className="relative inline-flex"><Activity className="h-[23px] w-[23px]" strokeWidth={1.8} />{activities > 0 && <ToolCountBadge count={activities} />}</span></CardToolButton> },
   ];
   const deleteButton = <button type="button" aria-label={`מחיקת ${name}`} title="מחיקת הלקוח" onClick={() => onDelete(lead.id)} className="inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>;
