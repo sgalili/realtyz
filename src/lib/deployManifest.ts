@@ -109,6 +109,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261223600000_leads_last_activity', what: 'הפעילות האחרונה בכרטיסיות הלקוחות' },
   { name: '20261223700000_timeline_counts_no_signup', what: 'מונה הפעילויות בלי "נוסף למערכת"' },
   { name: '20261223800000_personal_wa_cancel_codes', what: 'קודי SMS לביטול הוואטסאפ שלי' },
+  { name: '20261223900000_listing_contact_automation', what: 'הגדרת ריטה לכל כפתור פנייה בנכס חלה על לקוח חדש' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -127,10 +128,10 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'public-listing-view', rev: '2026-12-22a' },
   { name: 'public-listings-board', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
-  { name: 'whatsapp-webhook', rev: '2026-12-23d' },
+  { name: 'whatsapp-webhook', rev: '2026-12-23e' },
   { name: 'yad2-unlocker', rev: '2026-12-22b' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
-  { name: 'public-lead-gate', rev: '2026-12-22c' },
+  { name: 'public-lead-gate', rev: '2026-12-23a' },
   { name: 'super-admin-delete-users', rev: '2026-12-20a' },
   { name: 'rita-engage', rev: '2026-12-23d' },
   { name: 'license-status-notify', rev: '2026-12-20b' },

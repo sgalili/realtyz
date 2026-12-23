@@ -15,7 +15,7 @@ import { normalizePhone } from "../_shared/leadIntake.ts";
 import { toPublicCard } from "../_shared/publicMask.ts";
 import { hasVerifiedCallbackPhone } from "../_shared/callbackVerification.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("public-lead-gate", "2026-12-22c");
+reportDeployed("public-lead-gate", "2026-12-23a");
 import { sendInquiryFollowup } from "../_shared/ritaInquiryFollowup.ts";
 
 const OFFICIAL_WA = "972537983832";
@@ -167,6 +167,8 @@ Deno.serve(async (req) => {
           .single();
         if (insertError) throw insertError;
         leadId = inserted.id as string;
+        // A new client from the "השארת פרטים" button gets Rita's handling the owner chose for it.
+        await admin.rpc('apply_listing_contact_automation', { _owner: ownerId, _lead: leadId, _listing: listing.id, _button: 'digital' }).then(() => null, () => null);
       }
 
       const accessToken = crypto.randomUUID().replace(/-/g, "");
@@ -239,6 +241,8 @@ Deno.serve(async (req) => {
         const { data: inserted, error: insertError } = await admin.from("leads").insert({ workspace_owner_id: ownerId, phone_number: phone, full_name: name, city: listing.city ?? null, deal_type: listing.deal_type === "rent" ? "rent" : "sale", lead_stage: "new", status: "new", last_interaction_at: new Date().toISOString() }).select("id").single();
         if (insertError) throw insertError;
         leadId = inserted.id as string;
+        // A new client from the phone button gets Rita's handling the owner chose for it.
+        await admin.rpc('apply_listing_contact_automation', { _owner: ownerId, _lead: leadId, _listing: listing.id, _button: 'phone' }).then(() => null, () => null);
       }
 
       const addressLabel = [str(listing.address, 80), str(listing.house_number, 10)].filter(Boolean).join(" ") || str(listing.property_title, 80) || "נכס";

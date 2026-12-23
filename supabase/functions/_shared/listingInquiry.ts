@@ -20,6 +20,8 @@ export async function processListingInquiry(admin: any, input: {
     } else history = history.filter((turn) => turn.role === 'user').slice(-1);
   }
   const name = input.verifiedName?.trim() || prior?.verified_name || capturedInquiryName(history);
+  // The first inquiry through this property's button applies Rita's handling the owner chose for that button.
+  if (!prior) await admin.rpc('apply_listing_contact_automation', { _owner: input.ownerId, _lead: lead.id, _listing: listing.id, _button: input.channel }).then(() => null, () => null);
   if (!prior) await admin.from('listing_inquiry_states').upsert({ listing_id: listing.id, lead_id: lead.id, workspace_owner_id: input.ownerId, channel: input.channel, verified_name: name }, { onConflict: 'listing_id,lead_id,channel' });
   if (!name) return 'כדי שאוכל להמשיך, מה השם המלא שלך?';
   const raw = input.channel === 'phone' ? options.questions_phone ?? options.questions : options.questions;
