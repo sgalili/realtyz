@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { scheduleBrokerDemo, sendBrokerVoice } from './brokerOutreach.server';
 const context=vi.hoisted(()=>({firstName:'דנה',gender:'female',propertyContext:'הרצל, תל אביב',draftCount:2,system:'Canonical Rita global brain',facts:'Broker-local facts'}));
-vi.mock('./brokerRitaContext.server',()=>({loadBrokerRitaContext:vi.fn(async()=>context),generateBrokerRitaScript:vi.fn(async()=> 'שלום דנה, אני ריטה. אפשר לכתוב לי בוואטסאפ הרשמי לתמיכה.')}));
+vi.mock('./brokerRitaContext.server',()=>({loadBrokerRitaContext:vi.fn(async()=>context),generateBrokerRitaScript:vi.fn(async()=> 'שלום דנה, אני ריטה. אפשר לכתוב לי בוואטסאפ של ריטה לתמיכה.')}));
 afterEach(()=>{vi.unstubAllGlobals();vi.unstubAllEnvs();});
 function client(){
  const due=new Date(Date.now()+60_000).toISOString();

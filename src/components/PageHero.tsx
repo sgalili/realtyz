@@ -571,7 +571,7 @@ export function PageHero() {
   // suffix (Homely/Webtiv/Yad2/etc.) is appended.
   void propertySuffix;
   void isPropertyDetail;
-  // Inside a channel the title names it ("קמפיינים בוואטסאפ אישי") and counts only its campaigns.
+  // Inside a channel the title names it ("קמפיינים בוואטסאפ שלי") and counts only its campaigns.
   const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns") ? campaignChannelFromSearch(searchParams) : null;
   const { data: sidebarCounts } = useSidebarCounts();
   const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'כל הלקוחות' : title;

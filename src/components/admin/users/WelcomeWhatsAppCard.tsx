@@ -59,7 +59,7 @@ export function WelcomeWhatsAppSettings() {
     {s && (expanded || confirm) && <div className="space-y-3 text-sm">
       {confirm && <div className="rounded-xl border border-success/50 bg-background p-2.5">
         <p className="text-sm font-semibold">להפעיל את הודעת ברוכים הבאים?</p>
-        <p className="mb-2 text-xs text-muted-foreground">{`ריטה תשלח את ההודעה ${via === 'personal' ? 'מהוואטסאפ האישי שלך' : 'מהוואטסאפ הרשמי'} לכל נרשם חדש, ${s.waiting} ממתינים כרגע מהשבוע האחרון.`}</p>
+        <p className="mb-2 text-xs text-muted-foreground">{`ריטה תשלח את ההודעה ${via === 'personal' ? 'מהוואטסאפ שלי' : 'מהוואטסאפ של ריטה'} לכל נרשם חדש, ${s.waiting} ממתינים כרגע מהשבוע האחרון.`}</p>
         <div className="flex gap-2">
           <Button className="flex-1 bg-success text-success-foreground hover:bg-success/90" disabled={busy} onClick={() => { setConfirm(false); void run({ action: 'settings', enabled: true }); }}>הפעלה ({s.waiting})</Button>
           <Button variant="ghost" disabled={busy} onClick={() => setConfirm(false)}>ביטול</Button>
@@ -67,10 +67,10 @@ export function WelcomeWhatsAppSettings() {
       </div>}
       {/* From which WhatsApp and in whose name: Rita from TORAFF's official number by default (an approved template), or me from my personal one. */}
       <div role="radiogroup" aria-label="מאיזה וואטסאפ ובשם מי נשלחת ההודעה" className="grid grid-cols-2 gap-2">
-        <button type="button" role="radio" aria-checked={shownVia === 'personal'} className={tile(shownVia === 'personal')} onClick={() => setViaDraft(via === 'personal' ? null : 'personal')}><IdentityAvatar who="self" className="h-7 w-7 shrink-0 rounded-md object-cover" /><span>בשמי<span className="block font-normal">מהוואטסאפ האישי</span></span></button>
+        <button type="button" role="radio" aria-checked={shownVia === 'personal'} className={tile(shownVia === 'personal')} onClick={() => setViaDraft(via === 'personal' ? null : 'personal')}><IdentityAvatar who="self" className="h-7 w-7 shrink-0 rounded-md object-cover" /><span>בשמי<span className="block font-normal">מהוואטסאפ שלי</span></span></button>
         <button type="button" role="radio" aria-checked={shownVia === 'official'} className={tile(shownVia === 'official')} onClick={() => setViaDraft(via === 'official' ? null : 'official')}><IdentityAvatar who="rita" className="h-7 w-7 shrink-0 rounded-md object-cover" /><span>בשם ריטה<span className="block font-normal">מהרשמי של TORAFF</span></span></button>
       </div>
-      {shownVia === 'personal' && s.personal_ready === false && <div className="flex justify-center"><PersonalWhatsAppGate source="הודעת ברוכים הבאים מהוואטסאפ האישי" /></div>}
+      {shownVia === 'personal' && s.personal_ready === false && <div className="flex justify-center"><PersonalWhatsAppGate source="הודעת ברוכים הבאים מהוואטסאפ שלי" /></div>}
       {viaDraft && <div className="flex justify-center gap-2">
         <Button size="sm" className="bg-success px-6 text-success-foreground hover:bg-success/90" disabled={busy} onClick={() => { const v = viaDraft; setViaDraft(null); void run({ action: 'settings', via: v }); }}>אישור השינוי (1)</Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => setViaDraft(null)}>ביטול</Button>
@@ -86,7 +86,7 @@ export function WelcomeWhatsAppSettings() {
       {error && <p role="alert" className="text-xs text-destructive">{error}</p>}
       {shownVia === 'personal' || s.official
         ? <p className="whitespace-pre-line rounded-xl bg-muted/50 p-3 text-xs leading-relaxed">{(shownVia === 'personal' ? s.body : s.official!.body).replace('{{1}}', 'ישראל')}</p>
-        : <p role="alert" className="text-xs text-destructive">אין עדיין תבנית מאושרת של Meta לוואטסאפ הרשמי. אפשר לשלוח מהוואטסאפ שלי.</p>}
+        : <p role="alert" className="text-xs text-destructive">אין עדיין תבנית מאושרת של Meta לוואטסאפ של ריטה. אפשר לשלוח מהוואטסאפ שלי.</p>}
       {shownVia === 'official' && OWN_TEMPLATE[s.next_template ?? s.template] && <div>
         <button type="button" className="text-xs text-muted-foreground hover:text-foreground hover:underline" aria-expanded={pendingOpen} onClick={() => setPendingOpen(o => !o)}>{OWN_TEMPLATE[s.next_template ?? s.template]}</button>
         {pendingOpen && <div className="mt-2 space-y-2">

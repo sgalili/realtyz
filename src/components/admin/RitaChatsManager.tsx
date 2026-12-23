@@ -257,7 +257,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
       {/* One line: Rita's robot with the line (official WhatsApp), the invitation stage, and "continue" beside them. */}
       <span className="flex min-w-0 items-center gap-2">
         {wa ? <>
-          <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lead-whatsapp/10" title="ריטה בוואטסאפ הרשמי של TORAFF"><Bot className="h-4 w-4 text-lead-whatsapp" aria-hidden /><WhatsAppIcon className="absolute -bottom-0.5 -left-0.5 h-3 w-3 text-lead-whatsapp" /></span>
+          <span className="relative inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-lead-whatsapp/10" title="ריטה בוואטסאפ של ריטה"><Bot className="h-4 w-4 text-lead-whatsapp" aria-hidden /><WhatsAppIcon className="absolute -bottom-0.5 -left-0.5 h-3 w-3 text-lead-whatsapp" /></span>
           <span className="shrink-0 text-xs font-semibold text-lead-whatsapp">רשמי</span>
           {status && <button type="button" disabled={guest} onClick={() => { void openCrm(); }} title="היסטוריית ההזמנה בכרטיס האישי" className="inline-flex min-w-0 items-center gap-0.5 truncate rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary hover:bg-primary/15">{status}<ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden /></button>}
         </> : <span className="break-words">{kind}</span>}
@@ -294,7 +294,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
                 {m.role === 'admin' && <span>מענה ידני ·</span>}
                 <span>{formatChatTime(m.created_at)}</span>
                 {!mine && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}
-                {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-sky-600" aria-label="וואטסאפ רשמי" /> : null}
+                {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-sky-600" aria-label="הוואטסאפ של ריטה" /> : null}
               </div>
             </div>
           </article>

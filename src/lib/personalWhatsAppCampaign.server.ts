@@ -17,17 +17,17 @@ export async function authorizePersonalWa(client: Client, userId: string, worksp
 }
 /** Setup is always the user's own account, whichever workspace is currently open. */
 export function authorizeOwnPersonalWa(userId: string, workspace: string) {
-  if (workspace !== userId) throw new Error('הוואטסאפ האישי זמין רק במרחב העבודה שלך. יש לעבור למרחב שלך בתפריט המרחבים');
+  if (workspace !== userId) throw new Error('הוואטסאפ שלי זמין רק במרחב העבודה שלך. יש לעבור למרחב שלך בתפריט המרחבים');
 }
 export async function loadPersonalConnection(admin: Client, owner: string, accountId?: string): Promise<PersonalGreenConnection> {
   const { data, error } = await admin.from('workspace_whatsapp_settings').select('id,green_api_instance_id,green_api_token,qr_phone,qr_status,connection_type').eq('workspace_owner_id', owner).maybeSingle();
-  if (error) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
+  if (error) throw new Error('יש לחבר את הוואטסאפ שלי תחת חיבורים');
   if (accountId && data?.id !== accountId) {
     const { loadAdditionalPersonalConnection } = await import('./personalWhatsAppAccounts.server');
     return loadAdditionalPersonalConnection(admin, owner, accountId);
   }
   if (!(await personalWaAccess(admin,owner))) throw new Error('הניסיון הסתיים. יש להפעיל מנוי של 59 ש״ח לחודש');
-  if (data?.connection_type !== 'qr_session' || data.qr_status !== 'connected' || !data.green_api_instance_id || !data.green_api_token || !data.qr_phone) throw new Error('יש לחבר את הוואטסאפ האישי שלך תחת חיבורים');
+  if (data?.connection_type !== 'qr_session' || data.qr_status !== 'connected' || !data.green_api_instance_id || !data.green_api_token || !data.qr_phone) throw new Error('יש לחבר את הוואטסאפ שלי תחת חיבורים');
   if (data.green_api_instance_id === process.env['GREEN_SCANNER_INSTANCE_ID']) throw new Error('מספר הסריקה אינו זמין לקמפיינים אישיים');
   const { count, error: duplicateError } = await admin.from('personal_whatsapp_accounts').select('id', { count: 'exact', head: true }).eq('green_api_instance_id', data.green_api_instance_id);
   if (duplicateError || count) throw new Error('החיבור האישי אינו ייחודי לחשבון שלך');
@@ -292,9 +292,9 @@ async function signedPersonalMedia(admin: Client, owner: string, media: WaCampai
 }
 export function personalEnqueueErrorText(raw: string): string {
   const reasons: [RegExp, string][] = [
-    [/own connected personal WhatsApp/i, 'החיבור האישי מנותק או אינו פעיל בחשבון הזה. חברו מחדש את הוואטסאפ האישי בחלונית חיבורים'],
+    [/own connected personal WhatsApp/i, 'החיבור האישי מנותק או אינו פעיל בחשבון הזה. חברו מחדש את הוואטסאפ שלי בחלונית חיבורים'],
     [/another workspace/i, 'המספר האישי מחובר לחשבון אחר ולכן אי אפשר לשלוח ממנו כאן'],
-    [/paused/i, 'שליחת הקמפיינים מהוואטסאפ האישי מושהית. חדשו אותה ונסו שוב'],
+    [/paused/i, 'שליחת הקמפיינים מהוואטסאפ שלי מושהית. חדשו אותה ונסו שוב'],
     [/Maximum (20|100) queued/i, 'חריגה ממכסה: כבר ממתינים עד 100 יעדים. המתינו לסיום השליחות הקודמות'],
     [/Maximum (10|25) targets/i, 'חריגה ממכסה: אפשר לבחור עד 25 יעדים בכל קמפיין'],
     [/Invalid or duplicate targets/i, 'קבוצה לא נמצאה או שמזהה היעד אינו תקין. רעננו את רשימת הקבוצות'],

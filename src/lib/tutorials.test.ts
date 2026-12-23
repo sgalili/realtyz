@@ -38,7 +38,7 @@ describe('page tutorials', () => {
   });
 
   it('opens the personal WhatsApp campaign guide only on that channel', () => {
-    expect(tutorialForPath('/campaigns', '?channel=whatsapp')?.title).toBe('קמפיין וואטסאפ אישי');
+    expect(tutorialForPath('/campaigns', '?channel=whatsapp')?.title).toBe('קמפיין הוואטסאפ שלי');
     expect(tutorialForPath('/campaigns', '?channel=whatsapp&wa=official')?.title).toBe('קמפיינים');
     expect(tutorialForPath('/campaigns')?.title).toBe('קמפיינים');
     expect(tutorialForPath('/lead-crm/abc')?.title).toBe('כרטיס לקוח');

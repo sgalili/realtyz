@@ -32,7 +32,7 @@ export function BulkReminderPanel({ accounts, adminName, onClose, onDone }: { ac
       const st = await supabase.functions.invoke('rita-engage', { body: { action: 'status' } });
       const d = (st.data ?? {}) as { template?: string; team?: string };
       const who = d.template === 'APPROVED' ? 'rita' : d.team === 'APPROVED' ? 'self' : null;
-      if (!who) { toast.error('אין כרגע תבנית מאושרת לתזכורת בוואטסאפ הרשמי'); return; }
+      if (!who) { toast.error('אין כרגע תבנית מאושרת לתזכורת בוואטסאפ של ריטה'); return; }
       let sent = 0, failed = 0, done = 0;
       setProgress({ sent, failed, done });
       for (let i = 0; i < withPhone.length; i += 20) {
@@ -42,7 +42,7 @@ export function BulkReminderPanel({ accounts, adminName, onClose, onDone }: { ac
         const notes: Record<string, unknown>[] = [];
         chunk.forEach((c, k) => {
           const ok = !error && !!(results.find(r => r.user_id === c.a.id) ?? results[k])?.whatsapp?.startsWith('sent');
-          if (ok) { sent += 1; notes.push({ user_id: user!.id, thread_key: `admin-user:${c.a.id}`, platform: 'whatsapp', action_type: 'note', actor_type: 'human', actor_id: user!.id, actor_label: 'סופר אדמין', content: `${who === 'rita' ? 'הוואטסאפ הרשמי של TORAFF, בשם ריטה' : 'הוואטסאפ הרשמי של TORAFF'}:\n${c.line}`, metadata: { source: 'super_admin_user_note', kind: 'nudge', target_user_id: c.a.id, lead_id: null } }); }
+          if (ok) { sent += 1; notes.push({ user_id: user!.id, thread_key: `admin-user:${c.a.id}`, platform: 'whatsapp', action_type: 'note', actor_type: 'human', actor_id: user!.id, actor_label: 'סופר אדמין', content: `${who === 'rita' ? 'הוואטסאפ של ריטה, בשם ריטה' : 'הוואטסאפ של ריטה'}:\n${c.line}`, metadata: { source: 'super_admin_user_note', kind: 'nudge', target_user_id: c.a.id, lead_id: null } }); }
           else failed += 1;
         });
         if (notes.length) await (supabase as any).from('interaction_activity_log').insert(notes);
@@ -51,7 +51,7 @@ export function BulkReminderPanel({ accounts, adminName, onClose, onDone }: { ac
       }
       void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] });
       void qc.invalidateQueries({ queryKey: ['admin-invite-delivery'] });
-      if (failed) toast.error(`נשלחו ${sent} תזכורות, ${failed} לא נשלחו`); else toast.success(`נשלחו ${sent} תזכורות מהוואטסאפ הרשמי של TORAFF`);
+      if (failed) toast.error(`נשלחו ${sent} תזכורות, ${failed} לא נשלחו`); else toast.success(`נשלחו ${sent} תזכורות מהוואטסאפ של ריטה`);
       onDone();
     } catch (e) {
       toast.error((e as Error).message || 'השליחה נכשלה');
@@ -60,7 +60,7 @@ export function BulkReminderPanel({ accounts, adminName, onClose, onDone }: { ac
 
   return <div dir="rtl" className="mt-2 space-y-2 rounded-xl border bg-card p-3 text-sm shadow-sm">
     <div className="flex items-center gap-2"><b className="flex-1">שליחת תזכורת</b><button type="button" aria-label="סגירה" title="סגירה" disabled={busy} onClick={onClose} className="rounded-full p-1 hover:bg-muted"><X className="h-4 w-4" /></button></div>
-    <p className="text-muted-foreground">התזכורת המוכנה בכל כרטיס תישלח מהוואטסאפ הרשמי של TORAFF, בתבנית מאושרת.{withPhone.length < accounts.length ? ` ${accounts.length - withPhone.length} בלי מספר טלפון ולא יקבלו.` : ''}</p>
+    <p className="text-muted-foreground">התזכורת המוכנה בכל כרטיס תישלח מהוואטסאפ של ריטה, בתבנית מאושרת.{withPhone.length < accounts.length ? ` ${accounts.length - withPhone.length} בלי מספר טלפון ולא יקבלו.` : ''}</p>
     {status.data && !ready && <div className="space-y-1 rounded-md bg-muted/60 p-2 text-xs">
       <p>תבנית בשם ריטה: <b>{templateLabel(status.data.template)}</b></p>
       <p>תבנית בשם הצוות: <b>{templateLabel(status.data.team)}</b></p>

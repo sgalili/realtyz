@@ -75,7 +75,7 @@ export function WindowNudgeSettings() {
     {s && (expanded || confirm) && <div className="space-y-3 text-sm">
       {confirm && <div className="rounded-xl border border-success/50 bg-background p-2.5">
         <p className="text-sm font-semibold">להפעיל את הפנייה החוזרת?</p>
-        <p className="mb-2 text-xs text-muted-foreground">{personal ? `הודעה אחת מהוואטסאפ האישי שלך, ${afterLabel(s.after_hours ?? 24)} בלי תגובה מהמשתמש, ואחריה שאלה נפרדת אם זה בסדר לפנות.` : 'ריטה תשלח הודעה אחת מהוואטסאפ הרשמי, לפני שנגמרות 24 השעות שבהן מותר לכתוב למשתמש בחינם, בשעות הפעילות בלבד.'}</p>
+        <p className="mb-2 text-xs text-muted-foreground">{personal ? `הודעה אחת מהוואטסאפ שלי, ${afterLabel(s.after_hours ?? 24)} בלי תגובה מהמשתמש, ואחריה שאלה נפרדת אם זה בסדר לפנות.` : 'ריטה תשלח הודעה אחת מהוואטסאפ של ריטה, לפני שנגמרות 24 השעות שבהן מותר לכתוב למשתמש בחינם, בשעות הפעילות בלבד.'}</p>
         <div className="flex gap-2">
           <Button className="flex-1 bg-success text-success-foreground hover:bg-success/90" disabled={busy} onClick={() => { setConfirm(false); void run({ action: 'settings', enabled: true }); }}>הפעלה (1)</Button>
           <Button variant="ghost" disabled={busy} onClick={() => setConfirm(false)}>ביטול</Button>
@@ -83,10 +83,10 @@ export function WindowNudgeSettings() {
       </div>}
       {/* From which WhatsApp and in whose name, chosen here for this message alone. */}
       <div role="radiogroup" aria-label="מאיזה וואטסאפ ובשם מי נשלחת הפנייה" className="grid grid-cols-2 gap-2">
-        <button type="button" role="radio" aria-checked={shownVia === 'personal'} className={tile(shownVia === 'personal')} onClick={() => setViaDraft(via === 'personal' ? null : 'personal')}><IdentityAvatar who="self" className="h-7 w-7 shrink-0 rounded-md object-cover" /><span>בשמי<span className="block font-normal">מהוואטסאפ האישי</span></span></button>
+        <button type="button" role="radio" aria-checked={shownVia === 'personal'} className={tile(shownVia === 'personal')} onClick={() => setViaDraft(via === 'personal' ? null : 'personal')}><IdentityAvatar who="self" className="h-7 w-7 shrink-0 rounded-md object-cover" /><span>בשמי<span className="block font-normal">מהוואטסאפ שלי</span></span></button>
         <button type="button" role="radio" aria-checked={shownVia === 'official'} className={tile(shownVia === 'official')} onClick={() => setViaDraft(via === 'official' ? null : 'official')}><IdentityAvatar who="rita" className="h-7 w-7 shrink-0 rounded-md object-cover" /><span>בשם ריטה<span className="block font-normal">מהרשמי של TORAFF</span></span></button>
       </div>
-      {shownVia === 'personal' && s.personal_ready === false && <div className="flex justify-center"><PersonalWhatsAppGate source="פנייה חוזרת מהוואטסאפ האישי" /></div>}
+      {shownVia === 'personal' && s.personal_ready === false && <div className="flex justify-center"><PersonalWhatsAppGate source="פנייה חוזרת מהוואטסאפ שלי" /></div>}
       {viaDraft && <div className="flex justify-center gap-2">
         <Button size="sm" className="bg-success px-6 text-success-foreground hover:bg-success/90" disabled={busy} onClick={() => { const v = viaDraft; setViaDraft(null); void run({ action: 'settings', via: v, as_who: v === 'personal' ? 'me' : 'rita' }); }}>אישור השינוי (1)</Button>
         <Button size="sm" variant="ghost" disabled={busy} onClick={() => setViaDraft(null)}>ביטול</Button>
@@ -115,7 +115,7 @@ export function WindowNudgeSettings() {
       {/* How the timing works, in plain words, by the line the follow-up goes out from. */}
       <div className="space-y-1.5 rounded-xl bg-muted/40 p-3 text-xs leading-relaxed text-muted-foreground">
         <p><span className="font-semibold text-foreground">מתי נשלחת:</span> {personal
-          ? `מהוואטסאפ האישי שלך, ${afterLabel(s.after_hours ?? 24)} אחרי שהמשתמש לא ענה להודעה האחרונה.`
+          ? `מהוואטסאפ שלי, ${afterLabel(s.after_hours ?? 24)} אחרי שהמשתמש לא ענה להודעה האחרונה.`
           : `מהמספר הרשמי של ריטה. אחרי הודעה של המשתמש מותר לכתוב לו בחינם במשך 24 שעות, והפנייה יוצאת כשנשארו ${s.hours_before} שעות. אם זה יוצא בלילה, היא נשלחת בשעה האחרונה של שעות הפעילות שלפני כן.`}</p>
         <p><span className="font-semibold text-foreground">שעות הפעילות:</span> ראשון עד חמישי 9:00 עד 20:00, שישי עד 14:00, בשבת לא נשלח כלום.</p>
         <p><span className="font-semibold text-foreground">מה נשלח:</span> הודעה אחת קצרה לכל שיחה. אם משהו מחכה למשתמש (טיוטה, מטלה, שאלה פתוחה) ריטה מזכירה אותו, ואם לא, היא מחדשת את הקשר עם כלי אחד במערכת שיחסוך לו זמן.</p>

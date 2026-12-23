@@ -8478,7 +8478,7 @@ const CampaignCenter = () => {
     },
   });
   const landingTab = campaignLandingTab(searchParams, activityQuery.isSuccess ? activityQuery.data : undefined);
-  // The hero names the WhatsApp source ("וואטסאפ אישי" or "וואטסאפ רשמי") from ?wa=.
+  // The hero names the WhatsApp source ("הוואטסאפ שלי" or "הוואטסאפ של ריטה") from ?wa=.
   const handleWhatsappSource = useCallback((source: 'personal' | 'official') => {
     setWhatsappSource(source);
     setSearchParams((current) => {

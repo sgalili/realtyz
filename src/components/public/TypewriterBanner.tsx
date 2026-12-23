@@ -21,7 +21,7 @@ function dismissedNow(): boolean {
 
 /** Brokers-only demo for visitors: broker-focused tips only, no partners, commissions or public board. */
 const BROKER_DEMO_MESSAGES = [
-  { message_text: 'מחברים את הוואטסאפ האישי וריטה עונה ללקוחות בשמכם או בשמה, גם בקבוצות', action_path: '/auth' },
+  { message_text: 'מחברים את הוואטסאפ שלי וריטה עונה ללקוחות בשמכם או בשמה, גם בקבוצות', action_path: '/auth' },
   { message_text: 'כל הנכסים שלכם במקום אחד, מסודרים ונגישים מכל מכשיר', action_path: '/auth' },
   { message_text: 'ניטור קבוצות וואטסאפ: ריטה מזהה מי מחפש נכס ומנסחת לכם תשובה מוכנה', action_path: '/auth' },
   { message_text: 'ריטה עונה ללידים שלכם מסביב לשעון ומסננת עבורכם את הרציניים', action_path: '/auth' },
@@ -34,7 +34,7 @@ const BROKER_DEMO_MESSAGES = [
 /** Signed in but the personal WhatsApp trial was never started: these lines run second and fourth. */
 const PERSONAL_WA_URL = '/campaigns?channel=whatsapp&wa=personal';
 const PERSONAL_WA_TRIAL_MESSAGES = [
-  { message_text: 'נסו את חיבור הוואטסאפ האישי: ריטה עונה ללקוחות בשמכם או בשמה, ישירות ובקבוצות', href: PERSONAL_WA_URL },
+  { message_text: 'נסו את חיבור הוואטסאפ שלי: ריטה עונה ללקוחות בשמכם או בשמה, ישירות ובקבוצות', href: PERSONAL_WA_URL },
   { message_text: 'ניטור קבוצות וואטסאפ: כל מי שמחפש או מציע נכס מגיע אליכם עם תשובה מוכנה', href: PERSONAL_WA_URL },
 ] as const;
 

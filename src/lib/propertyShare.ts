@@ -228,7 +228,7 @@ export async function shareProperties(
         template = { name: waTemplate.name, language: waTemplate.language, components };
       }
       const res = await sendViaOfficialWaba({ phone_number: phone, message: text, template });
-      if (!res.ok) throw new Error(res.error || 'שליחה בוואטסאפ הרשמי נכשלה');
+      if (!res.ok) throw new Error(res.error || 'שליחה בוואטסאפ של ריטה נכשלה');
       const sentText = waTemplate?.body_text ? renderTemplateBody(waTemplate.body_text, waTemplate.body_params) : text;
       await recordAffiliateDeliveries(minted, mode, sentText, recipient, res);
       return;

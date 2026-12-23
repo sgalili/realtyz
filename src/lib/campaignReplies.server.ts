@@ -42,7 +42,7 @@ export async function sendCampaignReply(admin: Client, reply: Reply, text: strin
 }
 
 /** On the Super Admin's own line: a human representative. What Rita can do or explain goes to Rita. */
-const PERSONAL_SUPPORT_RULES = 'זו חלונית של נציג אנושי בTORAFF, שמטפל בבעיות כלליות שריטה לא מצליחה לפתור. כששואלים על המערכת, על פעולה בה או על הצעד הבא, ענה בקצרה והפנה להמשך השיחה עם ריטה: בתפריט הצדדי באפליקציה או במספר הוואטסאפ הרשמי של TORAFF, והסבר בעדינות שכאן נציג אנושי לבעיות שריטה לא פותרת. בעיה שריטה לא פתרה, תקלה או בקשה מיוחדת: הבטח בדיקה אישית והמשך כאן.';
+const PERSONAL_SUPPORT_RULES = 'זו חלונית של נציג אנושי בTORAFF, שמטפל בבעיות כלליות שריטה לא מצליחה לפתור. כששואלים על המערכת, על פעולה בה או על הצעד הבא, ענה בקצרה והפנה להמשך השיחה עם ריטה: בתפריט הצדדי באפליקציה או במספר הוואטסאפ של ריטה, והסבר בעדינות שכאן נציג אנושי לבעיות שריטה לא פותרת. בעיה שריטה לא פתרה, תקלה או בקשה מיוחדת: הבטח בדיקה אישית והמשך כאן.';
 
 async function writeReply(admin: Client, reply: Reply, incoming: string): Promise<{ reply: string; closed: boolean }> {
   const since = new Date(Date.now() - CAMPAIGN_REPLY_WINDOW_DAYS * 86_400_000).toISOString();

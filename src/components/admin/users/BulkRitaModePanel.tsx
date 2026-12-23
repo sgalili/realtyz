@@ -41,7 +41,7 @@ export function BulkRitaModePanel({ accounts, onClose, onDone }: { accounts: Acc
     <button type="button" className="absolute left-2 top-2 rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="סגירה" onClick={onClose}><X className="h-4 w-4" /></button>
     <p className="text-base font-semibold">מצב מענה אוטומטי ל {accounts.length} נבחרים</p>
     <ActivityModeCubes compact label="אופן ההמשך בצ'אט עם כל אחד מהם" disabled={busy} value={choice ?? { mode: 'semi', identity: 'rita' }} onChange={setChoice} />
-    {choice && choice.mode !== 'alert' && <p className="text-xs text-muted-foreground">המענה יוצא מאותו וואטסאפ שאליו הם כתבו. הזמנות ותזכורות מכאן יוצאות מהוואטסאפ הרשמי של TORAFF{choice.identity === 'rita' ? ', בשם ריטה' : ', בשמך'}.</p>}
+    {choice && choice.mode !== 'alert' && <p className="text-xs text-muted-foreground">המענה יוצא מאותו וואטסאפ שאליו הם כתבו. הזמנות ותזכורות מכאן יוצאות מהוואטסאפ של ריטה{choice.identity === 'rita' ? ', בשם ריטה' : ', בשמך'}.</p>}
     {skipped > 0 && <p className="text-xs text-muted-foreground">{skipped} בלי מספר טלפון לא יעודכנו</p>}
     {choice && <div className="flex justify-center gap-2">
       <Button type="button" className="bg-success px-6 text-success-foreground hover:bg-success/90" disabled={busy || !withPhone.length} onClick={apply}>{busy ? `מעדכנת ${text}` : `אישור השינוי (${withPhone.length})`}</Button>

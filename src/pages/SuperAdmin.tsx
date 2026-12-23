@@ -204,7 +204,7 @@ const SuperAdmin = () => {
       {section === 'connections' && (
         <div className="space-y-4">
           <AdminConnectionSection title="Green API · תמונות פרופיל WhatsApp" status="פתחו לבדיקה"><GreenApiAdminCard /></AdminConnectionSection>
-          <AdminConnectionSection title="Green API Partners · וואטסאפ אישי" status={greenPartnerSet.data ? 'מפתח שמור' : 'לא הוזן מפתח'} tone={greenPartnerSet.data ? 'ok' : 'warn'}><GreenPartnerTokenCard /></AdminConnectionSection>
+          <AdminConnectionSection title="Green API Partners · הוואטסאפ שלי" status={greenPartnerSet.data ? 'מפתח שמור' : 'לא הוזן מפתח'} tone={greenPartnerSet.data ? 'ok' : 'warn'}><GreenPartnerTokenCard /></AdminConnectionSection>
           <AdminConnectionSection title="GoLogin · סשן ענן" status="פתחו לבדיקה"><GoLoginTokenCard /></AdminConnectionSection>
           <AdminConnectionSection title="בריאות חיבורים חברתיים" status={(connectionHealth?.length ?? 0) ? `${connectionHealth?.length} התראות` : 'תקין'} tone={(connectionHealth?.length ?? 0) ? 'warn' : 'ok'}>
           <Card>

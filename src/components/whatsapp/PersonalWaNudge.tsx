@@ -105,7 +105,7 @@ export function PersonalWaNudge({ fallback = null }: { fallback?: ReactNode }) {
   };
   const start = () => { setClosed(true); setPending(null); navigate(PERSONAL_WA_CONNECT_URL); };
   return <div className="pt-2">
-    <div dir="rtl" role="note" aria-label="וואטסאפ אישי" data-testid="personal-wa-nudge" className="mx-1 mb-2 flex items-start gap-3 rounded-xl border border-success/25 bg-success/5 p-3 text-right">
+    <div dir="rtl" role="note" aria-label="הוואטסאפ שלי" data-testid="personal-wa-nudge" className="mx-1 mb-2 flex items-start gap-3 rounded-xl border border-success/25 bg-success/5 p-3 text-right">
       <WhatsAppIcon className="mt-0.5 h-5 w-5 shrink-0 text-success" />
       <div className="min-w-0 flex-1">
         <p className="text-sm font-semibold">{genderText(copy.title, gender)}</p>

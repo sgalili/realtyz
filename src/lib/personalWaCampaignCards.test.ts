@@ -96,8 +96,8 @@ describe("campaign header", () => {
   });
   it("names the channel and links to its list", () => {
     const personal = campaignChannelFromSearch(new URLSearchParams("channel=whatsapp&tab=broadcast"));
-    expect(campaignChannelTitle(personal)).toBe("קמפיינים בוואטסאפ אישי");
-    expect(campaignChannelTitle(campaignChannelFromSearch(new URLSearchParams("channel=whatsapp&wa=official")))).toBe("קמפיינים בוואטסאפ רשמי");
+    expect(campaignChannelTitle(personal)).toBe("קמפיינים בוואטסאפ שלי");
+    expect(campaignChannelTitle(campaignChannelFromSearch(new URLSearchParams("channel=whatsapp&wa=official")))).toBe("קמפיינים בוואטסאפ של ריטה");
     expect(campaignChannelTitle(campaignChannelFromSearch(new URLSearchParams("tab=published&feed=facebook")))).toBe("קמפיינים בפייסבוק");
     expect(campaignChannelTitle(null)).toBe("קמפיינים");
     expect(campaignChannelListUrl(personal)).toBe("/campaigns?channel=whatsapp&wa=personal&view=campaigns");

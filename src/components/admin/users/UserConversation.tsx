@@ -32,8 +32,8 @@ export type ConvRow = {
 
 /** Where a message was sent from and where it arrived, in the fewest words. */
 export const SOURCE_LABEL: Record<ConvSource, { short: string; full: string }> = {
-  official: { short: 'וואטסאפ רשמי', full: 'הוואטסאפ הרשמי של TORAFF' },
-  personal: { short: 'וואטסאפ אישי', full: 'הוואטסאפ האישי שלי' },
+  official: { short: 'הוואטסאפ של ריטה', full: 'הוואטסאפ של ריטה' },
+  personal: { short: 'הוואטסאפ שלי', full: 'הוואטסאפ שלי' },
   site: { short: 'צ׳אט ריטה', full: 'צ׳אט עם ריטה באתר ובאפליקציה' },
   voice: { short: 'קולי', full: 'שיחה קולית עם ריטה' },
   email: { short: 'מייל', full: 'מייל' },
@@ -277,7 +277,7 @@ export function UserConversationScreen({ userId }: { userId: string }) {
       </button>
     </div>}
     {(counts.all > 0 || person.data?.official) && <div role="tablist" aria-label="איזו שיחה להציג" className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1.5">
-      {([['rita', 'ריטה'], ['personal', 'וואטסאפ אישי'], ['all', 'הכול']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={shownView === k} onClick={() => setView(k)}
+      {([['rita', 'ריטה'], ['personal', 'הוואטסאפ שלי'], ['all', 'הכול']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={shownView === k} onClick={() => setView(k)}
         className={cn('flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors', shownView === k ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>
         {k === 'rita' ? <img src={ritaAvatar} alt="" className="h-4 w-4 rounded-full object-cover" /> : k === 'personal' ? <WhatsAppIcon className="h-3.5 w-3.5" /> : null}{label} <span className="tabular-nums">{counts[k]}</span></button>)}
       {person.data?.official && <button type="button" disabled={answer.isPending} onClick={() => answer.mutate()} title="ריטה מכינה המשך שעונה על כל מה שנשאר פתוח, לעריכה ושליחה" className="ms-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-success px-3 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50">
@@ -294,7 +294,7 @@ export function UserConversationScreen({ userId }: { userId: string }) {
     {session && <ChatComposerForm onSubmit={() => { if (canSend) reply.mutate(); }}>
       <input ref={fileRef} type="file" className="hidden" onChange={e => { const f = e.target.files?.[0]; if (f) setAttachment(f); e.target.value = ''; }} />
       <ChatComposerField>
-        <ChatMessageInput aria-label="תוכן ההודעה" placeholder={attachment ? `מצורף: ${attachment.name}` : person.data?.official ? 'הודעה מהוואטסאפ הרשמי' : 'הודעה בצ׳אט עם ריטה'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(c => c ? `${c} ${t}` : t)} />
+        <ChatMessageInput aria-label="תוכן ההודעה" placeholder={attachment ? `מצורף: ${attachment.name}` : person.data?.official ? 'הודעה מהוואטסאפ של ריטה' : 'הודעה בצ׳אט עם ריטה'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(c => c ? `${c} ${t}` : t)} />
         {attachment && <button type="button" aria-label="הסרת הקובץ המצורף" title="הסרת הקובץ המצורף" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setAttachment(null)}><X className="h-5 w-5" /></button>}
         <button type="button" aria-label="צירוף קובץ" title="צירוף קובץ" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => fileRef.current?.click()}><Paperclip className="h-6 w-6" /></button>
       </ChatComposerField>
@@ -309,7 +309,7 @@ export function noteToRow(n: SentNote, i: number): ConvRow | null {
   const [via, ...rest] = n.content.split('\n');
   const text = rest.join('\n').trim();
   if (!via || !text || !/וואטסאפ/.test(via)) return null;
-  return { id: `n:${i}:${n.created_at}`, at: n.created_at, source: /הרשמי/.test(via) ? 'official' : 'personal', direction: 'out', sender: /ריטה/.test(via) ? 'rita' : 'admin', mode: 'semi', content: text, media: null, meta: null, delivery: null };
+  return { id: `n:${i}:${n.created_at}`, at: n.created_at, source: /הרשמי|של ריטה/.test(via) ? 'official' : 'personal', direction: 'out', sender: /ריטה/.test(via) ? 'rita' : 'admin', mode: 'semi', content: text, media: null, meta: null, delivery: null };
 }
 
 const KIND_ICON: Record<string, typeof Activity> = { signup: UserPlus, listing: Building2, lead: Users, campaign: Megaphone, credit: CreditCard, action: Zap };

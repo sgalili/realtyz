@@ -95,7 +95,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
   // ok: will be sent; pending: waits for something (a template's approval); otherwise not sent.
   const waOf = (r: Row): { ok: boolean; pending?: boolean; note: string } => {
     if (!r.phone) return { ok: false, note: 'לא יישלח: אין מספר נייד' };
-    if (via === 'personal') return personalReady ? { ok: true, note: 'יישלח מהוואטסאפ האישי שלך' } : { ok: false, note: 'לא יישלח: הוואטסאפ האישי לא מחובר' };
+    if (via === 'personal') return personalReady ? { ok: true, note: 'יישלח מהוואטסאפ שלי' } : { ok: false, note: 'לא יישלח: הוואטסאפ שלי לא מחובר' };
     // Within a day of their last message to the official number, Meta allows any free text, no template needed.
     if (r.open) return { ok: true, note: 'יישלח כהודעה רגילה, כי יש שיחה פתוחה מהיממה האחרונה' };
     return tpl ? { ok: true, note: `יישלח בתבנית "${tpl.label}"` } : { ok: false, pending: true, note: 'ממתין לתבנית מאושרת של Meta' };
@@ -125,7 +125,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
       }
       if (app) toast.success(`נשלח עכשיו: ${app} בצ'אט של ריטה${wa ? `, ${wa} גם בוואטסאפ` : ''}`);
       // The personal number sends slowly so it is not blocked: the rest wait in the queue (cancel in the scheduled list).
-      if (queued) toast.success(`${queued} הודעות בתור ויישלחו בהדרגה מהוואטסאפ האישי, עד ${whenHe(lastAt)}`, { duration: 10000 });
+      if (queued) toast.success(`${queued} הודעות בתור ויישלחו בהדרגה מהוואטסאפ שלי, עד ${whenHe(lastAt)}`, { duration: 10000 });
       if (bad) toast.error(`${bad} הודעות וואטסאפ לא נשלחו`);
       void qc.invalidateQueries({ queryKey: ['super-admin-user-notes'] });
       onDone();
@@ -144,7 +144,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
     {/* How it goes out on WhatsApp: the personal line by default, or Rita's official number with an approved template. */}
     <div className="mb-2 space-y-1.5">
       <div className="flex gap-1 rounded-full bg-muted p-1 text-sm" role="radiogroup" aria-label="מאיזה וואטסאפ לשלוח">
-        {([['personal', 'הוואטסאפ האישי שלי'], ['official', 'הוואטסאפ הרשמי של TORAFF']] as const).map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={via === key} disabled={sending} onClick={() => { setVia(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${via === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}>{key === 'personal' ? <IdentityAvatar who="self" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : <OfficialWaAvatar className="h-6 w-6" />}{label}</button>)}
+        {([['personal', 'הוואטסאפ שלי'], ['official', 'הוואטסאפ של ריטה']] as const).map(([key, label]) => <button key={key} type="button" role="radio" aria-checked={via === key} disabled={sending} onClick={() => { setVia(key); setConfirm(false); }} className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-1.5 ${via === key ? 'bg-background font-semibold shadow-sm' : 'text-muted-foreground'}`}>{key === 'personal' ? <IdentityAvatar who="self" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : <OfficialWaAvatar className="h-6 w-6" />}{label}</button>)}
       </div>
       {via === 'official' && (templates.length
         ? <label className="flex items-center gap-2 text-sm"><span className="shrink-0 text-muted-foreground">תבנית</span>
@@ -172,7 +172,7 @@ export function RitaInvitePanel({ ids, factsOf, nameOf, onClose, onDone, reminde
         <div dir="rtl" className="overflow-hidden rounded-xl border border-black/5">
           <div className="flex items-center gap-2 bg-[#008069] px-2.5 py-1.5 text-white">
             <RitaAvatar className="h-7 w-7" />
-            <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">{via === 'personal' ? 'מהוואטסאפ האישי שלך' : 'ריטה · TORAFF'}</span><span className="block text-[10px] opacity-80">{via === 'personal' ? 'כך זה ייראה אצל המשתמש' : 'חשבון עסקי רשמי'}</span></span>
+            <span className="min-w-0 leading-tight"><span className="block text-[13px] font-semibold">{via === 'personal' ? 'מהוואטסאפ שלי' : 'ריטה · TORAFF'}</span><span className="block text-[10px] opacity-80">{via === 'personal' ? 'כך זה ייראה אצל המשתמש' : 'חשבון עסקי רשמי'}</span></span>
           </div>
           <div className="bg-[#efeae2] p-2.5" style={{ backgroundImage: 'radial-gradient(rgba(0,0,0,.035) 1px, transparent 1px)', backgroundSize: '14px 14px' }}>
             <div className="relative me-6 rounded-lg rounded-tr-none bg-white px-2.5 pb-4 pt-1.5 text-[14px] leading-relaxed text-[#111b21] shadow-[0_1px_0.5px_rgba(11,20,26,.13)]">
