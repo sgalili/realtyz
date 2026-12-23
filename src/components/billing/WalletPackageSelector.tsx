@@ -43,6 +43,7 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
           {tier.percent > 0 && <span className="absolute -top-2.5 start-1/2 -translate-x-1/2 rtl:translate-x-1/2 whitespace-nowrap rounded-full bg-success px-2 py-0.5 text-[11px] font-bold text-white">{tier.percent}% בונוס</span>}
           <span className="block text-xl font-extrabold tabular-nums">{fmt(tier.amount)} ₪</span>
           <span className="block text-sm text-muted-foreground tabular-nums">{fmt(credits)} קרדיטים</span>
+          {credits > 0 && <span className="block text-xs text-muted-foreground tabular-nums">(1 ק׳ = {(Math.round((tier.amount * 1000) / credits) / 10).toLocaleString('he-IL')} אג׳)</span>}
         </button>;
       })}
     </div>

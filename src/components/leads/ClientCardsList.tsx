@@ -147,12 +147,13 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
   const openOnTask = (id: string) => openOnPanel(id, 'task');
   // The open card's head stays pinned and its tools row pins right under it, so the tools never slide out of view.
   const headRef = useRef<HTMLDivElement | null>(null);
-  const [headH, setHeadH] = useState(0);
+  const [, setHeadH] = useState(0);
   useEffect(() => {
     const el = headRef.current;
     if (!el || !openId) return;
     const measure = () => setHeadH(el.getBoundingClientRect().height);
     measure();
+    requestAnimationFrame(() => el.closest('li')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
@@ -161,7 +162,10 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
   const { data: nextTasks = {} } = useNextTasks(leads.map(l => l.id));
   const { data: activities = {} } = useLastActivities(leads.map(l => l.id));
 
-  return <ul className="space-y-2" dir="rtl" aria-label="לקוחות">
+  return <>
+  {/* While a card is open everything behind it fades to white; a tap there folds the card. */}
+  {openId && <div aria-hidden="true" className="fixed inset-0 z-20 bg-white/90 dark:bg-background/90" onClick={() => setOpenId(null)} />}
+  <ul className="space-y-2" dir="rtl" aria-label="לקוחות">
     {leads.map(lead => {
       const open = openId === lead.id;
       const picked = selectMode && selectedIds.has(lead.id);
@@ -170,13 +174,13 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
       const author = msg ? (fromClient ? firstName(lead.name) : msg.channel === 'rita' ? 'ריטה' : 'אני') : '';
       const phoneOk = isValidIsraeliPhone(lead.phone);
       const act = activities[lead.id];
-      return <li key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} style={open ? { ['--card-head-h' as string]: `${headH}px` } : undefined}
-        className={cn('overflow-clip rounded-xl border bg-card transition-colors', picked ? 'border-primary bg-primary/5' : 'border-border')}>
+      return <li key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} style={open ? { ['--card-head-h' as string]: '0px' } : undefined}
+        className={cn('overflow-clip rounded-xl border bg-card transition-colors', picked ? 'border-primary bg-primary/5' : 'border-border', open && 'relative z-30 flex max-h-[calc(100dvh-140px)] scroll-mt-[128px] flex-col shadow-lg')}>
         <div ref={open ? headRef : undefined} role="button" tabIndex={0} aria-expanded={open} {...pressHandlers(lead.id)}
           onClickCapture={event => { if (onCaptureClick(lead.id)) { event.stopPropagation(); event.preventDefault(); } }}
           onClick={() => { if (selectMode) { onToggle(lead.id); return; } setOpenId(open ? null : lead.id); }}
           onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selectMode) onToggle(lead.id); else setOpenId(open ? null : lead.id); } }}
-          className={cn('relative flex cursor-pointer select-none items-start gap-3 p-3 [-webkit-touch-callout:none]', open && 'sticky top-0 z-10 rounded-t-xl bg-card')}>
+          className={cn('relative flex cursor-pointer select-none items-start gap-3 p-3 [-webkit-touch-callout:none]', open && 'shrink-0 rounded-t-xl bg-card')}>
           <span role="link" tabIndex={-1} title="כרטיס הלקוח" aria-label={`הכרטיס של ${lead.name || 'הלקוח'}`} className="shrink-0" onClick={event => { if (selectMode) return; event.stopPropagation(); onOpenCard(lead.id); }}>
             <span title={`${lead.stage} · ציון חום ${lead.score}/100`} className="mt-2 block"><TemperatureRing stage={lead.stage} score={lead.score}><VoterAvatar fullName={lead.name} profilePictureUrl={lead.photo} className="h-11 w-11" textClassName="text-sm" /></TemperatureRing></span>
           </span>
@@ -226,10 +230,12 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
           {/* The fold arrow at the bottom, centred under the red receiver. */}
           <ChevronDown aria-hidden="true" className={cn('absolute bottom-3 h-5 w-5 text-muted-foreground transition-transform', phoneOk ? 'left-4' : 'left-[22px]', open && 'rotate-180')} />
         </div>
-        {open && <div className="space-y-3 border-t border-border px-3 pb-1">
+        {/* The open card keeps its height: its head stays put and only what is inside scrolls (the tools row pins at the top of it). */}
+        {open && <div className="min-h-0 flex-1 space-y-3 overflow-y-auto overscroll-contain border-t border-border px-3 pb-4">
           <div key={taskOpen?.id === lead.id ? `t${taskOpen.n}` : 'tools'}>{renderTools(lead.id, taskOpen?.id === lead.id ? taskOpen.panel : undefined)}</div>
         </div>}
       </li>;
     })}
-  </ul>;
+  </ul>
+  </>;
 }
