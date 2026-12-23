@@ -17488,6 +17488,17 @@ export type Database = {
           lead_id: string
         }[]
       }
+      leads_last_message: {
+        Args: { _lead_ids: string[] }
+        Returns: {
+          channel: string
+          content: string
+          created_at: string
+          direction: string
+          lead_id: string
+          status: string
+        }[]
+      }
       leftover_lead_price: { Args: { _charge_id: string }; Returns: number }
       lifecycle_rank: { Args: { _s: string }; Returns: number }
       list_leftover_leads: {
