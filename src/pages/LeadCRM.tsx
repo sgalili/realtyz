@@ -19,6 +19,8 @@ import { LeadScreeningSettings } from '@/components/leads/LeadScreeningSettings'
 import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties, useBuyerMatchCount } from '@/components/leads/BuyerMatchedProperties';
 import { ClientLinkedProperties, useClientLinkedProperties } from '@/components/leads/ClientLinkedProperties';
+import { ClientCardsList } from '@/components/leads/ClientCardsList';
+import { LayoutList as CardsViewIcon, Table2 as TableViewIcon } from 'lucide-react';
 import { useLeadTimelineCounts } from '@/hooks/useLeadTimelineCounts';
 import { RitaModeSelector } from '@/components/RitaModeSelector';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -672,6 +674,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     return () => { ro.disconnect(); document.documentElement.style.removeProperty('--crm-tools-h'); };
   });
   const openLeadCard = (id: string) => { listReturnLeadRef.current = id; setSelectedVoterId(id); };
+  /** Client-type pages show cards (as in the Super Admin users list); a switch brings back the table. Kept per browser. */
+  const [clientListView, setClientListView] = useState<'cards' | 'table'>(() => { try { return window.localStorage.getItem('toraff:client-list-view') === 'table' ? 'table' : 'cards'; } catch { return 'cards'; } });
+  const switchClientListView = (view: 'cards' | 'table') => { setClientListView(view); try { window.localStorage.setItem('toraff:client-list-view', view); } catch { /* storage unavailable */ } };
   const [timelineOpenKey, setTimelineOpenKey] = useState(0);
   // Event counter click: open the card, expand the full timeline and scroll to it.
   const openLeadTimeline = (id: string) => {
@@ -1164,7 +1169,9 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const [cardPanel, setCardPanel] = useState<'rita' | 'task' | 'signature' | 'matching' | 'clientMatching' | 'whatsappScan' | 'whatsapp' | null>(null);
   // A chat menu can open the card straight on one of its panels (for example a new task).
   const openPanelFromRoute = (routeLocation.state as { openCardPanel?: string } | null)?.openCardPanel;
-  useEffect(() => { setCardPanel(selectedVoter?.id && openPanelFromRoute === 'task' ? 'task' : null); }, [selectedVoter?.id, openPanelFromRoute]);
+  // A card's bell in the list opens the client card straight on the task panel.
+  const pendingCardPanel = useRef<'task' | null>(null);
+  useEffect(() => { const pending = pendingCardPanel.current; pendingCardPanel.current = null; setCardPanel(selectedVoter?.id && (pending || openPanelFromRoute === 'task') ? 'task' : null); }, [selectedVoter?.id, openPanelFromRoute]);
   const { data: clientTasks } = useClientTasks(selectedVoter?.id);
   const { data: clientSignatures } = useClientSignatures(selectedVoter?.id);
   const { data: clientUnread = 0 } = useClientUnreadCount(selectedVoter?.id);
@@ -2354,7 +2361,38 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               </div> : hasFilter && <Button size="sm" variant="outline" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>ניקוי הסינון</Button>}
             </div>;
           })()}
-          {!listEmpty && <HorizontalTableScroll
+          {!listEmpty && !!lockedKind && <div className="flex items-center justify-end gap-1 px-1" role="group" aria-label="תצוגת הרשימה">
+            <button type="button" aria-pressed={clientListView === 'cards'} title="כרטיסיות" aria-label="תצוגת כרטיסיות" onClick={() => switchClientListView('cards')} className={`inline-flex h-8 w-8 items-center justify-center rounded-md ${clientListView === 'cards' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'}`}><CardsViewIcon className="h-4 w-4" /></button>
+            <button type="button" aria-pressed={clientListView === 'table'} title="טבלה" aria-label="תצוגת טבלה" onClick={() => switchClientListView('table')} className={`inline-flex h-8 w-8 items-center justify-center rounded-md ${clientListView === 'table' ? 'bg-primary/10 text-primary' : 'text-muted-foreground hover:bg-muted'}`}><TableViewIcon className="h-4 w-4" /></button>
+          </div>}
+          {!listEmpty && !!lockedKind && clientListView === 'cards' && <div className="h-[calc(100dvh-13rem)] min-h-[240px] overflow-y-auto overscroll-contain px-1 pb-4" onScroll={(e) => {
+              const el = e.currentTarget;
+              if (el.scrollHeight - el.scrollTop - el.clientHeight < 300 && hasNextPage && !isFetchingNextPage) fetchNextPage();
+            }}>
+            {isLoading && <div className="flex flex-col items-center gap-3 py-12"><ToraffLoader /><p className="text-sm text-muted-foreground">{typeCopy.loadingLabel}</p></div>}
+            <ClientCardsList
+              leads={(filtered ?? []).map((lead: any) => {
+                const profile = getPoliticalProfile(lead.status, lead.engagement_score, lead);
+                const kind = resolveLeadKind(lead) ?? undefined;
+                const kinds: Record<string, { label: string; cls: string }> = {
+                  buyer: { label: 'קונה', cls: 'border-transparent text-success font-semibold' },
+                  seller: { label: 'מוכר', cls: 'border-transparent text-orange-600 font-semibold' },
+                  renter: { label: 'שוכר', cls: 'bg-[#0b3982]/10 text-[#0b3982] border-[#0b3982]/40' },
+                  landlord: { label: 'משכיר', cls: 'bg-purple-500/10 text-purple-700 border-purple-300' },
+                };
+                return { id: lead.id, name: lead.full_name || '', phone: lead.phone_number ?? null, city: lead.city ?? null, photo: rowPhoto(lead), kind: kind && kinds[kind] && kind !== lockedKind ? kinds[kind] : null, stage: profile.badge, score: profile.score, activities: Number(timelineCounts?.[lead.id] ?? 0) };
+              })}
+              selectMode={selectMode}
+              selectedIds={selectedIds}
+              pressHandlers={rowPressHandlers}
+              onCaptureClick={(id) => { const afterPress = consumePressClick(); if (!afterPress && !selectMode) return false; if (!afterPress) toggleOne(id); return true; }}
+              onOpen={openLeadCard}
+              onOpenTask={(id) => { pendingCardPanel.current = 'task'; openLeadCard(id); }}
+              onToggle={toggleOne}
+            />
+            {isFetchingNextPage && <p className="py-4 text-center text-sm text-muted-foreground">טוען עוד...</p>}
+          </div>}
+          {!listEmpty && !(lockedKind && clientListView === 'cards') && <HorizontalTableScroll
             ref={tableContainerRef}
             className="scrollbar-none [&>[data-table-edge-hint]]:hidden h-[calc(100dvh-11rem)] !max-h-none min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
             onScroll={(e) => {
