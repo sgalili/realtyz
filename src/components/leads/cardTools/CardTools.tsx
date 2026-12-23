@@ -108,7 +108,8 @@ export function CardToolPanel({ tone, icon, title, heading, onClose, children, s
     return () => cancelAnimationFrame(frame);
   }, []);
   return <section ref={ref} dir="rtl" aria-label={title} className={cn('crm-tool-panel relative z-20 rounded-xl border border-border bg-card shadow-lg', stickyTop === undefined && 'overflow-hidden')}>
-    <header className={cn('flex items-center gap-2 border-b border-border px-3 py-2', stickyTop !== undefined && 'sticky z-20 rounded-t-xl bg-card')} style={stickyTop !== undefined ? { top: stickyTop } : undefined}>
+    {/* The whole head folds the panel: its icon and title too, not only the arrow. Controls inside the heading keep their own action. */}
+    <header onClick={event => { if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="combobox"]')) return; onClose(); }} className={cn('flex cursor-pointer items-center gap-2 border-b border-border px-3 py-2', stickyTop !== undefined && 'sticky z-20 rounded-t-xl bg-card')} style={stickyTop !== undefined ? { top: stickyTop } : undefined}>
       <span className={cn('inline-flex h-10 w-10 shrink-0 items-center justify-center', CARD_TOOL_TONES[tone].arrow)}>{icon}</span>
       <h2 className="min-w-0 flex-1 truncate text-base font-bold">{heading ?? title}</h2>
       <button type="button" aria-label={`סגירת ${title}`} title="סגירה" onClick={onClose} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronUp className="h-6 w-6" /></button>
