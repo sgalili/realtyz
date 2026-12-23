@@ -26,13 +26,16 @@ const KINDS: { kind: Kind; label: string; entity: EntityIconKey }[] = [
 /** Opens the assignment box of a found property from its menu: the card expands and the client search opens. */
 export const PROPERTY_ASSIGN_EVENT = 'property:assign-client';
 let pendingAssign: string | null = null;
+let pendingTool: 'clients' | 'share' = 'clients';
 /** Asks the property's card to expand and open its client search, even before the card is mounted. */
 /** True once, for the property whose assign request is still waiting for its card (the tools row takes it). */
-export function takePendingAssign(listingId: string) { if (pendingAssign !== listingId) return false; pendingAssign = null; return true; }
-export function requestAssignToClient(listingId: string) {
-  pendingAssign = listingId;
-  window.dispatchEvent(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId } }));
+export function takePendingAssign(listingId: string): 'clients' | 'share' | null { if (pendingAssign !== listingId) return null; pendingAssign = null; return pendingTool; }
+/** Expands the property's card and opens one of its tools there ("שיוך ללקוח" or "שיתוף הנכס"). */
+export function requestPropertyTool(listingId: string, tool: 'clients' | 'share') {
+  pendingAssign = listingId; pendingTool = tool;
+  window.dispatchEvent(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId, tool } }));
 }
+export function requestAssignToClient(listingId: string) { requestPropertyTool(listingId, 'clients'); }
 
 /**
  * A found property and the office's clients: kept for buyers and renters (it shows on their card),
@@ -48,14 +51,15 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
   useEffect(() => {
     if (inline) return;
     const open = (e: Event) => {
-      if ((e as CustomEvent<{ listingId?: string }>).detail?.listingId !== listingId) return;
+      const detail = (e as CustomEvent<{ listingId?: string; tool?: string }>).detail;
+      if (detail?.listingId !== listingId || (detail.tool && detail.tool !== 'clients')) return;
       pendingAssign = null;
       setAdding(true);
       // After the card has finished opening, bring the client search right under the pinned title and tools.
       window.setTimeout(() => boxRef.current?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 700);
     };
     window.addEventListener(PROPERTY_ASSIGN_EVENT, open);
-    if (pendingAssign === listingId) { pendingAssign = null; open(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId } })); }
+    if (pendingAssign === listingId && pendingTool === 'clients') { pendingAssign = null; open(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId } })); }
     return () => window.removeEventListener(PROPERTY_ASSIGN_EVENT, open);
   }, [listingId, inline]);
   const [q, setQ] = useState('');

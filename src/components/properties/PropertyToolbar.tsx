@@ -65,8 +65,9 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   useEffect(() => { if (closeSignal) setTool(null); }, [closeSignal]);
   // "שיוך ללקוח" from the row's swipe strip or menu opens this tool, also when the card opens only now.
   useEffect(() => {
-    if (takePendingAssign(listingId)) setTool('clients');
-    const onAssign = (event: Event) => { if ((event as CustomEvent<{ listingId?: string }>).detail?.listingId === listingId) { takePendingAssign(listingId); setTool('clients'); } };
+    const pending = takePendingAssign(listingId);
+    if (pending) setTool(pending);
+    const onAssign = (event: Event) => { const detail = (event as CustomEvent<{ listingId?: string; tool?: 'clients' | 'share' }>).detail; if (detail?.listingId === listingId) { takePendingAssign(listingId); setTool(detail.tool ?? 'clients'); } };
     window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
     return () => window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
   }, [listingId]);
