@@ -188,7 +188,14 @@ export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Rec
     const reason = text(data['failure_reason'], 500) || 'השיחה לא התחברה';
     await admin.from('rita_call_contexts').update({ status: 'failed', transcript_summary: reason, updated_at: new Date().toISOString() }).eq('id', context.id);
     await admin.from('call_records').update({ status: 'failed', needs_callback: true, callback_reason: reason, ended_at: new Date().toISOString() }).eq('elevenlabs_conversation_id', conversationId);
-    if (callRole === 'broker_invite' && context.workspace_owner_id) await admin.from('broker_outreach_journeys').update({ call_status: 'blocked', last_error: reason }).eq('broker_id', context.workspace_owner_id).eq('call_provider_id', conversationId);
+    if (callRole === 'broker_invite' && context.workspace_owner_id) {
+      await admin.from('broker_outreach_journeys').update({ call_status: 'blocked', last_error: reason }).eq('broker_id', context.workspace_owner_id).eq('call_provider_id', conversationId);
+      // A busy line or no answer: a message and one more try in 10 minutes, never silence after "I'm calling you now".
+      try {
+        const { handleBrokerCallMissed } = await import('./brokerOutreach.server');
+        await handleBrokerCallMissed(admin as never, context.workspace_owner_id, reason, conversationId, String(context.lead_phone ?? '').replace(/\D/g, '') || null);
+      } catch (error) { console.error('[rita-call] missed call follow-up failed', error instanceof Error ? error.message : error); }
+    }
     return { received: true, status: 'failed', conversation_id: conversationId };
   }
   if (eventType !== 'post_call_transcription') return { received: true, ignored: eventType || 'unknown' };

@@ -6,7 +6,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerMaybeLaterText, linkNudgeBrokerCall, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerMaybeLaterText, linkNudgeBrokerCall, brokerCallMissedText, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -103,6 +103,30 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
     await outreachEvent(admin, brokerId, 'call_dispatch_failed', { reason });
     return { dispatched: false, blocked: true };
   }
+}
+
+/** A busy line or no answer on the demo call: one message, and one more try in 10 minutes through the same scheduled dial. */
+export async function handleBrokerCallMissed(admin: Admin, brokerId: string, reason: string, conversationId: string, phone: string | null) {
+  if (!/busy|no[\s_-]?answer|unanswered|not[\s_-]?answered|תפוס|לא נענ/i.test(reason)) return { retried: false };
+  const since = new Date(Date.now() - 6 * 3_600_000).toISOString();
+  const { data: earlier } = await admin.from('broker_outreach_events').select('id').eq('broker_id', brokerId).eq('kind', 'call_retry_scheduled').gte('created_at', since).limit(1).maybeSingle();
+  const { data: j } = await admin.from('broker_outreach_journeys').select('created_by,outreach_message_id,call_provider_id').eq('broker_id', brokerId).maybeSingle();
+  const { data: profile } = await admin.from('profiles').select('gender').eq('id', brokerId).maybeSingle();
+  const owner = j?.created_by;
+  if (!owner || !phone) return { retried: false };
+  if (earlier) {
+    // The second try did not connect either: no more dialing, Rita stays available in the chat.
+    await outreachEvent(admin, brokerId, 'call_retry_exhausted', { reason, conversation_id: conversationId });
+    return { retried: false };
+  }
+  const dueAt = new Date(Date.now() + 10 * 60_000).toISOString();
+  const { error } = await admin.from('broker_outreach_journeys').update({ call_status: 'pending', call_provider: 'elevenlabs', call_provider_id: null, call_due_at: dueAt, last_error: null }).eq('broker_id', brokerId).eq('call_provider_id', conversationId);
+  if (error) throw error;
+  await orderedRitaSend(admin, { flow: `broker-call-missed:${brokerId}:${conversationId}`, step: 'text', phone, owner,
+    payload: invitationPayload(brokerId, j?.outreach_message_id, { phone_number: phone, message: brokerCallMissedText(profile?.gender) }),
+  }, payload => officialOutreachSend(admin, owner, payload));
+  await outreachEvent(admin, brokerId, 'call_retry_scheduled', { reason, conversation_id: conversationId, due_at: dueAt });
+  return { retried: true, due_at: dueAt };
 }
 
 async function ensureOutreachTranscript(admin: Admin, phone: string, content: string, externalId: string, kind: 'text' | 'voice' | 'image') {
