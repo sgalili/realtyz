@@ -1368,6 +1368,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   const { settings: ritaWsSettings } = usePlatformSettings();
   // Explicit per-card autopilot for every selected card; it overrides the workspace mode for those cards only.
   const [bulkRitaPanel, setBulkRitaPanel] = useState(false);
+  const [clientCardOpen, setClientCardOpen] = useState(false);
   const handleBulkRitaAutopilot = async () => {
     const ids = [...selectedIds];
     if (!ids.length) return;
@@ -2387,7 +2388,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               onCaptureClick={(id) => { const afterPress = consumePressClick(); if (!afterPress && !selectMode) return false; if (!afterPress) toggleOne(id); return true; }}
               renderTools={(id, openOn) => { const row = (filtered ?? []).find((l: any) => l.id === id); return row ? <ListCardTools lead={row} lockedKind={isClientPageKind(lockedKind) ? lockedKind : null} listingsEnabled={listingsEnabled} ritaSettings={ritaWsSettings} saveTask={saveCardTask} setRitaMode={setCardRitaMode} onDelete={setSingleDeleteId} openOn={openOn} activities={Number(timelineCounts?.[id] ?? 0)} /> : null; }}
               onToggle={toggleOne}
-              onOpenCard={openLeadCard}
+              onOpenCard={openLeadCard} onOpenChange={setClientCardOpen}
             />
             {isFetchingNextPage && <p className="py-4 text-center text-sm text-muted-foreground">טוען עוד...</p>}
           </div>}
@@ -2400,7 +2401,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           )}
         </CardContent>
       </Card>}
-      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !(ownerKind && ownerView === 'properties') && !(listEmpty && (lockedKind === 'buyer' || lockedKind === 'renter')) && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : lockedKind === 'buyer' ? 'הוסף קונים' : lockedKind === 'renter' ? 'הוסף שוכרים' : 'הוסף לקוחות'} />}
+      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !clientCardOpen && !(ownerKind && ownerView === 'properties') && !(listEmpty && (lockedKind === 'buyer' || lockedKind === 'renter')) && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : lockedKind === 'buyer' ? 'הוסף קונים' : lockedKind === 'renter' ? 'הוסף שוכרים' : 'הוסף לקוחות'} />}
 
       {/* Communication Status Info Dialog */}
       <Dialog open={statusInfoOpen} onOpenChange={setStatusInfoOpen}>
@@ -3183,7 +3184,6 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
 
   // Exactly the client card's order (right to left), then the recent activity with its count; the delete closes the row on the left.
   const tools: { key: string; node: ReactNode }[] = [
-    { key: 'rita', node: <CardToolButton tone={RITA_TONE[ritaMode as RitaMode] ?? 'rita'} active={panel === 'rita'} label="מצב טיפול אוטומטי ללקוח זה" onClick={() => toggle('rita')}><RitaAutomationIcon showPlus mode={ritaMode} scopes={[`lead:${lead.id}`]} /></CardToolButton> },
     ...(listingsEnabled ? [{ key: 'signature', node: <CardToolButton tone="signature" active={panel === 'signature'} label="חתימה דיגיטלית" onClick={() => toggle('signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={signatures?.open.length ?? 0} /></CardToolButton> }] : []),
     { key: 'task', node: <CardToolButton tone="task" active={panel === 'task'} label={tasks?.open.length ? `${tasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => toggle('task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={tasks?.open.length ?? 0} /></CardToolButton> },
     { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
