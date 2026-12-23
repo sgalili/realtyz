@@ -185,10 +185,13 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
         const {data:contacts}=await admin.from('broker_whatsapp_contacts').select('broker_id,workspace_owner_id').eq('whatsapp_phone',input.phone);
         const contact=contacts?.length===1?contacts[0]:null;
         if(contact&&contact.broker_id===contact.workspace_owner_id){
-          const {data:prof}=await admin.from('profiles').select('full_name').eq('id',contact.broker_id).maybeSingle();
-          if(prof&&prof.full_name?.trim()!==realName){
+          const {data:prof}=await admin.from('profiles').select('full_name,locked_broker_name').eq('id',contact.broker_id).maybeSingle();
+          const {outreachEvent}=await import('./brokerOutreach.server');
+          // The person on this number: Rita addresses him by this name from now on.
+          if(prof&&prof.full_name?.trim()!==realName)await outreachEvent(admin,contact.broker_id,'contact_name_from_auto_reply',{name:realName,profile_name:prof.full_name??null,inbound_message_id:input.messageId});
+          // A licence-locked name stays the registry's; only an unverified profile takes the real name.
+          if(prof&&!prof.locked_broker_name&&prof.full_name?.trim()!==realName){
             await admin.from('profiles').update({full_name:realName}).eq('id',contact.broker_id);
-            const {outreachEvent}=await import('./brokerOutreach.server');
             await outreachEvent(admin,contact.broker_id,'name_from_auto_reply',{previous:prof.full_name??null,name:realName,inbound_message_id:input.messageId});
           }
         }

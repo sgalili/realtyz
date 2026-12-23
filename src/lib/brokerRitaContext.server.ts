@@ -1,5 +1,6 @@
 import { buildRitaOutreachPrompt, RITA_OFFICIAL_WA } from '../../supabase/functions/_shared/masterAgentPromptText';
 import { RITA_BROKER_RESPONSE_RULES } from '../../supabase/functions/_shared/ritaBrokerMessaging';
+import { brokerContactName } from './brokerContactName.server';
 import type { Database } from '@/integrations/supabase/types';
 import type { SupabaseClient } from '@supabase/supabase-js';
 import { brokerVoiceIntro } from './brokerOutreachPolicy';
@@ -22,7 +23,9 @@ export async function loadBrokerRitaContext(admin: Admin, brokerId: string) {
   ]);
   for(const result of [profile,property,inventory,brain,onboarding])if(result.error)throw result.error;
   if(!profile.data)throw new Error('פרופיל המתווך אינו זמין');
-  const firstName=profile.data.full_name?.trim().split(/\s+/)[0]??'';
+  // Whoever answers on this number may not be the licence holder: a name from his automatic greeting wins.
+  const contactName=await brokerContactName(admin,brokerId);
+  const firstName=(contactName??profile.data.full_name??'').trim().split(/\s+/)[0]??'';
   const gender=normalizeRitaGender(profile.data.gender);
   const hasLoggedIn=!!onboarding.data?.first_login_at;
   const street=property.data?.address?.replace(/\d+/g,'').replace(/\s+/g,' ').trim()??'';
