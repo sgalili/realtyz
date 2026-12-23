@@ -279,7 +279,10 @@ export function UserConversationScreen({ userId }: { userId: string }) {
     {(counts.all > 0 || person.data?.official) && <div role="tablist" aria-label="איזו שיחה להציג" className="flex shrink-0 items-center gap-1 border-b border-border/60 px-2 py-1.5">
       {([['rita', 'ריטה'], ['personal', 'הוואטסאפ שלי'], ['all', 'הכול']] as const).map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={shownView === k} onClick={() => setView(k)}
         className={cn('flex items-center gap-1 rounded-full px-3 py-1 text-xs font-semibold transition-colors', shownView === k ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground')}>
-        {k === 'rita' ? <img src={ritaAvatar} alt="" className="h-4 w-4 rounded-full object-cover" /> : k === 'personal' ? <WhatsAppIcon className="h-3.5 w-3.5" /> : null}{label} <span className="tabular-nums">{counts[k]}</span></button>)}
+        {k === 'rita' ? <img src={ritaAvatar} alt="" className="h-4 w-4 rounded-full object-cover" /> : k === 'personal' ? (mine.data?.avatar ? <img src={mine.data.avatar} alt="" className="h-4 w-4 rounded-full object-cover" /> : <WhatsAppIcon className="h-3.5 w-3.5" />) : null}
+        {/* My line shows as me: my photo and full name instead of the logo and the generic label. */}
+        <span className="whitespace-nowrap">{k === 'personal' && mine.data?.name && mine.data.name !== 'אני' ? mine.data.name : label}</span>
+        {counts[k] > 0 && <span className="tabular-nums">{counts[k]}</span>}</button>)}
       {person.data?.official && <button type="button" disabled={answer.isPending} onClick={() => answer.mutate()} title="ריטה מכינה המשך שעונה על כל מה שנשאר פתוח, לעריכה ושליחה" className="ms-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-full bg-success px-3 text-xs font-semibold text-white hover:opacity-90 disabled:opacity-50">
         {answer.isPending ? <Loader2 className="h-3.5 w-3.5 animate-spin" /> : <WhatsAppIcon className="h-3.5 w-3.5" />}המשך
       </button>}
