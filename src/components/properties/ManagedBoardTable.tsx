@@ -1,3 +1,4 @@
+import { labelsBottom, lockPageScroll, pinUnderLabels } from '@/lib/stickyLabels';
 import { PropertyRitaButton } from './PropertyRitaButton';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
@@ -171,9 +172,12 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     // Bring the table to the top of whichever owner scrolls the page, then size it to the space left
     // above any fixed bottom bar, so the pinned actions sit at the bottom of the screen.
     el.scrollTo({ left: 0 });
-    el.scrollIntoView({ block: 'start', behavior: 'smooth' });
+    // The table pins right under the labels, which never hide; then the page stops and only the table scrolls until the property folds.
+    const scroller = pinUnderLabels(el);
+    let unlock: (() => void) | null = null;
+    const lock = window.setTimeout(() => { unlock = lockPageScroll(scroller); }, 450);
     const fixedBottom = Array.from(document.querySelectorAll<HTMLElement>('footer, [data-fixed-bottom]')).filter(f => getComputedStyle(f).position === 'fixed').reduce((h, f) => Math.max(h, window.innerHeight - f.getBoundingClientRect().top), 0);
-    const top = Math.max(0, el.getBoundingClientRect().top);
+    const top = Math.max(0, labelsBottom());
     el.style.maxHeight = `${Math.max(320, Math.round(window.innerHeight - top - fixedBottom))}px`;
     // The open row starts the visible area, with no part of the row above it, also once a row closing above it has shrunk.
     const alignRow = () => { const row = el.querySelector<HTMLElement>('tr[data-open-row]'); if (row) el.scrollTo({ top: row.offsetTop, behavior: 'smooth' }); };
@@ -185,7 +189,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     measure();
     const observer = row && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     if (row) observer?.observe(row);
-    return () => { window.cancelAnimationFrame(first); window.clearTimeout(settle); observer?.disconnect(); };
+    return () => { window.cancelAnimationFrame(first); window.clearTimeout(settle); window.clearTimeout(lock); unlock?.(); observer?.disconnect(); };
   }, [expandedId]);
 
   return (
