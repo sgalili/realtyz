@@ -12,7 +12,7 @@ import { useSessionState } from '@/hooks/useSessionState';
 import { readAllPages } from '@/lib/readAllPages';
 import { DragGrip } from '@/components/ui/drag-grip';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, Ghost, ChevronDown, CircleCheck, ScanSearch, Home, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
+import { Lock, Bell, ShieldCheck, ShieldAlert, ShieldX, Shield, Archive, LayoutGrid, List, Activity, Ban, Ghost, ChevronDown, CircleCheck, ScanSearch, Home, MessageCircle, MoreVertical, Pencil, Phone, StickyNote, Trash2, User as UserIcon, Wallet } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
@@ -235,6 +235,18 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const chatTotalOf = (id: string) => chatTotals.data?.get(id) ?? pulse.messagesOf(id);
   const blockedIds = useMemo(() => new Set((blockedList.data ?? []).map(r => r.user_id).filter((x): x is string => !!x)), [blockedList.data]);
   // Who asked to be removed: on the removal list, nothing we start goes out to them.
+  // The official WhatsApp 24 hour window per user: the time of their last message to Rita's official line.
+  const waWindow = useQuery({ queryKey: ['official-wa-window'], staleTime: 30_000, refetchInterval: 60_000, queryFn: async () => {
+    const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+    const { data: msgs } = await supabase.from('rita_live_messages').select('session_id,created_at').eq('role', 'user').gte('created_at', since).order('created_at', { ascending: false }).limit(2000);
+    const ids = [...new Set((msgs ?? []).map(m => m.session_id))];
+    if (!ids.length) return new Map<string, string>();
+    const { data: sessions } = await supabase.from('rita_live_sessions').select('id,user_id,channel').in('id', ids).eq('channel', 'whatsapp');
+    const owner = new Map((sessions ?? []).filter(x => x.user_id).map(x => [x.id, x.user_id as string]));
+    const last = new Map<string, string>();
+    for (const m of msgs ?? []) { const u = owner.get(m.session_id); if (u && !last.has(u)) last.set(u, m.created_at); }
+    return last;
+  } });
   const suppressions = useQuery({ queryKey: ['contact-suppressions'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await (supabase.from as any)('contact_suppressions').select('user_id,reason,source_text,created_at').is('lifted_at', null).not('user_id', 'is', null).order('created_at').limit(1000);
     if (error) return new Map<string, ContactSuppression>();
@@ -1163,6 +1175,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             return <div className="mx-2.5 mt-2 space-y-1 rounded-lg bg-primary/5 px-2 py-1.5 text-xs">
               <div className="flex items-center gap-2">
                 <span className="min-w-0 flex-1">{firstInvite && !queuedAt ? <b>עדיין לא נשלחה הזמנה</b> : <><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></>}</span>
+                {phone && <WaWindowTimer lastInbound={waWindow.data?.get(a.id) ?? null} />}
                 {phone && !queuedAt && declinedUsers.data?.has(a.id) && <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">{a.gender === 'female' ? 'ענתה שלא מעוניינת' : 'ענה שלא מעוניין'}</span>}
                 {phone && !queuedAt && !declinedUsers.data?.has(a.id) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{waitingUser && autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
               </div>
@@ -1249,4 +1262,14 @@ export function UsersLoading() {
     <ToraffLoader fullPage aria-label="טוענת משתמשים" />
     <span>טוענת משתמשים</span>
   </div>;
+}
+
+/** Open window: only a countdown to its close. Closed: a grey lock, so a free text message is known to need a template. */
+function WaWindowTimer({ lastInbound }: { lastInbound: string | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
+  const left = lastInbound ? new Date(lastInbound).getTime() + 24 * 3600_000 - now : 0;
+  if (left <= 0) return <span className="shrink-0 text-muted-foreground" title="חלון השיחה בוואטסאפ הרשמי סגור" aria-label="חלון השיחה בוואטסאפ הרשמי סגור"><Lock className="h-4 w-4" /></span>;
+  const h = Math.floor(left / 3600_000); const m = Math.floor((left % 3600_000) / 60_000);
+  return <span className="shrink-0 tabular-nums text-xs font-bold text-success" dir="ltr" title="זמן עד לסגירת חלון השיחה בוואטסאפ הרשמי" aria-label={`חלון השיחה נסגר בעוד ${h} שעות ו ${m} דקות`}>{h}:{String(m).padStart(2, '0')}</span>;
 }

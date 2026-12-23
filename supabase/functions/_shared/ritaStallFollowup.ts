@@ -75,9 +75,21 @@ function sentId(res: { ok: boolean; body: string }): string | null {
 }
 
 /** One follow-up. A claim that could not go out yet is released and retried by a later tick. */
+async function signedInByOtp(admin: any, userId: string): Promise<boolean> {
+  const { data: j } = await admin.from('broker_outreach_journeys').select('first_otp_login_at,otp_verified_at').eq('broker_id', userId).maybeSingle();
+  if (j?.first_otp_login_at || j?.otp_verified_at) return true;
+  const { data: sessions } = await admin.from('rita_live_sessions').select('id').eq('user_id', userId).limit(20);
+  const ids = (sessions ?? []).map((x: any) => x.id);
+  if (!ids.length) return false;
+  const { count } = await admin.from('rita_live_messages').select('id', { count: 'exact', head: true }).in('session_id', ids).eq('role', 'assistant').ilike('content', '%קוד האימות שלך%');
+  return (count ?? 0) > 0;
+}
+
 export async function sendStallFollowup(admin: any, c: StallClaim): Promise<{ sent: boolean; reason?: string }> {
   const release = () => admin.from('rita_stall_followups').delete().eq('id', c.followup_id).eq('status', 'claimed');
   // Invited brokers who have not signed in get only the invitation's own reminders: no second, longer message on top.
+  // An OTP code that went out (or a verified one) means he is inside: never offer him a sign in link again.
+  if (!c.logged_in) c.logged_in = await signedInByOtp(admin, c.user_id);
   if (!c.logged_in) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: invitee not signed in, invitation reminders only' }).eq('id', c.followup_id); return { sent: false, reason: 'invitee' }; }
   let text: string; let offer: string; let res: { ok: boolean; status: number; body: string };
   if (c.window_open) {
