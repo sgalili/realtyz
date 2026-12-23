@@ -3,7 +3,7 @@ import { labelsBottom, lockPageScroll, pinUnderLabels } from '@/lib/stickyLabels
 import { PropertyRitaButton } from './PropertyRitaButton';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { BadgeCheck, ChevronUp } from 'lucide-react';
+import { BadgeCheck, ChevronDown, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FixedTablePanel, HorizontalTableScroll } from '@/components/ui/horizontal-table-scroll';
@@ -216,7 +216,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                   <td className="relative p-0 align-middle" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP}} onClick={e => e.stopPropagation()}>
                     {localId && <OwnerListingActions listingId={localId} swipe onMenuOpenChange={stripMenu} />}
                   </td>
-                  {visible.filter(id => !open || !visible.includes('address') || id === 'photo' || id === 'address').map(id => <td key={id} data-column={id} colSpan={open && id === 'address' ? visible.filter(v => v !== 'photo').length + 1 : undefined} className={cn('p-2', open && 'align-top', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && !revealedKey && 'max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
+                  {visible.filter(id => ['photo', 'address'].includes(id)).map(id => <td key={id} data-column={id} colSpan={id === 'address' ? visible.filter(v => v !== 'photo').length + 1 : undefined} className={cn('p-2', 'align-top', id === 'address' && 'text-foreground', id === 'price' && 'whitespace-nowrap', id === 'price' && !revealedKey && 'max-sm:sticky max-sm:left-0 max-sm:z-[3] max-sm:bg-card', id === 'price' && (card.deal_type === 'rent' ? 'text-sale' : 'text-success'), id === 'floor' && 'whitespace-nowrap', (id === 'rooms' || id === 'sqm' || id === 'floor') && 'text-[16px]')}>
                     {id === 'publish' && commissionPick && localId && commissionPick.candidates.has(localId) ? <div className="flex justify-center" onClick={e => e.stopPropagation()}><Checkbox checked={commissionPick.picked.has(localId)} onCheckedChange={() => onToggleCommissionPick?.(localId)} aria-label="הכללה בהגדרת העמלות" /></div>
                     : id === 'publish' ? <div onClick={e => e.stopPropagation()}><QuickPublicPromotion ids={localId ? [localId] : []} compact statusLive={live} onPublished={onPublished} fallback={<PublishStatusGlobe live={live} />} /></div>
                     : id === 'photo' ? (
@@ -225,14 +225,14 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                         {(card.photos?.length ?? 0) > 1 && <span aria-label={`${card.photos!.length} תמונות`} className="absolute right-0.5 top-0.5 rounded bg-foreground/70 px-1 text-[9px] font-semibold leading-tight text-background">{card.photos!.length}</span>}
                         {localId && !brokersOnly && <span title="שלי" aria-label="שלי" className="absolute bottom-0 right-0 inline-flex h-4 w-4 items-center justify-center rounded-br rounded-tl bg-white/80 text-success"><BadgeCheck className="h-3 w-3" aria-hidden="true" /></span>}
                       </div>
-                    ) : id === 'address' && open ? <div className="min-w-0" style={{ width: wrapWidth ? Math.max(160, wrapWidth - 84) : undefined }}>
+                    ) : id === 'address' ? <div className="min-w-0" style={{ width: wrapWidth ? Math.max(160, wrapWidth - 84) : undefined }}>
                       {/* The X sits in the top corner; the price follows the title's last line, or drops below it when that line is full. */}
                       {/* Top left: Rita's state for this property's contact buttons, and under it the fold button. */}
                       <div className="float-left -ms-1 -mt-1 ms-2 flex flex-col items-center gap-0.5">
-                        {localId && <PropertyRitaButton listingId={localId} options={card.contact_options} />}
-                        <Button type="button" variant="ghost" size="icon" onClick={event => { event.stopPropagation(); setExpandedId(null); }} aria-label="קיבוץ הכרטיסייה" title="קיבוץ" className="h-7 w-7 text-muted-foreground [&_svg]:!size-5"><ChevronUp /></Button>
+                        {localId && <PropertyRitaButton listingId={localId} options={card.contact_options} beforeOpen={open ? undefined : () => { conceal(); setExpandedId(result.key); }} />}
+                        <Button type="button" variant="ghost" size="icon" onClick={event => { event.stopPropagation(); toggle(); }} aria-label={open ? 'קיבוץ הכרטיסייה' : 'הרחבת הכרטיסייה'} title={open ? 'קיבוץ' : 'הרחבה'} className="h-7 w-7 text-muted-foreground [&_svg]:!size-5">{open ? <ChevronUp /> : <ChevronDown />}</Button>
                       </div>
-                      <h2 className="whitespace-normal break-words text-[17px] font-bold leading-snug text-foreground">{title}{card.price ? <span className={cn('float-left ms-2 whitespace-nowrap text-[19px] font-bold leading-snug', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' ? <span className="ms-1 text-xs font-normal">/ לחודש</span> : null}</span> : null}</h2>
+                      <h2 className="whitespace-normal break-words text-[17px] font-bold leading-[24px] text-foreground">{card.price ? <span className={cn('float-left ms-2 whitespace-nowrap text-[19px] font-bold leading-[23px] h-[23px]', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' ? <span className="ms-1 text-xs font-normal">/ לחודש</span> : null}</span> : null}{title}</h2>
                       <div className="clear-both" />
                     </div>
                     : id === 'price' && open ? null
@@ -243,7 +243,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                     : id === 'sqm' ? card.sqm || ''
                     : card.floor != null ? `${card.floor}` : ''}
                   </td>)}
-                  {!open && <td className="w-12 p-2 text-center align-middle" onClick={e => e.stopPropagation()}>{localId && <PropertyRitaButton listingId={localId} options={card.contact_options} beforeOpen={() => { conceal(); setExpandedId(result.key); }} />}</td>}
+                  <td aria-hidden="true" className="w-0 p-0" />
                 </tr>,
                 <tr key={`${result.key}-x`} className="bg-muted/10">
                   <td colSpan={visible.length + 2} className="p-0">
