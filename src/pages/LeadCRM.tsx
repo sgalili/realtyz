@@ -113,7 +113,7 @@ import LinkedPropertiesField from '@/components/leads/LinkedPropertiesField';
 import { ClosingRoomDialog, defaultSignatureTemplate } from '@/components/dealroom/ClosingRoomDialog';
 import TaskFormDialog, { TASK_TYPE_NEW_TITLE, type TaskFormValues } from '@/components/tasks/TaskFormDialog';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
-import { useClientSignatures, useClientTasks, useClientUnreadCount } from '@/hooks/useClientToolBadges';
+import { useClientSignatures, useClientTasks, useClientUnreadCount, useClientMessageCount } from '@/hooks/useClientToolBadges';
 import { ClientSignaturePanelBody, ClientTaskPanelBody } from '@/components/leads/cardTools/ClientTaskList';
 import { FileSignature } from 'lucide-react';
 import { LeadSignatureStatusSelect } from '@/components/signature/LeadSignatureStatusSelect';
@@ -3170,7 +3170,7 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
   const ritaMode = resolveRitaMode(lead.rita_mode, lead.ai_autopilot, workspaceRitaMode(ritaSettings as any));
   const { data: tasks } = useClientTasks(lead.id);
   const { data: signatures } = useClientSignatures(lead.id);
-  const { data: unread = 0 } = useClientUnreadCount(lead.id);
+  const { data: totalMessages = 0 } = useClientMessageCount(lead.id);
   const { data: linked = [] } = useClientLinkedProperties(lead.id);
   const matched = useBuyerMatchCount(matchKind ? lead.id : '');
   const phone = effectiveWhatsApp(lead) || String(lead.phone_number ?? '').replace(/\D/g, '');
@@ -3186,7 +3186,7 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
     { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
     ...(ownerSide ? [{ key: 'clientMatching', node: <ClientMatchButton leadId={lead.id} inline open={panel === 'clientMatching'} onOpenChange={open => setPanel(open ? 'clientMatching' : null)} /> }] : []),
     ...(matchKind ? [{ key: 'matching', node: <CardToolButton tone="matching" active={panel === 'matching'} label="איתור נכסים" onClick={() => toggle('matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={linked.length + matched} /></CardToolButton> }] : []),
-    ...(phone ? [{ key: 'chats', node: <CardToolButton tone="chats" active={panel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${name}`} onClick={() => toggle('whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={unread} /></CardToolButton> }] : []),
+    ...(phone ? [{ key: 'chats', node: <CardToolButton tone="chats" active={panel === 'whatsapp'} label="צ׳אטים" title={`צ׳אטים עם ${name}`} onClick={() => toggle('whatsapp')}><ChatsIcon className="h-[24px] w-[24px]" strokeWidth={1.8} count={totalMessages} /></CardToolButton> }] : []),
     { key: 'activity', node: <CardToolButton tone="activity" active={panel === 'activity'} label={activities ? `${activities} פעילויות` : 'פעילות אחרונה'} onClick={() => toggle('activity')}><span className="relative inline-flex"><Activity className="h-[23px] w-[23px]" strokeWidth={1.8} />{activities > 0 && <ToolCountBadge count={activities} />}</span></CardToolButton> },
   ];
   const deleteButton = <button type="button" aria-label={`מחיקת ${name}`} title="מחיקת הלקוח" onClick={() => onDelete(lead.id)} className="inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>;
