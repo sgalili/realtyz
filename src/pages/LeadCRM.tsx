@@ -1231,7 +1231,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     window.dispatchEvent(new CustomEvent('leads:search-state', { detail: { open: nothingToSearch ? false : searchOpen, available: !nothingToSearch } }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [nothingToSearch]);
-  const { data: timelineCounts } = useLeadTimelineCounts(lockedKind ? (filtered ?? []).map((l: any) => l.id) : []);
+  const { data: timelineCounts } = useLeadTimelineCounts((filtered ?? []).map((l: any) => l.id));
 
   const getScoreColor = (score: number | null) => {
     if (!score || score < 30) return 'bg-red-500/10 text-red-600';
@@ -2360,7 +2360,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               </div> : hasFilter && <Button size="sm" variant="outline" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>ניקוי הסינון</Button>}
             </div>;
           })()}
-          {!listEmpty && !!lockedKind && <div className="h-[calc(100dvh-11rem)] min-h-[240px] overflow-y-auto overscroll-contain px-1 pb-4" onScroll={(e) => {
+          {/* Every client list (one type or all clients) shows the expandable cards; the old rows table is gone. */}
+          {!listEmpty && <div className="h-[calc(100dvh-11rem)] min-h-[240px] overflow-y-auto overscroll-contain px-1 pb-4" onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 300 && hasNextPage && !isFetchingNextPage) fetchNextPage();
             }}>
@@ -2387,153 +2388,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             />
             {isFetchingNextPage && <p className="py-4 text-center text-sm text-muted-foreground">טוען עוד...</p>}
           </div>}
-          {!listEmpty && !lockedKind && <HorizontalTableScroll
-            ref={tableContainerRef}
-            className="scrollbar-none [&>[data-table-edge-hint]]:hidden h-[calc(100dvh-11rem)] !max-h-none min-h-[240px] overscroll-contain [&_thead_tr]:bg-card [&_thead_th]:sticky [&_thead_th]:top-0 [&_thead_th]:z-20 [&_thead_th]:bg-card"
-            onScroll={(e) => {
-              const el = e.currentTarget;
-              if (el.scrollHeight - el.scrollTop - el.clientHeight < 200 && hasNextPage && !isFetchingNextPage) {
-                fetchNextPage();
-              }
-            }}
-          >
-            <Table scrollMode="table" className="w-full [&_th]:whitespace-nowrap [&_td]:whitespace-nowrap [&_th]:!px-3 [&_td]:!px-3">
-              <TableHeader>
-                <TableRow className="hover:bg-transparent bg-muted/30">
-                  {/* A long press on a row opens this column: a box per row and, above them, one for all. */}
-                  {selectMode && <TableHead data-locked-column className="w-10 min-w-10 text-center"><Checkbox className="rounded-none align-middle" checked={allFilteredSelected} onCheckedChange={toggleAll} aria-label="בחירת כולם" title="בחירת כולם" /></TableHead>}
-                  <TableHead data-locked-column className="w-14 min-w-14" aria-label="תמונה" />
-                  <TableHead className="w-auto text-start font-semibold text-xs">שם</TableHead>
-                  <TableHead className="w-auto text-start font-semibold text-xs">טלפון</TableHead>
-                  <TableHead className="w-auto text-start font-semibold text-xs">עיר</TableHead>
-                  <TableHead className="w-auto text-start font-semibold text-xs">סוג</TableHead>
-                  <TableHead className="w-auto text-start font-semibold text-xs">שלב</TableHead>
-                  {lockedKind && <TableHead className="w-auto text-start font-semibold text-xs">פעילויות</TableHead>}
-                  {extraColumns.map((col) => (
-                    <TableHead key={`h-${col}`} className="w-auto font-semibold text-xs text-center">{col}</TableHead>
-                  ))}
-                  {isOwnerView && HOMELY_OWNER_COLUMNS.map((col) => (
-                    <TableHead key={`oh-${col.key}`} className="w-auto font-semibold text-xs text-center bg-emerald-50/60">{col.label}</TableHead>
-                  ))}
-                  <TableHead data-column-controls data-locked-column className="w-12 min-w-12 text-center" />
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                  {isLoading && (
-                    <TableRow><TableCell colSpan={totalColCount} className="py-12">
-                      <div className="flex flex-col items-center gap-3">
-                        <ToraffLoader />
-                        <p className="text-sm text-muted-foreground">{typeCopy.loadingLabel}</p>
-                      </div>
-                    </TableCell></TableRow>
-                  )}
-                  {filtered?.map((lead) => {
-                    const profile = getPoliticalProfile(lead.status, lead.engagement_score, lead);
-                    const eng = profile.score;
-                    const picked = selectMode && selectedIds.has(lead.id);
-                    const rowCls = `${picked ? 'bg-primary/10 ' : ''}cursor-pointer select-none [-webkit-touch-callout:none] hover:bg-accent/40 transition-colors ${compactMode ? 'text-sm leading-snug [&>td]:py-1.5' : 'text-base [&>td]:py-2'} [&>td]:!px-3`;
-                    const prefs = (lead as any).preferences ?? {};
-                    const sourceLabel = homelyConnected && (prefs.homely_id || prefs.source === 'homely') ? 'הומלי' : 'TORAFF CRM';
-                    const sourceCls = prefs.homely_id || prefs.source === 'homely'
-                      ? 'bg-emerald-500/10 text-emerald-700 border-emerald-300'
-                      : 'bg-primary/10 text-primary border-primary/30';
-                    const cleanPhone = String(lead.phone_number ?? '').replace(/\D/g, '');
-                    const waHref = cleanPhone ? `/inbox?lead=${encodeURIComponent(lead.id)}&channel=whatsapp` : null;
-                    const homelyId = prefs.homely_id ? String(prefs.homely_id) : null;
-                    return (
-                      <TableRow key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} className={rowCls} tabIndex={0} {...rowPressHandlers(lead.id)} onClickCapture={event => { const afterPress = consumePressClick(); if (!afterPress && !selectMode) return; event.stopPropagation(); event.preventDefault(); if (!afterPress) toggleOne(lead.id); }} onClick={() => openLeadCard(lead.id)} onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selectMode) toggleOne(lead.id); else openLeadCard(lead.id); } }}>
-                        {selectMode && <TableCell className="w-10 min-w-10 text-center"><Checkbox className="pointer-events-none rounded-none align-middle" checked={picked} aria-label={`בחירת ${lead.full_name || 'הלקוח'}`} /></TableCell>}
-                        <TableCell className="w-14 min-w-14 text-center">
-                          <div className="flex items-center justify-center gap-1">
-                            <VoterAvatar fullName={lead.full_name} profilePictureUrl={rowPhoto(lead)} className="h-9 w-9" textClassName="text-xs" />
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-start font-medium !whitespace-normal">
-                          <div className="flex min-w-0 items-center gap-2">
-                            <div className="flex flex-col min-w-0">
-                              <span className="line-clamp-2 max-w-[9.5rem] whitespace-pre-line break-words text-sm font-semibold leading-5">{(lead.full_name || '-').replace(/\s*\(/, '\n(')}</span>
-                              <RitaLatestCallBadge summary={parseRitaCallSummary(prefs.rita_last_call)} />
-                              {(() => { const call = parseRitaCallSummary(prefs.rita_last_call); return call ? <div className="max-w-72 whitespace-normal"><RitaQualificationTags summary={call} /></div> : null; })()}
-                              <div className="flex items-center gap-1.5">
-                                {(prefs.homely_id || prefs.source === 'homely') && (
-                                  <Badge variant="outline" className={`text-[10px] font-normal h-4 px-1.5 ${sourceCls}`}>{sourceLabel}</Badge>
-                                )}
-                                {homelyId && (
-                                  <span className="text-[10px] text-muted-foreground font-mono">#{homelyId}</span>
-                                )}
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell className="text-start text-sm tabular-nums"><span dir="ltr">{isValidIsraeliPhone(lead.phone_number) ? formatPhoneDisplay(lead.phone_number) : '—'}</span></TableCell>
-                        <TableCell className="text-start text-sm">{lead.city || '-'}</TableCell>
-                        <TableCell className="text-start">
-                          {(() => {
-                            const kind = resolveLeadKind(lead as any) ?? undefined;
-                            const map: Record<string, { label: string; cls: string }> = {
-                              buyer:    { label: 'קונה',   cls: 'border-transparent bg-transparent text-success font-semibold' },
-                              seller:   { label: 'מוכר',   cls: 'border-transparent bg-transparent text-orange-600 font-semibold' },
-                              renter:   { label: 'שוכר',   cls: 'bg-[#0b3982]/10 text-[#0b3982] border-[#0b3982]/40' },
-                              landlord: { label: 'משכיר', cls: 'bg-purple-500/10 text-purple-700 border-purple-300' },
-                              broker:   { label: 'מתווך/ת', cls: 'bg-amber-500/10 text-amber-700 border-amber-300' },
-                              affiliate:{ label: 'שותף',  cls: 'bg-teal-500/10 text-teal-700 border-teal-300' },
-                            };
-                            const m = kind ? map[kind] : null;
-                            return m
-                              ? <Badge variant="outline" className={`text-xs font-normal ${m.cls}`}>{m.label}</Badge>
-                              : <span className="text-xs text-muted-foreground">-</span>;
-                          })()}
-                        </TableCell>
-                        <TableCell className="text-start">
-                          {/* A dial from cold to hot: the needle shows the stage, the colour its heat. */}
-                          <span className="inline-flex flex-col items-center gap-0.5" title={`${profile.badge} · ציון חום ${eng}/100`}>
-                            <TemperatureGauge stage={profile.badge} score={eng} />
-                            <span className="text-[11px] font-medium leading-none text-muted-foreground">{profile.badge.replace(/^ליד /, '')}</span>
-                          </span>
-                        </TableCell>
-
-                        {lockedKind && <TableCell className="text-start">
-                          <button type="button" onClick={() => openLeadTimeline(lead.id)} aria-label={`פתיחת הפעילויות של ${lead.full_name || 'הלקוח'}`} title="פתיחת הפעילויות" className="min-w-8 rounded px-2 py-1 text-sm font-semibold tabular-nums text-primary hover:underline">{timelineCounts?.[lead.id] ?? '…'}</button>
-                        </TableCell>}
-                        {extraColumns.map((col) => {
-                          const ex = (lead as any).preferences?.extra_fields ?? {};
-                          const val = ex?.[col];
-                          return (
-                            <TableCell
-                              key={`c-${lead.id}-${col}`}
-                              className="text-[11px] text-center text-muted-foreground"
-                              onClick={() => openLeadCard(lead.id)}
-                              title={val ? String(val) : ''}
-                            >
-                              <span className="inline-block max-w-[160px] truncate align-middle">{val != null && val !== '' ? String(val) : '-'}</span>
-                            </TableCell>
-                          );
-                        })}
-                        {isOwnerView && (() => {
-                          const linked = (lead as any).linked_listing_id ? listingsById[(lead as any).linked_listing_id] : null;
-                          const hydrated = { ...(lead as any), __listing: linked };
-                          return HOMELY_OWNER_COLUMNS.map((col) => {
-                            const val = col.render(hydrated);
-                            return (
-                              <TableCell key={`oc-${lead.id}-${col.key}`}
-                                className="text-[11px] text-center text-slate-700 bg-emerald-50/30"
-                                onClick={() => openLeadCard(lead.id)}
-                                title={String(val)}>
-                                <span className="inline-block max-w-[140px] truncate align-middle">{val}</span>
-                              </TableCell>
-                            );
-                          });
-                        })()}
-                        <TableCell className="w-12 min-w-12" aria-hidden="true" />
-                      </TableRow>
-                    );
-                  })}
-                  {isFetchingNextPage && (
-                    <TableRow><TableCell colSpan={totalColCount} className="text-center text-muted-foreground py-4">טוען עוד...</TableCell></TableRow>
-                  )}
-              </TableBody>
-            </Table>
-          </HorizontalTableScroll>}
           {hasNextPage && (
             <div className="px-4 py-2 border-t flex justify-center">
               <Button variant="ghost" size="sm" className="text-xs h-6" onClick={() => fetchNextPage()} disabled={isFetchingNextPage}>
