@@ -234,7 +234,22 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   } });
   const chatTotalOf = (id: string) => chatTotals.data?.get(id) ?? pulse.messagesOf(id);
   const blockedIds = useMemo(() => new Set((blockedList.data ?? []).map(r => r.user_id).filter((x): x is string => !!x)), [blockedList.data]);
-  const live = useMemo(() => allAccounts.filter(a => !a.archived_at && !blockedIds.has(a.id)), [allAccounts, blockedIds]);
+  // Who asked to be removed: on the removal list, nothing we start goes out to them.
+  const suppressions = useQuery({ queryKey: ['contact-suppressions'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
+    const { data, error } = await (supabase.from as any)('contact_suppressions').select('user_id,reason,source_text,created_at').is('lifted_at', null).not('user_id', 'is', null).order('created_at').limit(1000);
+    if (error) return new Map<string, ContactSuppression>();
+    return new Map(((data ?? []) as ContactSuppression[]).map(r => [r.user_id, r]));
+  } });
+  // Asked to be removed from the mailing list: never in the waiting list, straight to the archive (done once, quietly, for anyone not archived yet).
+  const suppressedIds = useMemo(() => new Set(suppressions.data?.keys() ?? []), [suppressions.data]);
+  const archivingRemoved = useRef(new Set<string>());
+  useEffect(() => {
+    const ids = rawAccounts.filter(a => suppressedIds.has(a.id) && !a.archived_at && !archivingRemoved.current.has(a.id)).map(a => a.id);
+    if (!ids.length) return;
+    ids.forEach(id => archivingRemoved.current.add(id));
+    void (supabase.rpc as any)('super_admin_set_archived', { _user_ids: ids, _archived: true }).then(({ error }: { error: unknown }) => { if (!error) void qc.invalidateQueries({ queryKey: ['admin-profiles'] }); });
+  }, [rawAccounts, suppressedIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  const live = useMemo(() => allAccounts.filter(a => !a.archived_at && !blockedIds.has(a.id) && !suppressedIds.has(a.id)), [allAccounts, blockedIds, suppressedIds]);
   const archived = useMemo(() => allAccounts.filter(a => !!a.archived_at && !blockedIds.has(a.id)), [allAccounts, blockedIds]);
   // The scanner bar leaves a place for the archive icon; find it once it is on the page.
   const [archiveSlot, setArchiveSlot] = useState<HTMLElement | null>(null);
@@ -816,12 +831,6 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const { data, error } = await supabase.from('broker_outreach_events').select('broker_id').eq('kind', 'opt_out').is('detail->>lifted_at', null).limit(1000);
     if (error) return new Set<string>();
     return new Set((data ?? []).map(r => r.broker_id as string));
-  } });
-  // Who asked to be removed: on the removal list, nothing we start goes out to them.
-  const suppressions = useQuery({ queryKey: ['contact-suppressions'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
-    const { data, error } = await (supabase.from as any)('contact_suppressions').select('user_id,reason,source_text,created_at').is('lifted_at', null).not('user_id', 'is', null).order('created_at').limit(1000);
-    if (error) return new Map<string, ContactSuppression>();
-    return new Map(((data ?? []) as ContactSuppression[]).map(r => [r.user_id, r]));
   } });
   const scheduledInvites = useQuery({ queryKey: ['rita-scheduled-invites'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await supabase.functions.invoke('rita-engage', { body: { action: 'scheduled' } });
