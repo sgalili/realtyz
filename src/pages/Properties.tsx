@@ -19,7 +19,6 @@ import { useExclusiveExpansion } from '@/hooks/useExclusiveExpansion';
 import StandardPropertyCard from '@/components/public/StandardPropertyCard';
 import ManagedBoardTable from '@/components/properties/ManagedBoardTable';
 import type { PublicCard } from '@/pages/PublicListingsBoard';
-import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { useFoundListings } from '@/hooks/useFoundListings';
 import { AssignListingToClients, PROPERTY_ASSIGN_EVENT } from '@/components/properties/AssignListingToClients';
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
@@ -219,7 +218,6 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   const [maxPrice, setMaxPrice] = useState<number>(cached?.maxPrice ?? PRICE_MAX);
   const [areaMin, setAreaMin] = useState<string>(cached?.areaMin ?? '');
 
-  const { favoriteIds, toggleFavorite } = useListingFavorites();
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('table');
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [leadFilter, setLeadFilter] = useState(EMPTY_LEAD_FILTER);
@@ -1324,8 +1322,6 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                 onSetSelected={setSelectedListingIds}
                 onLongPress={id => setSelectedListingIds(current => new Set(current).add(id))}
                 headerStart={<ViewModeSwitch isGrid={false} onToggle={() => setViewMode('grid')} />}
-                favoriteIds={favoriteIds}
-                onFavorite={(id) => void toggleFavorite(id)}
                 onPublished={markPublished}
                 commissionPick={commissionPick}
                 onToggleCommissionPick={toggleCommissionPick}
@@ -1339,8 +1335,6 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                     card={managedCard(r)}
                     signedIn
                     isMine={!!r.localId}
-                    isFav={!!r.localId && favoriteIds.has(r.localId)}
-                    onFavorite={() => { if (r.localId) void toggleFavorite(r.localId); }}
                     expanded={r.localId ? expandedCardKey === r.key : undefined}
                     onOpen={() => (multiSelectMode && r.localId ? toggleSelectedListing(r.localId) : r.localId ? setExpandedCardKey(k => k === r.key ? null : r.key) : handleSelect(r))}
                     showContact={!!r.localId}
@@ -1358,7 +1352,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                         {expandedCardKey === r.key && <div className="space-y-3 rounded-lg border bg-card p-3 lg:p-5">
                           {editingCardId === localId
                             ? <EditPropertyDialog inline open property={{ ...((r.raw ?? {}) as Record<string, unknown>), id: localId } as never} onOpenChange={value => { if (!value) setEditingCardId(null); }} onSaved={() => { setEditingCardId(null); afterInlineEdit(); }} />
-                            : <ExpandedPropertyDetails idOrSlug={localId} isFav={favoriteIds.has(localId)} onFavorite={() => void toggleFavorite(localId)} onClose={() => setExpandedCardKey(null)} toolbar={control => <PropertyToolbar listingId={localId} {...control} />} titlePrice={card.price ? <span className={`whitespace-nowrap text-lg font-bold ${card.deal_type === 'rent' ? 'text-sale' : 'text-success'}`}>₪{Number(card.price).toLocaleString('he-IL')}</span> : undefined} />}
+                            : <ExpandedPropertyDetails idOrSlug={localId} onClose={() => setExpandedCardKey(null)} toolbar={control => <PropertyToolbar listingId={localId} {...control} />} titlePrice={card.price ? <span className={`whitespace-nowrap text-lg font-bold ${card.deal_type === 'rent' ? 'text-sale' : 'text-success'}`}>₪{Number(card.price).toLocaleString('he-IL')}</span> : undefined} />}
                           {found && editingCardId !== localId && <AssignListingToClients listingId={localId} />}
                           {editingCardId !== localId && <PropertyContactActions listingId={localId} title={title} dealType={card.deal_type} premsg={ritaPropertyPremsg(card)} options={card.contact_options} defaultAllActions compact showShare={false} formAsButton className="sticky bottom-0 z-20 -mx-3 -mb-3 border-t border-border bg-card px-3 pb-3 pt-2 lg:-mx-5 lg:-mb-5 lg:px-5 lg:pb-5" />}
                         </div>}

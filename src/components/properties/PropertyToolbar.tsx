@@ -5,9 +5,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Activity, ExternalLink, Handshake, Heart, Megaphone, MoreVertical, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
+import { Activity, ExternalLink, Handshake, Megaphone, MoreVertical, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
-import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { RotateFirstTwoPhotosAction } from '@/components/admin/RotateFirstTwoPhotosAction';
 import { sourceYad2Url } from '@/lib/yad2Ad';
 import { AssignedClientsHeading, AssignListingToClients, PROPERTY_ASSIGN_EVENT, takePendingAssign } from './AssignListingToClients';
@@ -64,7 +63,6 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   const brokersOnly = useBrokersOnly();
   const navigate = useNavigate();
   const del = useDeleteListings();
-  const { isFavorite, toggleFavorite } = useListingFavorites();
   const [tool, setTool] = useState<Tool | null>(null);
   const [rewardOpen, setRewardOpen] = useState(false);
   const [reloadKey, setReloadKey] = useState(0);
@@ -75,7 +73,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   useEffect(() => {
     const pending = takePendingAssign(listingId);
     if (pending) setTool(pending);
-    const onAssign = (event: Event) => { const detail = (event as CustomEvent<{ listingId?: string; tool?: 'clients' | 'share' | 'edit' }>).detail; if (detail?.listingId === listingId) { takePendingAssign(listingId); setTool(detail.tool ?? 'clients'); } };
+    const onAssign = (event: Event) => { const detail = (event as CustomEvent<{ listingId?: string; tool?: Tool }>).detail; if (detail?.listingId === listingId) { takePendingAssign(listingId); setTool(detail.tool ?? 'clients'); } };
     window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
     // Rita's button in the card's head opens (or closes) her panel here.
     const onRita = (event: Event) => { if ((event as CustomEvent<{ listingId?: string }>).detail?.listingId === listingId) setTool(current => current === 'contact' ? null : 'contact'); };
@@ -141,7 +139,6 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
             <button type="button" aria-label="אפשרויות נוספות" title="אפשרויות נוספות" className={cn(cardToolButtonClass('rita', tool === 'delete'))}><MoreVertical className={icon} strokeWidth={2} /></button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end" className="w-56" onClick={event => event.stopPropagation()}>
-            <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void toggleFavorite(listingId)}><Heart className={cn('h-4 w-4 text-destructive', isFavorite(listingId) && 'fill-current')} />{isFavorite(listingId) ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}</DropdownMenuItem>
             {onOpenNewPage && <DropdownMenuItem className="gap-2 text-sm" onSelect={onOpenNewPage}><ExternalLink className="h-4 w-4" />פתיחה בעמוד מלא</DropdownMenuItem>}
             {sourceYad2Url(row) && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => window.open(sourceYad2Url(row)!, '_blank', 'noopener,noreferrer')}><ExternalLink className="h-4 w-4" />המודעה המקורית ביד 2</DropdownMenuItem>}
             <RotateFirstTwoPhotosAction scope={{ type: 'listing', listingId, label: title }} onCompleted={() => setReloadKey(key => key + 1)} />

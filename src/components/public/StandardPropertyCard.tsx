@@ -11,7 +11,7 @@ import { ProfileAssetMenu } from '@/components/community/ProfileAssetActions';
 
 export default function StandardPropertyCard({ card, signedIn = false, isMine = false, isFav = false, onFavorite, actions, summary, onOpen, expanded, showContact = true, showOwnerMenu = true, selection, menu }: {
   card: PublicCard; signedIn?: boolean; isMine?: boolean; isFav?: boolean;
-  onFavorite: () => void; actions?: ReactNode; summary?: ReactNode;
+  onFavorite?: () => void; actions?: ReactNode; summary?: ReactNode;
   /** Management views open their own detail page instead of the public one. */
   onOpen?: () => void;
   expanded?: boolean;

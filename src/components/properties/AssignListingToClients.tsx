@@ -25,13 +25,15 @@ const KINDS: { kind: Kind; label: string; entity: EntityIconKey }[] = [
 ];
 /** Opens the assignment box of a found property from its menu: the card expands and the client search opens. */
 export const PROPERTY_ASSIGN_EVENT = 'property:assign-client';
+/** Every tool a property card's tools row can open from outside (menus, swipe strip). */
+export type PropertyToolKey = 'clients' | 'share' | 'edit' | 'campaign' | 'activity' | 'contact';
 let pendingAssign: string | null = null;
-let pendingTool: 'clients' | 'share' | 'edit' = 'clients';
+let pendingTool: PropertyToolKey = 'clients';
 /** Asks the property's card to expand and open its client search, even before the card is mounted. */
 /** True once, for the property whose assign request is still waiting for its card (the tools row takes it). */
-export function takePendingAssign(listingId: string): 'clients' | 'share' | 'edit' | null { if (pendingAssign !== listingId) return null; pendingAssign = null; return pendingTool; }
+export function takePendingAssign(listingId: string): PropertyToolKey | null { if (pendingAssign !== listingId) return null; pendingAssign = null; return pendingTool; }
 /** Expands the property's card and opens one of its tools there ("שיוך ללקוח" or "שיתוף הנכס"). */
-export function requestPropertyTool(listingId: string, tool: 'clients' | 'share' | 'edit') {
+export function requestPropertyTool(listingId: string, tool: PropertyToolKey) {
   pendingAssign = listingId; pendingTool = tool;
   window.dispatchEvent(new CustomEvent(PROPERTY_ASSIGN_EVENT, { detail: { listingId, tool } }));
 }

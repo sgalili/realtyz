@@ -2394,6 +2394,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               onOpenCard={openLeadCard} onOpenChange={setClientCardOpen}
             />
             {isFetchingNextPage && <p className="py-4 text-center text-sm text-muted-foreground">טוען עוד...</p>}
+            {/* Always at the end of the list, hidden while a client card is open. */}
+            {!isLoading && !clientCardOpen && !selectMode && !hasNextPage && <ClientsAddButton label={lockedKind === 'seller' ? 'הוספת מוכר' : lockedKind === 'landlord' ? 'הוספת משכיר' : lockedKind === 'buyer' ? 'הוספת קונה' : lockedKind === 'renter' ? 'הוספת שוכר' : 'הוספת לקוח'} />}
           </div>}
           {hasNextPage && (
             <div className="px-4 py-2 border-t flex justify-center">
@@ -2404,7 +2406,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           )}
         </CardContent>
       </Card>}
-      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !clientCardOpen && !(ownerKind && ownerView === 'properties') && !(listEmpty && (lockedKind === 'buyer' || lockedKind === 'renter')) && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : lockedKind === 'buyer' ? 'הוסף קונים' : lockedKind === 'renter' ? 'הוסף שוכרים' : 'הוסף לקוחות'} />}
+      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !clientCardOpen && listEmpty && !(ownerKind && ownerView === 'properties') && !(lockedKind === 'buyer' || lockedKind === 'renter') && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : 'הוסף לקוחות'} />}
 
       {/* Communication Status Info Dialog */}
       <Dialog open={statusInfoOpen} onOpenChange={setStatusInfoOpen}>
