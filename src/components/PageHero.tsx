@@ -803,7 +803,12 @@ export function PageHero() {
                   })}
                 </DropdownMenuContent>
               </DropdownMenu>
-            ) : clientPageKind || location.pathname.startsWith('/clients/all') || location.pathname.startsWith('/properties/found') ? (
+            ) : location.pathname.startsWith('/clients/all') ? (
+              // All clients and all properties: the title and count only, no drop down (the labels below filter in place).
+              <h1 className="inline-flex items-center gap-1 whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
+                {(() => { const E = ENTITY_ICONS[searchParams.get('view') === 'properties' ? 'properties' : 'clients']; return <E.icon className="ms-0.5 h-5 w-5 shrink-0 text-white sm:h-6 sm:w-6" aria-hidden="true" />; })()}{displayTitleWithCount}
+              </h1>
+            ) : clientPageKind || location.pathname.startsWith('/properties/found') ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
