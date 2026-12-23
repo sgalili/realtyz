@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hand, Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap, Phone, Play, FileText, ListChecks } from 'lucide-react';
+import { Hand, Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap, Phone, Play, FileText, ListChecks, Smartphone } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
@@ -34,7 +34,7 @@ export type ConvRow = {
 export const SOURCE_LABEL: Record<ConvSource, { short: string; full: string }> = {
   official: { short: 'הוואטסאפ של ריטה', full: 'הוואטסאפ של ריטה' },
   personal: { short: 'הוואטסאפ שלי', full: 'הוואטסאפ שלי' },
-  site: { short: 'צ׳אט ריטה', full: 'צ׳אט עם ריטה באתר ובאפליקציה' },
+  site: { short: 'באפליקציה', full: 'צ׳אט עם ריטה בתוך האפליקציה והאתר' },
   voice: { short: 'קולי', full: 'שיחה קולית עם ריטה' },
   email: { short: 'מייל', full: 'מייל' },
 };
@@ -45,7 +45,7 @@ export function SourceGlyph({ source, className = 'h-3 w-3' }: { source: ConvSou
   if (source === 'personal') return <WhatsAppIcon className={cn(className, 'text-[#25D366]')} aria-label={label} />;
   if (source === 'voice') return <Mic className={cn(className, 'text-violet-600')} aria-label={label} />;
   if (source === 'email') return <Mail className={className} aria-label={label} />;
-  return <MessageCircle className={cn(className, 'text-primary')} aria-label={label} />;
+  return <Smartphone className={cn(className, 'text-primary')} aria-label={label} />;
 }
 
 /** Links inside a message, sent or received, open in a new browser tab. */
@@ -237,9 +237,11 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   // The name or photo in the hero opens the user's personal CRM; its back arrow returns to this exact conversation and tab.
   const openCrm = useRef<() => void>(() => {});
   const { user: me0 } = useAuth();
-  const { setActiveWorkspace } = useWorkspace();
+  const { activeWorkspaceId, setActiveWorkspace } = useWorkspace();
+  // The user's card lives in my own workspace: while I am inside another one, it can be neither read nor created.
+  const inOwnWorkspace = !!me0?.id && activeWorkspaceId === me0.id;
   // The person's card in my own CRM (same last 9 phone digits); created on first need, never another account's page.
-  const myLead = useQuery({ queryKey: ['conv-my-lead', me0?.id, userId], enabled: !!me0?.id && gate.enabled, staleTime: 60_000, queryFn: async () => {
+  const myLead = useQuery({ queryKey: ['conv-my-lead', me0?.id, userId, inOwnWorkspace], enabled: !!me0?.id && gate.enabled && inOwnWorkspace, staleTime: 60_000, queryFn: async () => {
     const { data: owner } = await supabase.from('profiles').select('phone,full_name').eq('id', userId).maybeSingle();
     const tail = String(owner?.phone ?? '').replace(/\D/g, '').slice(-9);
     if (tail.length < 9) return { id: null as string | null, photo: null as string | null, phone: null as string | null, name: owner?.full_name ?? null };
@@ -257,12 +259,20 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   };
   openCrm.current = async () => {
     try {
+      if (me0?.id && !inOwnWorkspace) {
+        // Back to my own workspace first; the card opens once its client is readable there.
+        await setActiveWorkspace(me0.id);
+        pendingCrm.current = true;
+        return;
+      }
       const id = await ensureMyLead();
       // The card shows the same photo as the chat.
       if (avatar && !myLead.data?.photo) await supabase.from('leads').update({ profile_picture_url: avatar } as never).eq('id', id);
       navigate(`/lead-crm/${id}`, { state: { crmReturnTo: window.location.pathname + window.location.search, ...(location.state && typeof location.state === 'object' ? { crmReturnState: location.state } : {}) } });
-    } catch (e) { toast.error(e instanceof Error ? e.message : 'פתיחת כרטיס הלקוח נכשלה'); }
+    } catch (e) { const m = e instanceof Error ? e.message : (e as { message?: string } | null)?.message; console.error('[user-conversation] open card failed', e); toast.error(m ? `פתיחת כרטיס הלקוח נכשלה: ${m}` : 'פתיחת כרטיס הלקוח נכשלה'); }
   };
+  const pendingCrm = useRef(false);
+  useEffect(() => { if (pendingCrm.current && inOwnWorkspace && myLead.isSuccess) { pendingCrm.current = false; void openCrm.current(); } }, [inOwnWorkspace, myLead.isSuccess]);
   // The one back arrow in the hero: to the exact users card it came from, at the same scroll.
   // Back exactly to where the chat was opened from; with no page before it, the hero shows no arrow at all.
   const backState = location.state as { returnTo?: string; returnScroll?: number; __TSR_index?: number } | null;
