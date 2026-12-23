@@ -198,6 +198,8 @@ export async function officialOutreachSend(admin: Admin, ownerId: string, payloa
   if(!data.message_id)throw new Error('outreach_send_uncertain: WhatsApp התקבלה ללא מזהה הודעה; נדרשת בדיקה לפני ניסיון נוסף');
   const shown=typeof payload['message']==='string'?payload['message']:typeof payload['image_url']==='string'?'🖼️ תמונה':'';
   if(shown)await ensureOutreachTranscript(admin,String(payload['phone_number']??''),shown,data.message_id,typeof payload['image_url']==='string'?'image':'text');
+  // The link button shows in the chat by its label only; the personal login link itself is never stored in the transcript.
+  if(shown&&typeof payload['cta_label']==='string'){const {error:buttonError}=await admin.from('rita_live_messages').update({media:{kind:'button',label:payload['cta_label']}}).eq('external_id',data.message_id).is('media',null);if(buttonError)console.error('[broker-outreach] button label',buttonError.message);}
   return data.message_id;
 }
 

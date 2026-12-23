@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Download, FileText, Loader2, X } from 'lucide-react';
+import { Download, ExternalLink, FileText, Loader2, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogTitle } from '@/components/ui/dialog';
 import type { DeliveryStatus } from '@/lib/chatReceipts';
 
-export type RitaChatMedia = { kind: 'image' | 'video' | 'audio' | 'document'; path: string; mime?: string; name?: string };
+export type RitaChatMedia = { kind: 'image' | 'video' | 'audio' | 'document'; path: string; mime?: string; name?: string } | { kind: 'button'; label: string; path?: undefined; mime?: undefined; name?: undefined };
 
 /** Outgoing WhatsApp ticks; a message saved before ticks were tracked shows one grey tick. */
 export function tickStatus(value?: string | null): DeliveryStatus {
@@ -31,7 +31,19 @@ export function fileToBase64(file: File): Promise<string> {
 const extension = (name?: string) => (name?.match(/\.([A-Za-z0-9]{1,5})$/)?.[1] ?? 'קובץ').toUpperCase();
 
 /** An attachment drawn like WhatsApp: photo, playable video, voice player or a document row. */
-export function RitaChatAttachment({ messageId, media }: { messageId: string; media: RitaChatMedia }) {
+/** The link button sent under a WhatsApp message. Only its label is kept: a personal login link is never shown or clickable here. */
+function SentButton({ label }: { label: string }) {
+  return <div className="mt-1.5 flex items-center justify-center gap-1.5 rounded-lg border border-sky-600/30 bg-white/70 px-3 py-2 text-sm font-semibold text-sky-700" title="כפתור קישור שנשלח בהודעה">
+    <ExternalLink className="h-4 w-4" />{label}
+  </div>;
+}
+
+export function RitaChatAttachment(props: { messageId: string; media: RitaChatMedia }) {
+  if (props.media.kind === 'button') return <SentButton label={props.media.label} />;
+  return <FileAttachment messageId={props.messageId} media={props.media} />;
+}
+
+function FileAttachment({ messageId, media }: { messageId: string; media: Exclude<RitaChatMedia, { kind: 'button' }> }) {
   const [full, setFull] = useState(false);
   const link = useQuery({
     queryKey: ['rita-chat-media', messageId],
