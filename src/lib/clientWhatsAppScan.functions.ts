@@ -246,6 +246,19 @@ export const approveClientWhatsAppScanTask = createServerFn({ method: 'POST' })
     return result.data;
   });
 
+/** Removes one suggested task from a scan (the X on the suggestion). */
+export const dismissClientWhatsAppScanTask = createServerFn({ method: 'POST' })
+  .middleware([requireSupabaseAuth])
+  .inputValidator((input: unknown) => z.object({ scanId: z.string().uuid(), taskId: z.string().min(1).max(100) }).strict().parse(input))
+  .handler(async ({ data, context }) => {
+    const result = await (context.supabase as any).rpc('dismiss_lead_whatsapp_scan_task', { _scan_id: data.scanId, _task_id: data.taskId });
+    if (result.error) {
+      console.error('[client-wa-scan] task dismiss failed', result.error.message);
+      throw new Error('מחיקת ההמלצה נכשלה. נסו שוב');
+    }
+    return result.data;
+  });
+
 /** The newest scan draft of this client, so the scan panel can show it with approve and send. */
 export const getClientScanDraftChat = createServerFn({ method: 'POST' })
   .middleware([requireSupabaseAuth])

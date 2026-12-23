@@ -9,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { WHATSAPP_SCAN_RANGES, storedWhatsappTasksSchema, type WhatsAppScanRange, type WhatsAppScanTask } from '@/lib/clientWhatsAppScan';
-import { approveClientWhatsAppScanTask, getClientScanDraftChat, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
+import { approveClientWhatsAppScanTask, dismissClientWhatsAppScanTask, getClientScanDraftChat, startClientWhatsAppScan } from '@/lib/clientWhatsAppScan.functions';
 import { CampaignReplyDrafts } from '@/components/inbox/CampaignReplyDrafts';
 import type { RitaMode } from '@/lib/ritaMode';
 import { useLocation, useNavigate } from '@/lib/router-compat';
@@ -77,6 +77,9 @@ export function ClientWhatsAppScanPanel({
   const queryClient = useQueryClient();
   const startScan = useServerFn(startClientWhatsAppScan);
   const approveTask = useServerFn(approveClientWhatsAppScanTask);
+  const dismissTask = useServerFn(dismissClientWhatsAppScanTask);
+  const [confirmDismiss, setConfirmDismiss] = useState<string | null>(null);
+  const [dismissing, setDismissing] = useState<string | null>(null);
   const readAccounts = useServerFn(getPersonalWaAccounts);
   const readDraftChat = useServerFn(getClientScanDraftChat);
   const draftQuery = useQuery({ queryKey: ['client-scan-draft', leadId, workspaceId], queryFn: () => readDraftChat({ data: { leadId, workspaceId } }), enabled: ritaMode !== 'off', retry: false });
@@ -139,6 +142,21 @@ export function ClientWhatsAppScanPanel({
       toast.error(error instanceof Error ? error.message : 'שמירת המשימה נכשלה');
     } finally {
       setSavingTask(null);
+    }
+  };
+
+  const removeTask = async (task: WhatsAppScanTask) => {
+    if (!selected) return;
+    setDismissing(task.id);
+    try {
+      await dismissTask({ data: { scanId: selected.id, taskId: task.id } });
+      setConfirmDismiss(null);
+      await queryClient.invalidateQueries({ queryKey });
+      toast.success('ההמלצה נמחקה');
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : 'מחיקת ההמלצה נכשלה');
+    } finally {
+      setDismissing(null);
     }
   };
 
@@ -215,7 +233,9 @@ export function ClientWhatsAppScanPanel({
               {selected.tasks.length === 0 ? <p className="text-base text-muted-foreground">לא זוהתה התחייבות או פעולה שדורשת משימה.</p> : (
                 <div className="space-y-3">
                   {selected.tasks.map(task => (
-                    <div key={task.id} className="rounded-xl border border-border bg-card p-3">
+                    <div key={task.id} className="relative rounded-xl border border-border bg-card p-3 pl-11">
+                      {/* Removing a suggestion: the X in the top left corner, then a final confirmation inside the card. */}
+                      <button type="button" aria-label={`מחיקת ההמלצה: ${task.title}`} title="מחיקת ההמלצה" onClick={() => setConfirmDismiss(current => current === task.id ? null : task.id)} className="absolute left-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><X className="h-4 w-4" /></button>
                       <div className="flex items-start justify-between gap-3">
                         <div className="min-w-0">
                           <p className="text-base font-semibold leading-6">{task.title}</p>
@@ -223,6 +243,11 @@ export function ClientWhatsAppScanPanel({
                         </div>
                         {task.status === 'saved' && <span className="flex shrink-0 items-center gap-1 text-base font-medium text-success"><Check className="h-4 w-4" />נשמרה</span>}
                       </div>
+                      {confirmDismiss === task.id && <div role="alert" className="mt-2 flex flex-wrap items-center gap-2 rounded-lg border border-destructive/30 bg-destructive/5 p-2">
+                        <span className="flex-1 text-sm font-medium">למחוק את ההמלצה הזאת?</span>
+                        <Button type="button" variant="outline" size="sm" onClick={() => setConfirmDismiss(null)}>ביטול</Button>
+                        <Button type="button" variant="success" size="sm" disabled={dismissing === task.id} onClick={() => void removeTask(task)}>{dismissing === task.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}כן, למחוק</Button>
+                      </div>}
                       {task.evidence && <blockquote className="mt-2 border-r-2 border-muted-foreground/30 pr-3 text-base leading-6 text-muted-foreground">מתוך השיחה: {task.evidence}</blockquote>}
                       <div className="mt-3 flex flex-wrap gap-2">
                         <Button type="button" variant={task.status === 'saved' ? 'outline' : 'success'} size="sm" disabled={task.status === 'saved' || savingTask === task.id} onClick={() => void saveTask(task)}>
