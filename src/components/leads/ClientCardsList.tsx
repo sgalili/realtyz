@@ -181,7 +181,7 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
                 </span>
               : null}
             {/* The latest activity: the counter first, then the kind and up to two lines (all of it once the card is open); a tap opens the activity panel. */}
-            {act && <span role="button" tabIndex={0} title="הפעילות האחרונה" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'activity'); }}
+            {act && <span role="button" tabIndex={0} title="הפעילות האחרונה" onClick={event => { if (selectMode || open) return; event.stopPropagation(); openOnPanel(lead.id, 'activity'); }}
               onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); openOnPanel(lead.id, 'activity'); } }}
               className="mt-0.5 block min-w-0 text-xs leading-5 text-muted-foreground hover:text-foreground">
               <span className={cn('block min-w-0 whitespace-pre-line break-words', !open && 'line-clamp-2')}>
