@@ -10,6 +10,7 @@ import { ListingActivityDialog } from './ListingActivityDialog';
 import { useFoundListings } from '@/hooks/useFoundListings';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
 import { requestAssignToClient, requestPropertyTool } from '@/components/properties/AssignListingToClients';
+import { PropertyRitaFace } from '@/components/properties/PropertyRitaButton';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
@@ -28,7 +29,6 @@ import { useAuth } from '@/hooks/useAuth';
 import { useUserRole } from '@/hooks/useUserRole';
 import { sourceYad2Url } from '@/lib/yad2Ad';
 import { mapLocalListingRow, type UnifiedResult } from '@/lib/propertySearch';
-import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { RotateFirstTwoPhotosAction } from '@/components/admin/RotateFirstTwoPhotosAction';
 import { PropertyContactVisibilityDialog } from './PropertyContactVisibilityDialog';
 import { propertyContactOptionsEvent } from '@/lib/propertyContactOptions';
@@ -105,7 +105,6 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
   const { user } = useAuth();
   const { activeWorkspaceId } = useWorkspace();
   const navigate = useNavigate();
-  const { isFavorite, toggleFavorite } = useListingFavorites();
   const del = useDeleteListings();
   const [confirm, setConfirm] = useState(false);
   const [rewardOpen, setRewardOpen] = useState(false);
@@ -151,21 +150,20 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
   const live = sourceYad2Url(row);
   const rawAff = raw;
   const affiliateActive = !!rawAff.affiliate_enabled && Number(rawAff.affiliate_reward_amount ?? 0) > 0;
-  const fav = isFavorite(listingId);
   // A board that shows this property opens the edit form inside its open card; elsewhere the property page opens in edit mode.
   const openEdit = () => { if (!window.dispatchEvent(new CustomEvent(PROPERTY_EDIT_INLINE_EVENT, { detail: { listingId }, cancelable: true }))) return; const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; navigate(`/properties/${listingId}`, { state }); };
   const tile = 'flex h-full w-14 shrink-0 items-center justify-center bg-white transition-colors duration-200 [&_svg]:h-6 [&_svg]:w-6';
   return (
     <div className={swipe ? 'absolute inset-0 flex items-stretch bg-white' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
       <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
-      {/* Swipe strip, from the row's edge: the menu, edit, share and favorite. Only the heart changes when on: it fills red. */}
+      {/* Swipe strip, from the row's edge: the menu, edit and share (a found property adds assigning to a client). */}
       {swipe && <>
-        <button type="button" title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} order-3 text-foreground`}><Pencil /></button>
+        <button type="button" title="עריכת הנכס" aria-label="עריכת הנכס" onClick={() => requestPropertyTool(listingId, 'edit')} className={`${tile} order-3 text-foreground`}><Pencil /></button>
         <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => requestPropertyTool(listingId, 'share')} className={`${tile} order-2 text-[#ff5fa8]`}><Share2 /></button>
-        {/* A found property: assigning it to a client takes the heart's place; the heart moves into the menu. */}
+        {/* A found property: assigning it to a client. */}
         {isFound
           ? <button type="button" title="שיוך ללקוח" aria-label={assignedCount ? `שיוך ללקוח, משויך ל־${assignedCount}` : 'שיוך ללקוח'} onClick={() => requestAssignToClient(listingId)} className={`${tile} order-4 text-[hsl(var(--sale))]`}><span className="relative inline-flex"><UserPlus />{assignedCount > 0 && <ToolCountBadge count={assignedCount} />}</span></button>
-          : <button type="button" aria-pressed={fav} title={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} aria-label={fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'} onClick={() => void toggleFavorite(listingId)} className={`${tile} order-4 text-destructive`}><Heart className={fav ? 'fill-current' : ''} /></button>}
+          : null}
       </>}
       <DropdownMenu onOpenChange={onMenuOpenChange}>
         <DropdownMenuTrigger asChild>
@@ -177,26 +175,24 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
           <DropdownMenuLabel className="text-xs">ניהול המודעה שלי</DropdownMenuLabel>
           <DropdownMenuSeparator />
           {/* Fixed order in every property menu: edit, share, campaign, activity, contact buttons; then favorites, photos and delete. */}
-          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={openEdit}>
+          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => requestPropertyTool(listingId, 'edit')}>
             <Pencil className="h-4 w-4 text-primary" /> עריכת הנכס
           </DropdownMenuItem>}
-          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}>
+          {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => requestPropertyTool(listingId, 'share')}>
             <Share2 className="h-4 w-4 text-[#ff5fa8]" /> שתף נכס
           </DropdownMenuItem>}
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...CAMPAIGN_INTENT_COPY, go: () => navigate(`/campaigns?tab=create&channel=facebook&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: returnState() }) })}>
+          {/* Each action folds the swipe strip, expands the card and opens the same tool in its tools row: no other page, no popup. */}
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => requestPropertyTool(listingId, 'campaign')}>
             <Megaphone className="h-4 w-4" /> צור קמפיין לנכס
           </DropdownMenuItem>
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setActivityOpen(true)}>
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => requestPropertyTool(listingId, 'activity')}>
             <Activity className="h-4 w-4 text-[#06b6c4]" /> פעילות הנכס
           </DropdownMenuItem>
-          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setContactOpen(true)}><MousePointerClick className="h-4 w-4 text-[#25D366]" />כפתורי פנייה בנכס</DropdownMenuItem>
+          <DropdownMenuItem className="gap-2 text-sm" onSelect={() => requestPropertyTool(listingId, 'contact')}><PropertyRitaFace options={(raw.contact_options ?? null) as ContactOptions | null} size={20} />מענה אוטומטי לפניות</DropdownMenuItem>
           {!brokersOnly && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setRewardOpen(true)}>
             <Handshake className={`h-4 w-4 ${affiliateActive ? 'text-success' : ''}`} /> {affiliateActive ? 'שיווק שותפים פעיל' : 'הגדר שיווק שותפים'}
           </DropdownMenuItem>}
           {onOpenNewPage ? <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...OPEN_PAGE_INTENT_COPY, go: onOpenNewPage })}><ExternalLink className="h-4 w-4" /> פתיחה בעמוד חדש</DropdownMenuItem> : null}
-          {(!swipe || isFound) && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void toggleFavorite(listingId)} aria-pressed={fav}>
-            <Heart className={`h-4 w-4 text-destructive ${fav ? 'fill-current' : ''}`} /> {fav ? 'הסרה מהמועדפים' : 'הוספה למועדפים'}
-          </DropdownMenuItem>}
           <RotateFirstTwoPhotosAction scope={{ type: 'listing', listingId, label: row.title || 'הנכס' }} onCompleted={() => setReloadKey(key => key + 1)} />
           <DropdownMenuSeparator />
           <DropdownMenuItem className="gap-2 text-sm text-destructive focus:text-destructive" onSelect={() => setConfirm(true)}>

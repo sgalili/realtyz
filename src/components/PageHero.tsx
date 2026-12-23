@@ -579,7 +579,7 @@ export function PageHero() {
   // Inside a channel the title names it ("קמפיינים בוואטסאפ שלי") and counts only its campaigns.
   const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns") ? campaignChannelFromSearch(searchParams) : null;
   const { data: sidebarCounts } = useSidebarCounts();
-  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'כל הלקוחות' : title;
+  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'לקוחות' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const tasksTotal = useTasksTotal();
   const taskTabLive = useTaskTabCountsLive();

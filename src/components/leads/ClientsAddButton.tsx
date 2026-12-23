@@ -5,7 +5,7 @@ import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigge
 /** Under the clients list, the same green add button the properties list has. */
 export function ClientsAddButton({ label = 'הוסף לקוחות' }: { label?: string }) {
   const dispatch = (action: 'manual' | 'import') => window.dispatchEvent(new CustomEvent('leads:add', { detail: { action } }));
-  return <div className="flex justify-center pt-4 pb-[calc(var(--app-footer-space,3rem)+1rem)]">
+  return <div className="flex justify-center pt-4 pb-6">
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button className="h-12 gap-2 rounded-md bg-success px-6 text-base font-semibold text-success-foreground shadow-none hover:bg-success/90"><Plus className="h-5 w-5" strokeWidth={2.5} />{label}</Button>

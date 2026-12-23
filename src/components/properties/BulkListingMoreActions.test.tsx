@@ -28,7 +28,7 @@ describe('bulk property actions in one menu', () => {
 
   it('holds every action, with Excel export named ייצוא לאקסל and statuses fitted to the deal', () => {
     const { result } = renderHook(() => useBulkListingActions(['p1'], 'rent'), { wrapper });
-    expect(result.current.map(a => a.label)).toEqual(['קמפיין לנבחרים', 'סטטוס הנכס', 'הוספה למועדפים', 'העברת 2 תמונות לסוף', 'ייצוא לאקסל']);
+    expect(result.current.map(a => a.label)).toEqual(['קמפיין לנבחרים', 'סטטוס הנכס', 'העברת 2 תמונות לסוף', 'ייצוא לאקסל']);
     const statuses = result.current.find(a => a.key === 'status')!.sub!.map(a => a.label);
     expect(statuses).toContain('הושכר');
     expect(statuses).not.toContain('נמכר');

@@ -1,11 +1,10 @@
 import { useRef } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Heart, Images, Megaphone, Tag } from 'lucide-react';
+import { Images, Megaphone, Tag } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { useNavigate } from '@/lib/router-compat';
 import { returnState } from '@/lib/returnNav';
-import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { useUserRole } from '@/hooks/useUserRole';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { useDemoViewStatus } from '@/components/demo/DemoViewBar';
@@ -26,12 +25,10 @@ const failed = () => toast.error('הפעולה לא הושלמה. נסו שוב'
 export function useBulkListingActions(ids: string[], deal?: 'sale' | 'rent'): BulkClientAction[] {
   const qc = useQueryClient();
   const navigate = useNavigate();
-  const { favoriteIds, toggleFavorite } = useListingFavorites();
   const { isSuperAdmin } = useUserRole();
   const { isDemoMode } = useDemoMode();
   const { type: demoType, loading: demoLoading } = useDemoViewStatus();
   const rotating = useRef(false);
-  const notFav = ids.filter(id => !favoriteIds.has(id));
   // Every broker can move the first two photos of their own listings; the Super Admin keeps the server action.
   const canRotate = !demoLoading && !(isDemoMode || !!demoType);
   const refresh = (keys: string[]) => void Promise.all(keys.map(key => qc.invalidateQueries({ queryKey: [key] })));
@@ -85,13 +82,6 @@ export function useBulkListingActions(ids: string[], deal?: 'sale' | 'rent'): Bu
           refresh(['properties-search', 'owner-listings', 'listings', 'public-listings', 'ready-board-properties']);
         },
       })),
-    },
-    {
-      key: 'favorite', label: 'הוספה למועדפים', icon: <Heart className="text-destructive" />, disabled: !notFav.length,
-      summary: () => `${n(notFav.length)} יתווספו למועדפים שלך.`, confirmLabel: `הוספה של ${n(notFav.length)}`,
-      run: async () => {
-        try { for (const id of notFav) await toggleFavorite(id); toast.success(`${n(notFav.length)} נוספו למועדפים`); } catch { failed(); }
-      },
     },
     ...(canRotate ? [{
       key: 'photos', label: 'העברת 2 תמונות לסוף', icon: <Images className="text-muted-foreground" />,

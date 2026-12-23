@@ -37,7 +37,7 @@ const STRIP = 216;
 const shekel = (n?: number | null) => (n ? `₪${Number(n).toLocaleString('he-IL')}` : '');
 
 /** /properties table: same columns, headers, rows and expansion as the homepage board, plus management tools. */
-export default function ManagedBoardTable({ results, toCard, selectionMode, selectedIds, onToggleSelected, onSetSelected: _onSetSelected, favoriteIds, onFavorite, onPublished, commissionPick, onToggleCommissionPick, onLongPress, headerStart, onEdited }: {
+export default function ManagedBoardTable({ results, toCard, selectionMode, selectedIds, onToggleSelected, onSetSelected: _onSetSelected, onPublished, commissionPick, onToggleCommissionPick, onLongPress, headerStart, onEdited }: {
   /** After an in-card edit is saved, so the page reloads its rows. */
   onEdited?: () => void;
   results: UnifiedResult[];
@@ -49,8 +49,6 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   selectedIds: Set<string>;
   onToggleSelected: (id: string) => void;
   onSetSelected?: (ids: Set<string>) => void;
-  favoriteIds: Set<string>;
-  onFavorite: (id: string) => void;
   onPublished: (ids: string[], live?: boolean) => void;
   /** A long press on a row starts (or extends) multi selection. */
   onLongPress?: (id: string) => void;
@@ -259,7 +257,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                     <AnimatedExpansion open={open} autoReveal={false} natural>
                       <div className="sticky right-0 min-w-0 space-y-3 p-3 lg:p-5" style={wrapWidth ? { width: wrapWidth } : undefined}>
                         {open && (localId
-                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
+                          ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
                       </div>
                     </AnimatedExpansion>

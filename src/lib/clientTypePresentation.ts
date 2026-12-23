@@ -78,8 +78,8 @@ export function clientTypeCount(kind: ClientPageKind, counts?: ClientTypeCounts)
 }
 
 const GENERIC = {
-  singular: 'ליד', plural: 'לידים', addLabel: 'הוספת ליד', importLabel: 'ייבוא לידים',
-  dialogTitle: 'ליד חדש', searchPlaceholder: 'חיפוש לידים ואנשי קשר', loadingLabel: 'טוען לידים...',
+  singular: 'לקוח', plural: 'לקוחות', addLabel: 'הוספת לקוח', importLabel: 'ייבוא לקוחות',
+  dialogTitle: 'לקוח חדש', searchPlaceholder: 'חיפוש לקוחות ואנשי קשר', loadingLabel: 'טוען לקוחות...',
   emptyLabel: 'עדיין אין לקוחות', emptyHint: 'כאן יופיעו כל הלקוחות שלך: מוכרים, קונים, משכירים ושוכרים.', noResultsLabel: 'לא נמצאו לידים', detailsTitle: 'דרישות', moneyLabel: 'תקציב',
 } as const;
 

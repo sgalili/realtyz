@@ -29,7 +29,7 @@ export function QuickShareButton({ title, path, label = false }: { title: string
 }
 
 /** Owners (and Super Admin) get the full management menu; partners get viewer-safe actions. */
-export function ProfileAssetMenu({ card, title, isOwner, isFav, onFavorite, onPublish, onOpenNewPage }: { card: { id: string; slug?: string | null }; title: string; isOwner: boolean; isFav: boolean; onFavorite: () => void; onPublish?: () => void; onOpenNewPage?: () => void }) {
+export function ProfileAssetMenu({ card, title, isOwner, isFav, onFavorite, onPublish, onOpenNewPage }: { card: { id: string; slug?: string | null }; title: string; isOwner: boolean; isFav: boolean; onFavorite?: () => void; onPublish?: () => void; onOpenNewPage?: () => void }) {
   const navigate = useNavigate();
   const { isSuperAdmin } = useUserRole();
   const brokersOnly = useBrokersOnly();
@@ -43,7 +43,7 @@ export function ProfileAssetMenu({ card, title, isOwner, isFav, onFavorite, onPu
       <DropdownMenuItem onSelect={() => navigate(path)}><ExternalLink className="me-2 h-4 w-4" />פתיחת הנכס</DropdownMenuItem>
       {onOpenNewPage && <DropdownMenuItem onSelect={onOpenNewPage}><ExternalLink className="me-2 h-4 w-4" />פתיחה בעמוד חדש</DropdownMenuItem>}
       {!brokersOnly && <DropdownMenuItem onSelect={() => void addToDistributionFunnel(card.id)}><Megaphone className="me-2 h-4 w-4 text-primary" />פרסום קמפיין ברשתות</DropdownMenuItem>}
-      <DropdownMenuItem onSelect={onFavorite}><Heart className="me-2 h-4 w-4" />{isFav ? 'הסרה מהמועדפים' : 'שמירה במועדפים'}</DropdownMenuItem>
+      {onFavorite && <DropdownMenuItem onSelect={onFavorite}><Heart className="me-2 h-4 w-4" />{isFav ? 'הסרה מהמועדפים' : 'שמירה במועדפים'}</DropdownMenuItem>}
     </DropdownMenuContent>
   </DropdownMenu>;
 }

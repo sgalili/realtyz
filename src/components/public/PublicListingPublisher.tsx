@@ -1,4 +1,5 @@
 import { ENTITY_ICONS } from '@/lib/entityIcons';
+import { labelsBottom, pageScroller } from '@/lib/stickyLabels';
 import { Yad2FreeTextSearch } from '@/components/properties/Yad2FreeTextSearch';
 import { formattedNumber } from '@/lib/propertyAttributes';
 import BrokerageTermsContent from './BrokerageTermsContent';
@@ -319,7 +320,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const inlineOpenRef = useRef(false);
   inlineOpenRef.current = inline && open;
   // Inline: the panel opens under the hero, so it scrolls into view.
-  useEffect(() => { if (inline && open) requestAnimationFrame(() => inlinePanel.current?.scrollIntoView({ behavior: 'smooth', block: 'start' })); }, [inline, open]);
+  useEffect(() => { if (inline && open) requestAnimationFrame(() => { const el = inlinePanel.current; if (!el) return; pageScroller(el).scrollBy({ top: el.getBoundingClientRect().top - labelsBottom() - 8, behavior: 'smooth' }); }); }, [inline, open]);
   const openNewPublication = () => {
     resetEntryNavigation();
     setTargetChosen(false);
@@ -984,7 +985,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
             </div>
           )}
           {step === 0 && importSlide && (
-            <div className="flex h-full min-h-[55dvh] flex-col justify-center space-y-4">
+            <div className={cn("flex h-full flex-col space-y-4", !inline && "min-h-[55dvh] justify-center")}>
               <div className="space-y-4 pt-1">
                   {pickTarget && !targetChosen && <div className="space-y-2.5">
                     <p className="text-center text-[19px] font-semibold">איזה נכס מוסיפים?</p>
@@ -1355,8 +1356,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
       </DialogContent>
     </Dialog>
     <MaybeDialog inline={inline} open={open && !entryPending} onOpenChange={onMainOpenChange}>
-      {inline ? (open && !entryPending && <div ref={inlinePanel} dir="rtl" data-publisher-inline className="relative mx-auto flex w-full max-w-2xl flex-col rounded-2xl border bg-card p-4 shadow-sm animate-in fade-in slide-in-from-top-2 duration-300">
-        <Button type="button" variant="ghost" size="icon" className="absolute left-2 top-2 z-10 h-10 w-10" aria-label="סגירה" onClick={() => onMainOpenChange(false)}><X className="h-5 w-5" /></Button>
+      {inline ? (open && !entryPending && <div ref={inlinePanel} dir="rtl" data-publisher-inline className="relative mx-auto flex w-full max-w-2xl flex-col pb-2 pt-1 animate-in fade-in slide-in-from-top-2 duration-300">
+        <Button type="button" variant="ghost" size="icon" className="absolute left-0 top-0 z-10 h-10 w-10" aria-label="סגירה" onClick={() => onMainOpenChange(false)}><X className="h-5 w-5" /></Button>
         {mainBody}
       </div>) : <DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()} onClick={event => event.stopPropagation()} className={cn("h-[100dvh] w-screen max-w-none translate-x-[-50%] translate-y-[-50%] grid grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none border-0 p-4 sm:rounded-none sm:p-6 [&>button:last-child]:top-4 [&>button:last-child]:left-4 [&>button:last-child]:right-auto [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:top-6 sm:[&>button:last-child]:left-6", pricingOnly && "!flex !flex-col !overflow-y-auto mx-auto h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-2xl rounded-2xl bg-muted sm:rounded-2xl [&>button:last-child]:left-auto [&>button:last-child]:right-4 [&>button:last-child]:top-4 [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-6 sm:[&>button:last-child]:top-6", pricingOnly && adminOnlyEdit && !adminUnlocked && "grid-rows-[auto_minmax(0,1fr)]")}>
         {mainBody}
