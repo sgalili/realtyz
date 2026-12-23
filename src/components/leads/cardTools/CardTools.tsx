@@ -73,10 +73,15 @@ export function ChatsIcon({ className, count = 0, ...props }: LucideProps & { co
 }
 
 /** WhatsApp scan: the WhatsApp logo itself (bubble and handset), with a magnifying glass in the top right corner. */
+/** WhatsApp scan: the WhatsApp logo inside a scan frame (four rounded corner marks), the size of the icons beside it. */
 export function WhatsAppScanIcon({ className }: { className?: string }) {
-  return <span className="relative inline-flex shrink-0">
-    <BrandIcon name="whatsapp" className={className} />
-    <CornerSearch />
+  const corner = 'pointer-events-none absolute h-[30%] w-[30%] border-current';
+  return <span aria-hidden="true" className={`relative inline-flex shrink-0 items-center justify-center ${className ?? 'h-6 w-6'}`}>
+    <BrandIcon name="whatsapp" className="h-[62%] w-[62%]" />
+    <span className={`${corner} right-0 top-0 rounded-tr-[5px] border-r-2 border-t-2`} />
+    <span className={`${corner} left-0 top-0 rounded-tl-[5px] border-l-2 border-t-2`} />
+    <span className={`${corner} bottom-0 right-0 rounded-br-[5px] border-b-2 border-r-2`} />
+    <span className={`${corner} bottom-0 left-0 rounded-bl-[5px] border-b-2 border-l-2`} />
   </span>;
 }
 

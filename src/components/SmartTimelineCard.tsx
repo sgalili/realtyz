@@ -415,7 +415,7 @@ export default function SmartTimelineCard({
               </span>;
             })()
             : <span>{title}</span>}
-          {!resizable && <Badge variant="outline" className="text-sm">{events.length} אירועים</Badge>}
+          {!resizable && <Badge variant="outline" className="text-sm">{events.filter(e => !e.id.startsWith('created-')).length} אירועים</Badge>}
         </button>
         {/* Folded ticker: pause / play sits right above the expand arrow; the date ends in line with the counter's left side. */}
         {resizable && !timelineOpen && visible.length > 1 && <button type="button" onClick={event => { event.stopPropagation(); toggleTicker(); }} onPointerDown={event => event.stopPropagation()} onTouchStart={event => event.stopPropagation()} aria-label={tickerPaused ? 'הפעלת ההרצה האוטומטית' : 'עצירת ההרצה האוטומטית'} title={tickerPaused ? 'הפעלה' : 'עצירה'} className="absolute left-0 top-0 inline-flex h-6 w-7 items-center justify-center text-muted-foreground hover:text-foreground">{tickerPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>}
@@ -443,6 +443,37 @@ export default function SmartTimelineCard({
           {isLoading && <div className="flex flex-1 items-center justify-center py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>}
           {!isLoading && !filtered.length && <p className="flex flex-1 items-center justify-center py-4 text-center text-base text-muted-foreground">אין אירועים מתועדים</p>}
           {!!visible.length && <>
+            {inPanel ? <div className="space-y-2">
+              {/* Inside a tool panel: every activity one under the other (no swiping), a task with V and X at its top left. */}
+              {visible.map(evt => {
+                const detail = evt.kind === 'task' ? timelineTextOutsideLabel(evt.label,evt.detail).split('\n').filter(line => !/^\s*סטטוס\s*:/.test(line)).join('\n').trim() : timelineTextOutsideLabel(evt.label,evt.detail);
+                const hasSource = !!((leadId && evt.messageTarget) || timelineSourceUrl(evt));
+                const closable = isOpenTimelineTask(evt) && evt.id.startsWith('task-');
+                return <div key={evt.id} className="relative rounded-lg bg-muted/30 p-3">
+                  {closable && <span className="absolute left-2 top-2 flex items-center gap-1.5">
+                    <button type="button" aria-label="המשימה בוצעה" title="בוצעה" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === evt.id && a.mode === 'done' ? null : { id: evt.id, mode: 'done' }); }} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#16a34a]/40 bg-[#16a34a]/10 text-[#16a34a] hover:bg-[#16a34a]/20"><CheckIcon className="h-4 w-4" strokeWidth={2.5} /></button>
+                    <button type="button" aria-label="ביטול המשימה" title="ביטול" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === evt.id && a.mode === 'cancel' ? null : { id: evt.id, mode: 'cancel' }); }} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600 hover:bg-red-100"><XIcon className="h-4 w-4" strokeWidth={2.5} /></button>
+                  </span>}
+                  <p className={`text-base font-bold leading-7 ${closable ? 'pl-[76px]' : ''}`}><span className="me-1.5 inline-block align-[-6px]"><EventIcon event={evt} bare /></span>{evt.label}</p>
+                  {detail && <p className="whitespace-pre-wrap break-words text-base leading-7 text-foreground/80">{detail}</p>}
+                  {hasSource && <button type="button" className="mt-1 inline-flex items-center gap-1 text-sm font-medium text-primary hover:underline" onClick={() => openSource(evt)} aria-label="מעבר למקור הפעילות"><Link2 className="h-4 w-4" />{evt.messageTarget ? 'פתיחה בשיחה' : 'מעבר למקור'}</button>}
+                  <div className="mt-2 flex items-center justify-between gap-2 text-sm text-muted-foreground">
+                    <span>{evt.taskStatus && !timelineStatusInLabel(evt.label, evt.taskStatus) ? <Badge variant="outline" className="text-xs">{timelineStatusHebrew(evt.taskStatus)}</Badge> : null}</span>
+                    <span dir="ltr" className="tabular-nums">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span>
+                  </div>
+            {taskAction?.id === evt.id && <div role="alert" className={`mt-3 space-y-2 rounded-lg border p-3 ${taskAction.mode === 'done' ? 'border-[#16a34a]/30 bg-[#16a34a]/5' : 'border-red-200 bg-red-50/60'}`}>
+              <p className="text-base font-semibold">{taskAction.mode === 'done' ? 'האם המשימה בוצעה?' : 'למה מבטלים את המשימה?'}</p>
+              {taskAction.mode === 'cancel' && <div className="flex flex-wrap gap-2" role="group" aria-label="סיבת הביטול">
+                {['הלקוח ביטל', 'כבר לא רלוונטי', 'נקבע מועד אחר', 'בוצעה בדרך אחרת', 'נוצרה בטעות'].map(reason => <button key={reason} type="button" aria-pressed={cancelReason === reason} onClick={() => setCancelReason(reason)} className={`rounded-full border px-3 py-1 text-sm ${cancelReason === reason ? 'border-red-500 bg-red-500 text-white' : 'border-border bg-card hover:bg-muted'}`}>{reason}</button>)}
+              </div>}
+              <div className="flex justify-end gap-2">
+                <Button type="button" variant="outline" size="sm" onClick={() => { setTaskAction(null); setCancelReason(null); }}>חזרה</Button>
+                <Button type="button" variant="success" size="sm" disabled={taskBusy || (taskAction.mode === 'cancel' && !cancelReason)} onClick={() => void closeTask(taskAction.id, taskAction.mode)}>{taskBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <CheckIcon className="h-4 w-4" />}{taskAction.mode === 'done' ? 'כן, בוצעה' : 'ביטול המשימה'}</Button>
+              </div>
+            </div>}
+                </div>;
+              })}
+            </div> : <>
             {!resizable && isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!) && <div className="mb-3 flex shrink-0 items-center gap-3"><span className="min-w-0 flex-1" />{(() => { const current = visible[Math.min(slide, visible.length - 1)]; return current && isOpenTimelineTask(current) && current.id.startsWith('task-') ? <span className="flex shrink-0 items-center gap-1.5">
               <button type="button" aria-label="המשימה בוצעה" title="בוצעה" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === current.id && a.mode === 'done' ? null : { id: current.id, mode: 'done' }); }} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#16a34a]/40 bg-[#16a34a]/10 text-[#16a34a] hover:bg-[#16a34a]/20"><CheckIcon className="h-5 w-5" strokeWidth={2.5} /></button>
               <button type="button" aria-label="ביטול המשימה" title="ביטול" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === current.id && a.mode === 'cancel' ? null : { id: current.id, mode: 'cancel' }); }} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600 hover:bg-red-100"><XIcon className="h-5 w-5" strokeWidth={2.5} /></button>
@@ -489,6 +520,7 @@ export default function SmartTimelineCard({
               {slide < visible.length - 1 && <button type="button" aria-label="הפעילות הבאה" title="הבאה" onClick={() => carouselApi?.scrollNext()} className="absolute left-0 top-1/2 z-10 inline-flex h-9 w-9 -translate-y-1/2 -translate-x-1/3 items-center justify-center rounded-full border border-border bg-card/95 text-foreground shadow-sm disabled:opacity-30"><ArrowLeftIcon className="h-5 w-5" /></button>}
             </>}
             </div>
+            </>}
           </>}
           {filtered.length > limit && <Button variant="outline" size="sm" className="mt-3 w-full shrink-0 text-base" onClick={() => setLimit(value => value + 30)}>הצג עוד {filtered.length - limit} אירועים</Button>}
           {resizable && <>{resizeHandle('right')}{resizeHandle('left')}</>}
