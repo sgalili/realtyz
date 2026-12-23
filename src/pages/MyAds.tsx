@@ -132,7 +132,7 @@ function AdActions({ row: r, owned, title }: { row: Row; owned: boolean; title: 
         <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-foreground" aria-label="פעולות המודעה" title="פעולות המודעה"><MoreVertical className="h-4 w-4" /></Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-52" onClick={(e) => e.stopPropagation()}>
-        <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}><Share2 className="h-4 w-4" /> שיתוף נכס</DropdownMenuItem>
+        <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}><Share2 className="h-4 w-4 text-[#ff5fa8]" /> שיתוף נכס</DropdownMenuItem>
         <DropdownMenuItem className="gap-2 text-sm" onSelect={() => void copyPartnerLink()}><Link2 className="h-4 w-4" /> העתקת קישור שותף אישי</DropdownMenuItem>
         <DropdownMenuItem className="gap-2 text-sm" onSelect={() => navigate(`/campaigns?tab=create&channel=facebook&properties=${r.listing_id}&listing=${r.listing_id}`)}><Megaphone className="h-4 w-4" /> יצירת קמפיין</DropdownMenuItem>
         <DropdownMenuItem className="gap-2 text-sm" onSelect={() => window.open(url, '_blank', 'noopener,noreferrer')}><ExternalLink className="h-4 w-4" /> פתיחה בחלון חדש</DropdownMenuItem>
@@ -210,7 +210,7 @@ function ActivityProperties() {
       <span className="text-xs text-muted-foreground"><Users className="ms-0 me-1 inline h-3.5 w-3.5" />{number(sharingPartners)} שיתופים פעילים של שותפים</span>
     </div>
     {selectMode && selected.size > 0 && <div className="flex items-center justify-end gap-1 border-b pb-2">
-      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="שיתוף" title="שיתוף" onClick={() => void share()}><Share2 className="h-4 w-4" /></Button>
+      <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="שיתוף" title="שיתוף" onClick={() => void share()}><Share2 className="h-4 w-4 text-[#ff5fa8]" /></Button>
       <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="צור קמפיין" title="צור קמפיין" onClick={() => navigate(`/campaigns?tab=create&channel=facebook&properties=${ids.join(',')}&listing=${ids[0]}`)}><Megaphone className="h-4 w-4" /></Button>
       <Button variant="ghost" size="icon" className="h-8 w-8 text-destructive" aria-label="מחיקה" title="מחיקה" onClick={() => setConfirm(true)}><Trash2 className="h-4 w-4" /></Button>
     </div>}

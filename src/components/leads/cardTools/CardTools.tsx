@@ -25,7 +25,10 @@ export const CARD_TOOL_TONES = {
   // The client list's expanded card: the client's own card, the call and the recent activity.
   profile: { idle: 'text-primary hover:bg-primary/10', active: 'bg-primary text-primary-foreground', arrow: 'text-primary' },
   call: { idle: 'text-[#0b3982] hover:bg-[#0b3982]/10', active: 'bg-[#0b3982] text-white', arrow: 'text-[#0b3982]' },
-  activity: { idle: 'text-[#dc2626] hover:bg-[#dc2626]/10', active: 'bg-[#dc2626] text-white', arrow: 'text-[#dc2626]' },
+  // Recent activity: turquoise, everywhere.
+  activity: { idle: 'text-[#06b6c4] hover:bg-[#06b6c4]/10', active: 'bg-[#06b6c4] text-white', arrow: 'text-[#06b6c4]' },
+  // Sharing: bubblegum pink, everywhere.
+  share: { idle: 'text-[#ff5fa8] hover:bg-[#ff5fa8]/10', active: 'bg-[#ff5fa8] text-white', arrow: 'text-[#ff5fa8]' },
 } as const;
 export type CardToolTone = keyof typeof CARD_TOOL_TONES;
 

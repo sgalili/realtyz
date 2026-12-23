@@ -121,9 +121,9 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   return <div dir="rtl" className="contents" onClick={event => event.stopPropagation()}>
     <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
       <div className="-mb-3 -mt-1.5 flex h-[58px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto pb-3 pt-1.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
-        {button('activity', 'rita', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
+        {button('activity', 'activity', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
         {!hideAssign && button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
-        {button('share', 'chats', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
+        {button('share', 'share', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button(null, 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
         {button('campaign', 'campaign', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
         {button('contact', 'scan', 'כפתורי פנייה בנכס', <MousePointerClick className={icon} strokeWidth={1.8} />, () => toggle('contact'))}
@@ -146,13 +146,13 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     </div>
 
     <div className="mb-3 empty:hidden">
-    {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
+    {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="activity" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
     {tool === 'clients' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="signature" icon={<UserPlus className={icon} strokeWidth={1.8} />} title="שיוך ללקוח" heading={<AssignedClientsHeading listingId={listingId} />} onClose={() => setTool(null)}>
       <AssignListingToClients inline listingId={listingId} />
     </CardToolPanel>}
-    {tool === 'share' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="chats" icon={<Share2 className={icon} strokeWidth={1.8} />} title="שיתוף הנכס" onClose={() => setTool(null)}>
+    {tool === 'share' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="share" icon={<Share2 className={icon} strokeWidth={1.8} />} title="שיתוף הנכס" onClose={() => setTool(null)}>
       <PropertyShareMenu results={[row]} inline hidePublish onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
     {tool === 'campaign' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="campaign" icon={<Megaphone className={icon} strokeWidth={1.8} />} title="קמפיין לנכס" onClose={() => setTool(null)}>

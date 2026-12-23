@@ -2841,8 +2841,7 @@ main:has([data-chat-composer]) { padding-bottom: 0 !important; }
 body:has(tr[data-open-row]) [data-yad2-more] { display: none; }
 /* Editing an open property in the table: the edit header pins under the property's title row. */
 .board-head-sticky [data-edit-head] { top: calc(var(--board-head-h, 0px) + var(--open-row-h, 0px)); }
-/* An open property sits half as far below the hero (10px instead of 20px). */
-.board-head-sticky:has(tr[data-open-row]) { margin-top: -10px; }
+/* An open property keeps the same gap under the labels as before it opened, also while scrolling. */
 /* A tool panel's title in an open table property freezes under the pinned title row and tools, never over them. */
 .board-head-sticky .crm-tool-panel > header { top: calc(var(--board-head-h, 0px) + var(--open-row-h, 0px) + 52px) !important; }
 

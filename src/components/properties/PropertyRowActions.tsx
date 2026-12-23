@@ -161,7 +161,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
       {/* Swipe strip, from the row's edge: the menu, edit, share and favorite. Only the heart changes when on: it fills red. */}
       {swipe && <>
         <button type="button" title="עריכת הנכס" aria-label="עריכת הנכס" onClick={openEdit} className={`${tile} order-3 text-foreground`}><Pencil /></button>
-        <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => requestPropertyTool(listingId, 'share')} className={`${tile} order-2 text-primary`}><Share2 /></button>
+        <button type="button" title="שיתוף" aria-label="שיתוף" onClick={() => requestPropertyTool(listingId, 'share')} className={`${tile} order-2 text-[#ff5fa8]`}><Share2 /></button>
         {/* A found property: assigning it to a client takes the heart's place; the heart moves into the menu. */}
         {isFound
           ? <button type="button" title="שיוך ללקוח" aria-label={assignedCount ? `שיוך ללקוח, משויך ל־${assignedCount}` : 'שיוך ללקוח'} onClick={() => requestAssignToClient(listingId)} className={`${tile} order-4 text-[hsl(var(--sale))]`}><span className="relative inline-flex"><UserPlus />{assignedCount > 0 && <ToolCountBadge count={assignedCount} />}</span></button>
@@ -181,13 +181,13 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
             <Pencil className="h-4 w-4 text-primary" /> עריכת הנכס
           </DropdownMenuItem>}
           {!swipe && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setShareOpen(true)}>
-            <Share2 className="h-4 w-4 text-[hsl(var(--nav-chats))]" /> שתף נכס
+            <Share2 className="h-4 w-4 text-[#ff5fa8]" /> שתף נכס
           </DropdownMenuItem>}
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setNavIntent({ ...CAMPAIGN_INTENT_COPY, go: () => navigate(`/campaigns?tab=create&channel=facebook&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: returnState() }) })}>
             <Megaphone className="h-4 w-4" /> צור קמפיין לנכס
           </DropdownMenuItem>
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setActivityOpen(true)}>
-            <Activity className="h-4 w-4 text-primary" /> פעילות הנכס
+            <Activity className="h-4 w-4 text-[#06b6c4]" /> פעילות הנכס
           </DropdownMenuItem>
           <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setContactOpen(true)}><MousePointerClick className="h-4 w-4 text-[#25D366]" />כפתורי פנייה בנכס</DropdownMenuItem>
           {!brokersOnly && <DropdownMenuItem className="gap-2 text-sm" onSelect={() => setRewardOpen(true)}>

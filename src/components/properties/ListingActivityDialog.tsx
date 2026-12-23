@@ -11,7 +11,7 @@ import { formatPhoneDisplay } from '@/lib/formatPhone';
 type Item = { key: string; at: string; kind: 'share' | 'lead' | 'interest' | 'tour' | 'call'; title: string; detail?: string; leadId?: string | null; facts: Fact[] };
 
 const KIND: Record<Item['kind'], { label: string; icon: ReactNode; tone: string }> = {
-  share: { label: 'שיתופים', icon: <Share2 />, tone: 'text-primary' },
+  share: { label: 'שיתופים', icon: <Share2 />, tone: 'text-[#ff5fa8]' },
   lead: { label: 'לקוחות', icon: <UserPlus />, tone: 'text-success' },
   interest: { label: 'מתעניינים', icon: <Eye />, tone: 'text-warning' },
   tour: { label: 'סיורים', icon: <CalendarCheck />, tone: 'text-sale' },
