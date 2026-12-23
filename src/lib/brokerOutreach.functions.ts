@@ -185,7 +185,7 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     const contact=contacts?.length===1?contacts[0]:null;
     if(!contact||contact.broker_id!==contact.workspace_owner_id||isBrokerAutoReply(input.text))return result;
     const {data:j}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
-    const declined=!!j?.opted_out_at||j?.enabled===false||!!j?.first_otp_login_at;
+    const declined=!!j?.opted_out_at||j?.enabled===false||!!j?.first_otp_login_at||!!j?.otp_verified_at;
     const {sendBrokerQuestionAnswer}=await import('./brokerOutreach.server');
     const sent=await sendBrokerQuestionAnswer(admin,{...(j??{}),broker_id:contact.broker_id,created_by:j?.created_by??contact.broker_id,outreach_message_id:j?.outreach_message_id??null},input.phone,input.messageId,input.text,!declined);
     if(sent)return {handled:true,answered:true};
@@ -248,7 +248,7 @@ const handleBrokerOutreachReplyFlow=async(input:{phone:string;messageId:string;r
   }
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
   // "Send me a link" (typed or the button) is the clearest yes there is: the link goes out now, whatever step the flow is on.
-  if(!maybeAuto&&!j.first_otp_login_at&&isExplicitLinkRequest(input.text)){
+  if(!maybeAuto&&!j.first_otp_login_at&&!j.otp_verified_at&&isExplicitLinkRequest(input.text)){
     const {outreachEvent}=await import('./brokerOutreach.server');
     if(!j.interested_at){
       const {error:interestError}=await admin.rpc('record_broker_outreach_reply',{_broker:j.broker_id,_message:input.messageId,_kind:'positive',_text:input.text,_reply_to:j.outreach_message_id});
