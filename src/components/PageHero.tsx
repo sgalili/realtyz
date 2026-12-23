@@ -129,6 +129,7 @@ function EventHeroSearchButton({ prefix, toggleEvent, label, controls, emptyKey 
 }
 
 const PropertiesHeroSearchButton = () => <EventHeroSearchButton prefix="properties" toggleEvent="properties:toggle-search" label="חיפוש נכסים" controls="inventory-search-row" />;
+const RitaChatsHeroSearchButton = () => <EventHeroSearchButton prefix="rita-chats" toggleEvent="rita-chats:toggle-search" label="חיפוש צ'אטים" controls="rita-chats-search" />;
 const LeadsHeroSearchButton = () => <EventHeroSearchButton prefix="leads" toggleEvent="leads:toggle-search" label="חיפוש לקוחות" controls="lead-search-drawer" />;
 
 function usePropertyHeroSuffix(pathname: string): string {
@@ -720,6 +721,7 @@ export function PageHero() {
           {/^\/clients\/(sellers|landlords|all)\/?$/.test(location.pathname) && searchParams.get('view') !== 'clients' && !searchParams.get('lead') && !clientCardOpen
             ? <PropertiesHeroSearchButton />
             : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
+          {location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !searchParams.get('session') && !searchParams.get('user') && <RitaChatsHeroSearchButton />}
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
           {/* A user's chat in Super Admin: Rita's mode for this person, the same size and place as Rita's button elsewhere in the hero. */}
           {location.pathname.startsWith('/super-admin') && ritaChatHero?.extra && <span className="grid h-11 w-11 shrink-0 place-items-center">{ritaChatHero.extra}</span>}

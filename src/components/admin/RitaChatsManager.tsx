@@ -1,7 +1,7 @@
 import { outreachEventLabel } from '@/lib/outreachEventLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X } from 'lucide-react';
+import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X, Search } from 'lucide-react';
 import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -25,7 +25,7 @@ import { UserConversationScreen, shownText } from '@/components/admin/users/User
 
 type Session = { id: string; user_id: string | null; visitor_token_hash?: string | null; mode: 'ai' | 'human'; last_message: string | null; last_role: string | null; last_message_at: string; channel?: string | null };
 type Journey = { broker_id: string; stage: string | null; voice_status: string | null; call_status: string | null; opted_out_at: string | null; first_otp_login_at: string | null; last_error?: string | null; updated_at?: string };
-type Profile = { id: string; full_name: string | null; avatar_url: string | null; gender?: string | null };
+type Profile = { id: string; full_name: string | null; avatar_url: string | null; gender?: string | null; phone?: string | null };
 type Msg = { id: string; role: 'user' | 'assistant' | 'admin' | 'event'; content: string; created_at: string; channel?: string | null; error?: boolean; eventKind?: string; delivery_status?: string | null; media?: RitaChatMedia | null };
 
 export function mergeRitaTranscript(current: Msg[], incoming: Msg[]) {
@@ -125,7 +125,7 @@ function useSessions() {
     refetchIntervalInBackground: false,
     queryFn: async () => {
       const [{ data: profiles, error: profileError }, { data: journeys, error: journeyError }] = await Promise.all([
-        supabase.from('profiles').select('id,full_name,avatar_url,gender').in('id', ids),
+        supabase.from('profiles').select('id,full_name,avatar_url,gender,phone').in('id', ids),
         waIds.length ? supabase.from('broker_outreach_journeys').select('broker_id,stage,voice_status,call_status,opted_out_at,first_otp_login_at,last_error,updated_at').in('broker_id', waIds) : Promise.resolve({ data: [], error: null }),
       ]);
       if (profileError || journeyError) throw profileError ?? journeyError;
@@ -321,8 +321,10 @@ export function RitaChatsManager() {
   const [params, setParams] = useSearchParams();
   const openId = params.get('session');
   const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, { replace: true }); };
-  const sessions = q.data?.sessions ?? [];
-  const open = sessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
+  const allSessions = q.data?.sessions ?? [];
+  const search = useChatSearch();
+  const sessions = search.filter(allSessions, q.data?.profiles);
+  const open = allSessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
   // From the users page: one conversation with that person across every line and Rita's chats.
   const userParam = params.get('user');
   if (userParam) return <section dir="rtl" className="min-w-0 max-w-full pb-2 text-right"><UserConversationScreen key={userParam} userId={userParam} /></section>;
@@ -332,6 +334,12 @@ export function RitaChatsManager() {
     <Transcript key={open.id} session={open} profile={open.user_id ? q.data!.profiles.get(open.user_id) : undefined} journey={open.channel === 'whatsapp' && open.user_id ? q.data!.journeys.get(open.user_id) : undefined} status={open.channel === 'whatsapp' && open.user_id ? invitationStatus(q.data!.journeys.get(open.user_id), q.data!.profiles.get(open.user_id)?.gender) : null} onClose={() => setOpen(null)} />
   </section>;
   return <section dir="rtl" className="min-w-0 max-w-full space-y-4 overflow-x-hidden py-5 text-right">
+    {search.open && <div id="rita-chats-search" className="relative">
+      <Search className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
+      <input autoFocus type="search" dir="rtl" value={search.term} onChange={event => search.setTerm(event.target.value)} placeholder="חיפוש לפי שם, טלפון או מילה מתוך השיחה" aria-label="חיפוש צ'אטים" className="h-11 w-full rounded-xl border border-border bg-background pr-9 pl-3 text-base outline-none focus:ring-2 focus:ring-primary/40" />
+      {search.searching && <Loader2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
+    </div>}
+    {search.open && search.term.trim() && !search.searching && sessions.length === 0 && <p className="text-base text-muted-foreground">לא נמצאו צ'אטים שמתאימים לחיפוש.</p>}
     {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError ? <p role="alert" className="text-destructive">קריאת השיחות נכשלה</p> : sessions.length === 0 ? <p className="text-muted-foreground">עדיין לא התקיימו שיחות עם ריטה.</p> :
       <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{sessions.map(s => {
         const profile = s.user_id ? q.data!.profiles.get(s.user_id) : undefined;
@@ -349,6 +357,48 @@ export function RitaChatsManager() {
         </button></li>;
       })}</ul>}
   </section>;
+}
+
+/** Free search over the chats: name, phone, the last line and every message's text. The hero magnifier opens it. */
+function useChatSearch() {
+  const [open, setOpen] = useState(false);
+  const [term, setTerm] = useState('');
+  const [debounced, setDebounced] = useState('');
+  useEffect(() => { const timer = window.setTimeout(() => setDebounced(term.trim()), 300); return () => window.clearTimeout(timer); }, [term]);
+  useEffect(() => {
+    const report = (next: boolean) => window.dispatchEvent(new CustomEvent('rita-chats:search-state', { detail: { open: next } }));
+    const onToggle = () => setOpen(current => { const next = !current; report(next); if (!next) setTerm(''); return next; });
+    const onRequest = () => report(open);
+    window.addEventListener('rita-chats:toggle-search', onToggle);
+    window.addEventListener('rita-chats:request-search-state', onRequest);
+    report(open);
+    return () => { window.removeEventListener('rita-chats:toggle-search', onToggle); window.removeEventListener('rita-chats:request-search-state', onRequest); };
+  }, [open]);
+  useEffect(() => () => { window.dispatchEvent(new CustomEvent('rita-chats:search-state', { detail: { open: false } })); }, []);
+  const hits = useQuery({
+    queryKey: ['rita-chats-search', debounced],
+    enabled: open && debounced.length >= 2,
+    staleTime: 30000,
+    queryFn: async () => {
+      const safe = debounced.replace(/[%_,()]/g, ' ');
+      const { data, error } = await supabase.from('rita_live_messages').select('session_id').ilike('content', `%${safe}%`).limit(1000);
+      if (error) throw error;
+      return new Set((data ?? []).map((row: { session_id: string }) => row.session_id));
+    },
+  });
+  const filter = (list: Array<Session & { sessionIds: string[] }>, profiles?: Map<string, Profile>) => {
+    const text = debounced.toLowerCase();
+    if (!open || !text) return list;
+    const digits = text.replace(/\D/g, '');
+    return list.filter(s => {
+      const profile = s.user_id ? profiles?.get(s.user_id) : undefined;
+      if ((profile?.full_name ?? '').toLowerCase().includes(text)) return true;
+      if (digits.length >= 3 && (profile?.phone ?? '').replace(/\D/g, '').replace(/^972/, '0').includes(digits.replace(/^972/, '0'))) return true;
+      if ((s.last_message ?? '').toLowerCase().includes(text)) return true;
+      return s.sessionIds.some(id => hits.data?.has(id));
+    });
+  };
+  return { open, term, setTerm, filter, searching: open && debounced.length >= 2 && hits.isFetching };
 }
 
 /** Number of messages in the card's conversation, the only marker on a chat card. */
