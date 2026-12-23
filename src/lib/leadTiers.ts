@@ -34,6 +34,8 @@ export type LeadContactOptions = {
   form_fields?: LeadFormField[];
   /** Set when the owner chose the visible buttons by hand; only then may a false hide a button. */
   manual_visibility?: boolean;
+  /** Rita's handling per contact button of this property: mode, the WhatsApp it answers from, and in whose name. */
+  automation?: Partial<Record<'digital' | 'whatsapp' | 'phone', { mode: 'off' | 'semi' | 'autopilot'; account: 'self' | 'rita'; identity: 'self' | 'rita' }>>;
 };
 
 export function defaultQuestions(dealType: string | null | undefined): string[] {

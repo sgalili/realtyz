@@ -1,6 +1,7 @@
+import { PropertyRitaButton } from './PropertyRitaButton';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 import { useEffect, useMemo, useRef, useState, type ReactNode, type TouchEvent as ReactTouchEvent, type PointerEvent as ReactPointerEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { BadgeCheck, X } from 'lucide-react';
+import { BadgeCheck, ChevronUp } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { FixedTablePanel, HorizontalTableScroll } from '@/components/ui/horizontal-table-scroll';
@@ -223,7 +224,11 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                       </div>
                     ) : id === 'address' && open ? <div className="min-w-0" style={{ width: wrapWidth ? Math.max(160, wrapWidth - 84) : undefined }}>
                       {/* The X sits in the top corner; the price follows the title's last line, or drops below it when that line is full. */}
-                      <Button type="button" variant="ghost" size="icon" onClick={event => { event.stopPropagation(); setExpandedId(null); }} aria-label="סגירת הכרטיסייה" title="סגירה" className="float-left -ms-1 -mt-1 h-7 w-7 text-muted-foreground [&_svg]:!size-5"><X /></Button>
+                      {/* Top left: Rita's state for this property's contact buttons, and under it the fold button. */}
+                      <div className="float-left -ms-1 -mt-1 ms-2 flex flex-col items-center gap-0.5">
+                        {localId && <PropertyRitaButton listingId={localId} options={card.contact_options} />}
+                        <Button type="button" variant="ghost" size="icon" onClick={event => { event.stopPropagation(); setExpandedId(null); }} aria-label="קיבוץ הכרטיסייה" title="קיבוץ" className="h-7 w-7 text-muted-foreground [&_svg]:!size-5"><ChevronUp /></Button>
+                      </div>
                       <h2 className="whitespace-normal break-words text-[17px] font-bold leading-snug text-foreground">{title}{card.price ? <span className={cn('float-left ms-2 whitespace-nowrap text-[19px] font-bold leading-snug', card.deal_type === 'rent' ? 'text-sale' : 'text-success')}>{shekel(card.price)}{card.deal_type === 'rent' ? <span className="ms-1 text-xs font-normal">/ לחודש</span> : null}</span> : null}</h2>
                       <div className="clear-both" />
                     </div>

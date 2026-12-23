@@ -3,7 +3,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Activity, ExternalLink, Handshake, Heart, Megaphone, MoreVertical, MousePointerClick, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
+import { Activity, ExternalLink, Handshake, Heart, Megaphone, MoreVertical, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { useListingFavorites } from '@/hooks/useListingFavorites';
 import { RotateFirstTwoPhotosAction } from '@/components/admin/RotateFirstTwoPhotosAction';
@@ -27,6 +27,8 @@ import { PropertyShareMenu } from './PropertyShareMenu';
 import { PropertyContactVisibilityDialog } from './PropertyContactVisibilityDialog';
 import { PROPERTY_EDIT_INLINE_EVENT } from './PropertyRowActions';
 import { RewardDialog } from '@/components/affiliate/RewardDialog';
+import { PropertyRitaFace } from './PropertyRitaButton';
+import { PROPERTY_RITA_EVENT } from '@/lib/propertyAutomation';
 import type { ContactOptions } from '@/components/public/PropertyContactActions';
 
 type Tool = 'activity' | 'clients' | 'share' | 'campaign' | 'contact' | 'delete';
@@ -69,7 +71,10 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     if (pending) setTool(pending);
     const onAssign = (event: Event) => { const detail = (event as CustomEvent<{ listingId?: string; tool?: 'clients' | 'share' }>).detail; if (detail?.listingId === listingId) { takePendingAssign(listingId); setTool(detail.tool ?? 'clients'); } };
     window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
-    return () => window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
+    // Rita's button in the card's head opens (or closes) her panel here.
+    const onRita = (event: Event) => { if ((event as CustomEvent<{ listingId?: string }>).detail?.listingId === listingId) setTool(current => current === 'contact' ? null : 'contact'); };
+    window.addEventListener(PROPERTY_RITA_EVENT, onRita);
+    return () => { window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign); window.removeEventListener(PROPERTY_RITA_EVENT, onRita); };
   }, [listingId]);
   // The numbers on the tools: clients this property is assigned to, and campaigns made for it (hidden at 0).
   const { data: badges } = useQuery({
@@ -120,13 +125,12 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   // display:contents lets the toolbar stick for the whole expanded card, not only inside this wrapper; it sits 8px closer to the title.
   return <div dir="rtl" className="contents" onClick={event => event.stopPropagation()}>
     <div role="toolbar" aria-label="כלי הנכס" className="sticky top-0 z-30 -mx-1 -mt-4 mb-1 flex justify-center bg-card/95 px-1 py-1.5 backdrop-blur supports-[backdrop-filter]:bg-card/80">
-      <div className="-mb-3 -mt-1.5 flex h-[58px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto pb-3 pt-1.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
+      <div className="-mb-3 -mt-2.5 flex h-[62px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto pb-3 pt-2.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
         {button('activity', 'activity', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
         {!hideAssign && button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'share', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button(null, 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
         {button('campaign', 'campaign', 'קמפיין לנכס', <Megaphone className={icon} strokeWidth={1.8} />, () => toggle('campaign'), false, badges?.campaigns ?? 0)}
-        {button('contact', 'scan', 'כפתורי פנייה בנכס', <MousePointerClick className={icon} strokeWidth={1.8} />, () => toggle('contact'))}
         {!brokersOnly && button(null, 'signature', affiliateActive ? 'שיווק שותפים פעיל' : 'הגדרת שיווק שותפים', <Handshake className={cn(icon, affiliateActive && 'text-success')} strokeWidth={1.8} />, () => setRewardOpen(true))}
         {/* Everything that has no button in this row: favorites, the full page, the original ad, photo order and deleting. */}
         <DropdownMenu>
@@ -165,7 +169,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         </Select>
       </div>
     </CardToolPanel>}
-    {tool === 'contact' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="scan" icon={<MousePointerClick className={icon} strokeWidth={1.8} />} title="כפתורי פנייה בנכס" onClose={() => setTool(null)}>
+    {tool === 'contact' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="rita" icon={<PropertyRitaFace options={(raw.contact_options ?? null) as ContactOptions | null} size={26} />} title="אוטומציה של ריטה" onClose={() => setTool(null)}>
       <PropertyContactVisibilityDialog inline listingId={listingId} workspaceOwnerId={String(raw.workspace_owner_id ?? activeWorkspaceId ?? '')} options={(raw.contact_options ?? null) as ContactOptions | null} open onOpenChange={open => { if (!open) setTool(null); }} onSaved={options => { window.dispatchEvent(propertyContactOptionsEvent(listingId, options)); setReloadKey(key => key + 1); }} />
     </CardToolPanel>}
     {tool === 'delete' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="ritaOff" icon={<Trash2 className={cn(icon, 'text-destructive')} strokeWidth={1.8} />} title="מחיקת הנכס" onClose={() => setTool(null)}>
