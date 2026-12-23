@@ -1,3 +1,4 @@
+import { requestPropertyTool } from '@/components/properties/AssignListingToClients';
 import { createPortal } from 'react-dom';
 import { labelsBottom, lockPageScroll, pinUnderLabels } from '@/lib/stickyLabels';
 import { PropertyRitaButton } from './PropertyRitaButton';
@@ -17,8 +18,7 @@ import PropertyContactActions from '@/components/public/PropertyContactActions';
 import { PROPERTY_ASSIGN_EVENT } from '@/components/properties/AssignListingToClients';
 import { useFoundListings } from '@/hooks/useFoundListings';
 import { OwnerListingActions, PROPERTY_EDIT_INLINE_EVENT } from '@/components/properties/PropertyRowActions';
-import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
-import { EditPropertyDialog } from '@/components/properties/EditPropertyDialog';
+import { PropertyToolbar, PROPERTY_EDITED_EVENT, PROPERTY_EDIT_PANEL_EVENT } from '@/components/properties/PropertyToolbar';
 import { QuickPublicPromotion, PublishStatusGlobe } from '@/components/properties/QuickPublicPromotion';
 import PublicCardSummary from '@/components/public/PublicCardSummary';
 import PropertyCommissionIcons from '@/components/public/PropertyCommissionIcons';
@@ -75,6 +75,8 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   useEffect(() => { try { if (!openStoreKey) return; if (expandedId) window.sessionStorage.setItem(openStoreKey, expandedId); else window.sessionStorage.removeItem(openStoreKey); } catch { /* storage unavailable */ } }, [expandedId, openStoreKey]);
   // Editing happens inside the open card: the edit buttons ask the board first.
   const [editingId, setEditingId] = useState<string | null>(null);
+  const onEditedRef = useRef(onEdited);
+  onEditedRef.current = onEdited;
   useEffect(() => {
     const onEdit = (event: Event) => {
       const listingId = (event as CustomEvent<{ listingId?: string }>).detail?.listingId;
@@ -83,8 +85,13 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
       event.preventDefault();
       setRevealedKey(null);
       setExpandedId(row.key);
-      setEditingId(listingId);
+      // The card's tools open their edit panel (also when the card opens only now).
+      requestPropertyTool(listingId, 'edit');
     };
+    const onEditPanel = (event: Event) => { const d = (event as CustomEvent<{ listingId?: string; open?: boolean }>).detail; if (!d?.listingId) return; setEditingId(current => d.open ? d.listingId! : current === d.listingId ? null : current); };
+    const onEdited = () => onEditedRef.current?.();
+    window.addEventListener(PROPERTY_EDIT_PANEL_EVENT, onEditPanel);
+    window.addEventListener(PROPERTY_EDITED_EVENT, onEdited);
     const onAssign = (event: Event) => {
       const row = results.find(r => r.localId === (event as CustomEvent<{ listingId?: string }>).detail?.listingId);
       if (!row) return;
@@ -92,8 +99,9 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     };
     window.addEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit);
     window.addEventListener(PROPERTY_ASSIGN_EVENT, onAssign);
-    return () => { window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit); window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign); };
+    return () => { window.removeEventListener(PROPERTY_EDIT_INLINE_EVENT, onEdit); window.removeEventListener(PROPERTY_ASSIGN_EVENT, onAssign); window.removeEventListener(PROPERTY_EDIT_PANEL_EVENT, onEditPanel); window.removeEventListener(PROPERTY_EDITED_EVENT, onEdited); };
   }, [results]);
+
   const { data: foundListings } = useFoundListings();
   useEffect(() => { if (!expandedId) setEditingId(null); }, [expandedId]);
   // The row menu (three dots) sits past the table's right edge; a leftward swipe on one row brings it in for a few seconds.
@@ -250,9 +258,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                     <FixedTablePanel>
                     <AnimatedExpansion open={open} autoReveal={false} natural>
                       <div className="sticky right-0 min-w-0 space-y-3 p-3 lg:p-5" style={wrapWidth ? { width: wrapWidth } : undefined}>
-                        {open && localId && editingId === localId
-                          ? <EditPropertyDialog inline open property={{ ...raw, id: localId } as never} onOpenChange={value => { if (!value) setEditingId(null); }} onSaved={() => { setEditingId(null); onEdited?.(); }} />
-                          : open && (localId
+                        {open && (localId
                           ? <ExpandedPropertyDetails gallery={<PropertyGallerySlider photos={card.photos} alt={title} share={<PropertyContactActions listingId={localId} dealType={card.deal_type} title={title} options={card.contact_options} compact shareOnly shareButtonClassName="h-7 w-7 rounded-full border-0 bg-white/70 hover:bg-white/90" shareUrl={publicUrl(`/p/${card.slug || localId}`)} />} />} idOrSlug={localId} headline={null} onCollapse={() => setExpandedId(null)} collapseInTitle toolbar={control => <PropertyToolbar listingId={localId} {...control} />} isFav={favoriteIds.has(localId)} onFavorite={() => onFavorite(localId)} />
                           : <><PropertyGallerySlider photos={card.photos} alt={title} />{card.description && <p className="whitespace-pre-line text-sm text-foreground">{card.description}</p>}</>)}
                       </div>

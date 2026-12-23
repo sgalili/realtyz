@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { PropertyAttributeControls } from './PropertyAttributeControls';
 import { formattedNumber, normalizePropertyAttributes, propertyTypeOptions } from '@/lib/propertyAttributes';
 import { useEffect, useRef, useState } from 'react';
@@ -51,9 +52,13 @@ interface Props {
   onSaved?: () => void;
   /** Inside the open property card instead of a window. */
   inline?: boolean;
+  /** Inside the property's tools panel: no own head, and the save button goes into the panel's title row (shown only after a change). */
+  saveSlot?: string;
 }
 
-export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inline = false }: Props) {
+export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inline = false, saveSlot }: Props) {
+  const [slotEl, setSlotEl] = useState<Element | null>(null);
+  useEffect(() => { if (saveSlot) setSlotEl(document.querySelector(`[data-edit-save-slot="${saveSlot}"]`)); }, [saveSlot, open]);
   // The fresh row read when editing starts: its saved photos, metadata and features are merged, never dropped.
   const rowRef = useRef<Record<string, any> | null>(null);
   const [listingType, setListingType] = useState<ListingType>('sale');
@@ -308,23 +313,9 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
 
   const form = (
         <div className="space-y-4">
-          <div className="flex justify-center">
-            <div className="inline-flex items-center rounded-xl border border-primary/20 bg-card/40 p-1" dir="rtl">
-              {(['sale', 'rent'] as const).map((t) => (
-                <button
-                  key={t}
-                  type="button"
-                  onClick={() => setListingType(t)}
-                  className={`px-5 py-1.5 text-sm font-bold rounded-lg transition-colors ${
-                    listingType === t
-                      ? (t === 'sale' ? 'bg-success text-white shadow-xs' : 'bg-sale text-white shadow-xs')
-                      : 'text-muted-foreground hover:text-foreground'
-                  }`}
-                >
-                  {t === 'sale' ? 'למכירה' : 'להשכרה'}
-                </button>
-              ))}
-            </div>
+          <div className="space-y-1.5">
+            <Label className="text-xs font-semibold">כותרת</Label>
+            <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="לדוגמה: דירת 4 חדרים בלב תל אביב" />
           </div>
 
           <div className="space-y-2">
@@ -399,11 +390,6 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
 
           <div className="grid grid-cols-2 gap-3">
             <div className="space-y-1.5 col-span-2">
-              <Label className="text-xs font-semibold">כותרת</Label>
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="לדוגמה: דירת 4 חדרים בלב תל אביב" />
-            </div>
-
-            <div className="space-y-1.5 col-span-2">
               <Label className="text-xs font-semibold">תיאור</Label>
               <Textarea
                 value={description}
@@ -413,19 +399,51 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
               />
             </div>
 
+            {/* Sale or rent sits on the price row; rent changes the price into a monthly rent and adds the rent fields. */}
             <div className="space-y-1.5 col-span-2">
-              <Label className="text-xs font-semibold">מחיר</Label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">₪</span>
-                <Input
-                  type="text" inputMode="numeric" dir="ltr"
-                  placeholder="1,500,000"
-                  value={formattedNumber(price)}
-                  onChange={(e) => setPrice(e.target.value.replace(/,/g,''))}
-                  className="pl-7"
-                />
+              <Label className="text-xs font-semibold">{listingType === 'rent' ? 'שכר דירה לחודש' : 'מחיר מבוקש'}</Label>
+              <div className="flex gap-2">
+                <Select value={listingType} onValueChange={(value) => setListingType(value as ListingType)}>
+                  <SelectTrigger aria-label="סוג העסקה" className={`w-[120px] shrink-0 font-bold ${listingType === 'rent' ? 'text-sale' : 'text-success'}`}><SelectValue /></SelectTrigger>
+                  <SelectContent dir="rtl">
+                    <SelectItem value="sale">למכירה</SelectItem>
+                    <SelectItem value="rent">להשכרה</SelectItem>
+                  </SelectContent>
+                </Select>
+                <div className="relative min-w-0 flex-1">
+                  <span className="absolute left-3 top-1/2 -translate-y-1/2 text-muted-foreground text-sm pointer-events-none">{listingType === 'rent' ? '₪ / לחודש' : '₪'}</span>
+                  <Input
+                    type="text" inputMode="numeric" dir="ltr"
+                    placeholder={listingType === 'rent' ? '6,500' : '1,500,000'}
+                    value={formattedNumber(price)}
+                    onChange={(e) => setPrice(e.target.value.replace(/,/g,''))}
+                    className={listingType === 'rent' ? 'pl-20' : 'pl-7'}
+                  />
+                </div>
               </div>
             </div>
+
+            {listingType === 'rent' && <>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">ארנונה לחודשיים</Label>
+                <Input inputMode="numeric" dir="ltr" value={formattedNumber(String(attributes.arnona ?? ''))} onChange={(e) => setAttributes(current => ({ ...current, arnona: e.target.value.replace(/\D/g, '') || null }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">ועד בית</Label>
+                <Input inputMode="numeric" dir="ltr" value={formattedNumber(String(attributes.vaad_bayit ?? ''))} onChange={(e) => setAttributes(current => ({ ...current, vaad_bayit: e.target.value.replace(/\D/g, '') || null }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">תאריך כניסה</Label>
+                <Input value={String(attributes.entry_date ?? '')} placeholder="מיידית" onChange={(e) => setAttributes(current => ({ ...current, entry_date: e.target.value || null }))} />
+              </div>
+              <div className="space-y-1.5">
+                <Label className="text-xs font-semibold">ריהוט</Label>
+                <Select value={attributes.furnished === true ? 'yes' : attributes.furnished === false ? 'no' : undefined} onValueChange={(value) => setAttributes(current => ({ ...current, furnished: value === 'yes' }))}>
+                  <SelectTrigger aria-label="ריהוט"><SelectValue placeholder="בחירה" /></SelectTrigger>
+                  <SelectContent dir="rtl"><SelectItem value="yes">מרוהטת</SelectItem><SelectItem value="no">לא מרוהטת</SelectItem></SelectContent>
+                </Select>
+              </div>
+            </>}
 
             <div className="space-y-1.5">
               <Label className="text-xs font-semibold">עיר</Label>
@@ -554,15 +572,15 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
       onInputCapture={() => setDirty(true)} onChangeCapture={() => setDirty(true)}
       onClickCapture={(e) => { const t = (e.target as HTMLElement).closest('[role="switch"],[role="checkbox"],[role="radio"],[role="option"],[role="menuitem"],[aria-pressed],input[type="file"],[data-photo-action]'); if (t) setDirty(true); }}>
       {/* Frozen while the form scrolls, so the edit can always be closed without scrolling back up. */}
-      <div data-edit-head className="sticky top-0 z-20 -mx-1 flex items-center gap-2 border-b border-border bg-card px-1 py-1.5">
+      {!saveSlot && <div data-edit-head className="sticky top-0 z-20 -mx-1 flex items-center gap-2 border-b border-border bg-card px-1 py-1.5">
         {/* Same header as the property's other panels: icon, title, and the up arrow that closes it. */}
         <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center text-primary"><Pencil className="h-[23px] w-[23px]" strokeWidth={1.8} /></span>
         <h3 className="min-w-0 flex-1 truncate text-base font-bold">עריכת הנכס</h3>
         <button type="button" aria-label="יציאה מעריכה" title="יציאה מעריכה" onClick={() => onOpenChange(false)} disabled={submitting} className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"><ChevronUp className="h-6 w-6" /></button>
-      </div>
+      </div>}
       {form}
       {/* Always shown while editing: the save button, pinned to the bottom left corner of the screen. */}
-      {<div data-edit-save className="pointer-events-none sticky bottom-0 z-20 flex justify-end py-2">
+      {saveSlot ? (slotEl && dirty ? createPortal(<Button size="sm" onClick={handleSubmit} disabled={submitting} className="h-9 gap-1.5 bg-success px-3 text-success-foreground hover:bg-success/90"><Check className="h-4 w-4" />{submitting ? 'שומר...' : 'שמירת השינויים'}</Button>, slotEl) : null) : <div data-edit-save className="pointer-events-none sticky bottom-0 z-20 flex justify-end py-2">
         <Button onClick={handleSubmit} disabled={submitting} className="pointer-events-auto min-w-[140px] gap-1.5 shadow-lg bg-success text-success-foreground hover:bg-success/90"><Check className="h-4 w-4" />{submitting ? 'שומר...' : 'שמירת השינויים'}</Button>
       </div>}
     </section>
