@@ -4474,6 +4474,13 @@
       "when": 1797990496474,
       "tag": "0637_leads_last_activity",
       "breakpoints": true
+    },
+    {
+      "idx": 638,
+      "version": "7",
+      "when": 1797992775473,
+      "tag": "0638_run_pending_leads_last_activity",
+      "breakpoints": true
     }
   ]
 }

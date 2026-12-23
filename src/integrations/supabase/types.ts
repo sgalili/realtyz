@@ -17492,6 +17492,15 @@ export type Database = {
           lead_id: string
         }[]
       }
+      leads_last_activity: {
+        Args: { _lead_ids: string[] }
+        Returns: {
+          content: string
+          created_at: string
+          kind: string
+          lead_id: string
+        }[]
+      }
       leads_last_message: {
         Args: { _lead_ids: string[] }
         Returns: {
