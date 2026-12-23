@@ -36,8 +36,6 @@ export function stallOffer(c: Pick<StallClaim, 'attempt' | 'first_name' | 'gende
   const f = c.gender === 'female';
   const order = !c.logged_in ? ['login', 'groups', 'connect'] : !c.has_whatsapp ? ['groups', 'connect', 'match'] : ['groups', 'match', 'connect'];
   const offer = OFFERS[order[Math.min(c.attempt, 3) - 1]]!(name, f);
-  // The first follow-up opens by closing the loop on what was asked.
-  if (c.attempt === 1) offer.text = offer.text.replace(/^היי [^\n]*? 🙂 /, `היי ${name} 🙂 רק מוודאת שקיבלת את כל התשובות.\n\n`);
   return offer;
 }
 
@@ -79,6 +77,8 @@ function sentId(res: { ok: boolean; body: string }): string | null {
 /** One follow-up. A claim that could not go out yet is released and retried by a later tick. */
 export async function sendStallFollowup(admin: any, c: StallClaim): Promise<{ sent: boolean; reason?: string }> {
   const release = () => admin.from('rita_stall_followups').delete().eq('id', c.followup_id).eq('status', 'claimed');
+  // Invited brokers who have not signed in get only the invitation's own reminders: no second, longer message on top.
+  if (!c.logged_in) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: invitee not signed in, invitation reminders only' }).eq('id', c.followup_id); return { sent: false, reason: 'invitee' }; }
   let text: string; let offer: string; let res: { ok: boolean; status: number; body: string };
   if (c.window_open) {
     const o = stallOffer(c);

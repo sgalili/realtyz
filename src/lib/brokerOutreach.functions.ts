@@ -176,6 +176,31 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
 
 /** Only called by a verified provider handoff; no browser-callable RPC. */
 export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:string;messageId:string;replyTo:string|null;text:string})=>{
+  const result=await handleBrokerOutreachReplyFlow(input);
+  if(result.handled)return result;
+  // Any message the flow did not place still gets a real answer from Rita: the question itself, then back toward signing in.
+  try{
+    const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
+    const {data:contacts}=await admin.from('broker_whatsapp_contacts').select('broker_id,workspace_owner_id').eq('whatsapp_phone',input.phone);
+    const contact=contacts?.length===1?contacts[0]:null;
+    if(!contact||contact.broker_id!==contact.workspace_owner_id||isBrokerAutoReply(input.text))return result;
+    const {data:j}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',contact.broker_id).maybeSingle();
+    const declined=!!j?.opted_out_at||j?.enabled===false||!!j?.first_otp_login_at;
+    const {sendBrokerQuestionAnswer}=await import('./brokerOutreach.server');
+    const sent=await sendBrokerQuestionAnswer(admin,{...(j??{}),broker_id:contact.broker_id,created_by:j?.created_by??contact.broker_id,outreach_message_id:j?.outreach_message_id??null},input.phone,input.messageId,input.text,!declined);
+    if(sent)return {handled:true,answered:true};
+  }catch(error){console.error('[broker-reply] guided answer failed',error instanceof Error?error.message:error);}
+  return result;
+});
+
+/** "Send me a link", "שלחי קישור", "אפשר לינק?": an explicit request for the sign in link, never a no. */
+export function isExplicitLinkRequest(text:string):boolean{
+  const t=String(text??'').replace(/[\u200e\u200f]/g,'').trim();
+  if(!t||t.length>60||/(^|\s)(לא|אל)(\s|$)/.test(t))return false;
+  return /(קישור|לינק|link|להתחבר|התחברות|כניסה)/i.test(t)&&(/(שלח|תשלח|תשלחי|אשמח|רוצה|כן|תני|תן|אפשר|בבקשה)/.test(t)||t.length<=12);
+}
+
+const handleBrokerOutreachReplyFlow=async(input:{phone:string;messageId:string;replyTo:string|null;text:string}):Promise<Record<string,unknown>&{handled:boolean}>=>{
   const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
   // An automatic away message is not a person answering: keep the no-reply reminders running.
   const maybeAuto=isBrokerAutoReply(input.text);
@@ -222,6 +247,18 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     }
   }
   if(!j?.enabled||j.outreach_channel!=='whatsapp'||!j.outreach_message_id||j.opted_out_at)return {handled:false};
+  // "Send me a link" (typed or the button) is the clearest yes there is: the link goes out now, whatever step the flow is on.
+  if(!maybeAuto&&!j.first_otp_login_at&&isExplicitLinkRequest(input.text)){
+    const {outreachEvent}=await import('./brokerOutreach.server');
+    if(!j.interested_at){
+      const {error:interestError}=await admin.rpc('record_broker_outreach_reply',{_broker:j.broker_id,_message:input.messageId,_kind:'positive',_text:input.text,_reply_to:j.outreach_message_id});
+      if(interestError)console.error('[broker-reply] interest mark failed',interestError.message);
+    }
+    await outreachEvent(admin,j.broker_id,'login_link_requested',{inbound_message_id:input.messageId,text:input.text,explicit_link_request:true});
+    const fresh=(await admin.from('broker_outreach_journeys').select('*').eq('broker_id',j.broker_id).single()).data??j;
+    const result=await continueBrokerLoginSequence(admin,fresh,{phone:input.phone,messageId:input.messageId});
+    if((result as {sent?:boolean}).sent!==false)return {handled:true,...result};
+  }
   // "Maybe another time" is not a no: one answer that takes the cost worry away, with a button back in. Never a second one.
   if(!maybeAuto&&!j.first_otp_login_at&&isMaybeLaterReply(input.text)){
     const {sendBrokerMaybeLater}=await import('./brokerOutreach.server');
@@ -347,7 +384,7 @@ export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:str
     await cancelBrokerDemo(admin,j.broker_id);
   }
   return {handled:true};
-});
+};
 
 export const handleBrokerOutreachEmailReply=createServerOnlyFn(async(input:{email:string;messageId:string;text:string})=>{
   const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
