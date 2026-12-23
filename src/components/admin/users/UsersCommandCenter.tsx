@@ -834,9 +834,19 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     onError: (e: Error) => toast.error(e.message),
   });
   const autoReminders = useQuery({ queryKey: ['admin-auto-reminder-due'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
-    const { data, error } = await (supabase.rpc as any)('admin_auto_reminder_due');
-    if (error) return new Map<string, string>();
-    return new Map(((data ?? []) as { user_id: string; due_at: string }[]).map(r => [r.user_id, r.due_at]));
+    // Rita's next automatic send per user: the no-reply reminder, plus any other queued reminder or follow up.
+    const nowIso = new Date().toISOString();
+    const [rpc, jobs, followups] = await Promise.all([
+      (supabase.rpc as any)('admin_auto_reminder_due'),
+      (supabase as any).from('broker_outreach_recovery_jobs').select('workspace_owner_id,due_at').eq('status', 'pending').is('response_received_at', null).gt('due_at', nowIso).limit(2000),
+      (supabase as any).from('import_invitation_followups').select('user_id,due_at').in('status', ['scheduled', 'pending']).gt('due_at', nowIso).limit(2000),
+    ]);
+    const next = new Map<string, string>();
+    const add = (id: string | null | undefined, at: string | null | undefined) => { if (!id || !at) return; const cur = next.get(id); if (!cur || at < cur) next.set(id, at); };
+    for (const r of (rpc.data ?? []) as { user_id: string; due_at: string }[]) add(r.user_id, r.due_at);
+    for (const r of (jobs.data ?? []) as { workspace_owner_id: string; due_at: string }[]) add(r.workspace_owner_id, r.due_at);
+    for (const r of (followups.data ?? []) as { user_id: string; due_at: string }[]) add(r.user_id, r.due_at);
+    return next;
   } });
   // Who answered "no" or asked for removal: no reminder button for them.
   const declinedUsers = useQuery({ queryKey: ['admin-declined-brokers'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
@@ -1177,7 +1187,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 <span className="min-w-0 flex-1">{firstInvite && !queuedAt ? <b>עדיין לא נשלחה הזמנה</b> : <><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></>}</span>
                 {phone && <WaWindowTimer lastInbound={waWindow.data?.get(a.id) ?? null} />}
                 {phone && !queuedAt && declinedUsers.data?.has(a.id) && <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">{a.gender === 'female' ? 'ענתה שלא מעוניינת' : 'ענה שלא מעוניין'}</span>}
-                {phone && !queuedAt && !declinedUsers.data?.has(a.id) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{waitingUser && autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
+                {phone && !queuedAt && !declinedUsers.data?.has(a.id) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
               </div>
               {queuedAt ? <p className="font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</p>
                 : open && <p className="text-foreground/80">{sentInvite && <span className="font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור: </span>}"{preview}"</p>}
@@ -1201,11 +1211,11 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 /** Counts down to a message that goes out on its own: minutes and hours, and days only when there are any. */
 function AutoCountdown({ at }: { at: string }) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   const left = Math.max(0, new Date(at).getTime() - now);
   if (!left) return null;
-  const mins = Math.floor(left / 60_000), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60;
-  const clock = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
+  const secs = Math.floor(left / 1000), mins = Math.floor(secs / 60), d = Math.floor(mins / 1440), h = Math.floor((mins % 1440) / 60), m = mins % 60, sec = secs % 60;
+  const clock = `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(sec).padStart(2, '0')}`;
   const text = d > 0 ? `${d === 1 ? 'יום' : `${d} ימים`} ו ${clock}` : clock;
   return <span className="text-[10px] font-normal tabular-nums opacity-90" title="התזכורת תישלח אוטומטית בעוד" aria-label={`נשלחת אוטומטית בעוד ${text}`}>אוטומטית בעוד {text}</span>;
 }
@@ -1267,9 +1277,9 @@ export function UsersLoading() {
 /** Open window: only a countdown to its close. Closed: a grey lock, so a free text message is known to need a template. */
 function WaWindowTimer({ lastInbound }: { lastInbound: string | null }) {
   const [now, setNow] = useState(() => Date.now());
-  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 30_000); return () => window.clearInterval(t); }, []);
+  useEffect(() => { const t = window.setInterval(() => setNow(Date.now()), 1000); return () => window.clearInterval(t); }, []);
   const left = lastInbound ? new Date(lastInbound).getTime() + 24 * 3600_000 - now : 0;
   if (left <= 0) return <span className="shrink-0 text-muted-foreground" title="חלון השיחה בוואטסאפ הרשמי סגור" aria-label="חלון השיחה בוואטסאפ הרשמי סגור"><Lock className="h-4 w-4" /></span>;
-  const h = Math.floor(left / 3600_000); const m = Math.floor((left % 3600_000) / 60_000);
-  return <span className="shrink-0 tabular-nums text-xs font-bold text-success" dir="ltr" title="זמן עד לסגירת חלון השיחה בוואטסאפ הרשמי" aria-label={`חלון השיחה נסגר בעוד ${h} שעות ו ${m} דקות`}>{h}:{String(m).padStart(2, '0')}</span>;
+  const h = Math.floor(left / 3600_000); const m = Math.floor((left % 3600_000) / 60_000); const sec = Math.floor((left % 60_000) / 1000);
+  return <span className="shrink-0 tabular-nums text-xs font-bold text-success" dir="ltr" title="זמן עד לסגירת חלון השיחה בוואטסאפ הרשמי" aria-label={`חלון השיחה נסגר בעוד ${h} שעות ו ${m} דקות`}>{h}:{String(m).padStart(2, '0')}:{String(sec).padStart(2, '0')}</span>;
 }
