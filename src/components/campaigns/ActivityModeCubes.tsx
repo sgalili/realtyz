@@ -8,6 +8,7 @@ import { formatPhoneDisplay } from "@/lib/formatPhone";
 import { OFFICIAL_WABA_PHONE } from "@/lib/officialWa";
 import { AutomationAvatar } from "@/components/AutomationAvatar";
 import {
+  ACTIVITY_IDENTITY_LABELS,
   ACTIVITY_MODE_HINTS,
   ACTIVITY_MODE_LABELS,
   ACTIVITY_MODE_ORDER,
@@ -43,7 +44,12 @@ export function ActivityModeCubes({
   compact = false,
   selfOffer,
   modes = ACTIVITY_MODE_ORDER,
+  account,
+  onAccountChange,
 }: {
+  /** Which WhatsApp the client is handled from (mine or Rita's), apart from the name. Tabs show when onAccountChange is given. */
+  account?: ActivityIdentity;
+  onAccountChange?: (account: ActivityIdentity) => void;
   value: ActivityChoice | null;
   onChange: (value: ActivityChoice) => void;
   disabled?: boolean;
@@ -56,7 +62,7 @@ export function ActivityModeCubes({
 }) {
   // "In my name" needs the personal WhatsApp; until it is connected Rita answers in her name and selfOffer invites to connect.
   const personalOff = !!selfOffer;
-  const identity: ActivityIdentity = personalOff ? "rita" : value?.identity ?? "self";
+  const identity: ActivityIdentity = value?.identity ?? "self";
   const ownerId = useActiveWorkspaceOwnerId();
   // The number of the workspace's personal WhatsApp, shown under "הוואטסאפ שלי".
   const personalPhone = useQuery({
@@ -70,13 +76,13 @@ export function ActivityModeCubes({
     },
   }).data ?? "";
   const phones: Record<ActivityIdentity, string> = { self: personalPhone ? formatPhoneDisplay(personalPhone) : "לא מחובר", rita: formatPhoneDisplay(OFFICIAL_WABA_PHONE) };
-  const pickIdentity = (who: ActivityIdentity) => onChange({ mode: value?.mode ?? "semi", identity: who });
+  const chosenAccount: ActivityIdentity = personalOff ? "rita" : account ?? "self";
   return (
     <div className="space-y-2" dir="rtl">
-    {/* Always first: which WhatsApp this client is handled from, chosen per client so it never mixes with another setting. */}
-    <div role="radiogroup" aria-label="מאיזה וואטסאפ פועלים מול הלקוח" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+    {/* First: which WhatsApp this client is handled from, chosen per client; the name (mine or Rita's) is chosen below, separately. */}
+    {onAccountChange && <div role="radiogroup" aria-label="מאיזה וואטסאפ פועלים מול הלקוח" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
       {IDENTITIES.map((who) => {
-        const chosen = identity === who;
+        const chosen = chosenAccount === who;
         return (
           <button
             key={who}
@@ -90,17 +96,17 @@ export function ActivityModeCubes({
               chosen ? "bg-white shadow-sm" : "opacity-60 hover:opacity-90",
             )}
             style={{ backgroundImage: "none" }}
-            onClick={() => pickIdentity(who)}
+            onClick={() => onAccountChange(who)}
           >
             <AutomationAvatar mode={chosen ? (value?.mode ?? "semi") : "off"} who={who} size={32} />
             <span className="flex min-w-0 flex-col leading-tight">
-              <span className={cn("truncate text-[15px] font-semibold", chosen ? "text-foreground" : "text-muted-foreground")}>{who === "self" ? "הוואטסאפ שלי" : "הוואטסאפ של ריטה"}</span>
+              <span className={cn("whitespace-nowrap text-[14px] font-semibold", chosen ? "text-foreground" : "text-muted-foreground")}>{who === "self" ? "הוואטסאפ שלי" : "הוואטסאפ של ריטה"}</span>
               <span dir="ltr" className="truncate text-end text-xs tabular-nums text-muted-foreground">{phones[who]}</span>
             </span>
           </button>
         );
       })}
-    </div>
+    </div>}
     {personalOff && selfOffer && <div className="flex justify-center">{selfOffer}</div>}
     <div
       className="grid gap-2"
@@ -172,6 +178,32 @@ export function ActivityModeCubes({
         );
       })}
     </div>
+    {value && value.mode !== "alert" && (
+      <div role="radiogroup" aria-label="בשם מי נשלחות התשובות" className="grid grid-cols-2 gap-1 rounded-xl bg-muted p-1">
+        {IDENTITIES.map((who) => {
+          const chosen = (value.identity ?? "self") === who;
+          return (
+            <button
+              key={who}
+              type="button"
+              role="radio"
+              aria-checked={chosen}
+              disabled={disabled}
+              data-identity={who}
+              className={cn(
+                "flex h-11 min-w-0 items-center justify-center gap-1.5 whitespace-nowrap rounded-lg px-1 text-base font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:pointer-events-none disabled:opacity-50",
+                chosen ? "shadow-sm" : "hover:opacity-90",
+              )}
+              style={{ backgroundColor: chosen ? "#ffffff" : "transparent", backgroundImage: "none", color: chosen ? COLOR[value.mode] : "#64748b" }}
+              onClick={() => onChange({ mode: value.mode, identity: who })}
+            >
+              <AutomationAvatar mode={chosen ? value.mode : "off"} who={who} size={30} />
+              {ACTIVITY_IDENTITY_LABELS[who]}
+            </button>
+          );
+        })}
+      </div>
+    )}
     </div>
   );
 }

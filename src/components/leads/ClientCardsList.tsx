@@ -148,6 +148,20 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
   // The open card's head stays pinned and its tools row pins right under it, so the tools never slide out of view.
   const headRef = useRef<HTMLDivElement | null>(null);
   const [, setHeadH] = useState(0);
+  // The site header and the blue hero never fade: the white shade starts under the hero.
+  const [shadeTop, setShadeTop] = useState(0);
+  const [cardMax, setCardMax] = useState<number | null>(null);
+  useEffect(() => {
+    if (!openId) return;
+    const hero = document.querySelector('[data-page-hero]');
+    const top = () => setShadeTop(Math.max(0, Math.round(hero?.getBoundingClientRect().bottom ?? 0)));
+    // Once the open card reaches the top the page stops: only what is inside the card scrolls until it folds.
+    // The open card ends inside the screen wherever it stopped (a short list cannot bring it to the top).
+    const fit = () => { const li = document.querySelector(`[data-lead-row="${openId}"]`); if (li) setCardMax(Math.max(240, Math.round(window.innerHeight - li.getBoundingClientRect().top - 12))); };
+    const t = window.setTimeout(() => { top(); fit(); document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden'; }, 450);
+    top();
+    return () => { window.clearTimeout(t); setCardMax(null); document.documentElement.style.overflow = ''; document.body.style.overflow = ''; };
+  }, [openId]);
   useEffect(() => {
     const el = headRef.current;
     if (!el || !openId) return;
@@ -164,7 +178,7 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
 
   return <>
   {/* While a card is open everything behind it fades to white; a tap there folds the card. */}
-  {openId && <div aria-hidden="true" className="fixed inset-0 z-20 bg-white/90 dark:bg-background/90" onClick={() => setOpenId(null)} />}
+  {openId && <div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-20 bg-white/90 dark:bg-background/90" style={{ top: shadeTop }} onClick={() => setOpenId(null)} />}
   <ul className="space-y-2" dir="rtl" aria-label="לקוחות">
     {leads.map(lead => {
       const open = openId === lead.id;
@@ -174,7 +188,7 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
       const author = msg ? (fromClient ? firstName(lead.name) : msg.channel === 'rita' ? 'ריטה' : 'אני') : '';
       const phoneOk = isValidIsraeliPhone(lead.phone);
       const act = activities[lead.id];
-      return <li key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} style={open ? { ['--card-head-h' as string]: '0px' } : undefined}
+      return <li key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} style={open ? { ['--card-head-h' as string]: '0px', ...(cardMax ? { maxHeight: cardMax } : {}) } : undefined}
         className={cn('overflow-clip rounded-xl border bg-card transition-colors', picked ? 'border-primary bg-primary/5' : 'border-border', open && 'relative z-30 flex max-h-[calc(100dvh-140px)] scroll-mt-[128px] flex-col shadow-lg')}>
         <div ref={open ? headRef : undefined} role="button" tabIndex={0} aria-expanded={open} {...pressHandlers(lead.id)}
           onClickCapture={event => { if (onCaptureClick(lead.id)) { event.stopPropagation(); event.preventDefault(); } }}

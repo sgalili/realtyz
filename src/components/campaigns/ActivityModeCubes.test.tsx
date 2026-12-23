@@ -11,7 +11,7 @@ afterEach(cleanup);
 
 describe("activity mode cubes", () => {
   it("always shows the WhatsApp account tabs, then three cubes", () => {
-    render(<ActivityModeCubes value={{ mode: "alert", identity: "self" }} onChange={() => {}} />);
+    render(<ActivityModeCubes value={{ mode: "alert", identity: "self" }} onChange={() => {}} account="self" onAccountChange={() => {}} />);
     const cubes = within(screen.getByRole("radiogroup", { name: "אופן הפעילות" })).getAllByRole("radio");
     expect(cubes.map((cube) => cube.textContent)).toEqual([
       expect.stringContaining("התראה בלבד"),
@@ -19,15 +19,20 @@ describe("activity mode cubes", () => {
       expect.stringContaining("אוטומטי"),
     ]);
     expect(screen.getByRole("radiogroup", { name: "מאיזה וואטסאפ פועלים מול הלקוח" })).toBeTruthy();
+    expect(screen.queryByRole("radiogroup", { name: "בשם מי נשלחות התשובות" })).toBeNull();
     expect(screen.queryByRole("combobox")).toBeNull();
   });
 
-  it("switches the WhatsApp account and keeps the mode", () => {
+  it("keeps the account and the name as two separate choices", () => {
     const onChange = vi.fn();
-    render(<ActivityModeCubes value={{ mode: "semi", identity: "self" }} onChange={onChange} />);
+    const onAccount = vi.fn();
+    render(<ActivityModeCubes value={{ mode: "semi", identity: "self" }} onChange={onChange} account="self" onAccountChange={onAccount} />);
     const accounts = screen.getByRole("radiogroup", { name: "מאיזה וואטסאפ פועלים מול הלקוח" });
-    expect(within(accounts).getByRole("radio", { checked: true }).textContent).toContain("הוואטסאפ שלי");
     fireEvent.click(within(accounts).getAllByRole("radio")[1]!);
+    expect(onAccount).toHaveBeenCalledWith("rita");
+    expect(onChange).not.toHaveBeenCalled();
+    const names = screen.getByRole("radiogroup", { name: "בשם מי נשלחות התשובות" });
+    fireEvent.click(within(names).getByRole("radio", { name: "בשם ריטה" }));
     expect(onChange).toHaveBeenCalledWith({ mode: "semi", identity: "rita" });
   });
 
