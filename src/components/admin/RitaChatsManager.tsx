@@ -1,7 +1,7 @@
 import { outreachEventLabel } from '@/lib/outreachEventLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X, Search } from 'lucide-react';
+import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X, Search, Phone } from 'lucide-react';
 import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -324,6 +324,16 @@ export function RitaChatsManager() {
   const allSessions = q.data?.sessions ?? [];
   const search = useChatSearch();
   const sessions = search.filter(allSessions, q.data?.profiles);
+  // Rita's phone calls per user: a red phone with the count on the user's card.
+  const userIds = [...new Set(allSessions.map(x => x.user_id).filter(Boolean) as string[])];
+  const calls = useQuery({ queryKey: ['rita-chats-call-counts', userIds.length], enabled: userIds.length > 0, staleTime: 60_000, queryFn: async () => {
+    const counts = new Map<string, number>();
+    for (let i = 0; i < userIds.length; i += 200) {
+      const { data } = await supabase.from('call_records').select('user_id').in('user_id', userIds.slice(i, i + 200)).neq('status', 'failed').gt('duration_seconds', 0);
+      for (const row of data ?? []) counts.set(row.user_id as string, (counts.get(row.user_id as string) ?? 0) + 1);
+    }
+    return counts;
+  } });
   const open = allSessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
   // From the users page: one conversation with that person across every line and Rita's chats.
   const userParam = params.get('user');
@@ -347,7 +357,9 @@ export function RitaChatsManager() {
         return <li key={s.id} className="min-w-0"><button type="button" onClick={() => setOpen(s.id)} className="flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden rounded-xl border border-border/70 p-3 text-right transition-colors hover:bg-muted/50">
           <Identity profile={profile} guest={guest} />
           <div className="min-w-0 flex-1">
-            <span className="block break-words text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}</span>
+            <span className="flex min-w-0 items-center gap-1.5 break-words text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}
+              {!!s.user_id && !!calls.data?.get(s.user_id) && <span title="ריטה דיברה איתו בטלפון" aria-label={`${calls.data.get(s.user_id)} שיחות טלפון עם ריטה`} className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#ef4444]/10 px-1.5 py-0.5 text-xs font-semibold text-[#ef4444]"><Phone className="h-3 w-3" />{calls.data.get(s.user_id)}</span>}
+            </span>
             <p className={`line-clamp-2 break-words [overflow-wrap:anywhere] text-sm ${s.last_role === 'user' ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground'}`}>{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{shownText(s.last_message ?? '')}</p>
           </div>
           <div className="flex shrink-0 flex-col items-end gap-2 self-stretch">
