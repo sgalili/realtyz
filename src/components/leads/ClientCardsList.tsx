@@ -1,6 +1,7 @@
 // Buyers / sellers pages as cards, in the same layout as the Super Admin users list: a folded card with the photo,
 // name, heat and the last message with the client, opening in place to the full message and the action buttons.
 // Everything here reads with the broker's own permissions (RLS): only the current workspace's clients show.
+import { labelsBottom, lockPageScroll, pinUnderLabels } from '@/lib/stickyLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Phone } from 'lucide-react';
@@ -153,21 +154,22 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
   const [cardMax, setCardMax] = useState<number | null>(null);
   useEffect(() => {
     if (!openId) return;
-    const hero = document.querySelector('[data-page-hero]');
-    const top = () => setShadeTop(Math.max(0, Math.round(hero?.getBoundingClientRect().bottom ?? 0)));
-    // Once the open card reaches the top the page stops: only what is inside the card scrolls until it folds.
-    // The open card ends inside the screen wherever it stopped (a short list cannot bring it to the top).
+    // The labels and the hero never fade: the white shade starts under them.
+    const top = () => setShadeTop(Math.max(0, labelsBottom()));
+    // The open card pins right under the labels; then the page stops and only the card's content scrolls until it folds.
     const fit = () => { const li = document.querySelector(`[data-lead-row="${openId}"]`); if (li) setCardMax(Math.max(240, Math.round(window.innerHeight - li.getBoundingClientRect().top - 12))); };
-    const t = window.setTimeout(() => { top(); fit(); document.documentElement.style.overflow = 'hidden'; document.body.style.overflow = 'hidden'; }, 450);
+    let unlock: (() => void) | null = null;
+    const li = document.querySelector(`[data-lead-row="${openId}"]`);
+    const scroller = li ? pinUnderLabels(li) : null;
+    const t = window.setTimeout(() => { top(); fit(); if (scroller) unlock = lockPageScroll(scroller); }, 450);
     top();
-    return () => { window.clearTimeout(t); setCardMax(null); document.documentElement.style.overflow = ''; document.body.style.overflow = ''; };
+    return () => { window.clearTimeout(t); setCardMax(null); unlock?.(); };
   }, [openId]);
   useEffect(() => {
     const el = headRef.current;
     if (!el || !openId) return;
     const measure = () => setHeadH(el.getBoundingClientRect().height);
     measure();
-    requestAnimationFrame(() => el.closest('li')?.scrollIntoView({ block: 'start', behavior: 'smooth' }));
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
@@ -189,7 +191,7 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
       const phoneOk = isValidIsraeliPhone(lead.phone);
       const act = activities[lead.id];
       return <li key={lead.id} data-lead-row={lead.id} aria-selected={selectMode ? picked : undefined} style={open ? { ['--card-head-h' as string]: '0px', ...(cardMax ? { maxHeight: cardMax } : {}) } : undefined}
-        className={cn('overflow-clip rounded-xl border bg-card transition-colors', picked ? 'border-primary bg-primary/5' : 'border-border', open && 'relative z-30 flex max-h-[calc(100dvh-140px)] scroll-mt-[128px] flex-col shadow-lg')}>
+        className={cn('overflow-clip rounded-xl border bg-card transition-colors', picked ? 'border-primary bg-primary/5' : 'border-border', open && 'relative z-30 flex max-h-[calc(100dvh-140px)] flex-col shadow-lg')}>
         <div ref={open ? headRef : undefined} role="button" tabIndex={0} aria-expanded={open} {...pressHandlers(lead.id)}
           onClickCapture={event => { if (onCaptureClick(lead.id)) { event.stopPropagation(); event.preventDefault(); } }}
           onClick={() => { if (selectMode) { onToggle(lead.id); return; } setOpenId(open ? null : lead.id); }}

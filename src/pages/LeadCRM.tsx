@@ -2226,7 +2226,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {/* All clients, properties tab: sale / rent chips under the tabs, like the client type chips. */}
-      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div role="toolbar" aria-label="סינון נכסים" className="scrollbar-none -mb-2 mt-1 flex flex-nowrap justify-center gap-1.5 overflow-x-auto">
+      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div data-sticky-labels role="toolbar" aria-label="סינון נכסים" className="scrollbar-none sticky top-0 z-20 -mx-[15px] -mb-[18px] flex bg-background px-[15px] py-2.5 flex-nowrap justify-center gap-1.5 overflow-x-auto">
         {([['sale', 'למכירה', ownerCounts?.sellers, 'saleProperties'], ['rent', 'להשכרה', ownerCounts?.landlords, 'rentProperties'], ['found', 'נכסים שמצאתי', ownerCounts?.foundListings, 'foundProperties']] as const).map(([deal, label, n, entity]) => { const on = propertyDeals.includes(deal); const E = ENTITY_ICONS[entity as EntityIconKey]; return <button key={deal} type="button" aria-pressed={on} onClick={() => togglePropertyDeal(deal)} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}><E.icon className={`h-3.5 w-3.5 ${on ? '' : E.color}`} aria-hidden /><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
       </div>}
       {/* Add Lead: inside the page, not a popup. A real row is inserted only after the broker fills the form. */}
@@ -2234,7 +2234,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       {!addVoterOpen && !embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage key={lockedKind ?? 'all'} lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} deals={lockedKind === 'seller' || lockedKind === 'landlord' ? undefined : propertyDeals} ownOnly hideBanner /></Suspense>}
       {/* Data Table */}
       {!addVoterOpen && !embeddedLeadId && !managedLeadOpen && !(ownerKind && ownerView === 'properties') && <Card className="rounded-none border-0 bg-transparent shadow-none">
-        {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader className="px-[5px] pb-3 pt-1">
+        {(!lockedKind || selectMode || searchOpen || filtersOpen) && <CardHeader data-sticky-labels className="sticky top-0 z-20 bg-background px-[5px] py-2.5">
           <div className="flex flex-col gap-3">
             {/* Category filters stay here; search opens from the blue hero. */}
             {!lockedKind && <div className="flex min-w-0 items-center gap-1.5" role="toolbar" aria-label={`סינון ${typeCopy.plural}`}>
