@@ -1,7 +1,7 @@
 import { outreachEventLabel } from '@/lib/outreachEventLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X, Search, Phone } from 'lucide-react';
+import { Bot, ChevronLeft, Loader2, UserRound, Hand, Mail, Flag, RefreshCw, Paperclip, X, Search, Phone, ArrowUpDown } from 'lucide-react';
 import { resumeBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -324,7 +324,7 @@ export function RitaChatsManager() {
   const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, id ? undefined : { replace: true }); };
   const allSessions = q.data?.sessions ?? [];
   const search = useChatSearch();
-  const sessions = search.filter(allSessions, q.data?.profiles);
+  const searched = search.filter(allSessions, q.data?.profiles);
   // Rita's phone calls per user: a red phone with the count on the user's card.
   const userIds = [...new Set(allSessions.map(x => x.user_id).filter(Boolean) as string[])];
   const calls = useQuery({ queryKey: ['rita-chats-call-counts', userIds.length], enabled: userIds.length > 0, staleTime: 60_000, queryFn: async () => {
@@ -335,6 +335,23 @@ export function RitaChatsManager() {
     }
     return counts;
   } });
+  const sort = useChatSort();
+  const qc = useQueryClient();
+  const viewer = useSuperAdminGate().uid;
+  // Message counts for "most messages": the same cached count each card shows.
+  const counts = useQuery({ queryKey: ['rita-chats-sort-counts', sort.key === 'most', allSessions.map(x => x.id).join(',')], enabled: sort.key === 'most' && allSessions.length > 0, staleTime: 60_000, queryFn: async () => {
+    const out = new Map<string, number>();
+    for (let i = 0; i < allSessions.length; i += 20) await Promise.all(allSessions.slice(i, i + 20).map(async card => {
+      const n = await qc.fetchQuery({ queryKey: ['rita-live-message-count', viewer, [...card.sessionIds].sort(), card.last_message_at], staleTime: 60000, queryFn: async () => {
+        const { count: total } = await supabase.from('rita_live_messages').select('id', { count: 'exact', head: true }).in('session_id', card.sessionIds);
+        return total ?? 0;
+      } });
+      out.set(card.id, n as number);
+    }));
+    return out;
+  } });
+  const facts = { journeys: q.data?.journeys ?? new Map(), calls: calls.data ?? new Map<string, number>() };
+  const sessions = applyChatSort(searched, sort.key, facts, counts.data);
   const open = allSessions.find(s => s.id === openId || s.sessionIds.includes(openId ?? ''));
   // From the users page: one conversation with that person across every line and Rita's chats.
   const userParam = params.get('user');
@@ -350,8 +367,19 @@ export function RitaChatsManager() {
       <input autoFocus type="search" dir="rtl" value={search.term} onChange={event => search.setTerm(event.target.value)} placeholder="חיפוש לפי שם, טלפון או מילה מתוך השיחה" aria-label="חיפוש צ'אטים" className="h-11 w-full rounded-xl border border-border bg-background pr-9 pl-3 text-base outline-none focus:ring-2 focus:ring-primary/40" />
       {search.searching && <Loader2 className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 animate-spin text-muted-foreground" />}
     </div>}
+    {sort.open && <div id="rita-chats-sort" className="rounded-xl border border-border bg-card p-3 shadow-sm">
+      <p className="mb-2 flex items-center gap-1.5 text-sm font-bold"><ArrowUpDown className="h-4 w-4" />מיון וסינון</p>
+      <div className="flex flex-wrap gap-2">{CHAT_SORTS.map(option => {
+        const n = option.sortOnly ? searched.length : applyChatSort(searched, option.key, facts).length;
+        const on = sort.key === option.key;
+        return <button key={option.key} type="button" onClick={() => sort.choose(option.key)} aria-pressed={on} className={`inline-flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-semibold transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background hover:bg-muted'}`}>
+          {option.label}<span className={`min-w-6 rounded-full px-1.5 text-xs tabular-nums ${on ? 'bg-primary-foreground/20' : 'bg-muted'}`}>{n}</span>
+        </button>;
+      })}</div>
+    </div>}
+    {sort.key !== 'recent' && !sort.open && <p className="text-sm text-muted-foreground">{CHAT_SORTS.find(o => o.key === sort.key)?.label}: {sessions.length} כרטיסים</p>}
     {search.open && search.term.trim() && !search.searching && sessions.length === 0 && <p className="text-base text-muted-foreground">לא נמצאו צ'אטים שמתאימים לחיפוש.</p>}
-    {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError ? <p role="alert" className="text-destructive">קריאת השיחות נכשלה</p> : sessions.length === 0 ? <p className="text-muted-foreground">עדיין לא התקיימו שיחות עם ריטה.</p> :
+    {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError ? <p role="alert" className="text-destructive">קריאת השיחות נכשלה</p> : sessions.length === 0 ? <p className="text-muted-foreground">{sort.key === 'recent' && !search.term.trim() ? 'עדיין לא התקיימו שיחות עם ריטה.' : 'אין כרטיסים שמתאימים לבחירה.'}</p> :
       <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{sessions.map(s => {
         const profile = s.user_id ? q.data!.profiles.get(s.user_id) : undefined;
         const guest = !s.user_id;
@@ -429,4 +457,56 @@ function MessageCount({ sessionIds, lastAt }: { sessionIds: string[]; lastAt: st
   });
   if (!count.data) return null;
   return <Badge variant="outline" className="min-w-8 justify-center rounded-full tabular-nums" aria-label={`${count.data} הודעות`}>{count.data}</Badge>;
+}
+
+type SortKey = 'recent' | 'most' | 'waiting_us' | 'no_reply' | 'calls' | 'logged_in' | 'not_logged' | 'human' | 'visitors' | 'opted_out';
+/** The sort and filter choices of Rita's chats and calls: each shows only its cards, with their number. */
+const CHAT_SORTS: { key: SortKey; label: string; sortOnly?: boolean }[] = [
+  { key: 'recent', label: 'הכי חדשות', sortOnly: true },
+  { key: 'most', label: 'הכי הרבה הודעות', sortOnly: true },
+  { key: 'waiting_us', label: 'ממתינים לתשובה שלנו' },
+  { key: 'no_reply', label: 'לא ענו לנו יותר מיום' },
+  { key: 'calls', label: 'היו שיחות טלפון' },
+  { key: 'logged_in', label: 'התחברו למערכת' },
+  { key: 'not_logged', label: 'הוזמנו ועוד לא התחברו' },
+  { key: 'human', label: 'בשליטה ידנית' },
+  { key: 'visitors', label: 'מבקרים באתר' },
+  { key: 'opted_out', label: 'ביקשו הסרה' },
+];
+
+function applyChatSort(cards: Card[], key: SortKey, facts: { journeys: Map<string, Journey>; calls: Map<string, number> }, counts?: Map<string, number>): Card[] {
+  const journey = (c: Card) => (c.user_id ? facts.journeys.get(c.user_id) : undefined);
+  const dayAgo = Date.now() - 86_400_000;
+  const keep: Record<SortKey, (c: Card) => boolean> = {
+    recent: () => true,
+    most: () => true,
+    waiting_us: c => c.last_role === 'user',
+    no_reply: c => c.last_role !== 'user' && Date.parse(c.last_message_at) < dayAgo,
+    calls: c => !!c.user_id && !!facts.calls.get(c.user_id),
+    logged_in: c => !!journey(c)?.first_otp_login_at || (!!c.user_id && c.channel !== 'whatsapp'),
+    not_logged: c => c.channel === 'whatsapp' && !!journey(c) && !journey(c)?.first_otp_login_at && !journey(c)?.opted_out_at,
+    human: c => c.mode === 'human',
+    visitors: c => !c.user_id,
+    opted_out: c => !!journey(c)?.opted_out_at,
+  };
+  const out = cards.filter(keep[key]);
+  if (key === 'most' && counts) return [...out].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
+  if (key === 'no_reply') return [...out].sort((a, b) => a.last_message_at.localeCompare(b.last_message_at));
+  return out;
+}
+
+/** The sort panel's state; the hero button toggles it and lights up while a choice other than the newest is on. */
+function useChatSort() {
+  const [open, setOpen] = useState(false);
+  const [key, setKey] = useState<SortKey>(() => { try { return (window.sessionStorage.getItem('rita-chats-sort') as SortKey) || 'recent'; } catch { return 'recent'; } });
+  useEffect(() => {
+    const toggle = () => setOpen(v => !v);
+    const report = () => window.dispatchEvent(new CustomEvent('rita-chats:sort-state', { detail: { active: key !== 'recent' } }));
+    window.addEventListener('rita-chats:toggle-sort', toggle);
+    window.addEventListener('rita-chats:request-sort-state', report);
+    report();
+    return () => { window.removeEventListener('rita-chats:toggle-sort', toggle); window.removeEventListener('rita-chats:request-sort-state', report); };
+  }, [key]);
+  const choose = (next: SortKey) => { setKey(next); setOpen(false); try { window.sessionStorage.setItem('rita-chats-sort', next); } catch { /* optional */ } };
+  return { open, key, choose };
 }

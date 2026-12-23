@@ -26,6 +26,7 @@ import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as Task
   ArrowLeft,
   History,
   ArrowRight,
+  ArrowUpDown,
   ChevronLeft,
   ChevronRight,
   ChevronDown,
@@ -130,6 +131,17 @@ function EventHeroSearchButton({ prefix, toggleEvent, label, controls, emptyKey 
 }
 
 const PropertiesHeroSearchButton = () => <EventHeroSearchButton prefix="properties" toggleEvent="properties:toggle-search" label="חיפוש נכסים" controls="inventory-search-row" />;
+/** Rita's chats and calls: the sort and filter button; the cards page answers with its current choice to light the button. */
+const RitaChatsHeroSortButton = () => {
+  const [active, setActive] = React.useState(false);
+  React.useEffect(() => {
+    const on = (e: Event) => setActive(!!(e as CustomEvent<{ active?: boolean }>).detail?.active);
+    window.addEventListener('rita-chats:sort-state', on);
+    window.dispatchEvent(new Event('rita-chats:request-sort-state'));
+    return () => window.removeEventListener('rita-chats:sort-state', on);
+  }, []);
+  return <Button size="icon" variant="ghost" aria-label="מיון וסינון" title="מיון וסינון" onClick={() => window.dispatchEvent(new Event('rita-chats:toggle-sort'))} className={cn('h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground', active && 'bg-primary-foreground/20')}><ArrowUpDown className="!h-6 !w-6" strokeWidth={2.2} /></Button>;
+};
 const RitaChatsHeroSearchButton = () => <EventHeroSearchButton prefix="rita-chats" toggleEvent="rita-chats:toggle-search" label="חיפוש צ'אטים" controls="rita-chats-search" />;
 const LeadsHeroSearchButton = () => <EventHeroSearchButton prefix="leads" toggleEvent="leads:toggle-search" label="חיפוש לקוחות" controls="lead-search-drawer" />;
 
@@ -896,6 +908,7 @@ export function PageHero() {
 
         {/* Visual left (RTL flex end): page-specific action button */}
         <div className="relative z-30 flex items-center justify-end gap-2" style={{ marginLeft: "-5px" }}>
+          {location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !searchParams.get('session') && !searchParams.get('user') && <RitaChatsHeroSortButton />}
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           
