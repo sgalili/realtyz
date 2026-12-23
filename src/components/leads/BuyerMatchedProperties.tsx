@@ -12,7 +12,7 @@ import type { UnifiedResult } from '@/lib/propertySearch';
 import { useNavigate } from '@/lib/router-compat';
 import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
-import type { BuyerProperty } from '@/lib/buyerMatching';
+import { buyerPropertyScore, type BuyerProperty } from '@/lib/buyerMatching';
 import { BUYER_MATCH_PAGE_SIZE } from '@/lib/buyerSearchPagination';
 import { mergeBuyerSearchHistory } from '@/lib/buyerSearchHistory';
 import { Button } from '@/components/ui/button';
@@ -112,7 +112,9 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   },[leadId,active,workspaceId,trigger]);
   useEffect(() => { setExtraMatches([]);setExpanded(null); }, [job?.id]);
   const latestMatches = [...firstMatches,...extraMatches];
-  const matches = mergeBuyerSearchHistory(latestMatches, earlier.map(savedJob => (Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]));
+  // Matches kept from earlier searches pass today's requirements again (a safe room added later hides those without one).
+  const stillFits = (p: BuyerProperty) => { try { return !p.attributes || buyerPropertyScore(criteria, p).eligible; } catch { return true; } };
+  const matches = mergeBuyerSearchHistory(latestMatches, earlier.map(savedJob => ((Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]).filter(stillFits)));
   // Earlier imports from these matches (before they were kept on the client): link them once, so they show in "נכסים ששמרתי ללקוח".
   const matchUrls = [...new Set(matches.filter(p => p.source === 'yad2' && p.url).map(p => p.url as string))].sort().join('|');
   useEffect(() => {
