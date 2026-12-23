@@ -148,10 +148,13 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
       toast.error(error instanceof Error ? error.message : 'טעינת ההתאמות נכשלה');
     } finally { setLoadingMore(false); }
   };
+  const missingStep = !active && job?.status === 'failed' && job?.step === 'חסרים נתונים קריטיים' ? String(job?.error ?? '') : '';
+  useEffect(() => { if (missingStep) window.dispatchEvent(new CustomEvent('client-match:missing', { detail: { leadId, error: missingStep } })); }, [missingStep, leadId]);
   return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4" aria-label="איתור נכסים להתאמה">
     {active && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-md border border-primary bg-primary/10 p-2 text-lg text-primary"><Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /><span className="min-w-0 break-words">{`${job?.step || 'איתור נכסים'} · ${duration}`}</span></p>}
     {lastChecked && <p className="text-sm text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('he-IL')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
-    {!active && job?.status === 'failed' && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-base text-destructive"><span className="min-w-0 break-words">{job.error || 'החיפוש נכשל'}</span><Button type="button" size="sm" variant="ghost" className="shrink-0 text-base text-destructive" onClick={() => trigger.mutate()}>ניסיון חוזר</Button></div>}
+    {/* Missing city or budget is not an error: the requirements box above asks for them, then searches. */}
+    {!active && job?.status === 'failed' && job?.step !== 'חסרים נתונים קריטיים' && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-base text-destructive"><span className="min-w-0 break-words">{job.error || 'החיפוש נכשל'}</span><Button type="button" size="sm" variant="ghost" className="shrink-0 text-base text-destructive" onClick={() => trigger.mutate()}>ניסיון חוזר</Button></div>}
     {!active && job && (job.status === 'complete' || job.status === 'partial') && !matches.length && <p role="status" className="text-base text-muted-foreground">לא נמצאו נכסים באותה עיר, סוג עסקה ותקציב ביד2 או במאגר הפנימי לפי הדרישות בכרטיס ובשיחות.</p>}
     {matches.length > 0 && <p className="flex items-center gap-1.5 text-sm font-bold text-foreground">נכסים מותאמים ({Math.max(latestTotal - latestMatches.length, 0) + matches.length})</p>}
     {matches.length > 0 && <p className="text-sm text-muted-foreground">מוצגות {matches.length.toLocaleString('he-IL')} התאמות שמורות. תוצאות האיתור האחרון מופיעות ראשונות.</p>}

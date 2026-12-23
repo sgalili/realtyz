@@ -37,13 +37,31 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
   const [askingCity,setAskingCity] = useState(false);
   const [cityDraft,setCityDraft] = useState('');
   const [savingCity,setSavingCity] = useState(false);
+  // The search found the card missing a city or a budget: ask for exactly what is missing, here, instead of an error.
+  const [askBudget,setAskBudget] = useState(false);
+  const [askCityServer,setAskCityServer] = useState(false);
+  const [budgetDraft,setBudgetDraft] = useState('');
+  useEffect(() => {
+    const onMissing = (event: Event) => {
+      const detail = (event as CustomEvent<{ leadId?: string; error?: string }>).detail;
+      if (detail?.leadId !== leadId) return;
+      const text = String(detail.error ?? '');
+      if (/עיר|אזור/.test(text)) { setCityDraft(current => current || serviceCity || ''); setAskCityServer(true); setAskingCity(true); }
+      if (/תקציב/.test(text)) { setAskBudget(true); setAskingCity(true); }
+    };
+    window.addEventListener('client-match:missing',onMissing);
+    return () => window.removeEventListener('client-match:missing',onMissing);
+  }, [leadId, serviceCity]);
   const confirmCity = async () => {
     const city = cityDraft.trim();
-    if (!city) { toast.error('כתבו עיר'); return; }
+    if ((cityMissing || askCityServer) && !city) { toast.error('כתבו עיר'); return; }
+    if (askBudget && !budgetDraft.trim()) { toast.error('כתבו תקציב'); return; }
     setSavingCity(true);
     try {
-      const result = await supabase.from('leads').update({ city }).eq('id',leadId).eq('workspace_owner_id',workspaceId);
+      if (askBudget && !(await save('budget',budgetDraft))) return;
+      const result = city ? await supabase.from('leads').update({ city }).eq('id',leadId).eq('workspace_owner_id',workspaceId) : { error: null };
       if (result.error) throw result.error;
+      setAskBudget(false); setAskCityServer(false);
       for (const key of ['leads-infinite','lead-single']) void queryClient.invalidateQueries({ queryKey:[key] });
       setAskingCity(false);
       window.dispatchEvent(new CustomEvent('client-match:run',{ detail:leadId }));
@@ -157,10 +175,11 @@ export function BuyerRequirements({ leadId,workspaceId,preferences,address,fullN
       </div>}
     </div>
     {askingCity && <div className="space-y-2 rounded-xl border-2 border-[#ff7100] p-3" role="group" aria-label="עיר לחיפוש">
-      <p className="text-base font-semibold">באיזו עיר לחפש?</p>
-      <p className="text-sm text-muted-foreground">{serviceCity ? `בכרטיס לא מופיעה עיר. הצענו את ${serviceCity}, אזור השירות של המשרד. אפשר לשנות.` : 'בכרטיס לא מופיעה עיר. כתבו עיר כדי להמשיך.'}</p>
+      <p className="text-base font-semibold">{askBudget && !(cityMissing || askCityServer) ? 'מה התקציב?' : askBudget ? 'עיר ותקציב לחיפוש' : 'באיזו עיר לחפש?'}</p>
+      <p className="text-sm text-muted-foreground">{askBudget && !(cityMissing || askCityServer) ? 'כתבו תקציב, הוא יישמר בכרטיס והחיפוש ימשיך.' : serviceCity ? `הצענו את ${serviceCity}, אזור השירות של המשרד. אפשר לשנות. הנתונים יישמרו בכרטיס.` : 'הנתונים יישמרו בכרטיס והחיפוש ימשיך.'}</p>
+      {askBudget && <Input dir="ltr" inputMode="text" aria-label={kind === 'renter' ? 'שכר דירה מקסימלי' : 'תקציב'} placeholder={kind === 'renter' ? 'לדוגמה 6,000' : 'לדוגמה 2,000,000-2,500,000'} value={budgetDraft} onChange={event => setBudgetDraft(event.target.value)} className="text-base" />}
       <div className="flex gap-2">
-        <Input autoFocus dir="rtl" aria-label="עיר" value={cityDraft} onChange={event => setCityDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void confirmCity(); } }} className="text-base" />
+        {(cityMissing || askCityServer) && <Input autoFocus dir="rtl" aria-label="עיר" value={cityDraft} onChange={event => setCityDraft(event.target.value)} onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); void confirmCity(); } }} className="text-base" />}
         <Button type="button" variant="success" className="shrink-0" disabled={savingCity} onClick={() => void confirmCity()}>{savingCity && <Loader2 className="h-4 w-4 animate-spin" />}המשך חיפוש</Button>
       </div>
     </div>}
