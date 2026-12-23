@@ -36,7 +36,8 @@ const blockAudioContext = (contextName: 'AudioContext' | 'webkitAudioContext') =
 };
 
 const isAllowed = (element: HTMLMediaElement) =>
-  element.dataset?.allowSound === 'true' || element.getAttribute('data-allow-sound') === 'true';
+  // A player with its own controls is the user's choice to listen (recorded calls, voice notes): never mute it.
+  element.dataset?.allowSound === 'true' || element.getAttribute('data-allow-sound') === 'true' || element.hasAttribute('controls');
 
 const muteMediaElement = (element: HTMLMediaElement) => {
   if (isAllowed(element)) return;
