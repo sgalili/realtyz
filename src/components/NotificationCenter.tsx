@@ -461,8 +461,9 @@ export default function NotificationCenter() {
   const visitorTarget = (n: any): string | null => {
     if (n.event_type === 'visitor_whatsapp') {
       const person = visitorPeople[phoneLast9(parseVisitorBody(n.body).phone)];
-      if (person?.leadId) return `/lead-crm/${person.leadId}`;
-      if (person?.profileId) return `/broker/${person.profileId}`;
+      // Straight to that conversation, opened and pinned at the top of the chats page.
+      if (person?.profileId) return `/super-admin?section=rita-chats&user=${encodeURIComponent(person.profileId)}`;
+      if (person?.leadId) return `/inbox?chat=${person.leadId}`;
       return '/super-admin?section=rita-chats';
     }
     if (n.event_type === 'rita_team_question') return null;
