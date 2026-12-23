@@ -16362,6 +16362,10 @@ export type Database = {
         Args: { _workspace: string }
         Returns: boolean
       }
+      dismiss_lead_whatsapp_scan_task: {
+        Args: { _scan_id: string; _task_id: string }
+        Returns: Json
+      }
       dispatch_automation_run: { Args: { _run_id: string }; Returns: undefined }
       dispatch_broker_import_retry: {
         Args: { _id: string; _schedule_name: string }
