@@ -1,8 +1,9 @@
 import { scanFailureReason } from '@/lib/scanFailureReason';
+import { BrandIcon } from '@/components/BrandIcon';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CalendarClock, Check, FileSignature, Lightbulb, ListChecks, Loader2, Play, ScanSearch, X } from 'lucide-react';
+import { CalendarClock, Check, FileSignature, Lightbulb, ListChecks, Loader2, ScanSearch, X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -194,7 +195,7 @@ export function ClientWhatsAppScanPanel({
           {' '}ותחזיר סיכום מצב והמלצה לצעד הבא.
         </p>
         <Button type="button" variant="success" size="lg" className="w-full text-base" disabled={running || !phone} onClick={() => void run()}>
-          {running ? <Loader2 className="h-5 w-5 animate-spin" /> : <Play className="h-5 w-5" />}
+          {running ? <Loader2 className="h-5 w-5 animate-spin" /> : <BrandIcon name="whatsapp" className="h-5 w-5 text-white" />}
           {running ? 'סורקת ומנתחת את השיחה' : 'סרוק עכשיו'}
         </Button>
         {!phone && <p role="alert" className="text-base text-destructive">יש להוסיף מספר וואטסאפ ללקוח לפני הסריקה.</p>}
@@ -204,7 +205,8 @@ export function ClientWhatsAppScanPanel({
 
         {scansQuery.isLoading && <div className="flex items-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />טוען סריקות שמורות</div>}
         {selected?.status === 'processing' && <div role="status" className="flex items-center gap-2 rounded-lg bg-muted p-3 text-base"><Loader2 className="h-5 w-5 animate-spin" />הסריקה בעיצומה. התוצאה תופיע כאן כשתהיה מוכנה.</div>}
-        {selected?.status === 'failed' && <div role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-base">הסריקה לא הושלמה: {scanFailureReason(selected.error)}. אפשר להפעיל אותה שוב.</div>}
+        {/* A failure shows only right after the scan that failed, never an old one left in the history. */}
+        {selected?.status === 'failed' && Date.now() - new Date(selected.created_at).getTime() < 10 * 60_000 && <div role="alert" className="rounded-lg bg-amber-500/10 p-3 text-base">{scanFailureReason(selected.error)}</div>}
         {selected?.status === 'completed' && (
           <div className="space-y-5" aria-live="polite">
             <div className="flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
