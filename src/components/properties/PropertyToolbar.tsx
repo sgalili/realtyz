@@ -1,3 +1,4 @@
+import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
@@ -164,7 +165,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         <Select onValueChange={value => { const option = PROPERTY_CAMPAIGN_OPTIONS.find(item => item.key === value); if (option) navigate(`/campaigns?tab=${option.channel === 'facebook' || option.channel === 'instagram' ? 'create' : 'broadcast'}&channel=${option.channel}${'wa' in option ? `&wa=${option.wa}` : ''}&properties=${row.localId}&listing=${row.localId}&fresh=1`, { state: { ...returnState(), returnTo: window.location.pathname + window.location.search } }); }}>
           <SelectTrigger aria-label="סוג הקמפיין" className="h-12 text-base"><SelectValue placeholder="בחירת סוג הקמפיין" /></SelectTrigger>
           <SelectContent dir="rtl">
-            {PROPERTY_CAMPAIGN_OPTIONS.map(option => <SelectItem key={option.key} value={option.key} className="py-2.5 text-base"><span className="flex items-center gap-2.5"><CampaignServiceIcon channel={option.icon} className="h-5 w-5" />{option.label}</span></SelectItem>)}
+            {PROPERTY_CAMPAIGN_OPTIONS.map(option => <SelectItem key={option.key} value={option.key} className="py-2.5 text-base"><span className="flex items-center gap-2.5">{option.key === 'whatsapp-official' ? <IdentityAvatar who="rita" className="h-6 w-6 shrink-0 rounded-md object-cover" /> : option.key === 'whatsapp-personal' ? <IdentityAvatar who="self" className="h-6 w-6 shrink-0 rounded-full object-cover" /> : <CampaignServiceIcon channel={option.icon} className="h-5 w-5" />}{option.label}</span></SelectItem>)}
           </SelectContent>
         </Select>
       </div>

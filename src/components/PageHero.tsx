@@ -258,15 +258,20 @@ function CampaignsHeroAddButton() {
   const location = useLocation();
   const navigate = useNavigate();
   const label = 'יצירת קמפיין חדש';
-  // Opened from another screen (a property card, for example): back returns there.
-  const origin = readReturn(location.state);
+  // Opened from another screen (a property card, for example): back returns there, through every
+  // step of the campaign (the steps change the address and drop the navigation state, so it is kept for the visit).
+  const stateOrigin = readReturn(location.state);
+  // The channel picker starts a fresh visit: an older origin no longer applies.
+  React.useEffect(() => { if (!searchParams.get('channel') && !stateOrigin) { try { window.sessionStorage.removeItem('campaign-return'); } catch { /* optional */ } } }, [searchParams, stateOrigin]);
+  React.useEffect(() => { if (stateOrigin?.returnTo) { try { window.sessionStorage.setItem('campaign-return', JSON.stringify(stateOrigin)); } catch { /* optional */ } } }, [stateOrigin?.returnTo]);
+  const origin = stateOrigin ?? (() => { if (!searchParams.get('channel')) return null; try { return readReturn(JSON.parse(window.sessionStorage.getItem('campaign-return') ?? 'null')); } catch { return null; } })();
   // Inside a specific channel view the hero offers a back action to the channel picker.
   if (searchParams.get('channel')) {
     return (
       <Button
         size="icon"
         variant="ghost"
-        onClick={() => origin?.returnTo ? navigate(origin.returnTo, { state: { restoreScroll: origin.returnScroll ?? 0 } }) : setSearchParams(newCampaignSearch(), { replace: true })}
+        onClick={() => { if (origin?.returnTo) { try { window.sessionStorage.removeItem('campaign-return'); } catch { /* optional */ } navigate(origin.returnTo, { state: { restoreScroll: origin.returnScroll ?? 0 } }); } else setSearchParams(newCampaignSearch(), { replace: true }); }}
         aria-label={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
         title={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
         className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
