@@ -53,7 +53,7 @@ export function LeadRitaModeBadge({ leadId: givenLeadId, leadName, leadMode, lea
     <button type="button" onClick={(event) => { event.stopPropagation(); setOpen(true); }} aria-label="אופן הפעילות של ריטה מול הלקוח" title="מי מטפל בלקוח"
       className={`inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full hover:bg-muted ${className ?? ''}`}>
       {shown === 'off'
-        ? <Bot className="h-6 w-6 text-muted-foreground" strokeWidth={1.8} aria-hidden />
+        ? <RitaAutomationIcon mode="off" size={28} />
         : <RitaAutomationIcon mode={shown} scopes={scopes} showPlus size={iconSize} />}
     </button>
     <Dialog open={open} onOpenChange={setOpen}>

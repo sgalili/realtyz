@@ -14,7 +14,8 @@ export function PropertyRitaFace({ options, size = 28 }: { options: LeadContactO
   </span>;
 }
 
-export function PropertyRitaButton({ listingId, options: initial }: { listingId: string; options: LeadContactOptions | null | undefined }) {
+/** `beforeOpen` expands a folded property first; Rita's panel then opens in its tools. */
+export function PropertyRitaButton({ listingId, options: initial, beforeOpen }: { listingId: string; options: LeadContactOptions | null | undefined; beforeOpen?: () => void }) {
   // Follows a save in the panel right away, without reloading the list.
   const [options, setOptions] = useState(initial);
   useEffect(() => { setOptions(initial); }, [initial]);
@@ -25,7 +26,7 @@ export function PropertyRitaButton({ listingId, options: initial }: { listingId:
   }, [listingId]);
   const { count } = propertyAutomationVariants(options);
   return <button type="button" aria-label={count > 1 ? `אוטומציה של ריטה בנכס (${count} הגדרות שונות)` : 'אוטומציה של ריטה בנכס'} title="אוטומציה של ריטה" className="inline-flex h-9 w-9 items-center justify-center rounded-md hover:bg-muted"
-    onClick={event => { event.stopPropagation(); window.dispatchEvent(new CustomEvent(PROPERTY_RITA_EVENT, { detail: { listingId } })); }}>
+    onClick={event => { event.stopPropagation(); const open = () => window.dispatchEvent(new CustomEvent(PROPERTY_RITA_EVENT, { detail: { listingId } })); if (beforeOpen) { beforeOpen(); window.setTimeout(open, 500); } else open(); }}>
     <PropertyRitaFace options={options} />
   </button>;
 }

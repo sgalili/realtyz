@@ -300,7 +300,7 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/signatures(?:\/|$)/, title: "חתימות דיגיטליות" },
   { match: /^\/dashboard$/, title: "לוח בקרה" },
   { match: /^\/referral/, title: "מזמינים ומרוויחים" },
-  { match: /^\/clients\/all/, title: "כל הלקוחות" },
+  { match: /^\/clients\/all/, title: "לקוחות" },
   { match: /^\/clients\/sellers/, title: "מוכרים" },
   { match: /^\/clients\/buyers/, title: "קונים" },
   { match: /^\/clients\/landlords/, title: "משכירים" },
