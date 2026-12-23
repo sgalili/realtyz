@@ -1,5 +1,6 @@
 import { generateCompleteBrokerAudio } from './brokerOutreachAudio.server';
 import { brokerVoiceChoice } from './brokerVoiceChoice';
+import { brokerAddressName } from './brokerContactName.server';
 import { uploadBrokerWhatsAppAudio } from './brokerOutreachMedia.server';
 import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
@@ -621,7 +622,7 @@ export async function sendBrokerLoginWelcome(admin: Admin, brokerId: string) {
   const {data:blocked}=await admin.rpc('contact_send_blocked' as never,{_phone:phone,_user:brokerId,_allow_reply:true} as never);
   if(blocked===true)return null;
   const owner=j?.created_by??brokerId;
-  const message=brokerLoginWelcome(profile?.full_name,profile?.gender);
+  const message=brokerLoginWelcome(await brokerAddressName(admin,brokerId,profile?.full_name),profile?.gender);
   const messageId=await orderedRitaSend(admin,{flow:`broker-login-welcome:${brokerId}`,step:'text',phone,owner,payload:invitationPayload(brokerId,j?.outreach_message_id??null,{phone_number:phone,message})},payload=>officialOutreachSend(admin,owner,payload));
   await outreachEvent(admin,brokerId,'login_welcome_sent',{message_id:messageId});
   return messageId;
@@ -650,7 +651,7 @@ export async function sendBrokerDeclineReply(admin: Admin, brokerId: string, pho
   ]);
   if(error)throw error;if(je)throw je;
   const owner=j?.created_by??brokerId;
-  const message=removal?brokerRemovalConfirmation(profile?.gender):brokerDeclineFarewell(profile?.full_name,profile?.gender);
+  const message=removal?brokerRemovalConfirmation(profile?.gender):brokerDeclineFarewell(await brokerAddressName(admin,brokerId,profile?.full_name),profile?.gender);
   const messageId=await orderedRitaSend(admin,{flow:`broker-decline:${brokerId}:${removal?'removed':'farewell'}`,step:'text',phone,owner,payload:invitationPayload(brokerId,j?.outreach_message_id??null,{phone_number:phone,message})},payload=>officialOutreachSend(admin,owner,payload));
   await outreachEvent(admin,brokerId,removal?'removal_confirmed':'decline_farewell_sent',{message_id:messageId});
   return messageId;
@@ -662,7 +663,7 @@ export async function sendSignedInBrokerAck(admin: Admin, input: {brokerId:strin
   const {data:profile,error}=await admin.from('profiles').select('gender,full_name').eq('id',input.brokerId).single();
   if(error)throw error;
   const message=input.kind==='auto_reply'
-    ? brokerAutoReplyNudge(profile?.full_name,profile?.gender)
+    ? brokerAutoReplyNudge(await brokerAddressName(admin,input.brokerId,profile?.full_name),profile?.gender)
     : input.kind==='voice_pending'||input.kind==='link_pending'
     ? brokerLoginLinkPendingAck(profile?.gender)
     : input.kind==='link_declined'
