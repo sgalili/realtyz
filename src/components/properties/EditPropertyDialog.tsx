@@ -248,16 +248,23 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
         directions: directions.trim() || null,
         total_floors: totalFloors ? Number(totalFloors) : null,
       };
+      // A new broker name on the ad replaces the original advertiser's name inside the description too.
+      const newBroker = advertiserEdit?.broker_name?.trim() ?? '';
+      let finalDescription = description;
+      if (newBroker) for (const old of [saved.source_metadata?.owner_name, saved.source_metadata?.broker_name, saved.source_metadata?.advertiser_override?.broker_name]) {
+        const name = typeof old === 'string' ? old.trim() : '';
+        if (name.length > 1 && name !== newBroker) finalDescription = finalDescription.split(name).join(newBroker);
+      }
       const { error } = await supabase
         .from('listings')
         .update({
           property_title: title.trim() || `${PROPERTY_TYPE_LABELS_HE[propertyType]} ב${city}`,
-          description: description.trim() || title.trim(),
+          description: finalDescription.trim() || title.trim(),
           // Every place that shows the ad reads one of these, so the edit shows everywhere.
-          long_description: description.trim() || null,
-          short_description: description.trim() ? description.trim().slice(0, 300) : null,
-          ...(saved.attributes && typeof saved.attributes === 'object' && 'description' in saved.attributes ? { attributes: { ...saved.attributes, description: description.trim() } } : {}),
-          ...(saved.additional_details && typeof saved.additional_details === 'object' && 'description' in saved.additional_details ? { additional_details: { ...saved.additional_details, description: description.trim() } } : {}),
+          long_description: finalDescription.trim() || null,
+          short_description: finalDescription.trim() ? finalDescription.trim().slice(0, 300) : null,
+          ...(saved.attributes && typeof saved.attributes === 'object' && 'description' in saved.attributes ? { attributes: { ...saved.attributes, description: finalDescription.trim() } } : {}),
+          ...(saved.additional_details && typeof saved.additional_details === 'object' && 'description' in saved.additional_details ? { additional_details: { ...saved.additional_details, description: finalDescription.trim() } } : {}),
           asking_price: numericPrice,
           city: city.trim(),
           neighborhood: neighborhood.trim() || null,
@@ -275,7 +282,7 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
           source_metadata: {
             ...(saved.source_metadata ?? {}),
             advertiser_override: { ...(saved.source_metadata?.advertiser_override ?? {}), ...(advertiserEdit && JSON.stringify(advertiserEdit) !== advertiserStart.current ? { office_name: advertiserEdit.office_name.trim(), broker_name: advertiserEdit.broker_name.trim(), license: advertiserEdit.license.trim(), logo_url: advertiserEdit.logo_url, ...(advertiserEdit.broker_avatar_url !== undefined ? { broker_avatar_url: advertiserEdit.broker_avatar_url } : {}) } : {}), exclusive: brokerExclusive },
-            ...(description.trim() !== String(saved.long_description || saved.description || '').trim() ? { description_edited_at: new Date().toISOString() } : {}),
+            ...(finalDescription.trim() !== String(saved.long_description || saved.description || '').trim() ? { description_edited_at: new Date().toISOString() } : {}),
             photos,
             videos,
             // Images removed in this edit are blocklisted forever.

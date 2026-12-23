@@ -23,7 +23,7 @@ export function effectiveWhatsApp(lead: { phone_number?: string | null; preferen
 export function normalizePropertyAttributes(value: Record<string,unknown>): Record<string,unknown> {
   const extras = value['extras'];
   const result = { ...(extras && typeof extras === 'object' && !Array.isArray(extras) ? extras as Record<string,unknown> : {}), ...value };
-  const aliases: Record<string,string[]> = { mamad:['safe_room','safeRoom','mamad','shelter','ממ״ד','ממ"ד'], accessibility:['accessible','handicapped'], balcony_types:['balconyTypes'], view_type:['viewType'], parking_count:['parkingCount','parkingSpacesCount'], elevator_count:['elevatorCount'], pets:['pets_allowed'], available_from:['entry_date','entryDate','entranceDate'], storage:['מחסן','warehouse'] };
+  const aliases: Record<string,string[]> = { mamad:['includeSecurityRoom','safe_room','safeRoom','mamad','shelter','ממ״ד','ממ"ד'], accessibility:['accessible','handicapped'], balcony_types:['balconyTypes'], view_type:['viewType'], parking_count:['parkingCount','parkingSpacesCount'], elevator_count:['elevatorCount'], pets:['pets_allowed'], available_from:['entry_date','entryDate','entranceDate'], storage:['מחסן','warehouse'] };
   for (const [key,keys] of Object.entries(aliases)) {
     for (const alias of keys) if (result[key] == null && result[alias] != null) result[key] = result[alias];
   }
