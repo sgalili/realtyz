@@ -217,7 +217,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   useEffect(() => {
     if (embeddedLeadId) { setSelectedVoterId(embeddedLeadId); setSendChannel('whatsapp'); return; }
     const v = searchParams.get('chat') || searchParams.get('lead');
-    if (v) { setSelectedVoterId(v); setInboxSection('leads'); }
+    if (v) { setSelectedVoterId(v); setInboxSection('leads'); requestAnimationFrame(() => { window.scrollTo({ top: 0 }); document.querySelector('[data-chat-preview]')?.closest('[class*="overflow-y"]')?.scrollTo({ top: 0 }); }); }
     setInboxSection(searchParams.get('community') || searchParams.get('section') === 'community' ? 'community' : 'leads');
     setHighlightMessageId(searchParams.get('message'));
     const requestedChannel = searchParams.get('channel');
@@ -1207,7 +1207,10 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
       if (bookmarkedOnly) return (v as any).is_bookmarked === true;
       return true;
     });
-    return base;
+    // Arriving from a notification: that chat sits first in the list, opened.
+    const linked = searchParams.get('chat');
+    const at = linked ? base.findIndex(v => v.id === linked) : -1;
+    return at > 0 ? [base[at], ...base.slice(0, at), ...base.slice(at + 1)] : base;
   })();
 
   // Nothing in the inbox at all (every source loaded and empty, not a filter): no search, only the empty state.
