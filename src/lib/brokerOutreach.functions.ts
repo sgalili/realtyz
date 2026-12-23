@@ -241,14 +241,12 @@ const handleBrokerOutreachReplyFlow=async(input:{phone:string;messageId:string;r
   const contact=contacts[0];if(!contact||contact.broker_id!==contact.workspace_owner_id)return {handled:false};
   // A plain "no" (or a removal word) stops every automatic reminder and Rita's flow for this broker.
   if(!maybeAuto&&isDeclineText(input.text)){
+    // The immediate reply goes out first: once the number is on the removal list, nothing more can be sent to it.
+    try{const {sendBrokerDeclineReply}=await import('./brokerOutreach.server');await sendBrokerDeclineReply(admin,contact.broker_id,input.phone,isRemovalRequestText(input.text));}
+    catch(error){console.error('[broker-reminder] decline reply failed',error instanceof Error?error.message:error);}
     const {error:declineError}=await admin.rpc('mark_broker_declined_reply' as never,{_broker:contact.broker_id,_message:input.messageId,_text:input.text.slice(0,500)} as never);
     if(declineError)console.error('[broker-reminder] decline mark failed',declineError.message);
-    else{
-      // An immediate reply, once: a farewell to a plain "no", a short confirmation to a removal word.
-      try{const {sendBrokerDeclineReply}=await import('./brokerOutreach.server');await sendBrokerDeclineReply(admin,contact.broker_id,input.phone,isRemovalRequestText(input.text));}
-      catch(error){console.error('[broker-reminder] decline reply failed',error instanceof Error?error.message:error);}
-      return {handled:true};
-    }
+    else return {handled:true};
   }
   const {error:prepareError}=await admin.rpc('prepare_invited_broker_reply',{_phone:input.phone,_message:input.messageId});
   if(prepareError)throw prepareError;

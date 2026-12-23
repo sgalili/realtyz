@@ -123,6 +123,12 @@ export function brokerDialingText(gender: unknown): string {
   return `אין בעיה, אני מיד מתקשרת ${normalizeRitaGender(gender) === 'female' ? 'אלייך' : 'אליך'} 😊`;
 }
 
+/** The demo call met a busy line or no answer: say so, and that Rita tries once more in a few minutes. */
+export function brokerCallMissedText(gender: unknown): string {
+  const female = normalizeRitaGender(gender) === 'female';
+  return `ניסיתי להתקשר ${female ? 'אלייך' : 'אליך'} עכשיו והקו היה תפוס או שלא נענה. אנסה שוב בעוד כ-10 דקות 🙂\nאם לא נוח עכשיו, אפשר לכתוב לי כאן מתי נוח לך.`;
+}
+
 export function brokerPostCallMessages(gender: unknown): [string, string] {
   const female = normalizeRitaGender(gender) === 'female';
   return [
@@ -173,9 +179,16 @@ export function brokerDeclineFarewell(firstName: string | null | undefined, gend
 }
 
 /** The single confirmation after a removal word; nothing proactive follows it. */
+/** A removal request: thanks, removed for good, one gentle look at the site, and the door stays open. */
 export function brokerRemovalConfirmation(gender: unknown): string {
-  void gender;
-  return 'הוסרת מהרשימה, ולא נפנה אליך יותר. תודה ולהתראות.';
+  const female = normalizeRitaGender(gender) === 'female';
+  return [
+    `תודה על הזמן שהקדשת 🙏 הסרנו אותך מהרשימה, ולא נפנה ${female ? 'אלייך' : 'אליך'} יותר.`,
+    `אם בכל זאת ${female ? 'תרצי' : 'תרצה'} להציץ, הכול מחכה באתר: toraff.co.il`,
+    `ואפשר לפנות אליי מתי ${female ? 'שתרצי' : 'שתרצה'}, אני כאן תמיד בשבילך.`,
+    '',
+    'ריטה מטוראף',
+  ].join('\n');
 }
 
 export function brokerLoginLinkDeclined(gender: unknown): string {

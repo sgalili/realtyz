@@ -480,7 +480,8 @@ function applyChatSort(cards: Card[], key: SortKey, facts: { journeys: Map<strin
   const keep: Record<SortKey, (c: Card) => boolean> = {
     recent: () => true,
     most: () => true,
-    waiting_us: c => c.last_role === 'user',
+    // A removal request is answered automatically: never "waiting for us".
+    waiting_us: c => c.last_role === 'user' && !journey(c)?.opted_out_at && !/^\s*(הסר|הסרה|להסיר|stop)\s*$/i.test(c.last_message ?? ''),
     no_reply: c => c.last_role !== 'user' && Date.parse(c.last_message_at) < dayAgo,
     calls: c => !!c.user_id && !!facts.calls.get(c.user_id),
     logged_in: c => !!journey(c)?.first_otp_login_at || (!!c.user_id && c.channel !== 'whatsapp'),
