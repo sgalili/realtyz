@@ -418,7 +418,7 @@ export default function SmartTimelineCard({
       </button>}
       <AnimatedExpansion open={timelineOpen} autoReveal={false}>
         <div ref={panelRef} data-testid={resizable ? 'timeline-resizable-panel' : undefined} className={resizable ? 'relative flex min-h-0 flex-col overflow-hidden' : ''} style={resizable ? { height:displayedHeight } : undefined}>
-          {!resizable && <div className="scrollbar-none mb-4 flex shrink-0 flex-nowrap items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="סינון אירועי ציר הזמן">
+          {!resizable && !inPanel && <div className="scrollbar-none mb-4 flex shrink-0 flex-nowrap items-center gap-2 overflow-x-auto pb-1" role="group" aria-label="סינון אירועי ציר הזמן">
             <button type="button" aria-label="כל הפעילויות" title="כל הפעילויות" aria-pressed={!channelFilters.length && !kindFilters.length} onClick={() => { setChannelFilters([]);setKindFilters([]); }} className={`inline-flex h-9 shrink-0 items-center gap-1 border-0 bg-transparent px-1 shadow-none ${!channelFilters.length && !kindFilters.length ? 'text-foreground' : 'text-muted-foreground opacity-60'}`}><ListFilter className="h-5 w-5" /><span className="text-xs tabular-nums">({events.length})</span></button>
             {filterOptions.map(option => {
               const active = option.key.startsWith('channel:') ? channelFilters.includes(option.key.slice(8)) : kindFilters.includes(option.key.slice(5));
