@@ -10,7 +10,7 @@ import { validWalletPackage, walletPackage } from '../_shared/walletPackage.ts';
 import { developerPlanQuote } from '../_shared/developerSubscription.ts';
 import { notifyPersonalWhatsAppRequest } from './personalWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('grow-payments', '2026-12-19a');
+reportDeployed('grow-payments', '2026-12-23d');
 const PERSONAL_WA_AMOUNT_ILS = 59;
 
 const capabilitySchema = z.object({ methods: z.array(z.object({ id: z.enum(GROW_PAYMENT_METHODS), fields: z.array(z.enum(GROW_CUSTOMER_FIELDS)).max(4) })).max(5) });
