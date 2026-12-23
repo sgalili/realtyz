@@ -22,6 +22,10 @@ export const CARD_TOOL_TONES = {
   // Chats: the same chat bubble and color as the side menu.
   chats: { idle: 'text-[hsl(var(--nav-chats))] hover:bg-[hsl(var(--nav-chats))]/10', active: 'bg-[hsl(var(--nav-chats))] text-white', arrow: 'text-[hsl(var(--nav-chats))]' },
   task: { idle: 'text-lead-task hover:bg-lead-task/10', active: 'bg-lead-task text-white', arrow: 'text-lead-task' },
+  // The client list's expanded card: the client's own card, the call and the recent activity.
+  profile: { idle: 'text-primary hover:bg-primary/10', active: 'bg-primary text-primary-foreground', arrow: 'text-primary' },
+  call: { idle: 'text-[#0b3982] hover:bg-[#0b3982]/10', active: 'bg-[#0b3982] text-white', arrow: 'text-[#0b3982]' },
+  activity: { idle: 'text-[#dc2626] hover:bg-[#dc2626]/10', active: 'bg-[#dc2626] text-white', arrow: 'text-[#dc2626]' },
 } as const;
 export type CardToolTone = keyof typeof CARD_TOOL_TONES;
 
