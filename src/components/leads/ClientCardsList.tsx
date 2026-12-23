@@ -5,6 +5,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Phone } from 'lucide-react';
 import { BrandIcon } from '@/components/BrandIcon';
+import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
+import { useClientMessageCount } from '@/hooks/useClientToolBadges';
 import { supabase } from '@/integrations/supabase/client';
 import VoterAvatar from '@/components/VoterAvatar';
 import { TemperatureRing, stagePosition, temperatureColor } from '@/components/leads/TemperatureGauge';
@@ -115,6 +117,12 @@ function taskWhen(iso: string) {
 }
 const tickStatus = (s: string | null) => (s === 'read' || s === 'delivered' || s === 'failed' ? s : 'sent') as 'read' | 'delivered' | 'failed' | 'sent';
 
+/** All messages with the client in every channel, as a red bubble on the green WhatsApp button. */
+function MessageCountBadge({ leadId }: { leadId: string }) {
+  const { data = 0 } = useClientMessageCount(leadId);
+  return data > 0 ? <ToolCountBadge count={data} /> : null;
+}
+
 export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers, onCaptureClick, onToggle, renderTools, onOpenCard, onOpenChange }: {
   leads: ClientCardLead[];
   selectMode: boolean;
@@ -168,12 +176,13 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
           onClickCapture={event => { if (onCaptureClick(lead.id)) { event.stopPropagation(); event.preventDefault(); } }}
           onClick={() => { if (selectMode) { onToggle(lead.id); return; } setOpenId(open ? null : lead.id); }}
           onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selectMode) onToggle(lead.id); else setOpenId(open ? null : lead.id); } }}
-          className={cn('flex cursor-pointer select-none items-start gap-3 p-3 [-webkit-touch-callout:none]', open && 'sticky top-0 z-10 rounded-t-xl bg-card')}>
+          className={cn('relative flex cursor-pointer select-none items-start gap-3 p-3 [-webkit-touch-callout:none]', open && 'sticky top-0 z-10 rounded-t-xl bg-card')}>
           <span role="link" tabIndex={-1} title="כרטיס הלקוח" aria-label={`הכרטיס של ${lead.name || 'הלקוח'}`} className="shrink-0" onClick={event => { if (selectMode) return; event.stopPropagation(); onOpenCard(lead.id); }}>
             <span title={`${lead.stage} · ציון חום ${lead.score}/100`} className="mt-2 block"><TemperatureRing stage={lead.stage} score={lead.score}><VoterAvatar fullName={lead.name} profilePictureUrl={lead.photo} className="h-11 w-11" textClassName="text-sm" /></TemperatureRing></span>
           </span>
-          <span className="min-w-0 flex-1">
-            <span className="flex min-w-0 items-center gap-2">
+          {/* The text runs to 8px before the fold arrow; only the name row leaves room for Rita, WhatsApp and the receiver. */}
+          <span className="min-w-0 flex-1 pl-8">
+            <span className="flex min-h-10 min-w-0 items-center gap-2 pl-[84px]">
               <span className="truncate text-base font-bold" style={{ color: temperatureColor(stagePosition(lead.stage, lead.score)) }}>{lead.name || 'ללא שם'}</span>
               {lead.kind && <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[11px]', lead.kind.cls)}>{lead.kind.label}</span>}
             </span>
@@ -204,19 +213,18 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
             {lead.extra}
           </span>
           {/* Rita's mode for this client (as on the Super Admin cards); the arrow sits under it, or at the bottom when the card runs longer. */}
-          <span className="flex shrink-0 flex-col items-center justify-between gap-1 self-stretch">
-            <span className="flex items-center gap-1.5">
+          <span className="absolute left-3 top-3 flex items-center gap-1.5">
             {/* Rita's mode, then WhatsApp (our chat panel on the card) and the red receiver (dials). */}
             <span onClick={event => { if (selectMode) return; event.stopPropagation(); }}><LeadRitaModeBadge leadId={lead.id} leadName={lead.name} leadMode={lead.ritaMode as never} leadAutopilot={lead.autopilot ?? undefined} iconSize={30} className="h-10 w-10 [&_[data-rita-mode-dot]]:!h-[17px] [&_[data-rita-mode-dot]]:!w-[17px]" /></span>
             {phoneOk && <>
               <button type="button" aria-label={`וואטסאפ ל${lead.name || 'לקוח'}`} title="וואטסאפ" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'whatsapp'); }}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm"><BrandIcon name="whatsapp" className="h-4 w-4" /></button>
+                className="relative inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm"><BrandIcon name="whatsapp" className="h-4 w-4" /><MessageCountBadge leadId={lead.id} /></button>
               <a href={`tel:${String(lead.phone ?? '').replace(/[^\d+]/g, '')}`} aria-label={`חיוג ל${lead.name || 'לקוח'}`} title="חיוג" onClick={event => { if (selectMode) { event.preventDefault(); return; } event.stopPropagation(); }}
                 className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#ef4444] text-white shadow-sm"><Phone className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} /></a>
             </>}
-            </span>
-            <ChevronDown aria-hidden="true" className={cn('h-5 w-5 text-muted-foreground transition-transform', open && 'rotate-180')} />
           </span>
+          {/* The fold arrow at the bottom, centred under the red receiver. */}
+          <ChevronDown aria-hidden="true" className={cn('absolute bottom-3 h-5 w-5 text-muted-foreground transition-transform', phoneOk ? 'left-4' : 'left-[22px]', open && 'rotate-180')} />
         </div>
         {open && <div className="space-y-3 border-t border-border px-3 pb-1">
           <div key={taskOpen?.id === lead.id ? `t${taskOpen.n}` : 'tools'}>{renderTools(lead.id, taskOpen?.id === lead.id ? taskOpen.panel : undefined)}</div>
