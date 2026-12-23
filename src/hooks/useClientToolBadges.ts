@@ -89,3 +89,19 @@ export function useClientUnreadCount(leadId?: string | null) {
     },
   });
 }
+
+/** All messages with the client, in every channel (WhatsApp, SMS, Rita), for the chats button badge. */
+export function useClientMessageCount(leadId?: string | null) {
+  return useQuery({
+    queryKey: ['client-message-count', leadId],
+    enabled: enabledFor(leadId),
+    staleTime: 30_000,
+    queryFn: async () => {
+      const [m, c] = await Promise.all([
+        (supabase as any).from('messages').select('id', { count: 'exact', head: true }).eq('lead_id', leadId),
+        (supabase as any).from('chat_history').select('id', { count: 'exact', head: true }).eq('lead_id', leadId),
+      ]);
+      return Number(m.count ?? 0) + Number(c.count ?? 0);
+    },
+  });
+}

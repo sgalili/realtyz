@@ -171,21 +171,24 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
               <span className="truncate text-base font-bold" style={{ color: temperatureColor(stagePosition(lead.stage, lead.score)) }}>{lead.name || 'ללא שם'}</span>
               {lead.kind && <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[11px]', lead.kind.cls)}>{lead.kind.label}</span>}
               {phoneOk && <span dir="ltr" className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatPhoneDisplay(lead.phone)}</span>}
-              <span className="ms-auto shrink-0 text-[11px] text-muted-foreground">{msg ? when(msg.created_at) : ''}</span>
             </span>
-            {/* The latest activity in one line; a tap opens the card on its activity panel. */}
-            {act && <span role="button" tabIndex={0} title="הפעילות האחרונה" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'activity'); }}
-              onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); openOnPanel(lead.id, 'activity'); } }}
-              className="mt-0.5 flex min-w-0 items-center gap-2 text-xs text-muted-foreground hover:text-foreground">
-              <span className="min-w-0 flex-1 truncate"><b className="font-semibold">{ACTIVITY_KIND[act.kind] ?? 'פעילות'}: </b>{act.content}</span>
-              {lead.activities ? <span dir="ltr" className="shrink-0 tabular-nums">1/{lead.activities}</span> : null}
-            </span>}
             {msg?.content
               ? <span className={cn('mt-1 flex items-start gap-1 text-sm leading-6', fromClient ? 'text-primary' : 'text-foreground/80')}>
+                  {/* Our delivery ticks, then the message's date and time, then the quote. */}
                   {!fromClient && msg.channel !== 'rita' && <WhatsAppTicks status={tickStatus(msg.status)} />}
+                  <span className="shrink-0 text-[11px] leading-6 text-muted-foreground tabular-nums">{when(msg.created_at)}</span>
                   <span className={cn('min-w-0 whitespace-pre-line break-words', !open && 'line-clamp-3')}><b className="font-semibold">{author}: </b>{msg.content}</span>
                 </span>
               : null}
+            {/* The latest activity: the counter first, then the kind and up to two lines (all of it once the card is open); a tap opens the activity panel. */}
+            {act && <span role="button" tabIndex={0} title="הפעילות האחרונה" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'activity'); }}
+              onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); openOnPanel(lead.id, 'activity'); } }}
+              className="mt-0.5 block min-w-0 text-xs leading-5 text-muted-foreground hover:text-foreground">
+              <span className={cn('block min-w-0 whitespace-pre-line break-words', !open && 'line-clamp-2')}>
+                {lead.activities ? <span dir="ltr" className="me-1 inline-block tabular-nums">1/{lead.activities}</span> : null}
+                <b className="font-semibold">{ACTIVITY_KIND[act.kind] ?? 'פעילות'}: </b>{act.content}
+              </span>
+            </span>}
             {nextTasks[lead.id] && (() => { const task = nextTasks[lead.id]!; const late = new Date(task.at).getTime() < Date.now(); return <span role="button" tabIndex={0} title="פתיחת המטלה בכרטיס הלקוח"
               onClick={event => { if (selectMode) return; event.stopPropagation(); openOnTask(lead.id); }}
               onKeyDown={event => { if (event.key === 'Enter') { event.stopPropagation(); openOnTask(lead.id); } }}
