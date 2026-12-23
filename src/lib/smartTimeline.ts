@@ -10,6 +10,8 @@ export type TimelineEvent = {
   actor?: string | null;
   channel?: string;
   taskStatus?: string;
+  /** The task's type (meeting, follow_up, call_summary, note) for its icon. */
+  taskType?: string;
   actionGuidance?: string | null;
   messageTarget?: string;
   signatureStatus?: 'pending' | 'signed';

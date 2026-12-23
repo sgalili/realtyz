@@ -115,7 +115,7 @@ function taskWhen(iso: string) {
 }
 const tickStatus = (s: string | null) => (s === 'read' || s === 'delivered' || s === 'failed' ? s : 'sent') as 'read' | 'delivered' | 'failed' | 'sent';
 
-export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers, onCaptureClick, onToggle, renderTools, onOpenCard }: {
+export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers, onCaptureClick, onToggle, renderTools, onOpenCard, onOpenChange }: {
   leads: ClientCardLead[];
   selectMode: boolean;
   selectedIds: Set<string>;
@@ -125,11 +125,14 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
   onCaptureClick: (id: string) => boolean;
   /** The expanded card's tools row and its panels (the client card's own tools). */
   renderTools: (id: string, openOn?: 'task' | 'activity' | 'whatsapp') => ReactNode;
+  /** Told whether one card is open (the page hides its add button meanwhile). */
+  onOpenChange?: (open: boolean) => void;
   /** The photo opens the client's full card. */
   onOpenCard: (id: string) => void;
   onToggle: (id: string) => void;
 }) {
   const [openId, setOpenId] = useState<string | null>(null);
+  useEffect(() => { onOpenChange?.(!!openId); }, [openId]); // eslint-disable-line react-hooks/exhaustive-deps
   // The pinned task strip opens the card with its tasks panel already open (a fresh mount each time).
   const [taskOpen, setTaskOpen] = useState<{ id: string; n: number; panel: 'task' | 'activity' | 'whatsapp' } | null>(null);
   const openOnPanel = (id: string, panel: 'task' | 'activity' | 'whatsapp') => { setOpenId(id); setTaskOpen(current => ({ id, panel, n: (current?.n ?? 0) + 1 })); };
@@ -166,23 +169,13 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
           onClick={() => { if (selectMode) { onToggle(lead.id); return; } setOpenId(open ? null : lead.id); }}
           onKeyDown={event => { if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); if (selectMode) onToggle(lead.id); else setOpenId(open ? null : lead.id); } }}
           className={cn('flex cursor-pointer select-none items-start gap-3 p-3 [-webkit-touch-callout:none]', open && 'sticky top-0 z-10 rounded-t-xl bg-card')}>
-          <span className="flex shrink-0 flex-col items-center">
           <span role="link" tabIndex={-1} title="כרטיס הלקוח" aria-label={`הכרטיס של ${lead.name || 'הלקוח'}`} className="shrink-0" onClick={event => { if (selectMode) return; event.stopPropagation(); onOpenCard(lead.id); }}>
             <span title={`${lead.stage} · ציון חום ${lead.score}/100`} className="mt-2 block"><TemperatureRing stage={lead.stage} score={lead.score}><VoterAvatar fullName={lead.name} profilePictureUrl={lead.photo} className="h-11 w-11" textClassName="text-sm" /></TemperatureRing></span>
-          </span>
-            {/* WhatsApp opens our chat panel on the card; the red receiver dials. */}
-            {phoneOk && <span className="mt-2 flex items-center justify-center gap-1.5">
-              <button type="button" aria-label={`וואטסאפ ל${lead.name || 'לקוח'}`} title="וואטסאפ" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'whatsapp'); }}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm"><BrandIcon name="whatsapp" className="h-4 w-4" /></button>
-              <a href={`tel:${String(lead.phone ?? '').replace(/[^\d+]/g, '')}`} aria-label={`חיוג ל${lead.name || 'לקוח'}`} title="חיוג" onClick={event => { if (selectMode) { event.preventDefault(); return; } event.stopPropagation(); }}
-                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#ef4444] text-white shadow-sm"><Phone className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} /></a>
-            </span>}
           </span>
           <span className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-2">
               <span className="truncate text-base font-bold" style={{ color: temperatureColor(stagePosition(lead.stage, lead.score)) }}>{lead.name || 'ללא שם'}</span>
               {lead.kind && <span className={cn('shrink-0 rounded-full border px-2 py-0.5 text-[11px]', lead.kind.cls)}>{lead.kind.label}</span>}
-              {phoneOk && <span dir="ltr" className="shrink-0 text-xs text-muted-foreground tabular-nums">{formatPhoneDisplay(lead.phone)}</span>}
             </span>
             {msg?.content
               ? <span className={cn('mt-1 flex items-start gap-1 text-sm leading-6', fromClient ? 'text-primary' : 'text-foreground/80')}>
@@ -212,7 +205,16 @@ export function ClientCardsList({ leads, selectMode, selectedIds, pressHandlers,
           </span>
           {/* Rita's mode for this client (as on the Super Admin cards); the arrow sits under it, or at the bottom when the card runs longer. */}
           <span className="flex shrink-0 flex-col items-center justify-between gap-1 self-stretch">
+            <span className="flex items-center gap-1.5">
+            {/* Rita's mode, then WhatsApp (our chat panel on the card) and the red receiver (dials). */}
             <span onClick={event => { if (selectMode) return; event.stopPropagation(); }}><LeadRitaModeBadge leadId={lead.id} leadName={lead.name} leadMode={lead.ritaMode as never} leadAutopilot={lead.autopilot ?? undefined} iconSize={30} className="h-10 w-10 [&_[data-rita-mode-dot]]:!h-[17px] [&_[data-rita-mode-dot]]:!w-[17px]" /></span>
+            {phoneOk && <>
+              <button type="button" aria-label={`וואטסאפ ל${lead.name || 'לקוח'}`} title="וואטסאפ" onClick={event => { if (selectMode) return; event.stopPropagation(); openOnPanel(lead.id, 'whatsapp'); }}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#25D366] text-white shadow-sm"><BrandIcon name="whatsapp" className="h-4 w-4" /></button>
+              <a href={`tel:${String(lead.phone ?? '').replace(/[^\d+]/g, '')}`} aria-label={`חיוג ל${lead.name || 'לקוח'}`} title="חיוג" onClick={event => { if (selectMode) { event.preventDefault(); return; } event.stopPropagation(); }}
+                className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[#ef4444] text-white shadow-sm"><Phone className="h-3.5 w-3.5" fill="currentColor" strokeWidth={0} /></a>
+            </>}
+            </span>
             <ChevronDown aria-hidden="true" className={cn('h-5 w-5 text-muted-foreground transition-transform', open && 'rotate-180')} />
           </span>
         </div>

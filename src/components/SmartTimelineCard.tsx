@@ -11,7 +11,7 @@ import { normalizeTimelinePanelHeight, shouldCollapseTimelinePanel, TIMELINE_PAN
 import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
-import { Check as CheckIcon, ChevronLeft as ArrowLeftIcon, ChevronRight as ArrowRightIcon, X as XIcon } from 'lucide-react';
+import { BellRing, Footprints, MessagesSquare, Check as CheckIcon, ChevronLeft as ArrowLeftIcon, ChevronRight as ArrowRightIcon, X as XIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useAuth } from '@/hooks/useAuth';
 import { Button } from '@/components/ui/button';
@@ -60,7 +60,22 @@ const CHANNEL_STYLE: Record<string, string> = {
 };
 const TIMELINE_FILTER_CHANNELS = ['whatsapp', 'facebook', 'messenger', 'instagram', 'telegram', 'email', 'sms'];
 const KIND_LABEL: Record<string, string> = { ...NOTE_CATEGORY_LABEL, task: 'משימות', system: 'מערכת', signature: 'חתימה' };
+/** A task shows its own type (tour, task, call, note), the same icons and colours as the new task form, without a plus. */
+const TASK_TYPE_ICON: Record<string, { icon: ComponentType<{ className?: string }>; cls: string }> = {
+  meeting: { icon: Footprints, cls: 'bg-sale/10 text-sale' },
+  follow_up: { icon: BellRing, cls: 'bg-lead-task/10 text-lead-task' },
+  call_summary: { icon: MessagesSquare, cls: 'bg-lead-phone/10 text-lead-phone' },
+  note: { icon: StickyNote, cls: 'bg-[#0b3982]/10 text-[#0b3982]' },
+};
+
 function EventIcon({ event, bare = false, small = false }: { event: TimelineEvent; bare?: boolean; small?: boolean }) {
+  const taskIcon = event.kind === 'task' ? TASK_TYPE_ICON[event.taskType ?? ''] ?? TASK_TYPE_ICON.follow_up : null;
+  if (taskIcon) {
+    const TaskIcon = taskIcon.icon;
+    const color = taskIcon.cls.split(' ').filter(name => name.startsWith('text-')).join(' ');
+    if (small) return <span aria-hidden="true" className={`inline-flex h-4 w-4 shrink-0 items-center justify-center self-center ${color}`}><TaskIcon className="h-4 w-4" /></span>;
+    return <span aria-hidden="true" className={bare ? `flex h-6 w-6 shrink-0 items-center justify-center ${color}` : `flex h-10 w-10 shrink-0 items-center justify-center rounded-full ${taskIcon.cls}`}><TaskIcon className="h-5 w-5" /></span>;
+  }
   const Icon = KIND_STYLE[event.kind]?.icon ?? Clock;
   const branded = event.channel && ['whatsapp', 'facebook', 'messenger', 'instagram', 'telegram'].includes(event.channel);
   const style = CHANNEL_STYLE[event.channel ?? ''] ?? (KIND_STYLE[event.kind] ?? KIND_STYLE.system)!.cls;
@@ -206,7 +221,7 @@ export default function SmartTimelineCard({
       }
       for (const r of (activity?.data ?? []) as any[]) {
         if (r.action_type === CRM_IMPORT_TASK) {
-          out.push({ id:`act-${r.id}`,kind:'task',label:importedTaskTitle(r),detail:String(r.content ?? ''),at:asDate(importedTaskDueAt(r) ?? r.created_at),channel:r.platform ?? 'crm',taskStatus:importedTaskStatus(r),actionGuidance:importedTaskAction(r) ?? 'יש לעיין במשימה ולבצע את הפעולה הנדרשת.' });
+          out.push({ id:`act-${r.id}`,kind:'task',taskType:'follow_up',label:importedTaskTitle(r),detail:String(r.content ?? ''),at:asDate(importedTaskDueAt(r) ?? r.created_at),channel:r.platform ?? 'crm',taskStatus:importedTaskStatus(r),actionGuidance:importedTaskAction(r) ?? 'יש לעיין במשימה ולבצע את הפעולה הנדרשת.' });
           continue;
         }
         const meta = (r.metadata ?? {}) as any;
@@ -229,7 +244,7 @@ export default function SmartTimelineCard({
       for (const r of (tours?.data ?? []) as any[]) out.push({ id:`tour-${r.id}`,kind:'showing',label:uniqueTimelineText('סיור בנכס',timelineStatusHebrew(r.status)),detail:uniqueTimelineText(r.client_name,r.notes),at:asDate(r.scheduled_at) });
       for (const r of (tasks?.data ?? []) as any[]) {
         if (String(r.item_type ?? '') === 'social_post') continue;
-        out.push({ id:`task-${r.id}`,taskStatus:String(r.status ?? 'pending'),actionGuidance:timelineHebrew(r.metadata?.next_action ?? r.metadata?.action_type,r.title ?? 'יש לעיין במשימה ולבצע את הפעולה הנדרשת.'),kind:'task',label:uniqueTimelineText('משימה',timelineStatusHebrew(r.status)),detail:uniqueTimelineText(r.title,r.content),at:asDate(r.scheduled_for) });
+        out.push({ id:`task-${r.id}`,taskStatus:String(r.status ?? 'pending'),taskType:String(r.metadata?.action_type ?? 'follow_up'),actionGuidance:timelineHebrew(r.metadata?.next_action ?? r.metadata?.action_type,r.title ?? 'יש לעיין במשימה ולבצע את הפעולה הנדרשת.'),kind:'task',label:uniqueTimelineText('משימה',timelineStatusHebrew(r.status)),detail:uniqueTimelineText(r.title,r.content),at:asDate(r.scheduled_for) });
       }
       return { events:timelineEvents(out),identity:{ name:typeof entityRow?.full_name === 'string' ? entityRow.full_name : 'ללא שם',avatarUrl:typeof entityRow?.profile_picture_url === 'string' ? entityRow.profile_picture_url : null } };
     },
@@ -428,7 +443,7 @@ export default function SmartTimelineCard({
           {isLoading && <div className="flex flex-1 items-center justify-center py-6 text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" /></div>}
           {!isLoading && !filtered.length && <p className="flex flex-1 items-center justify-center py-4 text-center text-base text-muted-foreground">אין אירועים מתועדים</p>}
           {!!visible.length && <>
-            {!resizable && !(inPanel && !isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!)) && <div className="mb-3 flex shrink-0 items-center gap-3"><h3 className="min-w-0 flex-1 text-xl font-bold">{isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!) ? 'משימות פתוחות · מה לעשות עכשיו' : inPanel ? '' : 'היסטוריית פעילות'}</h3>{(() => { const current = visible[Math.min(slide, visible.length - 1)]; return current && isOpenTimelineTask(current) && current.id.startsWith('task-') ? <span className="flex shrink-0 items-center gap-1.5">
+            {!resizable && isOpenTimelineTask(visible[Math.min(slide,visible.length - 1)]!) && <div className="mb-3 flex shrink-0 items-center gap-3"><span className="min-w-0 flex-1" />{(() => { const current = visible[Math.min(slide, visible.length - 1)]; return current && isOpenTimelineTask(current) && current.id.startsWith('task-') ? <span className="flex shrink-0 items-center gap-1.5">
               <button type="button" aria-label="המשימה בוצעה" title="בוצעה" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === current.id && a.mode === 'done' ? null : { id: current.id, mode: 'done' }); }} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[#16a34a]/40 bg-[#16a34a]/10 text-[#16a34a] hover:bg-[#16a34a]/20"><CheckIcon className="h-5 w-5" strokeWidth={2.5} /></button>
               <button type="button" aria-label="ביטול המשימה" title="ביטול" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === current.id && a.mode === 'cancel' ? null : { id: current.id, mode: 'cancel' }); }} className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-red-300 bg-red-50 text-red-600 hover:bg-red-100"><XIcon className="h-5 w-5" strokeWidth={2.5} /></button>
             </span> : null; })()}</div>}
@@ -446,19 +461,21 @@ export default function SmartTimelineCard({
             <Carousel onPointerDown={() => setHolding(true)} onPointerUp={() => setHolding(false)} onPointerCancel={() => setHolding(false)} onPointerLeave={() => setHolding(false)} onTouchStart={() => setHolding(true)} onTouchEnd={() => setHolding(false)} opts={{ direction:'rtl',align:'start',loop:false,duration:40 }} setApi={setCarouselApi} className={`w-full ${resizable ? 'min-h-0 flex-1 [&>div]:h-full' : ''}`} aria-label="גלריית אירועי ציר הזמן">
               <CarouselContent className={`ml-0 ${resizable ? 'h-full' : ''}`}>
                 {visible.map(evt => {
-                  const detail = timelineTextOutsideLabel(evt.label,evt.detail);
-                  const guidance = timelineTextOutsideLabel(evt.label,evt.actionGuidance);
+                  // A task says its status once (the badge): no "סטטוס:" line and no next action box beside it.
+                  const detail = evt.kind === 'task' ? timelineTextOutsideLabel(evt.label,evt.detail).split('\n').filter(line => !/^\s*סטטוס\s*:/.test(line)).join('\n').trim() : timelineTextOutsideLabel(evt.label,evt.detail);
+                  const guidance = evt.kind === 'task' && !resizable ? '' : timelineTextOutsideLabel(evt.label,evt.actionGuidance);
                   const hasSource = !!((leadId && evt.messageTarget) || timelineSourceUrl(evt));
                   return <CarouselItem key={evt.id} className={`pl-0 ${resizable ? 'h-full min-h-0' : ''}`} aria-label={evt.label}>
                     <div role={hasSource ? 'link' : undefined} tabIndex={hasSource ? 0 : undefined} onClick={hasSource ? () => { if (!window.getSelection()?.toString()) openSource(evt); } : undefined} onKeyDown={hasSource ? event => { if (event.key === 'Enter') openSource(evt); } : undefined} className={`flex items-start overflow-hidden rounded-lg bg-muted/30 p-4 ${resizable ? 'gap-0' : 'gap-3'} ${hasSource ? 'cursor-pointer hover:bg-muted/50' : ''} ${resizable ? 'h-full min-h-0' : 'min-h-44'} w-full`}>
                       <div data-timeline-content aria-label={resizable ? 'תוכן הפעילות' : undefined} className={`min-w-0 flex-1 ${resizable ? 'h-full min-h-0 overflow-y-auto overscroll-contain pe-1' : ''}`}>
-                        <div className="mb-1 flex items-center gap-2 text-sm font-medium text-muted-foreground sm:text-base">{!resizable && <EventIcon event={evt} />}<span dir="ltr" className="tabular-nums">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>
+                        {resizable && <div className="mb-1 flex items-center gap-2 text-sm font-medium text-muted-foreground sm:text-base"><span dir="ltr" className="tabular-nums">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>}
                         <div className="mb-1 w-full">
-                          <div className="flex min-w-0 w-full flex-wrap items-center gap-2"><span className={`text-lg font-bold ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-1' : ''}`}>{evt.label}</span>{evt.taskStatus && !timelineStatusInLabel(evt.label, evt.taskStatus) && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}</div>
+                          <div className="flex min-w-0 w-full flex-wrap items-center gap-2">{!resizable && <EventIcon event={evt} />}<span className={`text-lg font-bold ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-1' : ''}`}>{evt.label}</span>{evt.taskStatus && !timelineStatusInLabel(evt.label, evt.taskStatus) && <Badge variant="outline" className="text-sm">{timelineStatusHebrew(evt.taskStatus)}</Badge>}{evt.actor && <span className="text-sm text-muted-foreground">· {timelineHebrew(evt.actor,String(evt.actor))}</span>}{evt.signatureStatus && <Badge variant="outline" className={`text-sm ${evt.signatureStatus === 'signed' ? 'border-success/30 bg-success/10 text-success' : 'border-warning/30 bg-warning/10 text-warning'}`}>{evt.signatureStatus === 'signed' ? 'נחתם' : 'ממתין לחתימה'}</Badge>}</div>
                         </div>
                         {detail && <p className={`whitespace-pre-wrap break-words text-lg leading-8 text-foreground/80 ${resizable && displayedHeight <= TIMELINE_PANEL_DEFAULT_HEIGHT ? 'line-clamp-1' : ''}`}>{detail}</p>}
                         {guidance && guidance !== detail && (!resizable || displayedHeight > TIMELINE_PANEL_DEFAULT_HEIGHT) && <p className="mt-2 rounded-lg bg-primary/5 p-3 text-lg font-semibold text-primary">הפעולה הבאה: {guidance}</p>}
                         {hasSource && <button type="button" className="mt-2 inline-flex items-center gap-1 text-base font-medium text-primary hover:underline" onClick={event => { event.stopPropagation();openSource(evt); }} aria-label="מעבר למקור הפעילות">{!resizable && <Link2 className="h-4 w-4" />}{evt.messageTarget ? 'פתיחה בשיחה' : 'מעבר למקור'}</button>}
+                        {!resizable && <div className="mt-2 flex justify-end text-sm font-medium text-muted-foreground"><span dir="ltr" className="tabular-nums">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>}
                       </div>
                     </div>
                   </CarouselItem>;
