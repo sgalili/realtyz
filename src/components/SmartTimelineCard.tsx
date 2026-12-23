@@ -211,7 +211,7 @@ export default function SmartTimelineCard({
         const row = entity.data as Record<string, unknown>;
         const prefs = row['preferences'] as Record<string, unknown> | null;
         const raw = String(prefs?.['source'] ?? prefs?.['lead_source'] ?? row['source'] ?? 'manual').toLowerCase();
-        out.push({ id:`created-${leadId ?? listingId}`,kind:'system',label:female ? 'נוספה למערכת' : 'נוסף למערכת',detail:timelineChannelHebrew(raw),at:String(row['created_at']) });
+        out.push({ id:`created-${leadId ?? listingId}`,kind:'system',label:`${female ? 'נוספה למערכת' : 'נוסף למערכת'} ${timelineChannelHebrew(raw)}`.trim(),detail:'',at:String(row['created_at']) });
       }
       const signatureDocIds = new Set<string>();
       for (const r of (docs?.data ?? []) as any[]) {
@@ -449,6 +449,8 @@ export default function SmartTimelineCard({
                 const detail = evt.kind === 'task' ? timelineTextOutsideLabel(evt.label,evt.detail).split('\n').filter(line => !/^\s*סטטוס\s*:/.test(line)).join('\n').trim() : timelineTextOutsideLabel(evt.label,evt.detail);
                 const hasSource = !!((leadId && evt.messageTarget) || timelineSourceUrl(evt));
                 const closable = isOpenTimelineTask(evt) && evt.id.startsWith('task-');
+                // "נוסף למערכת ידנית" and its date on one short line.
+                if (evt.id.startsWith('created-')) return <div key={evt.id} className="flex items-center gap-2 rounded-lg bg-muted/30 px-3 py-2"><EventIcon event={evt} bare /><span className="min-w-0 flex-1 truncate text-base font-bold">{evt.label}</span><span dir="ltr" className="shrink-0 text-sm tabular-nums text-muted-foreground">{format(new Date(evt.at),'dd/MM/yyyy HH:mm')}</span></div>;
                 return <div key={evt.id} className="relative rounded-lg bg-muted/30 p-3">
                   {closable && <span className="absolute left-2 top-2 flex items-center gap-1.5">
                     <button type="button" aria-label="המשימה בוצעה" title="בוצעה" onClick={() => { setCancelReason(null); setTaskAction(a => a?.id === evt.id && a.mode === 'done' ? null : { id: evt.id, mode: 'done' }); }} className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-[#16a34a]/40 bg-[#16a34a]/10 text-[#16a34a] hover:bg-[#16a34a]/20"><CheckIcon className="h-4 w-4" strokeWidth={2.5} /></button>

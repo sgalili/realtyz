@@ -24,3 +24,18 @@ export function ritaIdentitySaved(extra: Record<string, unknown> | undefined, sc
   for (const scope of [...scopes, 'workspace']) { const value = root[scope]; if (value === 'self' || value === 'rita') return value; }
   return null;
 }
+
+/** Which WhatsApp the client is handled from, per scope, apart from the name the answers are signed with:
+ * 'self' is my personal WhatsApp, 'rita' is Rita's official number. Saved in extra.wa_accounts. */
+function accounts(extra: Record<string, unknown> | undefined): Record<string, unknown> {
+  const root = extra?.['wa_accounts'];
+  return root && typeof root === 'object' && !Array.isArray(root) ? root as Record<string, unknown> : {};
+}
+export function waAccountFor(extra: Record<string, unknown> | undefined, scopes: string[], personalConnected: boolean): RitaIdentity {
+  const root = accounts(extra);
+  for (const scope of [...scopes, 'workspace']) { const value = root[scope]; if (value === 'self' || value === 'rita') return value === 'self' && !personalConnected ? 'rita' : value; }
+  return personalConnected ? 'self' : 'rita';
+}
+export function waAccountPatch(extra: Record<string, unknown> | undefined, scope: string, account: RitaIdentity) {
+  return { extra: { ...(extra ?? {}), wa_accounts: { ...accounts(extra), [scope]: account } } };
+}
