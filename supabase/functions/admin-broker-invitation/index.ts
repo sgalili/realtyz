@@ -12,7 +12,7 @@ import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts'
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 
-reportDeployed('admin-broker-invitation', '2026-12-24a');
+reportDeployed('admin-broker-invitation', '2026-12-24b');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -36,7 +36,12 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 // The invitation banner is served by the public site; Meta receives a copy once, when the template is submitted.
 const INVITE_HEADER_IMAGE = '/wa/invite-a.jpg';
 const META_APP_ID = Deno.env.get('META_APP_ID') || '2885631568443536';
-const inviteHeaderImageUrl = () => `${new URL(publicSiteOrigin()).origin}${INVITE_HEADER_IMAGE}`;
+// Three banners rotate at send time (A/B/C test); the template itself is approved with banner A.
+const INVITE_HEADER_VARIANTS = ['/wa/invite-a.jpg', '/wa/invite-b.jpg', '/wa/invite-c.jpg'];
+const inviteHeaderImageUrl = (brokerId?: string) => {
+  const path = brokerId ? INVITE_HEADER_VARIANTS[[...brokerId].reduce((n, c) => n + c.charCodeAt(0), 0) % INVITE_HEADER_VARIANTS.length] : INVITE_HEADER_IMAGE;
+  return `${new URL(publicSiteOrigin()).origin}${path}`;
+};
 async function uploadHeaderImage(version: string, token: string): Promise<string> {
   const img = await fetch(inviteHeaderImageUrl(), { signal: AbortSignal.timeout(10000) });
   if (!img.ok) throw new Error(`header image fetch [${img.status}]`);
@@ -235,7 +240,7 @@ Deno.serve(async req => {
       const lookup = async (n: string) => ((await call(`${cfg.waba_id}/message_templates?name=${n}&fields=name,status,language&limit=10`)).data ?? []).find((t: { name: string; language: string }) => t.name === n && t.language === BROKER_TEMPLATE_LANGUAGE) as { status?: string } | undefined;
       try {
         const v3 = await lookup(v3Name);
-        if (v3?.status === 'APPROVED') { body = FIRST_CONTACT_WHATSAPP_V2; name = v3Name; text = FIRST_CONTACT_WHATSAPP_V2; headerImage = inviteHeaderImageUrl(); }
+        if (v3?.status === 'APPROVED') { body = FIRST_CONTACT_WHATSAPP_V2; name = v3Name; text = FIRST_CONTACT_WHATSAPP_V2; headerImage = inviteHeaderImageUrl(input.broker_id); }
         else if (!v3) {
           const handle = await uploadHeaderImage(version, token);
           await call(`${cfg.waba_id}/message_templates`, { name: v3Name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'HEADER', format: 'IMAGE', example: { header_handle: [handle] } }, ...v2Components] });
