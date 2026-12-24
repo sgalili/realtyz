@@ -51,7 +51,7 @@ export function DigitalSignatureButton({
           setOpen(true);
         }}
       >
-        <HandSignature className={`text-orange-500 ${iconOnly ? 'h-[23px] w-[23px]' : 'h-4 w-4 ml-1.5'}`} />
+        <HandSignature className={`text-signature ${iconOnly ? 'h-[23px] w-[23px]' : 'h-4 w-4 ml-1.5'}`} />
         {!iconOnly && label}
       </Button>
 

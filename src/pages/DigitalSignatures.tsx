@@ -217,7 +217,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       <Dialog open={!!pendingUpload} onOpenChange={o => { if (!o && !sendingUpload) { setPendingUpload(null); void refresh(); } }}>
         <DialogContent dir="rtl" className="max-w-md">
           <DialogHeader><DialogTitle>סיכום לפני שליחה</DialogTitle><DialogDescription>{pendingUpload?.name} · {lead?.full_name || 'ללא שם'}</DialogDescription></DialogHeader>
-          <Button variant="outline" className="gap-2" onClick={() => void openFile(pendingUpload?.path ?? null)}><HandSignature className="h-4 w-4 text-orange-500" />צפייה בקובץ</Button>
+          <Button variant="outline" className="gap-2" onClick={() => void openFile(pendingUpload?.path ?? null)}><HandSignature className="h-4 w-4 text-signature" />צפייה בקובץ</Button>
           <div className="flex justify-between gap-2"><Button variant="outline" disabled={sendingUpload} onClick={() => { setPendingUpload(null); void refresh(); }}>ביטול</Button><Button disabled={sendingUpload} onClick={() => void confirmUploadSend()}>{sendingUpload ? 'שולח…' : 'אישור ושליחה'}</Button></div>
         </DialogContent>
       </Dialog>
@@ -251,7 +251,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       ) : (
       <Card className="rounded-2xl border-border shadow-sm"><CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-lg font-bold"><HandSignature className="h-5 w-5 text-orange-500" />מסמך חדש לחתימה</p>
+          <p className="flex items-center gap-2 text-lg font-bold"><HandSignature className="h-5 w-5 text-signature" />מסמך חדש לחתימה</p>
           <button type="button" onClick={() => { setComposerOpen(false); setDocType(null); }} aria-label="סגירה" className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
         <div role="radiogroup" aria-label="סוג המסמך" className="grid grid-cols-5 gap-1.5">
