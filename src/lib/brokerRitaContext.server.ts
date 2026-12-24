@@ -21,6 +21,11 @@ export async function loadBrokerRitaContext(admin: Admin, brokerId: string) {
     admin.from('global_ai_documents').select('raw_text').order('created_at',{ascending:true}).limit(40),
     admin.from('admin_broker_onboarding').select('first_login_at').eq('user_id',brokerId).maybeSingle(),
   ]);
+  // Where he stands in the app, so Rita's next step fits it: personal WhatsApp, clients of his own.
+  const [{data:wa},{count:clients}]=await Promise.all([
+    admin.from('profiles').select('whatsapp_provider').eq('id',brokerId).maybeSingle(),
+    admin.from('leads').select('id',{count:'exact',head:true}).eq('workspace_owner_id',brokerId),
+  ]);
   for(const result of [profile,property,inventory,brain,onboarding])if(result.error)throw result.error;
   if(!profile.data)throw new Error('פרופיל המתווך אינו זמין');
   // Whoever answers on this number may not be the licence holder: a name from his automatic greeting wins.
@@ -33,7 +38,7 @@ export async function loadBrokerRitaContext(admin: Admin, brokerId: string) {
   const propertyContext=[street,city].filter(Boolean).join(', ');
   const globalBrain=(brain.data??[]).map(row=>row.raw_text.slice(0,4000)).join('\n\n').slice(0,20000);
   const system=buildRitaOutreachPrompt(globalBrain);
-  const facts=JSON.stringify({firstName,gender:gender==='female'?'נקבה':'זכר',hasLoggedIn,propertyContext,draftCount:inventory.count??0,summary:'TORAFF מרכזת נכסים, פניות, משימות, חתימות וקמפיינים',support:`תמיכה ישירה של ריטה בוואטסאפ של ריטה ${RITA_OFFICIAL_WA}`,publication:'נכסים אינם מתפרסמים ללא אישור'});
+  const facts=JSON.stringify({firstName,gender:gender==='female'?'נקבה':'זכר',hasLoggedIn,personalWhatsAppConnected:!!(wa as {whatsapp_provider?:string|null}|null)?.whatsapp_provider,clientsInCrm:clients??0,propertyContext,draftCount:inventory.count??0,summary:'TORAFF מרכזת נכסים, פניות, משימות, חתימות וקמפיינים',support:`תמיכה ישירה של ריטה בוואטסאפ של ריטה ${RITA_OFFICIAL_WA}`,publication:'נכסים אינם מתפרסמים ללא אישור'});
   return {firstName,gender,hasLoggedIn,propertyContext,draftCount:inventory.count??0,system,facts};
 }
 
@@ -57,14 +62,14 @@ export async function generateBrokerFollowupText(context: Awaited<ReturnType<typ
   const provider=createOpenAI({baseURL:'https://ai.gateway.lovable.dev/v1',apiKey:key,headers:{'Lovable-API-Key':key,'X-Lovable-AIG-SDK':'vercel-ai-sdk'},fetch:run.fetch});
   const history=transcript.slice(-20).map(m=>`${m.role==='user'?'המתווך':'ריטה'}: ${m.content.slice(0,1200)}`).join('\n\n');
   const result=streamText({model:provider.responses('openai/gpt-6-astra'),
-    instructions:answerOnly?`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת שעונה בבהירות ובקצרה על כל שאלה של המתווך שעוד לא נענתה, לפי העובדות המאומתות בלבד, עם שורות רווח. אל תוסיפי קישור, שאלה על קישור או מספר טלפון; שאלת הקישור תתווסף אחריה.`:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת בלבד, ביוזמתך, שממשיכה בטבעיות את השיחה מהנקודה שבה היא נמצאת. אל תחזרי על מה שכבר נכתב ואל תפתחי שוב בברכת היכרות. שאלי שאלה אחת על הצרכים שלו (אזורים, סוגי נכסים, איפה הוא מפרסם היום, מה הכי גוזל לו זמן), חברי ליכולת אחת שתחסוך לו בדיוק את זה, הזכירי שהחשבון והנכסים כבר מחכים לו ו25 קרדיטים בונוס, וסיימי בשאלה שמניעה לפעולה. עד 70 מילים, עברית טבעית בלשון נקבה ובהתאמה למגדר שלו, בלי קישורים, בלי מספרי טלפון ובלי מקפים.`,
+    instructions:answerOnly?`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת שעונה בבהירות ובקצרה על כל שאלה של המתווך שעוד לא נענתה, לפי העובדות המאומתות בלבד, עם שורות רווח. אל תוסיפי קישור, שאלה על קישור או מספר טלפון; שאלת הקישור תתווסף אחריה.`:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת בלבד, ביוזמתך, שממשיכה בטבעיות את השיחה מהנקודה שבה היא נמצאת. אל תחזרי על מה שכבר נכתב ואל תפתחי שוב בברכת היכרות. התאימי את הצעד הבא לשלב שלו לפי העובדות: אם hasLoggedIn שקר, עזרי לו להיכנס: שאלי בעדינות מה עצר אותו, הזכירי שהחשבון והנכסים כבר מחכים לו ושהכניסה היא רק קוד חד פעמי לנייד, ואם עוד לא הוצע לו בשיחה, הציעי להציץ קודם במרחב ההדגמה. אם הוא כבר נכנס ו personalWhatsAppConnected שקר, עודדי אותו לחבר עכשיו את הוואטסאפ האישי (3 לחיצות), עם יתרון אחד או שניים שחשובים לו: ריטה עונה ללקוחות שלו בשמו בזמן אמת, כל השיחות נשמרות בכרטיס הלקוח, פרסום בקבוצות וקמפיינים מהמספר שלו. אם גם זה מחובר, הציעי עזרה בצעד הבא: הוספת לקוחות (clientsInCrm), התאמת נכסים ללקוח או שליחת מסמך לחתימה דיגיטלית. תמיד המשיכי ממה שהוא אמר לאחרונה, ואל תחזרי על הצעה שכבר נכתבה. סיימי בשאלה אחת שמניעה לפעולה. עד 70 מילים, עברית טבעית בלשון נקבה ובהתאמה למגדר שלו, בלי מספרי טלפון ובלי מקפים; בלי קישורים, חוץ מקישור מרחב ההדגמה ${RITA_DEMO_URL} בשורה נפרדת.`,
     messages:[{role:'user',content:`עובדות מאומתות בלבד:\n${context.facts}\n\nהשיחה עד עכשיו:\n${history}`}],
     output:Output.object({schema:z.object({text:z.string()}).strict()}),maxRetries:0,
     providerOptions:{openai:{forceReasoning:true,reasoningEffort:'low',reasoningSummary:'auto',store:false,include:['reasoning.encrypted_content']}},
   });
   const parsed=await result.output;
   const text=typeof parsed.text==='string'?parsed.text.replace(/\s*[—–]\s*|\s--\s/g,', ').trim():'';
-  if(!text||text.length>900||/https?:|www\./i.test(text))throw new Error('ההודעה הבאה של ריטה לא נוצרה כראוי; לא נשלח דבר');
+  if(!text||text.length>900||/https?:|www\./i.test(text.replace(RITA_DEMO_URL_RE,'')))throw new Error('ההודעה הבאה של ריטה לא נוצרה כראוי; לא נשלח דבר');
   return text;
 }
 
