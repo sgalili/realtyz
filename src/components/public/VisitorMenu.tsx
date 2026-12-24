@@ -75,12 +75,12 @@ export function VisitorMenu({ onSignup }: { onSignup: () => void }) {
       <SheetTitle className="sr-only">תפריט מבקרים</SheetTitle><SheetDescription className="sr-only">TORAFF</SheetDescription>
       <nav className="min-h-0 flex-1 overflow-y-auto px-3 pt-10" aria-label="ניווט מבקרים">
         <div data-visitor-auth-actions className="mb-3 grid grid-cols-2 gap-2">
-          <Button className="min-h-12 gap-2 text-base" onClick={signup}><UserPlus className="h-5 w-5" aria-hidden="true" />הרשמה חינם</Button>
+          <Button style={{ backgroundColor: '#29a845', color: '#ffffff', opacity: 1 }} className="min-h-12 gap-2 text-base hover:brightness-95" onClick={signup}><UserPlus className="h-5 w-5" aria-hidden="true" />הרשמה חינם</Button>
           <Button variant="outline" className="min-h-12 gap-2 border-primary text-base text-primary hover:bg-primary/10" onClick={login}><LogIn className="h-5 w-5" aria-hidden="true" />{brokersOnly ? 'התחברות' : 'כניסה'}</Button>
         </div>
-        <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" onClick={() => { if (brokersOnly) window.location.assign('/demo/broker/dashboard'); else go('/demo'); }}><Eye className="!h-[26px] !w-[26px] text-primary" />מרחב הדגמה</Button>
+        <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" onClick={() => { if (brokersOnly) window.location.assign('/demo/broker/dashboard'); else go('/demo'); }}><Eye className="!h-[26px] !w-[26px] text-primary" />חשבון הדגמה, בלי הרשמה</Button>
         <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" onClick={() => go('/faq')}><CircleHelp className="!h-[26px] !w-[26px]" />שאלות ותשובות</Button>
-        <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" onClick={() => go('/about-toraff')}><Info className="!h-[26px] !w-[26px]" />מה זה TORAFF</Button>
+        <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" onClick={() => go('/about-toraff')}><Info className="!h-[26px] !w-[26px]" />מה זה TORAFF?</Button>
         <Button variant="ghost" className="min-h-12 w-full justify-start gap-3 text-base" aria-expanded={legal} onClick={() => setLegal(v => !v)}><Scale className="!h-[26px] !w-[26px]" />מידע משפטי<ChevronDown className="ms-auto h-4 w-4" /></Button>
         {legal && <div className="border-s border-border ps-5">{[['תנאי שימוש','/terms'],['מדיניות פרטיות','/privacy-policy'],[brokersOnly ? 'מחירים וקרדיטים' : 'עמלות ותגמולים','/commission-mechanism']].map(([label,path]) => <Button key={path} variant="ghost" className="min-h-11 w-full justify-start text-sm" onClick={() => go(path)}>{label}</Button>)}</div>}
         <ContactMenu key={String(open)} onRita={() => { document.querySelector<HTMLButtonElement>('[aria-label="הגדלת שיחה עם ריטה"]')?.click(); }} onHuman={() => setOpen(false)} onFeedback={() => setOpen(false)} />

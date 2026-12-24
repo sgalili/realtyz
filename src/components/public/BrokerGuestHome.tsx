@@ -18,17 +18,20 @@ import ritaSignature from '@/assets/rita-hero/rita-signature.webp.asset.json';
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { PLATFORMS } from '@/components/landing/LogoTickers';
 import { VisitorRitaChat } from './VisitorRitaChat';
+import { GuestHomeMore } from './GuestHomeMore';
 
 type Pose = 'standing' | 'reclining';
+/** The WhatsApp logo in its own green, wherever a slide or a card shows its icon. */
+const WhatsappMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="whatsapp" size={28} className={className} />) as unknown as LucideIcon;
 type Slide = { icon?: LucideIcon; title: string; accent: string; text: string; rita?: 'pointing'; art?: { src: string; shape?: string; pose: Pose; alt: string; side?: 'right' } };
 
 /** Slide 0 is the main pitch; each following slide matches one feature card below, in the same order and color. */
-const intro: Slide = { title: 'פחות ניירת.', accent: 'יותר עסקאות.', text: 'ללא מנוי חודשי וללא התחייבות', rita: 'pointing', icon: Sparkles, art: { src: ritaIntro.url, shape: ritaShapeIntro.url, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
+const intro: Slide = { title: 'פחות ניירת.', accent: 'יותר עסקאות.', text: '20 קרדיטים מתנה בהרשמה. בלי מנוי ובלי התחייבות.', rita: 'pointing', icon: Sparkles, art: { src: ritaIntro.url, shape: ritaShapeIntro.url, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
 const benefits: (Slide & { icon: LucideIcon; card: string; cardText: string })[] = [
+  { icon: WhatsappMark, card: 'הוואטסאפ האישי, עם ריטה בפנים', cardText: 'מחברים בסריקת קוד, וריטה עונה, מסננת ומתאמת בשמך.', title: 'הוואטסאפ שלך.', accent: 'עם ריטה בפנים.', text: 'מחברים את הוואטסאפ האישי שלך בסריקת קוד. ריטה עונה מיד, מסננת ומעבירה אליך רק לקוחות רציניים. שליחה מדורגת שומרת על המספר מחסימות, ולצידו גם הוואטסאפ הרשמי של ריטה.', art: { src: ritaInquiries.url, shape: ritaShapeInquiries.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית טלפון והודעה' } },
   { icon: Building2, card: 'כל הנכסים שלך, מסודרים', cardText: 'ייבוא בקליק אחד וניהול נוח של כל תיק הנכסים.', title: 'כל הנכסים.', accent: 'בקליק אחד.', text: 'מייבאים את כל הנכסים בקליק אחד ומנהלים אותם בקלות וביעילות בממשק של טוראף.', art: { src: ritaProperties.url, shape: ritaShapeProperties.url, pose: 'standing', alt: 'ריטה מציגה קוביית זכוכית עם בית' } },
   { icon: Megaphone, card: 'קבוצות פייסבוק על אוטומט', cardText: 'ריטה כותבת, מפרסמת, מגיבה ומחממת לקוחות.', title: 'הקבוצות', accent: 'עובדות בשבילך.', text: 'ריטה כותבת ומעצבת פוסטים, מפרסמת ומפיצה בקבוצות, עונה לתגובות ומחממת לקוחות עד שהם מוכנים לשיחה.', art: { src: ritaGroups.url, shape: ritaShapeGroups.url, pose: 'standing', alt: 'ריטה מחזיקה קוביות של פייסבוק, אינסטגרם ווואטסאפ', side: 'right' } },
   { icon: ClipboardList, card: 'יום עבודה בשליטה', cardText: 'משימות, סיורים ותזכורות שמסודרים בשבילך.', title: 'היום שלך,', accent: 'בשליטה מלאה.', text: 'משימות, סיורים ותזכורות מסודרים מראש, כדי שתתפנה למה שחשוב באמת: לסגור עסקאות.', art: { src: ritaDay.url, pose: 'reclining', alt: 'ריטה שוכבת ומחזיקה קוביית לוח שנה' } },
-  { icon: MessageCircle, card: 'ריטה מטפלת בפניות', cardText: 'מענה מיידי, בירור צרכים ומעקב אחר כל ליד.', title: 'אף פנייה', accent: 'לא נופלת.', text: 'ריטה עונה מיד, מבררת מה הלקוח מחפש ומעבירה אליך רק לקוחות רציניים.', art: { src: ritaInquiries.url, shape: ritaShapeInquiries.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית טלפון והודעה' } },
   { icon: Users, card: 'כרטיס לקוח אחד לכל הערוצים', cardText: 'וואטסאפ, מייל, פייסבוק ושיחות במסך אחד.', title: 'לקוח אחד,', accent: 'כרטיס אחד.', text: 'לכל לקוח יש כרטיס אחד שמרכז את כל השיחות מכל הערוצים, כך שהכול מול העיניים במסך אחד.', art: { src: ritaClient.url, shape: ritaShapeClient.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית כרטיס לקוח' } },
   { icon: FileSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתם רואים כל שלב. בלי מנוי, משלמים רק כשמשתמשים.', art: { src: ritaSignature.url, shape: ritaShapeSignature.url, pose: 'standing', alt: 'ריטה מציגה קוביית חתימה דיגיטלית' } },
 ];
@@ -36,7 +39,7 @@ const slides: Slide[] = [intro, ...benefits];
 /** The live guest home slides, shown read-only in the super admin tutorials area (brokers only mode). */
 export const BROKER_GUEST_SLIDES = slides.map(s => ({ title: s.title, accent: s.accent, text: s.text, image: s.art?.src ?? null }));
 /** One background color per slide, in slide order. */
-export const SLIDE_COLORS = ['#0B4F4A', '#102A43', '#4A2574', '#0D47A1', '#8C2D19', '#6E470B', '#14532D'];
+export const SLIDE_COLORS = ['#0B4F4A', '#075E54', '#102A43', '#4A2574', '#8C2D19', '#6E470B', '#14532D'];
 /** Slide 1 stays 4 seconds; every following slide stays 6 seconds. */
 export const slideDuration = (slide: number) => (slide === 0 ? 4000 : 6000);
 // Each half repeats the logos enough to stay wider than the screen, so the loop never shows a gap.
@@ -99,7 +102,7 @@ export function BrokerGuestHome() {
               <p className="mt-1 text-[30px] font-extrabold leading-tight sm:text-5xl">{s.title}<br /><span className={`text-guest-sun ${right ? "inline-block whitespace-nowrap ps-2 text-[clamp(22px,6.4vw,30px)] sm:text-5xl" : ""}`}>{s.accent}</span></p>
               <p className="mt-3 text-[19px] leading-relaxed sm:text-[24px]">{s.text}</p>
             </div>
-            {(n === 0 || n === count - 1) && <div className="mt-5">
+            {n === count - 1 && <div className="mt-5">
               <Button asChild style={{ backgroundColor: '#29a845', color: '#ffffff', opacity: 1 }} className="h-12 gap-2 px-5 text-lg font-bold hover:brightness-95"><Link to="/auth?mode=signup" tabIndex={clone ? -1 : undefined}><UserPlus className="h-5 w-5" />הרשמה חינם</Link></Button>
             </div>}
             {s.rita === 'pointing' && <div className="pt-5">
@@ -123,6 +126,7 @@ export function BrokerGuestHome() {
         <div><h2 className="text-xl font-bold text-foreground">{card}</h2><p className="mt-1 text-base leading-relaxed text-muted-foreground">{cardText}</p></div>
       </button>)}
     </div>
+    <GuestHomeMore onRita={() => setChat(true)} />
     {chat && <VisitorRitaChat dialogOnly onClose={() => setChat(false)} />}
   </section>;
 }

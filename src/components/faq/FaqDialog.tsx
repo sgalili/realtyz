@@ -17,7 +17,7 @@ export function openFaq() {
   window.dispatchEvent(new Event(FAQ_OPEN_EVENT));
 }
 
-function FaqAccordion({ items, prefix }: { items: FaqItem[]; prefix: string }) {
+export function FaqAccordion({ items, prefix }: { items: FaqItem[]; prefix: string }) {
   return (
     <Accordion type="single" collapsible className="w-full">
       {items.map((item, i) => (
@@ -34,7 +34,7 @@ function FaqAccordion({ items, prefix }: { items: FaqItem[]; prefix: string }) {
   );
 }
 
-function useRoleFaqs() {
+export function useRoleFaqs() {
   const { user } = useAuth();
   const { roles, loading } = useUserRole();
   const brokersOnly = useBrokersOnly();
