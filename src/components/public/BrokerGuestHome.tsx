@@ -100,7 +100,7 @@ export function BrokerGuestHome() {
               <p className="mt-3 text-[19px] leading-relaxed sm:text-[24px]">{s.text}</p>
             </div>
             {(n === 0 || n === count - 1) && <div className="mt-5">
-              <Button asChild className="h-12 gap-2 bg-guest-sun px-5 text-lg font-bold text-guest-ink hover:bg-guest-sun/90"><Link to="/auth?mode=signup" tabIndex={clone ? -1 : undefined}><UserPlus className="h-5 w-5" />הרשמה חינם</Link></Button>
+              <Button asChild style={{ backgroundColor: '#29a845', color: '#ffffff', opacity: 1 }} className="h-12 gap-2 px-5 text-lg font-bold hover:brightness-95"><Link to="/auth?mode=signup" tabIndex={clone ? -1 : undefined}><UserPlus className="h-5 w-5" />הרשמה חינם</Link></Button>
             </div>}
             {s.rita === 'pointing' && <div className="pt-5">
               <Button variant="link" className="h-auto p-0 text-lg font-bold text-guest-on-stage" tabIndex={clone ? -1 : undefined} onClick={() => setChat(true)}><MessageCircle className="me-2 h-5 w-5" />דברו עם ריטה</Button>

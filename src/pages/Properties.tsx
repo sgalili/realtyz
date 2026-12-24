@@ -1039,7 +1039,6 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   const demo = usePublicWorkspace();
   const renderToolsRow = (testId: string) => (
     <div data-testid={testId} className="flex shrink-0 items-center justify-end gap-0" style={{ marginInlineEnd: "-5px" }}>
-      {results.length > 0 && viewMode === 'grid' && <ViewModeSwitch isGrid onToggle={() => setViewMode('table')} />}
     </div>
   );
 
@@ -1060,6 +1059,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
 
         {/* Row 1 — [magnify][search field, collapsed by default] ⇢ [sort][select][count][view] */}
         <div data-testid="property-filter-row" className={`flex flex-nowrap items-center gap-1 ${brokersOnly && !searchOpen ? 'pb-[10px]' : demo ? 'pb-[5px]' : ''}`}>
+            {/* The view switch sits on the right of the rotating tips' row; the table mode portals its switch here too. */}
+            <span data-view-toggle-slot className="order-1 flex shrink-0 empty:hidden">{results.length > 0 && viewMode === 'grid' && <ViewModeSwitch isGrid onToggle={() => setViewMode('table')} />}</span>
             {/* Brokers-only: rotating broker tips fill the space between the two icon buttons. */}
             {brokersOnly && !searchOpen && !lockedDeal && !hideBanner && <div className="order-2 flex min-w-0 flex-1"><TypewriterBanner brokersOnly /></div>}
             {/* Commissions shortcut: every saved property still missing commissions. */}

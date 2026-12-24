@@ -3,6 +3,7 @@ import { Bell, ChevronDown, Megaphone, MessageSquare, Wallet, Activity } from 'l
 import { ENTITY_ICONS } from '@/lib/entityIcons';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { useNavigate } from '@/lib/router-compat';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 
 type Tile = { key: string; icon: ComponentType<{ className?: string; strokeWidth?: number }>; label: string; hint: string; to: string; color: string; count: number | undefined };
 
@@ -67,10 +68,12 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
   // Until the counts arrive every tile shows, so nothing jumps in later.
   const loaded = !!c;
   const rentQuiet = loaded && !c.landlords && !c.renters && !c.landlordClients;
-  const foundQuiet = loaded && found === 0;
+  // Found listings appear only when there are some, and never in the demo workspace.
+  const inDemo = !!usePublicWorkspace() || (typeof window !== 'undefined' && window.location.pathname.startsWith('/demo'));
+  const foundQuiet = inDemo || (loaded && found === 0);
 
   const propertyTiles = [saleProps, ...(rentQuiet ? [] : [rentProps]), ...(foundQuiet ? [] : [foundProps])];
-  const propertyQuiet = [...(rentQuiet ? [{ label: 'נכסים להשכרה', tiles: [rentProps] }] : []), ...(foundQuiet ? [{ label: 'נכסים שמצאתי', tiles: [foundProps] }] : [])];
+  const propertyQuiet = [...(rentQuiet ? [{ label: 'נכסים להשכרה', tiles: [rentProps] }] : []), ];
   const clientTiles = [buyers, sellers, ...(rentQuiet ? [] : [renters, landlords])];
   const clientQuiet = rentQuiet ? [{ label: 'שוכרים ומשכירים', tiles: [renters, landlords] }] : [];
 

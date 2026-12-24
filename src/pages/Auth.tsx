@@ -154,7 +154,7 @@ const Auth = () => {
         }
       }
       if (established) { clearSmsSignup(); clearPendingSignupRole(); clearPostSignupWelcome(); }
-      navigate(invitedBroker ? '/properties' : '/', { replace: true });
+      navigate(invitedBroker ? '/dashboard' : '/', { replace: true });
     } catch (error) {
       setAttempts(value => value + 1); setOtp('');
       const message = attempts + 1 >= 3 ? 'שלחו קוד חדש ונסו שוב.' : error instanceof Error ? error.message : 'האימות נכשל';
@@ -194,7 +194,7 @@ const Auth = () => {
           {(ready || brokersOnly) && <p className="text-center text-xs leading-5 text-muted-foreground">בכניסה אני מאשר את <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-2">תנאי השימוש</a> ואת <a href="/privacy-policy" target="_blank" rel="noopener" className="underline underline-offset-2">מדיניות הפרטיות</a></p>}
           {/* Quiet ways out for whoever looks for them; the phone check stays the focus. */}
           {brokersOnly && <div className="flex items-center justify-center gap-5 pt-1 text-xs text-muted-foreground/80">
-            <a href="/demo/broker/properties" className="inline-flex items-center gap-0.5 hover:text-foreground">חשבון להדגמה<ChevronLeft className="h-3 w-3" aria-hidden /></a>
+            <a href="/demo/broker/dashboard" className="inline-flex items-center gap-0.5 hover:text-foreground">חשבון להדגמה<ChevronLeft className="h-3 w-3" aria-hidden /></a>
             <a href="/" className="inline-flex items-center gap-0.5 hover:text-foreground">לעמוד הבית<ChevronLeft className="h-3 w-3" aria-hidden /></a>
           </div>}
         </form>}

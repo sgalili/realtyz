@@ -14,7 +14,7 @@ describe('platform presentation selection', () => {
     for (const mode of ['brokers_only', 'full_marketplace'] as const) {
       expect(platformPageMetadata(mode, '/signatures').canonical).toBe('https://toraff.co.il/signatures');
       expect(platformPageMetadata(mode, '/').canonical).toBe('https://toraff.co.il/');
-      expect(platformPageMetadata(mode, '/properties', '/demo/broker/properties').canonical).toBe('https://toraff.co.il/demo/broker/properties');
+      expect(platformPageMetadata(mode, '/properties', '/demo/broker/dashboard').canonical).toBe('https://toraff.co.il/demo/broker/dashboard');
     }
   });
   it('preserves the same shared profile destination across modes and channels', () => {

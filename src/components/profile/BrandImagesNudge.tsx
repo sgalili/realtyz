@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useLocation, useNavigate } from '@/lib/router-compat';
 import { ImagePlus, X } from 'lucide-react';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { Button } from '@/components/ui/button';
 import { brandNudgeSnoozed, brandNudgeText, snoozeBrandNudge, useBrandImages } from '@/hooks/useBrandImages';
 
@@ -11,7 +12,10 @@ export function BrandImagesNudge() {
   const [hidden, setHidden] = useState(brandNudgeSnoozed);
   const s = status.data;
   // The demo workspace shows the product, not tasks for the visitor's own profile.
-  const inDemo = useLocation().pathname.startsWith('/demo');
+  // The router path inside the demo may be the inner one, so check the workspace and the real address too.
+  const publicWorkspace = usePublicWorkspace();
+  const path = useLocation().pathname;
+  const inDemo = !!publicWorkspace || path.startsWith('/demo') || (typeof window !== 'undefined' && window.location.pathname.startsWith('/demo'));
   if (inDemo || hidden || !s || (!s.avatarMissing && !s.logoMissing)) return null;
   const copy = brandNudgeText(s);
   const later = () => { snoozeBrandNudge(); setHidden(true); };

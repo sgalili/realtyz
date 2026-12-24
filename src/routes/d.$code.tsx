@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect } from "react";
 import { rememberDemoRef, trackDemo } from "@/lib/demoLinkTracking";
 
-const DEMO_HOME = '/demo/broker/properties';
+const DEMO_HOME = '/demo/broker/dashboard';
 
 function DemoShortLink() {
   const { code } = Route.useParams();

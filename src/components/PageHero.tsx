@@ -386,6 +386,8 @@ function resolvePageTitle(pathname: string): string {
   return found;
 }
 
+const MAIN_PAGES = /^\/(?:demo\/[^/]+\/?)?(?:$|dashboard\/?$|properties\/?$|properties\/found\/?$|clients\/[^/]+\/?$|lead-crm\/?$|campaigns\/?$|inbox\/?$|command-center\/?$|tasks\/?$|wallet\/?$|posts\/?$|signatures\/?$|calendar\/?$|profile\/?$|referral\/?$|our-clients\/?$|public-listings\/?$)/;
+
 export function PageHero() {
   const location = useLocation();
   const navigate = useNavigate();
@@ -545,7 +547,13 @@ export function PageHero() {
       const backs = Array.from(root.querySelectorAll<HTMLElement>('button[aria-label^="חזרה"], a[aria-label^="חזרה"]'))
         .filter(el => !el.closest('[role="dialog"], [role="menu"], [data-radix-popper-content-wrapper]'));
       let kept = false;
-      for (const el of backs.reverse()) {
+      // A specific back arrow wins: the general one hides whenever another is visible.
+      const general = backs.find(el => el.dataset.generalBack);
+      if (general) {
+        const other = backs.some(el => el !== general && !el.dataset.dupBack && el.offsetParent !== null);
+        general.style.display = other ? 'none' : '';
+      }
+      for (const el of backs.filter(el => !el.dataset.generalBack || el.style.display !== 'none').reverse()) {
         if (el.dataset.dupBack) { el.style.display = ''; delete el.dataset.dupBack; }
         if (kept) { el.dataset.dupBack = '1'; el.style.display = 'none'; continue; }
         if (el.offsetParent !== null) kept = true;
@@ -575,6 +583,8 @@ export function PageHero() {
   const ritaChatHero = useRitaChatHero();
   // Any page reached from another page in the app offers a way back to it; a more specific back arrow, when there is one, wins.
   const heroBackTarget = useHeroBackTarget(location.pathname, typeof location.search === 'string' ? location.search : JSON.stringify(location.search ?? ''));
+  // Main pages (dashboard, lists, sections) never show the general back arrow: they are reached from the menu or the dashboard.
+  const showGeneralBack = !!heroBackTarget && !MAIN_PAGES.test(location.pathname);
   const crmChatReturn = (() => { if (!/^\/(lead-crm|broker)\/[^/]+/.test(location.pathname)) return null; const v = (location.state as { crmReturnTo?: unknown } | null)?.crmReturnTo; return typeof v === 'string' && v.startsWith('/') && !v.startsWith('//') ? v : null; })();
   const dashboardDestination = origin?.ret.returnTo?.split('?')[0] === '/dashboard' ? location.pathname : null;
   const goBackToOrigin = async () => {
@@ -690,8 +700,6 @@ export function PageHero() {
       >
         {/* Visual right (RTL flex start): Burger / nav toggle + AI response + optional history */}
         <div className="flex items-center gap-1">
-          {/* The general way back: first in the hero, so the de-duplication keeps any specific back arrow instead of it. */}
-          {heroBackTarget && <Button size="icon" variant="ghost" onClick={() => navigate(heroBackTarget)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowRight className="!h-6 !w-6" strokeWidth={2.2} /></Button>}
           {/* Chats: the search and the saved favorites (their count inside the star) sit on the right side of the hero. */}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && !inboxListEmpty && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-[30px] !w-[30px]" strokeWidth={1.8} /><span aria-hidden className="absolute inset-0 flex items-center justify-center pt-[2px] text-[10px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
@@ -1002,6 +1010,8 @@ export function PageHero() {
             </Button>
           )}
           {dashboardDestination === location.pathname && <Button size="icon" variant="ghost" aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => void goBackToOrigin()}><ArrowLeft className="h-5 w-5" /></Button>}
+          {/* The general way back, leftmost and pointing left; any specific back arrow wins over it. */}
+          {showGeneralBack && <Button size="icon" variant="ghost" data-general-back="1" onClick={() => navigate(heroBackTarget!)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.2} /></Button>}
         </div>
       </div>
       {clientHeroIdentity && (
