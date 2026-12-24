@@ -66,7 +66,7 @@ export function BrokerInviteBatchMenu() {
       <DropdownMenuItem onSelect={() => setFunnel(true)}><Filter className="me-2 h-4 w-4" />משפך הזמנות</DropdownMenuItem>
     </DropdownMenuContent></DropdownMenu>
     {funnelData.data && <button type="button" onClick={() => setFunnel(true)} className="shrink-0 px-1 text-sm font-semibold tabular-nums" title={`הזמנות שנשלחו: ${FUNNEL_RANGES.find(r => r[0] === funnelRange)?.[1]}`} aria-label={`${funnelData.data.sent} הזמנות נשלחו, פתיחת משפך ההזמנות`}>{funnelData.data.sent}</button>}
-    <Dialog open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
+    <Dialog inline open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
       <p className="text-base">זמינים כעת: <b>{eligible.length}</b>{channel === 'whatsapp' && waVerified != null && <span className="text-muted-foreground"> (מהם <b className="text-success">{verifiedOf(eligible)}</b> אומתו בבדיקה חוזרת ביד2)</span>}</p>
@@ -85,7 +85,7 @@ function InviteTrackingDialog({ open, onOpenChange, items, pending }: { open: bo
   const people = new Map<string, ContactBroker>([...pending, ...(sent.data?.brokers ?? [])].map(b => [b.user_id, b]));
   const rows = [...new Set(items.filter(i => i.status !== 'returned').map(i => i.broker_id))].map(id => ({ id, b: people.get(id), wa: items.find(i => i.broker_id === id && i.channel === 'whatsapp' && i.status !== 'returned'), em: items.find(i => i.broker_id === id && i.channel === 'email' && i.status !== 'returned') }));
   const cell = (i?: QueueItem) => i ? <span className={i.status === 'sent' ? 'text-success' : i.status === 'failed' ? 'text-destructive' : 'text-muted-foreground'} title={i.error ?? undefined}>{queueStatusLabel[i.status]}</span> : <span className="text-muted-foreground">—</span>;
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto text-right sm:max-w-2xl">
+  return <Dialog inline open={open} onOpenChange={onOpenChange}><DialogContent dir="rtl" className="max-h-[85vh] overflow-y-auto text-right sm:max-w-2xl">
     <DialogHeader><DialogTitle>מעקב שליחות</DialogTitle><DialogDescription>{rows.length} חשבונות במחסניות · נשלחו {items.filter(i => i.status === 'sent').length} · בתור {items.filter(i => i.status === 'queued' || i.status === 'sending').length} · נכשלו {items.filter(i => i.status === 'failed').length}</DialogDescription></DialogHeader>
     {rows.length === 0 ? <p className="text-base text-muted-foreground">עדיין לא נוספו מחסניות.</p> :
       <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b text-muted-foreground"><th className="p-2 text-right">שם</th><th className="p-2 text-right">WhatsApp</th><th className="p-2 text-right">מייל</th><th className="p-2 text-right">כניסה</th></tr></thead>

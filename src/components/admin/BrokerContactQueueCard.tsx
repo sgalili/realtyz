@@ -113,7 +113,7 @@ function EmailSendDialog({ b, contactPhone, contactName, sendLocked }: { b: Cont
   };
   return <>
     <Button variant="ghost" className={`h-7 gap-1 px-0.5 font-normal sm:h-8 ${b.email ? 'min-w-0 max-w-24 sm:max-w-40' : 'min-w-[78px]'}`} aria-label={`שליחת הודעה במייל ל${b.full_name || 'מתווך'}`} title={b.email || 'הוסף מייל'} onClick={() => { if (sendLocked) { toast.info(sendLocked); return; } setOpen(true); }}><span dir={b.email ? 'ltr' : 'rtl'} className={`min-w-0 text-xs ${b.email ? 'truncate' : 'whitespace-nowrap'}`}>{b.email || 'הוסף מייל'}</span><Mail className="h-4 w-4 shrink-0" /></Button>
-    <Dialog open={open} onOpenChange={v => { if (!send.isPending) setOpen(v); }}>
+    <Dialog inline open={open} onOpenChange={v => { if (!send.isPending) setOpen(v); }}>
       <DialogContent dir="rtl" className="w-[calc(100%-2rem)] max-w-xl max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
         <DialogHeader><DialogTitle>הזמנה במייל ל{recipientName || 'מתווך'}</DialogTitle><DialogDescription className="sr-only">שליחת הזמנה במייל בלבד</DialogDescription></DialogHeader>
         <div className="space-y-3">
