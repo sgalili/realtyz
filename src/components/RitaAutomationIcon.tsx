@@ -24,7 +24,9 @@ export function RitaAutomationIcon({ mode, scopes = [], className, iconClassName
           {identity ? undefined : <Bot className="h-[85%] w-[85%]" style={{ color: AUTOMATION_MODE_COLOR[toAutomationMode(mode)] }} strokeWidth={1.8} aria-hidden />}
         </AutomationAvatar>
         // Off (manual): a faded grey robot inside a round button the size of the phone and WhatsApp buttons, inviting a tap.
-        : <span className="inline-flex items-center justify-center rounded-full border border-border bg-muted/60 text-muted-foreground/70" style={{ width: size ?? 28, height: size ?? 28 }}><Bot className={cn('h-[62%] w-[62%]', iconClassName)} strokeWidth={1.8} aria-hidden /></span>}
+        : <span className="relative inline-flex items-center justify-center overflow-hidden rounded-full border border-border bg-muted/60 text-muted-foreground/70" style={{ width: size ?? 28, height: size ?? 28 }}>
+          {/* The diagonal line: automation is off for this one. */}
+          <span aria-hidden="true" className="pointer-events-none absolute left-1/2 top-1/2 h-[2px] w-[120%] -translate-x-1/2 -translate-y-1/2 -rotate-45 rounded-full" style={{ backgroundColor: '#94a3b8' }} /><Bot className={cn('h-[62%] w-[62%]', iconClassName)} strokeWidth={1.8} aria-hidden /></span>}
       {showPlus && mode !== 'off' && <Bot aria-hidden="true" data-rita-mode-dot={mode} className={cn('absolute -right-2 -top-2 h-3.5 w-3.5', mode === 'autopilot' ? 'text-[#00e640]' : 'text-[#f97316]')} strokeWidth={2.6} />}
     </span>
   );

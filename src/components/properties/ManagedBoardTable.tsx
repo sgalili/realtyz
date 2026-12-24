@@ -33,8 +33,9 @@ import type { PublicCard } from '@/pages/PublicListingsBoard';
 type Row = { card: PublicCard; result: UnifiedResult };
 
 /** Width of the swipe strip: edit and share (56px each) and the 48px menu; a found property adds the 56px assign button. */
-const STRIP_BASE = 160;
-const STRIP_FOUND = 216;
+// The strip's buttons plus 15px between the menu button and the card's right edge; the row moves exactly this far.
+const STRIP_BASE = 175;
+const STRIP_FOUND = 231;
 const shekel = (n?: number | null) => (n ? `₪${Number(n).toLocaleString('he-IL')}` : '');
 
 /** /properties table: same columns, headers, rows and expansion as the homepage board, plus management tools. */
@@ -212,7 +213,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
       <HorizontalTableScroll ref={wrapRef} aria-label="טבלת נכסים" className="board-head-sticky properties-doc-scroll flex-1 rounded-lg border bg-card">
         <table data-column-managed="true" className="text-sm" style={{ marginRight: -STRIP, width: `calc(100% + ${STRIP}px)` }}>
           <tbody>
-            {columns.sorted.map(({ card, result }) => {
+            {columns.sorted.map(({ card, result }, rowIndex) => {
               const title = publicAdTitle(card);
               const open = expandedId === result.key;
               const localId = result.localId;
@@ -221,7 +222,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
               const raw = (result.raw ?? {}) as Record<string, unknown>;
               const live = isLive(raw);
               return [
-                <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} data-selected={(localId && selectedIds.has(localId)) || undefined} tabIndex={0} aria-expanded={open} {...rowGestures(result.key, localId)} onClick={() => { if (press.current.fired) { press.current.fired = false; return; } if (selectionMode && localId) { onToggleSelected(localId); return; } toggle(); }} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className={cn('cursor-pointer select-none border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&>td]:transition-transform [&>td]:duration-500 [&>td]:ease-[cubic-bezier(0.34,1.45,0.64,1)]', localId && selectedIds.has(localId) && 'bg-primary/10 hover:bg-primary/15', revealedKey === result.key && '[&>td]:-translate-x-[216px] [&>td]:touch-pan-y')}>
+                <tr key={result.key} data-row-id={result.key} data-open-row={open || undefined} data-selected={(localId && selectedIds.has(localId)) || undefined} tabIndex={0} aria-expanded={open} {...rowGestures(result.key, localId)} onClick={() => { if (press.current.fired) { press.current.fired = false; return; } if (selectionMode && localId) { onToggleSelected(localId); return; } toggle(); }} onKeyDown={(e) => { if (e.target !== e.currentTarget) return; if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); toggle(); } }} className={cn('cursor-pointer select-none border-t text-xs hover:bg-muted/30 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring [&>td]:transition-transform [&>td]:duration-500 [&>td]:ease-[cubic-bezier(0.34,1.45,0.64,1)]', localId && selectedIds.has(localId) && 'bg-primary/10 hover:bg-primary/15', revealedKey === result.key && '[&>td]:-translate-x-[var(--strip)] [&>td]:touch-pan-y')} style={{ ['--strip' as string]: `${STRIP}px` }}>
                   <td className="relative p-0 align-middle" style={{ width: STRIP, minWidth: STRIP, maxWidth: STRIP}} onClick={e => e.stopPropagation()}>
                     {localId && <OwnerListingActions listingId={localId} swipe onMenuOpenChange={stripMenu} />}
                   </td>
@@ -230,7 +231,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                     : id === 'publish' ? <div onClick={e => e.stopPropagation()}><QuickPublicPromotion ids={localId ? [localId] : []} compact statusLive={live} onPublished={onPublished} fallback={<PublishStatusGlobe live={live} />} /></div>
                     : id === 'photo' ? (
                       <div className="relative w-12">
-                        {card.photos?.[0] ? <img src={card.photos[0]} alt="" className="h-12 w-12 rounded object-cover" loading="lazy" /> : <div className="h-12 w-12 rounded bg-muted" />}
+                        {card.photos?.[0] ? <img src={card.photos[0]} alt="" className="h-12 w-12 rounded object-cover" loading={rowIndex < 10 ? "eager" : "lazy"} decoding="async" {...{ fetchpriority: rowIndex < 6 ? "high" : "auto" }} /> : <div className="h-12 w-12 rounded bg-muted" />}
                         {(card.photos?.length ?? 0) > 1 && <span aria-label={`${card.photos!.length} תמונות`} className="absolute right-0.5 top-0.5 rounded bg-foreground/70 px-1 text-[9px] font-semibold leading-tight text-background">{card.photos!.length}</span>}
                         {localId && !brokersOnly && <span title="שלי" aria-label="שלי" className="absolute bottom-0 right-0 inline-flex h-4 w-4 items-center justify-center rounded-br rounded-tl bg-white/80 text-success"><BadgeCheck className="h-3 w-3" aria-hidden="true" /></span>}
                       </div>
