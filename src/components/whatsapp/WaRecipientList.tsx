@@ -2,7 +2,22 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 /** Only visible recipient rows mount; the heading and search remain outside this scroll owner. */
-export function WaRecipientList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds }: {
+export function WaRecipientList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds, pageScroll = false }: {
+  rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void;
+  /** The rows flow in the page and scroll with it, instead of trapping the scroll in a box of their own. */
+  pageScroll?: boolean;
+}) {
+  if (pageScroll) return <PageScrollList rows={rows} renderRow={renderRow} label={label} onVisibleIds={onVisibleIds} />;
+  return <BoxedRecipientList rows={rows} renderRow={renderRow} label={label} onVisibleIds={onVisibleIds} />;
+}
+
+function PageScrollList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds }: { rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void }) {
+  const ids = rows.slice(0, 8).map(row => row.id).join(',');
+  useEffect(() => { const timer = setTimeout(() => onVisibleIds?.(ids ? ids.split(',') : []), 350); return () => clearTimeout(timer); }, [ids, onVisibleIds]);
+  return <div role="region" aria-label={label} data-total-rows={rows.length}>{rows.map((row, index) => <div key={row.id} className="min-h-16">{renderRow(row, index)}</div>)}</div>;
+}
+
+function BoxedRecipientList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds }: {
   rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void;
 }) {
   const scroll = useRef<HTMLDivElement>(null);

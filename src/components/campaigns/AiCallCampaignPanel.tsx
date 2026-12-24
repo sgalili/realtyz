@@ -166,8 +166,8 @@ export function AiCallCampaignPanel() {
       </div>
       {voice && <div className="space-y-2">
         {/* Opens inline under the button so the list scrolls with the page and the search keeps its place when the keyboard opens. */}
-        <Button type="button" variant="outline" aria-expanded={audienceOpen} onClick={() => setAudienceOpen(v => !v)} className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `למי שולחים? (${targets.length})` : 'למי שולחים?'}<ChevronDown className={`ms-auto h-5 w-5 transition-transform ${audienceOpen ? 'rotate-180' : ''}`} /></Button>
-        {audienceOpen ? <div dir="rtl" className="rounded-xl border bg-card p-3"><WaAudiencePanel initialSelection={targets.flatMap(row => row.leadId ? [row.leadId] : [])} onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></div> : null}
+        <Button type="button" variant="outline" aria-expanded={audienceOpen} onClick={() => setAudienceOpen(v => !v)} className="h-12 w-full justify-start gap-2 text-base font-bold"><Users className="h-5 w-5" />{targets.length ? `${targets.length} נמענים לשיחה` : 'למי מתקשרים?'}<ChevronDown className={`ms-auto h-5 w-5 transition-transform ${audienceOpen ? 'rotate-180' : ''}`} /></Button>
+        {audienceOpen ? <div dir="rtl" className="rounded-xl border bg-card p-3"><WaAudiencePanel applyInline initialSelection={targets.flatMap(row => row.leadId ? [row.leadId] : [])} onApply={rows => { setTargets(rows); setAudienceOpen(false); setConsent(false); }} /></div> : null}
         {targets.length > 0 && <p className="text-sm text-muted-foreground break-words">{targets.map(target => target.name).join(', ')}</p>}
       </div>}
       {recipientsChosen && <div className="space-y-4 motion-safe:animate-in motion-safe:fade-in">

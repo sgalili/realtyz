@@ -32,7 +32,7 @@ function israeliMobile(phone: string | null) {
   return /^05\d{8}$/.test(local) ? `${local.slice(0, 3)}-${local.slice(3, 6)}-${local.slice(6)}` : null;
 }
 
-export function WaAudiencePanel({ onApply, continuousScroll = false, selectionOnly = false, initialSelection = [] }: { selectionOnly?: boolean; initialSelection?: string[]; continuousScroll?: boolean; onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
+export function WaAudiencePanel({ onApply, continuousScroll = false, selectionOnly = false, initialSelection = [], applyInline = false }: { selectionOnly?: boolean; initialSelection?: string[]; continuousScroll?: boolean; /** The list scrolls with the page and the green add button sits beside "select all", always in view. */ applyInline?: boolean; onApply: (targets: { id: string; name: string; leadId: string; city: string | null }[]) => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const [filters, setFilters] = useState({ ...emptyWaAudienceFilters });
@@ -116,8 +116,11 @@ export function WaAudiencePanel({ onApply, continuousScroll = false, selectionOn
     })}</div>}
     {leads.isFetching && <p role="status" className="text-sm text-muted-foreground">טעינת לקוחות</p>}
     {leads.isPending ? null : leads.isError && !rows.length ? <p role="alert" className="text-destructive">לא ניתן לטעון את הרשימה המלאה. <Button variant="ghost" onClick={() => void leads.refetch()}>ניסיון נוסף</Button></p> : <>
-      {selected.length > 0 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>}
-      <div>{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו לקוחות לבחירה שנקבעה</p> : <WaRecipientList rows={visible} label="רשימת לקוחות" renderRow={(row, index) => {
+      {applyInline ? <div className="sticky top-0 z-10 -mx-3 flex items-center justify-between gap-2 bg-card px-3 py-2">
+        <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>
+        {selected.length > 0 && <Button variant="success" className="h-10 px-3 text-sm font-bold" onClick={apply}>הוספת המסומנים ({new Set(selected.map(row => personalWaContactId(row.phone_number))).size})</Button>}
+      </div> : selected.length > 0 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>}
+      <div>{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו לקוחות לבחירה שנקבעה</p> : <WaRecipientList pageScroll={applyInline} rows={visible} label="רשימת לקוחות" renderRow={(row, index) => {
         const available = row.status !== 'opted_out' && !!personalWaContactId(row.phone_number);
         return <label key={row.id} className="flex min-w-0 items-start gap-2 py-2 text-sm">
           <Checkbox disabled={!available} checked={available && selected.some(target => target.id === row.id)} onCheckedChange={checked => setSelection(previous => {
@@ -128,6 +131,6 @@ export function WaAudiencePanel({ onApply, continuousScroll = false, selectionOn
         </label>;
       }} />}</div>
     </>}
-    {!selectionOnly && selected.length > 0 && <div className="flex justify-end"><Button variant="success" className="h-12 px-4 text-base font-bold" onClick={apply}>נבחרו {new Set(selected.map(row => personalWaContactId(row.phone_number))).size} והמשך</Button></div>}
+    {!selectionOnly && !applyInline && selected.length > 0 && <div className="flex justify-end"><Button variant="success" className="h-12 px-4 text-base font-bold" onClick={apply}>נבחרו {new Set(selected.map(row => personalWaContactId(row.phone_number))).size} והמשך</Button></div>}
   </div>;
 }
