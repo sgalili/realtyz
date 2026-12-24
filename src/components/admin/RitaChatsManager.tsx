@@ -331,12 +331,20 @@ export function RitaChatsManager() {
   const userIds = [...new Set(allSessions.map(x => x.user_id).filter(Boolean) as string[])];
   const calls = useQuery({ queryKey: ['rita-chats-call-counts', userIds.length], enabled: userIds.length > 0, staleTime: 60_000, queryFn: async () => {
     const counts = new Map<string, number>();
+    const last = new Map<string, { at: string; seconds: number }>();
     for (let i = 0; i < userIds.length; i += 200) {
-      const { data } = await supabase.from('call_records').select('user_id').in('user_id', userIds.slice(i, i + 200)).neq('status', 'failed').gt('duration_seconds', 0);
-      for (const row of data ?? []) counts.set(row.user_id as string, (counts.get(row.user_id as string) ?? 0) + 1);
+      const { data } = await supabase.from('call_records').select('user_id,started_at,duration_seconds').in('user_id', userIds.slice(i, i + 200)).neq('status', 'failed').gt('duration_seconds', 0);
+      for (const row of data ?? []) {
+        const id = row.user_id as string;
+        counts.set(id, (counts.get(id) ?? 0) + 1);
+        if (!last.has(id) || row.started_at > last.get(id)!.at) last.set(id, { at: row.started_at, seconds: row.duration_seconds ?? 0 });
+      }
     }
-    return counts;
+    // The latest call rides on the counts, so a cached result keeps it too.
+    return Object.assign(counts, { last });
   } });
+  // The latest call per user, for its time and length beside the phone on the collapsed card.
+  const lastCallOf = (id: string) => calls.data?.last.get(id);
   const sort = useChatSort();
   // Each card's frame shows the person's stage (new, active, dormant, stuck, waiting), as in the users window.
   const pulse = useUsersPulse(userIds);
@@ -400,6 +408,7 @@ export function RitaChatsManager() {
           <div className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5 break-words text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}
               {!!s.user_id && !!calls.data?.get(s.user_id) && <span title="ריטה דיברה איתו בטלפון" aria-label={`${calls.data.get(s.user_id)} שיחות טלפון עם ריטה`} className="inline-flex shrink-0 items-center gap-0.5 rounded-full bg-[#ef4444]/10 px-1.5 py-0.5 text-xs font-semibold text-[#ef4444]"><Phone className="h-3 w-3" />{calls.data.get(s.user_id)}</span>}
+              {!!s.user_id && !!calls.data?.get(s.user_id) && (() => { const lc = lastCallOf(s.user_id!); if (!lc) return null; const d = new Date(lc.at); const sameDay = d.toDateString() === new Date().toDateString(); return <span className="shrink-0 text-xs tabular-nums text-muted-foreground" title="השיחה האחרונה">{sameDay ? '' : `${d.getDate()}.${d.getMonth() + 1} `}{d.toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })} <b className="font-semibold" style={{ color: '#ef4444' }}>{Math.floor(lc.seconds / 60)}:{String(lc.seconds % 60).padStart(2, '0')}</b></span>; })()}
             </span>
             <p className={`line-clamp-2 break-words [overflow-wrap:anywhere] text-sm ${s.last_role === 'user' ? 'text-blue-600 dark:text-blue-400' : 'text-muted-foreground'}`}>{s.last_role === 'assistant' ? 'ריטה: ' : s.last_role === 'admin' ? 'אתה: ' : ''}{shownText(s.last_message ?? '')}</p>
           </div>
