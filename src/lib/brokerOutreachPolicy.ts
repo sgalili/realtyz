@@ -20,7 +20,7 @@ export const BROKER_LINK_BUTTON_TITLE = 'שלחו לי קישור כניסה';
 
 /** Short scannable first spec message; blank lines keep each emoji on its own paragraph. */
 export const BROKER_SHORT_BENEFITS = [
-  '🟢 חיבור הוואטסאפ שלי: פרסום אוטומטי של הנכסים בקבוצות וואטסאפ',
+  '🟢 חיבור הוואטסאפ האישי: פרסום אוטומטי של הנכסים בקבוצות וואטסאפ',
   '🔎 ניטור קבוצות וואטסאפ ופייסבוק לפי מילות מפתח, ואיתור קונים ומוכרים',
   '💬 מענה אוטומטי או חצי אוטומטי ללקוחות ולהודעות בקבוצות',
   '📢 פרסום אוטומטי לקבוצות פייסבוק',
@@ -143,7 +143,7 @@ export function brokerPostCallSummary(gender: unknown, summary: string, loginLin
   const points = summary.split(/\n+/).map(line => line.trim()).filter(Boolean).slice(0, 3).map(line => `• ${line.slice(0, 260)}`);
   // Already signed in: no login link again, only the one concrete next step.
   const next = hasLoggedIn
-    ? `לחבר את הוואטסאפ שלי בסריקת קוד אחת, כדי שאענה ללקוחות שלך. רוצה שאסביר איך?`
+    ? `לחבר את הוואטסאפ האישי שלך בסריקת קוד אחת, כדי שאענה ללקוחות שלך. רוצה שאסביר איך?`
     : `${female ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום לחשבון וקוד האימות כדי להתחיל להשתמש בTORAFF.\n${loginLink}`;
   // Cost, said plainly: no subscription or monthly fee, gift credits to start, pay only for actions performed.
   const pricing = 'בלי דמי מנוי, בלי תשלום חודשי ובלי כרטיס אשראי. 20 קרדיטים מתנה כבר בחשבון ועוד 5 קרדיטים מתנה בכל יום, ומעבר לזה משלמים רק על פעולות שבוצעו בפועל.\nהמחירון המלא בקרדיטים: https://toraff.co.il/pricing';

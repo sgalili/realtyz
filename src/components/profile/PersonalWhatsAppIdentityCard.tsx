@@ -41,5 +41,5 @@ export function PersonalWhatsAppIdentityCard({ phone, onOpen, className, action 
     </span>
   </>;
   if (!onOpen) return <div dir="rtl" className={cn('flex items-center gap-3 border-b border-border pb-3', className)}>{content}</div>;
-  return <Button type="button" variant="ghost" onClick={onOpen} aria-label={`${fullName} · פתיחת חיבור הוואטסאפ שלי`} className={cn('h-auto w-full justify-start gap-3 rounded-none border-b border-border px-0 pb-3 text-right hover:bg-transparent', className)}>{content}</Button>;
+  return <Button type="button" variant="ghost" onClick={onOpen} aria-label={`${fullName} · פתיחת חיבור הוואטסאפ האישי`} className={cn('h-auto w-full justify-start gap-3 rounded-none border-b border-border px-0 pb-3 text-right hover:bg-transparent', className)}>{content}</Button>;
 }

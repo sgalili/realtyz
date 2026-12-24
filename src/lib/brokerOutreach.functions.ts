@@ -54,7 +54,7 @@ export const resumeBrokerOutreach=createServerFn({method:'POST'}).middleware([re
   if(journeyError)throw journeyError;
   if(j?.enabled&&!j.opted_out_at&&!j.outreach_message_id){
     const {data:contact,error:contactError}=await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',data.brokerId).eq('workspace_owner_id',data.brokerId).single();
-    if(contactError||!contact?.whatsapp_phone)throw new Error('לא נשמר מספר הוואטסאפ שלי');
+    if(contactError||!contact?.whatsapp_phone)throw new Error('לא נשמר מספר וואטסאפ אישי');
     const {data:session,error:sessionError}=await admin.from('rita_live_sessions').select('id').eq('user_id',data.brokerId).eq('phone',contact.whatsapp_phone).eq('channel','whatsapp').maybeSingle();
     if(sessionError)throw sessionError;
     if(!session)throw new Error('לא נמצאה תשובת וואטסאפ שמורה');
@@ -79,7 +79,7 @@ export const resumeBrokerOutreach=createServerFn({method:'POST'}).middleware([re
   if(j.first_otp_login_at)return {resumed:false,status:'completed' as const};
   if(['sending','needs_review'].includes(j.voice_status)||/outreach_send_uncertain/.test(String(j.last_error??'')))throw new Error('שליחה קודמת עדיין בבדיקה; לא נשלחו הודעות כפולות');
   const {data:contact,error:contactError}=await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',data.brokerId).eq('workspace_owner_id',data.brokerId).single();
-  if(contactError||!contact?.whatsapp_phone)throw new Error('לא נשמר מספר הוואטסאפ שלי של המתווך');
+  if(contactError||!contact?.whatsapp_phone)throw new Error('לא נשמר מספר הוואטסאפ האישי של המתווך');
   const {data:existingLink,error:linkError}=await scopeBrokerRun(admin.from('broker_outreach_events').select('id').eq('broker_id',data.brokerId).eq('kind','login_link_accepted'),j.run_started_at).limit(1).maybeSingle();
   if(linkError)throw linkError;
   const voiceOnly=!!existingLink;

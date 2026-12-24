@@ -100,13 +100,13 @@ function PersonalWaCancel({ onDone, onClose }: { onDone: () => void; onClose: ()
       await cancelCall({ action: 'personal_wa_cancel_verify', code });
       await disconnect({ data: { workspace } });
       await queryClient.invalidateQueries({ queryKey: ['personal-wa-accounts'] });
-      toast.success('הוואטסאפ שלי בוטל וכל הפעילות בו נעצרה');
+      toast.success('הוואטסאפ האישי בוטל וכל הפעילות בו נעצרה');
       onDone();
     } catch (error) { toast.error((error as Error).message); } finally { setBusy(false); }
   };
   return <div dir="rtl" className="mt-2 space-y-3 rounded-lg border border-destructive/30 bg-destructive/5 p-3 text-sm">
-    <p className="font-semibold">ביטול הוואטסאפ שלי</p>
-    <p className="text-muted-foreground">הביטול עוצר מיד את כל הפעילות מהוואטסאפ שלי: קמפיינים, מענה של ריטה בשמך, סריקות ושליחות מתוזמנות, וגם כל פעילות עתידית. החיוב החודשי לא יתחדש.</p>
+    <p className="font-semibold">ביטול הוואטסאפ האישי</p>
+    <p className="text-muted-foreground">הביטול עוצר מיד את כל הפעילות מהוואטסאפ האישי: קמפיינים, מענה של ריטה בשמך, סריקות ושליחות מתוזמנות, וגם כל פעילות עתידית. החיוב החודשי לא יתחדש.</p>
     {tail === null
       ? <div className="flex justify-between gap-2"><Button type="button" variant="ghost" size="sm" onClick={onClose}>חזרה</Button><Button type="button" variant="destructive" size="sm" disabled={busy} onClick={() => void send()}>{busy && <Loader2 className="me-1 h-4 w-4 animate-spin" />}שליחת קוד אימות בהודעת SMS</Button></div>
       : <>

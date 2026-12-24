@@ -224,7 +224,7 @@ export function PersonalWaCampaignList({
     <section
       dir="rtl"
       className="mx-auto w-full max-w-3xl space-y-4 pb-24 pt-0"
-      aria-label="קמפיינים בוואטסאפ שלי"
+      aria-label="קמפיינים בוואטסאפ האישי"
     >
       <div className="sticky top-0 z-20 -mx-1 flex items-center gap-2 bg-background px-1 py-2">
         <div

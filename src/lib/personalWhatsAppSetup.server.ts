@@ -337,7 +337,7 @@ async function pairingSettings(admin: Client, workspace: string) {
 
 async function requestPairing(admin: Client, userId: string, workspace: string, phone: string, configure: boolean): Promise<PersonalWaLinkResult> {
   const { instance, token } = await pairingSettings(admin, workspace);
-  if (!(await personalWaAccess(admin, userId, instance))) throw new Error('יש להפעיל מנוי כדי לחבר הוואטסאפ שלי');
+  if (!(await personalWaAccess(admin, userId, instance))) throw new Error('יש להפעיל מנוי כדי לחבר את הוואטסאפ האישי שלך');
   // A code already shown stays the only valid one for its full 150 seconds; never swap it while the user types it.
   const { data: shown } = await admin.from('personal_wa_link_progress').select('pairing_code,code_issued_at,phone').eq('user_id', userId).eq('workspace_owner_id', workspace).maybeSingle();
   if (shown?.pairing_code && shown.phone === intl(phone) && shown.code_issued_at && Date.now() - Date.parse(shown.code_issued_at) < CODE_TTL_MS) return { kind: 'code', value: shown.pairing_code };
@@ -414,7 +414,7 @@ export async function startPersonalWaLink(admin: Client, userId: string, workspa
   } finally {
     await admin.rpc('release_personal_wa_provision', { _owner: userId, _claim: claim });
   }
-  if (!(await personalWaAccess(admin, userId, connection.instance))) throw new Error('יש להפעיל מנוי כדי לחבר הוואטסאפ שלי');
+  if (!(await personalWaAccess(admin, userId, connection.instance))) throw new Error('יש להפעיל מנוי כדי לחבר את הוואטסאפ האישי שלך');
   const now = new Date().toISOString();
   await admin.from('personal_whatsapp_requests').update({ phone: intl(phone), updated_at: now }).eq('user_id', userId).eq('workspace_owner_id', workspace).in('status', ['paid', 'admin_notified']);
   const pendingSave = await admin.from('workspace_whatsapp_settings').update({ qr_status: 'pending', qr_phone: intl(phone), last_checked_at: now }).eq('workspace_owner_id', workspace);
