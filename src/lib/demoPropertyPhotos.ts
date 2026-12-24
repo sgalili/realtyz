@@ -1,9 +1,9 @@
-/** Photorealistic AI renders of invented properties (public/demo/properties/pN-K.jpg) for the demo workspace only. Never real listing photos. */
-const photos = [1, 2, 3, 4, 5, 6, 7, 8].flatMap(n => [1, 2, 3, 4, 5, 6].map(k => `/demo/properties/p${n}-${k}.jpg`));
+import { DEMO_PHOTO_COUNT } from './demoPropertySnapshots';
+/** One photo set per demo property, by index (served from public/demo/properties). */
+const sets = [1, 2, 3, 4, 5, 6, 7, 8].map(n => Array.from({ length: DEMO_PHOTO_COUNT[n] ?? 5 }, (_, k) => `/demo/properties/p${n}-${k + 1}.jpg`));
 export function demoPropertyPhotos(index: number) {
   const origin = typeof window === 'undefined' ? '' : window.location.origin;
-  const start = (index * 6) % photos.length;
-  return [...photos.slice(start), ...photos.slice(0, start)].slice(0, 6).map(url => `${origin}${url}`);
+  return sets[((index % sets.length) + sets.length) % sets.length]!.map(url => `${origin}${url}`);
 }
 
 type PhotoPool = { sale?: string[][]; rent?: string[][] };
