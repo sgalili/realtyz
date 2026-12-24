@@ -2,7 +2,9 @@
  * Fictional demo properties. Every address, text and image here is invented and illustrated:
  * no real listing, agency, photo or watermark may ever appear in the demo workspace.
  */
-const photos = (n: number) => [1, 2, 3, 4, 5, 6].map(k => `/demo/properties/p${n}-${k}.jpg`);
+/** How many photos each demo property has in public/demo/properties (hand picked: no text, logo, face or plan; small files). */
+export const DEMO_PHOTO_COUNT: Record<number, number> = { 1: 5, 2: 5, 3: 6, 4: 6, 5: 5, 6: 6, 7: 5, 8: 5 };
+const photos = (n: number) => Array.from({ length: DEMO_PHOTO_COUNT[n] ?? 5 }, (_, k) => `/demo/properties/p${n}-${k + 1}.jpg`);
 const f = (property_type: string, total_floors: string | number, extra: Partial<Record<'mamad' | 'balcony' | 'parking' | 'elevator', boolean>> = {}) =>
   ({ mamad: true, balcony: true, parking: true, elevator: true, built_sqm: null, total_floors, property_type, ...extra });
 

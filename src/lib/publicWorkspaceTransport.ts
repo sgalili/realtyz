@@ -137,23 +137,7 @@ export function installPublicWorkspaceTransport(role: DemoType, platformMode: Pl
   Storage.prototype.setItem = function(key, value) { if (this === window.localStorage) local.set(String(key), String(value)); else saved.setItem.call(this, key, value); };
   Storage.prototype.removeItem = function(key) { if (this === window.localStorage) local.delete(String(key)); else saved.removeItem.call(this, key); };
   Storage.prototype.clear = function() { if (this === window.localStorage) local.clear(); else saved.clear.call(this); };
-  // Demo photos: random photo sets from the listings pool (photos only), swapped in once they arrive.
-  // Shown at once, then tall photos (a broker portrait, a floor plan) are swapped out once measured.
-  const deals = demoPropertySnapshots.map(s => s.deal_type);
-  void saved.fetch.call(window, '/api/public/demo-photos').then(r => (r.ok ? r.json() : null)).then(async (pool) => {
-    if (!pool) return;
-    const first = demoPhotoMap(pool, deals);
-    applyDemoPhotoMap(store, first);
-    window.dispatchEvent(new Event('demo:photos-ready'));
-    const clean = await landscapeOnly(pool);
-    if (!clean) return;
-    const next = demoPhotoMap(clean, deals);
-    const refine = new Map<string, string>();
-    first.forEach((url, key) => { const better = next.get(key); if (better && better !== url) refine.set(url, better); });
-    if (!refine.size) return;
-    applyDemoPhotoMap(store, refine);
-    window.dispatchEvent(new Event('demo:photos-ready'));
-  }).catch(() => {});
+  // Demo photos are fixed, hand picked files in public/demo/properties: shown at once, never swapped.
   client.from = (name: string) => simulationQuery(store, name);
   client.rpc = (name: string, args?: DemoRow) => Promise.resolve(simulationRpc(store, name, args));
   // Rita's public brain and dictation work for a visitor too (each with its own per-visitor limit), so the demo reaches them for real.
