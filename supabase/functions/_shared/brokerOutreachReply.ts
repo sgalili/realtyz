@@ -35,10 +35,11 @@ export function isBrokerAutoReply(text: string, secondsAfterSend?: number | null
   return typeof secondsAfterSend==='number'&&secondsAfterSend>=0&&secondsAfterSend<=12&&value.length>=25;
 }
 
-/** "Maybe another time" is not a no: Rita answers it once, and never a removal or a plain "no". */
+/** "Maybe another time" is not a no: Rita answers it once, and never a removal or a plain "no".
+ *  "Later", "I'll get back to you" or "no time now" are not here: Rita offers a time to come back instead. */
 export function isMaybeLaterReply(text: string): boolean {
   const value=text.trim().replace(/[.!?]+$/g,'').trim();
-  return value.length<=40&&/^(אולי (ב)?פעם אחרת|אולי בהמשך|אולי אחר כך|לא עכשיו|לא כרגע|בהמשך|אחר כך|עוד לא|אחשוב על זה|אני אחשוב על זה|אחזור אליך|אחזור אלייך|אין לי זמן עכשיו)$/.test(value);
+  return value.length<=40&&/^(אולי (ב)?פעם אחרת|אולי בהמשך|אולי אחר כך|לא עכשיו|לא כרגע|בהמשך|עוד לא|אחשוב על זה|אני אחשוב על זה)$/.test(value);
 }
 
 /** The real name an automatic greeting gives ("תודה שיצרת קשר עם סרגיי שמאילוב"), when it reads as a person and not an office. */

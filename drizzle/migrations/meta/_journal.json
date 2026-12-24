@@ -4558,6 +4558,13 @@
       "when": 1798022251139,
       "tag": "0649_branding_managers_only",
       "breakpoints": true
+    },
+    {
+      "idx": 650,
+      "version": "7",
+      "when": 1798022252139,
+      "tag": "0650_rita_callbacks",
+      "breakpoints": true
     }
   ]
 }

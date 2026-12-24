@@ -112,6 +112,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261223900000_listing_contact_automation', what: 'הגדרת ריטה לכל כפתור פנייה בנכס חלה על לקוח חדש' },
   { name: '20261223950000_listing_campaigns', what: 'קישור קמפיינים לנכס: מונה ורשימה בכרטיסיית הנכס' },
   { name: '20261224000000_invite_funnel_range', what: 'משפך הזמנות: טווח תאריכים, ענו בשלילה ושיחת טלפון של 10 שניות ומעלה' },
+  { name: '20261224100000_rita_callbacks', what: 'ריטה חוזרת למתווך בזמן שסוכם איתו וממשיכה מאותה נקודה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -160,7 +161,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-22a' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-24a' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-24b' },
   { name: 'wa-group-discovery', rev: '2026-12-20h' },
 );
 
