@@ -108,28 +108,46 @@ const FUNNEL_STEPS: [keyof FunnelRow, string, StepIcon][] = [
   ['auto_reply', 'מענה אוטומטי', p => <Bot {...p} className={cn(p.className, 'text-slate-500')} />],
   ['failed', 'לא נמסרו', p => <AlertTriangle {...p} className={cn(p.className, 'text-[#ef4444]')} />],
 ];
-const FUNNEL_RANGES = [['today', 'היום'], ['week', 'שבוע אחרון'], ['month', 'חודש אחרון'], ['all', 'הכול']] as const;
+const FUNNEL_RANGES = [['custom', 'בחירה'], ['today', 'היום'], ['yesterday', 'אתמול'], ['week', 'שבוע'], ['month', 'חודש'], ['all', 'הכול']] as const;
 type FunnelRange = typeof FUNNEL_RANGES[number][0];
-const rangeStart = (r: FunnelRange) => { if (r === 'all') return null; const d = new Date(); if (r === 'today') d.setHours(0, 0, 0, 0); else d.setDate(d.getDate() - (r === 'week' ? 7 : 30)); return d.toISOString(); };
+type FunnelSpan = { from: string | null; to: string | null };
+const CUSTOM_KEY = 'toraff:invite-funnel-custom';
+const dayStart = (ymd: string) => new Date(`${ymd}T00:00:00`);
+const readCustom = (): { from: string; to: string } => { try { const v = JSON.parse(localStorage.getItem(CUSTOM_KEY) ?? 'null'); if (v?.from && v?.to) return v; } catch { /* storage unavailable */ } const t = new Date().toLocaleDateString('en-CA'); return { from: t, to: t }; };
+/** The window of a range: from its first moment up to (not including) its end; a chosen range includes its last day. */
+const rangeSpan = (r: FunnelRange, custom = readCustom()): FunnelSpan => {
+  if (r === 'all') return { from: null, to: null };
+  const today = new Date(); today.setHours(0, 0, 0, 0);
+  if (r === 'today') return { from: today.toISOString(), to: null };
+  if (r === 'yesterday') { const y = new Date(today); y.setDate(y.getDate() - 1); return { from: y.toISOString(), to: today.toISOString() }; }
+  if (r === 'custom') { const end = dayStart(custom.to); end.setDate(end.getDate() + 1); return { from: dayStart(custom.from).toISOString(), to: end.toISOString() }; }
+  const d = new Date(); d.setDate(d.getDate() - (r === 'week' ? 7 : 30)); return { from: d.toISOString(), to: null };
+};
 
 /** Every broker once, by the latest invitation in the range: how far they got, with the share of those sent, and a report with suggestions. */
 const FUNNEL_RANGE_KEY = 'toraff:invite-funnel-range';
-function useInviteFunnel(range: FunnelRange, enabled: boolean) {
-  const from = useMemo(() => rangeStart(range), [range]);
-  return useQuery({ queryKey: ['invite-funnel', range], enabled, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
+function useInviteFunnel(range: FunnelRange, enabled: boolean, custom?: { from: string; to: string }) {
+  const { from, to } = useMemo(() => rangeSpan(range, custom), [range, custom?.from, custom?.to]);
+  return useQuery({ queryKey: ['invite-funnel', range, from, to], enabled, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', to ? { _from: from, _to: to } : { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
 }
 
 function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boolean; onOpenChange: (v: boolean) => void; range: FunnelRange; setRange: (r: FunnelRange) => void }) {
-  const from = useMemo(() => rangeStart(range), [range]);
-  const data = useInviteFunnel(range, open);
+  const [custom, setCustomState] = useState(readCustom);
+  const setCustom = (v: { from: string; to: string }) => { setCustomState(v); try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } };
+  const { from, to } = useMemo(() => rangeSpan(range, custom), [range, custom]);
+  const data = useInviteFunnel(range, open, custom);
   const row = data.data;
   const pct = (n: number, of: number) => of > 0 ? `${Math.round((n / of) * 100)}%` : '';
   const runReport = useServerFn(inviteFunnelReport);
-  const report = useMutation({ mutationFn: () => runReport({ data: { from, label: FUNNEL_RANGES.find(r => r[0] === range)?.[1] ?? '' } }), onError: e => toast.error(e instanceof Error ? e.message : 'יצירת הדוח נכשלה') });
+  const report = useMutation({ mutationFn: () => runReport({ data: { from, to, label: FUNNEL_RANGES.find(r => r[0] === range)?.[1] ?? '' } }), onError: e => toast.error(e instanceof Error ? e.message : 'יצירת הדוח נכשלה') });
   const chip = (active: boolean) => cn('rounded-full px-3 py-1 text-xs font-semibold transition-colors', active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground');
   return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
     <DialogHeader><DialogTitle>משפך הזמנות</DialogTitle></DialogHeader>
     <div className="flex flex-wrap gap-1.5" role="tablist">{FUNNEL_RANGES.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={range === k} className={chip(range === k)} onClick={() => { setRange(k); report.reset(); }}>{label}</button>)}</div>
+    {range === 'custom' && <div className="grid grid-cols-2 gap-2 text-sm">
+      <label className="grid gap-1"><span className="text-muted-foreground">מתאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.from} max={custom.to} onChange={e => { if (e.target.value) { setCustom({ ...custom, from: e.target.value }); report.reset(); } }} /></label>
+      <label className="grid gap-1"><span className="text-muted-foreground">עד תאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.to} min={custom.from} onChange={e => { if (e.target.value) { setCustom({ ...custom, to: e.target.value }); report.reset(); } }} /></label>
+    </div>}
     {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !row || !Number(row.sent) ? <p className="text-sm text-muted-foreground">לא נשלחו הזמנות בטווח הזה</p> :
     <table className="w-full text-sm tabular-nums">
       <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => <tr key={k} className="border-b last:border-0">
