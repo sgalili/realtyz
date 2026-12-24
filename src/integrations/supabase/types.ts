@@ -4853,6 +4853,69 @@ export type Database = {
         }
         Relationships: []
       }
+      demo_link_events: {
+        Row: {
+          code: string
+          created_at: string
+          duration_ms: number
+          id: number
+          kind: string
+          path: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          duration_ms?: number
+          id?: number
+          kind: string
+          path?: string | null
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          duration_ms?: number
+          id?: number
+          kind?: string
+          path?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demo_link_events_code_fkey"
+            columns: ["code"]
+            isOneToOne: false
+            referencedRelation: "demo_links"
+            referencedColumns: ["code"]
+          },
+        ]
+      }
+      demo_links: {
+        Row: {
+          code: string
+          created_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          code: string
+          created_at?: string
+          user_id: string
+        }
+        Update: {
+          code?: string
+          created_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "demo_links_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: true
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       demo_requests: {
         Row: {
           created_at: string
@@ -16476,6 +16539,7 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      demo_link_code: { Args: { _user: string }; Returns: string }
       demo_top_developers: {
         Args: Record<PropertyKey, never>
         Returns: {
@@ -18813,6 +18877,15 @@ export type Database = {
       toraff_phone_digits: { Args: { p: string }; Returns: string }
       tour_stage_label: { Args: { _s: string }; Returns: string }
       track_affiliate_click: { Args: { _code: string }; Returns: undefined }
+      track_demo_link: {
+        Args: {
+          _code: string
+          _duration_ms?: number
+          _kind: string
+          _path?: string
+        }
+        Returns: undefined
+      }
       track_listing_referral_view: {
         Args: { _code?: string; _id_or_slug: string }
         Returns: undefined
