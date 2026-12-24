@@ -12,6 +12,7 @@ import { ArrowRight, Eye, User, UserRound, X } from 'lucide-react';
 import { PlatformBrand } from '@/components/branding/PlatformBrand';
 import realtyzLogo from '@/assets/realtyz-logo.webp';
 import { useLocation, useNavigate } from '@/lib/router-compat';
+import { isInvitedVisitor } from '@/lib/demoLinkTracking';
 import { clearPendingSignupRole, clearPostSignupWelcome } from '@/lib/signupRole';
 import { clearSmsSignup, formatAuthMobile, israeliMobile, saveSmsSignup, smsSignupSchema } from '@/lib/smsSignup';
 import { OtpFailureActions } from '@/components/auth/OtpFailureActions';
@@ -47,6 +48,11 @@ const Auth = () => {
   const [attempts, setAttempts] = useState(0);
   const [failure, setFailure] = useState<string | null>(null);
   const [needsNewCode, setNeedsNewCode] = useState(false);
+  // Came from one of our invitations or demo links: his account and properties are already in, he only signs in.
+  const [cameInvited, setCameInvited] = useState(false);
+  useEffect(() => { setCameInvited(isInvitedVisitor()); }, []);
+  const accountReady = brokersOnly && (invitedBroker || cameInvited);
+  useEffect(() => { if (accountReady) setSignup(false); }, [accountReady]);
   const [delivery, setDelivery] = useState<'sms' | 'whatsapp'>(invitedBroker ? 'whatsapp' : 'sms');
   const mobile = israeliMobile.safeParse(phone);
   const profile = smsSignupSchema.safeParse({ firstName, lastName, gender, phone });
@@ -155,6 +161,7 @@ const Auth = () => {
       {inviteSimulation && <p role="status" className="mb-3 rounded-md bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">מצב סימולציה: כניסה ראשונה של מתווך מוזמן</p>}
       {brokersOnly ? <PlatformBrand tagline className="h-10" /> : <img src={realtyzLogo} alt="TORAFF" className="h-14 w-auto shrink-0 object-contain" />}
       <h1 className={brokersOnly ? 'broker-auth-heading mb-3 mt-8 text-center text-3xl font-bold' : `mb-8 mt-[50px] text-center !font-normal ${codeSent ? 'text-xl' : 'text-[17px]'}`}>{codeSent ? `הזינו את הקוד שקיבלתם ${delivery === 'whatsapp' ? 'בוואטסאפ' : 'ב-SMS'}` : brokersOnly ? signup ? 'מתחילים לעבוד חכם' : 'טוב לראות אתכם שוב!' : signup ? 'להרשמה מהירה בחינם:' : 'כניסה לחשבון'}</h1>
+      {accountReady && !codeSent && <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-base font-semibold leading-relaxed text-emerald-900">כבר יצרנו לך חשבון, עם הנכסים שלך בפנים.<br />אין צורך בהרשמה: מזינים את מספר הנייד, מקבלים קוד, ונכנסים.</p>}
       {brokersOnly && (codeSent || signup) && <p className="mb-5 text-center text-base leading-relaxed text-muted-foreground">{codeSent ? 'עוד רגע ואתם בפנים.' : signup ? 'הרשמה חינם, עם ריטה לצידכם.' : ''}</p>}
       <div className={`min-h-0 w-full overflow-y-auto overscroll-contain ${brokersOnly ? 'broker-auth-form rounded-lg px-5 py-5' : ''}`}>
         {codeSent ? <div className="space-y-5 text-center">
@@ -180,7 +187,7 @@ const Auth = () => {
         {failure && <div className="mt-4 space-y-3"><p role="alert" className="text-center text-sm text-destructive">{failure}</p><OtpFailureActions disabled={loading || (codeSent && (needsNewCode || attempts >= 3) && resendSeconds > 0)} retryLabel={codeSent && (needsNewCode || attempts >= 3) ? resendSeconds > 0 ? `קוד חדש בעוד ${resendSeconds}` : 'בקשת קוד חדש' : 'ניסיון נוסף'} onRetry={() => { if (codeSent && !needsNewCode && attempts < 3) { setFailure(null); setOtp(''); } else void sendCode(); }} /></div>}
       </div>
     </div>
-    {!codeSent && <div className={brokersOnly ? 'flex shrink-0 justify-center py-3' : 'absolute inset-x-0 bottom-[68px] flex justify-center'}>
+    {!codeSent && !accountReady && <div className={brokersOnly ? 'flex shrink-0 justify-center py-3' : 'absolute inset-x-0 bottom-[68px] flex justify-center'}>
       <Button type="button" variant="link" className="text-base text-muted-foreground underline decoration-dotted underline-offset-4" onClick={() => { setSignup(value => !value); setOtp(''); }}>{signup ? 'יש לי חשבון' : brokersOnly ? 'הרשמה חינם' : 'פתח חשבון חדש'}</Button>
     </div>}
   </div>;

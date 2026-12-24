@@ -23,6 +23,8 @@ import { MagicMandateSelector } from '@/components/dashboard/MagicMandateSelecto
 import { RotatingHeadline } from '@/components/RotatingHeadline';
 
 import NotificationCenter from '@/components/NotificationCenter';
+import { DemoVisitTracker } from '@/components/demo/DemoVisitTracker';
+import { GuestHeaderCta } from '@/components/public/GuestHeaderCta';
 import HomeActivityPill from '@/components/public/HomeActivityPill';
 import WalletLockGate from '@/components/billing/WalletLockGate';
 import AiAgentDrawer from '@/components/AiAgentDrawer';
@@ -495,6 +497,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
       <RitaVoiceFloating />
       {/* A negative wallet locks the app until the balance is topped up. */}
       <WalletLockGate />
+      <DemoVisitTracker />
       <div className={`realtyz-app-shell h-[calc(100dvh-var(--app-footer-space))] max-h-[calc(100dvh-var(--app-footer-space))] overflow-hidden flex w-full bg-background ${brokerGuestHome ? '!h-full !max-h-full' : ''}`}>
         {!(brokersOnly && !user) && <AppSidebar />}
         <div className="flex h-full min-w-0 flex-1 flex-col overflow-hidden">
@@ -523,7 +526,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
             <div className="flex shrink-0 items-center gap-1">
               <HeaderCrisisAlert />
               {user && <SuperAdminLeadAlert />}{user && <NewSignupsNotifier />}
-              {brokersOnly ? user ? <Link to="/dashboard" aria-label="לוח בקרה" title="לוח בקרה" className="grid h-10 w-10 place-items-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><LayoutDashboard className="h-6 w-6" /></Link> : null : <PublicListingPublisher autoResume label="פרסום חינם" triggerClassName="!w-[88px] sm:!w-[114px] !px-1 !text-[17px] sm:!text-[20px]" />}
+              {brokersOnly ? user ? <Link to="/dashboard" aria-label="לוח בקרה" title="לוח בקרה" className="grid h-10 w-10 place-items-center rounded-full text-foreground transition-colors hover:bg-muted focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring"><LayoutDashboard className="h-6 w-6" /></Link> : <GuestHeaderCta /> : <PublicListingPublisher autoResume label="פרסום חינם" triggerClassName="!w-[88px] sm:!w-[114px] !px-1 !text-[17px] sm:!text-[20px]" />}
             </div>
             </div>
           </header>

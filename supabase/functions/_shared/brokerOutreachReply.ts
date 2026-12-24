@@ -45,7 +45,7 @@ export function isMaybeLaterReply(text: string): boolean {
 /** The real name an automatic greeting gives ("תודה שיצרת קשר עם סרגיי שמאילוב"), when it reads as a person and not an office. */
 export function autoReplyPersonName(text: string): string | null {
   const value=String(text??'').replace(/\s+/g,' ').trim();
-  const m=value.match(/(?:קשר|שפנית(?:ם)?|פנייתך|פנייתכם)\s+(?:עם|ל|אל)\s*([\u0590-\u05FF"'׳״\- ]{3,40}?)(?:[!.,?:;]|\s+(?:איך|במה|מה|נחזור|אחזור)|$)/);
+  const m=value.match(/(?:קשר|שפנית(?:ם)?|פנייתך|פנייתכם)\s+(?:עם|ל|אל)\s*([\u0590-\u05FF"'׳״\- ]{3,40}?)(?:[!.,?:;]|\s+[-–|]\s|\s+(?:איך|במה|מה|נחזור|אחזור)|(?=[^\u0590-\u05FF"'׳״\- ])|$)/);
   const name=(m?.[1]??'').replace(/^ה(?=[\u0590-\u05FF])/,'').trim().replace(/\s+/g,' ');
   if(!name)return null;
   const words=name.split(' ');

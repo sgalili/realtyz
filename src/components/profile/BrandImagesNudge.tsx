@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useNavigate } from '@/lib/router-compat';
+import { useLocation, useNavigate } from '@/lib/router-compat';
 import { ImagePlus, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { brandNudgeSnoozed, brandNudgeText, snoozeBrandNudge, useBrandImages } from '@/hooks/useBrandImages';
@@ -10,7 +10,9 @@ export function BrandImagesNudge() {
   const status = useBrandImages();
   const [hidden, setHidden] = useState(brandNudgeSnoozed);
   const s = status.data;
-  if (hidden || !s || (!s.avatarMissing && !s.logoMissing)) return null;
+  // The demo workspace shows the product, not tasks for the visitor's own profile.
+  const inDemo = useLocation().pathname.startsWith('/demo');
+  if (inDemo || hidden || !s || (!s.avatarMissing && !s.logoMissing)) return null;
   const copy = brandNudgeText(s);
   const later = () => { snoozeBrandNudge(); setHidden(true); };
   return <div dir="rtl" role="note" className="mx-1 mb-2 flex items-start gap-3 rounded-xl border border-primary/20 bg-primary/5 p-3 text-right">
