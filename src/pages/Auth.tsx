@@ -40,7 +40,8 @@ const Auth = () => {
   const [gender, setGender] = useState('');
   const genderTouched = useRef(false);
   // The phone of the last successful sign in stays filled in by default.
-  const [phone, setPhone] = useState(() => { try { return formatAuthMobile(localStorage.getItem(LAST_LOGIN_PHONE_KEY) ?? ''); } catch { return ''; } });
+  // A phone handed over by the /join landing page comes first; otherwise the last successful sign in.
+  const [phone, setPhone] = useState(() => { const handed = new URLSearchParams(location.search).get('phone'); if (handed) return formatAuthMobile(handed); try { return formatAuthMobile(localStorage.getItem(LAST_LOGIN_PHONE_KEY) ?? ''); } catch { return ''; } });
   const [otp, setOtp] = useState('');
   const [codeSent, setCodeSent] = useState(false);
   const [loading, setLoading] = useState(false);

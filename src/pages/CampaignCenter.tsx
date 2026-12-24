@@ -77,7 +77,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { usePersonalLanguage, personalGenderKey, profileGender } from '@/i18n/personalLanguage';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useIsRitaWorkspace } from '@/hooks/useIsRitaWorkspace';
-import { GROUP_POST_TOPICS, groupPostTopic, groupPostTopicInstructions } from '@/lib/groupPostTopics';
+import { GROUP_POST_TOPICS, groupPostTopic, groupPostTopicInstructions, RECRUIT_TOPIC_ID, RECRUIT_POST_TEXT, RECRUIT_BANNER_URL } from '@/lib/groupPostTopics';
 import {
   enqueueExtensionPosts,
   enqueuePageFirstComment,
@@ -2386,7 +2386,15 @@ const InlineComposer = ({
           {usesGroupTopics ? (
             <>
               <Label htmlFor={`group-post-topic-${channel.id}-${instanceId ?? 'single'}`} className="font-semibold text-foreground text-[15px]">נושאי קמפיינים לקבוצות</Label>
-              <Select value={selectedGroupTopicId} onValueChange={(id) => setSelectedGroupTopicId(groupPostTopic(id).id)} dir="rtl">
+              <Select value={selectedGroupTopicId} onValueChange={(id) => {
+                const next = groupPostTopic(id).id;
+                setSelectedGroupTopicId(next);
+                // The recruiting topic fills the ready post and attaches banner C, still editable before publishing.
+                if (next === RECRUIT_TOPIC_ID) {
+                  setBody(RECRUIT_POST_TEXT);
+                  setAttachments(prev => prev.some(a => a.url === RECRUIT_BANNER_URL) ? prev : [{ name: 'באנר ג', kind: 'image', url: RECRUIT_BANNER_URL }, ...prev]);
+                }
+              }} dir="rtl">
                 <SelectTrigger id={`group-post-topic-${channel.id}-${instanceId ?? 'single'}`} className="mt-1 w-full min-w-0 h-auto min-h-10 text-right [&>span]:min-w-0 [&>span]:truncate">
                   <SelectValue />
                 </SelectTrigger>

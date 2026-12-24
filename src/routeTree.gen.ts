@@ -48,6 +48,7 @@ import { Route as HumansDottxtRouteImport } from './routes/humans[.]txt'
 import { Route as InboxRouteImport } from './routes/inbox'
 import { Route as InsightsRouteImport } from './routes/insights'
 import { Route as InviteRouteImport } from './routes/invite'
+import { Route as JoinRouteImport } from './routes/join'
 import { Route as KnowledgeRouteImport } from './routes/knowledge'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LeadsRouteImport } from './routes/leads'
@@ -360,6 +361,11 @@ const InsightsRoute = InsightsRouteImport.update({
 const InviteRoute = InviteRouteImport.update({
   id: '/invite',
   path: '/invite',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const JoinRoute = JoinRouteImport.update({
+  id: '/join',
+  path: '/join',
   getParentRoute: () => rootRouteImport,
 } as any)
 const KnowledgeRoute = KnowledgeRouteImport.update({
@@ -1011,6 +1017,7 @@ export interface FileRoutesByFullPath {
   '/index': typeof Char91indexChar93Route
   '/insights': typeof InsightsRoute
   '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/knowledge': typeof KnowledgeRoute
   '/landing': typeof LandingRoute
   '/leads': typeof LeadsRoute
@@ -1170,6 +1177,7 @@ export interface FileRoutesByTo {
   '/index': typeof Char91indexChar93Route
   '/insights': typeof InsightsRoute
   '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/knowledge': typeof KnowledgeRoute
   '/landing': typeof LandingRoute
   '/leads': typeof LeadsRoute
@@ -1330,6 +1338,7 @@ export interface FileRoutesById {
   '/index': typeof Char91indexChar93Route
   '/insights': typeof InsightsRoute
   '/invite': typeof InviteRoute
+  '/join': typeof JoinRoute
   '/knowledge': typeof KnowledgeRoute
   '/landing': typeof LandingRoute
   '/leads': typeof LeadsRoute
@@ -1491,6 +1500,7 @@ export interface FileRouteTypes {
     | '/index'
     | '/insights'
     | '/invite'
+    | '/join'
     | '/knowledge'
     | '/landing'
     | '/leads'
@@ -1650,6 +1660,7 @@ export interface FileRouteTypes {
     | '/index'
     | '/insights'
     | '/invite'
+    | '/join'
     | '/knowledge'
     | '/landing'
     | '/leads'
@@ -1809,6 +1820,7 @@ export interface FileRouteTypes {
     | '/index'
     | '/insights'
     | '/invite'
+    | '/join'
     | '/knowledge'
     | '/landing'
     | '/leads'
@@ -1969,6 +1981,7 @@ export interface RootRouteChildren {
   Char91indexChar93Route: typeof Char91indexChar93Route
   InsightsRoute: typeof InsightsRoute
   InviteRoute: typeof InviteRoute
+  JoinRoute: typeof JoinRoute
   KnowledgeRoute: typeof KnowledgeRoute
   LandingRoute: typeof LandingRoute
   LeadsRoute: typeof LeadsRoute
@@ -2362,6 +2375,13 @@ declare module '@tanstack/react-router' {
       path: '/invite'
       fullPath: '/invite'
       preLoaderRoute: typeof InviteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/join': {
+      id: '/join'
+      path: '/join'
+      fullPath: '/join'
+      preLoaderRoute: typeof JoinRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/knowledge': {
@@ -3233,6 +3253,7 @@ const rootRouteChildren: RootRouteChildren = {
   Char91indexChar93Route: Char91indexChar93Route,
   InsightsRoute: InsightsRoute,
   InviteRoute: InviteRoute,
+  JoinRoute: JoinRoute,
   KnowledgeRoute: KnowledgeRoute,
   LandingRoute: LandingRoute,
   LeadsRoute: LeadsRoute,
@@ -3361,7 +3382,6 @@ const rootRouteChildren: RootRouteChildren = {
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
 import type { getRouter } from './router.tsx'
 import type { startInstance } from './start.ts'
 declare module '@tanstack/react-start' {
