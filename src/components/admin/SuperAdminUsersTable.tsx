@@ -398,7 +398,7 @@ export function SuperAdminUsersTable() {
         </>;
       }}
     />}
-    <Dialog open={filterOpen} onOpenChange={setFilterOpen}>
+    <Dialog inline open={filterOpen} onOpenChange={setFilterOpen}>
       <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] max-w-md overflow-y-auto text-right">
         <DialogHeader><DialogTitle>סינון משתמשים</DialogTitle></DialogHeader>
         {filtersActive && <div className="flex justify-end"><Button variant="ghost" size="sm" onClick={clearFilters}>נקה סינון</Button></div>}
@@ -415,7 +415,7 @@ export function SuperAdminUsersTable() {
         <DialogFooter><Button onClick={() => setFilterOpen(false)}>סגירה</Button></DialogFooter>
       </DialogContent>
     </Dialog>
-    <Dialog open={!!draft} onOpenChange={open => { if (!open && !saveDraft.isPending) setDraft(null); }}>
+    <Dialog inline open={!!draft} onOpenChange={open => { if (!open && !saveDraft.isPending) setDraft(null); }}>
       <DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] min-w-0 w-[calc(100%-2rem)] max-w-lg overflow-x-hidden overflow-y-auto text-right">
         <DialogHeader className="text-right"><DialogTitle>עריכת משתמש</DialogTitle></DialogHeader>
         {draft && <div className="grid gap-3">

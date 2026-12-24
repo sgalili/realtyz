@@ -6,10 +6,36 @@ import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { usePersonalLanguage, localizeControlNode } from '@/i18n/personalLanguage';
 
-const Dialog = (props: React.ComponentProps<typeof DialogPrimitive.Root>) => {
+/** `inline`: the dialog opens inside the page content area (under the header, beside the menu) instead of as a popup. */
+const InlineDialog = React.createContext(false);
+
+const Dialog = ({ inline = false, ...props }: React.ComponentProps<typeof DialogPrimitive.Root> & { inline?: boolean }) => {
   const layer = useDismissibleLayer(props);
-  return <DismissLayer.Provider value={layer.dismiss}><DialogPrimitive.Root {...props} open={layer.open} onOpenChange={layer.onOpenChange} /></DismissLayer.Provider>;
+  // An inline dialog belongs to its page: moving to another page closes it.
+  const close = React.useRef(layer.onOpenChange); close.current = layer.onOpenChange;
+  React.useEffect(() => {
+    if (!inline || !layer.open || typeof window === 'undefined') return;
+    const start = window.location.pathname;
+    const t = window.setInterval(() => { if (window.location.pathname !== start) close.current?.(false); }, 400);
+    return () => window.clearInterval(t);
+  }, [inline, layer.open]);
+  return <InlineDialog.Provider value={inline}><DismissLayer.Provider value={layer.dismiss}><DialogPrimitive.Root {...props} modal={inline ? false : props.modal} open={layer.open} onOpenChange={layer.onOpenChange} /></DismissLayer.Provider></InlineDialog.Provider>;
 };
+
+/** Follows the page's content area (<main>), so an inline dialog covers exactly it and nothing else. */
+function useMainRect(active: boolean) {
+  const [rect, setRect] = React.useState<{ top: number; left: number; width: number; height: number } | null>(null);
+  React.useEffect(() => {
+    if (!active) return;
+    const main = document.querySelector('main.realtyz-main-surface') as HTMLElement | null;
+    const update = () => { const r = (main ?? document.body).getBoundingClientRect(); const top = Math.max(0, r.top); setRect({ top, left: r.left, width: r.width, height: (main ? r.bottom : window.innerHeight) - top }); };
+    update();
+    const ro = new ResizeObserver(update); if (main) ro.observe(main);
+    window.addEventListener('resize', update); window.addEventListener('scroll', update, true);
+    return () => { ro.disconnect(); window.removeEventListener('resize', update); window.removeEventListener('scroll', update, true); };
+  }, [active]);
+  return rect;
+}
 
 const DialogTrigger = DialogPrimitive.Trigger;
 
@@ -37,6 +63,29 @@ const DialogContent = React.forwardRef<
   React.ComponentPropsWithoutRef<typeof DialogPrimitive.Content> & { overlayClassName?: string }
 >(({ className, children, overlayClassName, ...props }, ref) => {
   const dismiss = React.useContext(DismissLayer);
+  const inline = React.useContext(InlineDialog);
+  const rect = useMainRect(inline);
+  if (inline) return (
+  <DialogPortal>
+    <DialogPrimitive.Content
+      ref={ref}
+      {...props}
+      className={cn("fixed z-20 grid grid-cols-[minmax(0,1fr)] content-start gap-4 overflow-y-auto bg-background px-[15px] pb-8 pt-3", className, "!max-h-none !max-w-none !translate-x-0 !translate-y-0 !rounded-none !border-0 !shadow-none")}
+      style={{ ...props.style, top: rect?.top ?? 0, left: rect?.left ?? 0, width: rect?.width ?? '100%', height: rect?.height ?? '100%' }}
+      onPointerDownOutside={event => { props.onPointerDownOutside?.(event); event.preventDefault(); }}
+      onInteractOutside={event => { props.onInteractOutside?.(event); event.preventDefault(); }}
+      onEscapeKeyDown={event => { props.onEscapeKeyDown?.(event); dismissOuterLayerOnly(event, dismiss); }}
+      data-site-dialog
+      data-inline-dialog
+    >
+      <div className="sticky top-0 z-50 -mb-11 justify-self-end"><DialogPrimitive.Close onClick={dismiss} className="flex h-11 w-11 items-center justify-center bg-transparent text-muted-foreground opacity-90 hover:opacity-100 focus-visible:ring-2 focus-visible:ring-ring">
+        <X className="h-5 w-5" />
+        <span className="sr-only">סגירה</span>
+      </DialogPrimitive.Close></div>
+      {children}
+    </DialogPrimitive.Content>
+  </DialogPortal>
+  );
   return (
   <DialogPortal>
     <DialogOverlay className={overlayClassName} />

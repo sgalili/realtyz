@@ -67,7 +67,7 @@ export function InviteSimulationCard() {
         </div>}
       </DialogContent>
     </Dialog>
-    <Dialog open={friendOpen} onOpenChange={setFriendOpen}>
+    <Dialog inline open={friendOpen} onOpenChange={setFriendOpen}>
       <DialogContent dir="rtl" className="w-[calc(100%-2rem)]">
         <DialogHeader><DialogTitle>הדגמה לחבר</DialogTitle></DialogHeader>
         <Label htmlFor="friend-demo-phone">מספר וואטסאפ</Label>
