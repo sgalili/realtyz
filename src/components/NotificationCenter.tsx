@@ -170,7 +170,7 @@ export default function NotificationCenter() {
 
   // ---- New property tour bookings (Realtime enabled on property_tours) ----
   const brandImages = useBrandImages();
-  const brandStatus = brandImages.data && (brandImages.data.avatarMissing || brandImages.data.logoMissing) ? brandImages.data : null;
+  const brandStatus = typeof window !== 'undefined' && window.location.pathname.startsWith('/demo') ? null : brandImages.data && (brandImages.data.avatarMissing || brandImages.data.logoMissing) ? brandImages.data : null;
   const { data: visitorAlerts = [] } = useQuery({
     queryKey: ['visitor-whatsapp-alerts', user?.id], enabled: !!user?.id, refetchInterval: 5_000,
     queryFn: async () => {

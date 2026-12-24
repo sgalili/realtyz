@@ -13,7 +13,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
 import { brokerLoginWelcome } from '../../supabase/functions/_shared/brokerLoginMessages';
-import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText, generateBrokerAnswer } from './brokerRitaContext.server';
+import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText, generateBrokerAnswer, RITA_DEMO_URL_RE } from './brokerRitaContext.server';
 import { scopeBrokerRun, isCurrentBrokerRun } from './brokerJourneyRun';
 import { readBrokerLinkPermission } from './brokerLinkPermission.server';
 
@@ -673,7 +673,13 @@ export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,an
   const [context,{data:profile}]=await Promise.all([loadBrokerRitaContext(admin,j.broker_id),admin.from('profiles').select('gender').eq('id',j.broker_id).maybeSingle()]);
   const reply=await generateBrokerAnswer(context,transcript,aiKey);
   if(await superseded())return 'superseded';
-  const answer=stripHebrewNiqqud(reply.text);
+  let answer=stripHebrewNiqqud(reply.text);
+  // The demo link goes out as his own short link, so we can see whether he opened it and what he looked at.
+  if(new RegExp(RITA_DEMO_URL_RE.source).test(answer)){
+    const {data:code,error:codeError}=await admin.rpc('demo_link_code' as never,{_user:j.broker_id} as never);
+    const short=!codeError&&typeof code==='string'?`https://toraff.co.il/d/${code}`:'https://toraff.co.il/d';
+    answer=answer.replace(RITA_DEMO_URL_RE,short);
+  }
   // The link question closes the answer only when it is not already there, the broker has not said no, and he is not busy right now.
   const asksAlready=/קישור|להתחבר|התחברות/.test(answer.split('\n').slice(-2).join(' '));
   const message=withLinkQuestion&&!asksAlready&&!reply.defer?`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`:answer;

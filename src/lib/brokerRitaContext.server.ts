@@ -68,7 +68,9 @@ export async function generateBrokerFollowupText(context: Awaited<ReturnType<typ
   return text;
 }
 
-export const RITA_DEMO_URL='https://toraff.co.il/demo/broker/properties';
+export const RITA_DEMO_URL='https://toraff.co.il/d';
+/** The demo link as Rita writes it (short), or its long form. */
+export const RITA_DEMO_URL_RE=/https:\/\/toraff\.co\.il\/(?:d(?![\w\/])|demo\/broker\/properties)/g;
 
 /** Israel wall clock now, for the model to place a callback time ("in an hour", "Sunday at 10"). */
 function israelNow(){
@@ -99,7 +101,7 @@ export async function generateBrokerAnswer(context: Awaited<ReturnType<typeof lo
   const parsed=await result.output;
   const clean=(s:unknown)=>typeof s==='string'?s.replace(/\s*[—–]\s*|\s--\s/g,', ').trim():'';
   const text=clean(parsed.text);
-  const linkFree=(s:string)=>!/https?:|www\./i.test(s.split(RITA_DEMO_URL).join(''));
+  const linkFree=(s:string)=>!/https?:|www\./i.test(s.replace(RITA_DEMO_URL_RE,''));
   if(!text||text.length>900||!linkFree(text))throw new Error('ההודעה הבאה של ריטה לא נוצרה כראוי; לא נשלח דבר');
   const at=parsed.callback_at?Date.parse(parsed.callback_at):NaN;
   const callbackText=clean(parsed.callback_text);

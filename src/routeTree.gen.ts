@@ -98,6 +98,8 @@ import { Route as ClientsBuyersRouteImport } from './routes/clients/buyers'
 import { Route as ClientsLandlordsRouteImport } from './routes/clients/landlords'
 import { Route as ClientsRentersRouteImport } from './routes/clients/renters'
 import { Route as ClientsSellersRouteImport } from './routes/clients/sellers'
+import { Route as DIndexRouteImport } from './routes/d.index'
+import { Route as DCodeRouteImport } from './routes/d.$code'
 import { Route as DemoIndexRouteImport } from './routes/demo/index'
 import { Route as DemoTypeRouteImport } from './routes/demo/$type'
 import { Route as DeveloperUserIdRouteImport } from './routes/developer/$userId'
@@ -609,6 +611,16 @@ const ClientsSellersRoute = ClientsSellersRouteImport.update({
   path: '/clients/sellers',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DIndexRoute = DIndexRouteImport.update({
+  id: '/d/',
+  path: '/d/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DCodeRoute = DCodeRouteImport.update({
+  id: '/d/$code',
+  path: '/d/$code',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const DemoIndexRoute = DemoIndexRouteImport.update({
   id: '/demo/',
   path: '/demo/',
@@ -1042,6 +1054,7 @@ export interface FileRoutesByFullPath {
   '/clients/landlords': typeof ClientsLandlordsRoute
   '/clients/renters': typeof ClientsRentersRoute
   '/clients/sellers': typeof ClientsSellersRoute
+  '/d/$code': typeof DCodeRoute
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
@@ -1073,6 +1086,7 @@ export interface FileRoutesByFullPath {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
+  '/d/': typeof DIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
@@ -1198,6 +1212,7 @@ export interface FileRoutesByTo {
   '/clients/landlords': typeof ClientsLandlordsRoute
   '/clients/renters': typeof ClientsRentersRoute
   '/clients/sellers': typeof ClientsSellersRoute
+  '/d/$code': typeof DCodeRoute
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
@@ -1229,6 +1244,7 @@ export interface FileRoutesByTo {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
+  '/d': typeof DIndexRoute
   '/demo': typeof DemoIndexRoute
   '/go': typeof GoIndexRoute
   '/my-ads': typeof MyAdsIndexRoute
@@ -1355,6 +1371,7 @@ export interface FileRoutesById {
   '/clients/landlords': typeof ClientsLandlordsRoute
   '/clients/renters': typeof ClientsRentersRoute
   '/clients/sellers': typeof ClientsSellersRoute
+  '/d/$code': typeof DCodeRoute
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
@@ -1386,6 +1403,7 @@ export interface FileRoutesById {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
+  '/d/': typeof DIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
@@ -1513,6 +1531,7 @@ export interface FileRouteTypes {
     | '/clients/landlords'
     | '/clients/renters'
     | '/clients/sellers'
+    | '/d/$code'
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
@@ -1544,6 +1563,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
+    | '/d/'
     | '/demo/'
     | '/go/'
     | '/my-ads/'
@@ -1669,6 +1689,7 @@ export interface FileRouteTypes {
     | '/clients/landlords'
     | '/clients/renters'
     | '/clients/sellers'
+    | '/d/$code'
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
@@ -1700,6 +1721,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
+    | '/d'
     | '/demo'
     | '/go'
     | '/my-ads'
@@ -1825,6 +1847,7 @@ export interface FileRouteTypes {
     | '/clients/landlords'
     | '/clients/renters'
     | '/clients/sellers'
+    | '/d/$code'
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
@@ -1856,6 +1879,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
+    | '/d/'
     | '/demo/'
     | '/go/'
     | '/my-ads/'
@@ -1982,6 +2006,7 @@ export interface RootRouteChildren {
   ClientsLandlordsRoute: typeof ClientsLandlordsRoute
   ClientsRentersRoute: typeof ClientsRentersRoute
   ClientsSellersRoute: typeof ClientsSellersRoute
+  DCodeRoute: typeof DCodeRoute
   DemoTypeRoute: typeof DemoTypeRoute
   DeveloperUserIdRoute: typeof DeveloperUserIdRoute
   GoCodeIdRoute: typeof GoCodeIdRoute
@@ -2013,6 +2038,7 @@ export interface RootRouteChildren {
   SignTokenRoute: typeof SignTokenRoute
   SocialEngagementRoute: typeof SocialEngagementRoute
   TourConfirmTokenRoute: typeof TourConfirmTokenRoute
+  DIndexRoute: typeof DIndexRoute
   DemoIndexRoute: typeof DemoIndexRoute
   GoIndexRoute: typeof GoIndexRoute
   MyAdsIndexRoute: typeof MyAdsIndexRoute
@@ -2674,6 +2700,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ClientsSellersRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/d/': {
+      id: '/d/'
+      path: '/d'
+      fullPath: '/d/'
+      preLoaderRoute: typeof DIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/d/$code': {
+      id: '/d/$code'
+      path: '/d/$code'
+      fullPath: '/d/$code'
+      preLoaderRoute: typeof DCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/demo/': {
       id: '/demo/'
       path: '/demo'
@@ -3222,6 +3262,7 @@ const rootRouteChildren: RootRouteChildren = {
   ClientsLandlordsRoute: ClientsLandlordsRoute,
   ClientsRentersRoute: ClientsRentersRoute,
   ClientsSellersRoute: ClientsSellersRoute,
+  DCodeRoute: DCodeRoute,
   DemoTypeRoute: DemoTypeRoute,
   DeveloperUserIdRoute: DeveloperUserIdRoute,
   GoCodeIdRoute: GoCodeIdRoute,
@@ -3253,6 +3294,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignTokenRoute: SignTokenRoute,
   SocialEngagementRoute: SocialEngagementRoute,
   TourConfirmTokenRoute: TourConfirmTokenRoute,
+  DIndexRoute: DIndexRoute,
   DemoIndexRoute: DemoIndexRoute,
   GoIndexRoute: GoIndexRoute,
   MyAdsIndexRoute: MyAdsIndexRoute,
