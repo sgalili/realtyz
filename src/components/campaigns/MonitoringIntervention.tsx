@@ -1,3 +1,5 @@
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { demoWaMonitorData, demoFbMonitorStack, demoPersonalWaAccounts, DEMO_FB_PAGE } from '@/lib/demoMonitoring';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -28,6 +30,7 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const client = useQueryClient();
+  const demo = usePublicWorkspace();
   const read = useServerFn(readMonitoringActivity);
   const control = useServerFn(controlMonitoringActivity);
   const readWa = useServerFn(readWaGroupMonitor);
@@ -44,9 +47,9 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
   const activity = useQuery({ queryKey: ['monitoring-activity', workspace], enabled: !!workspace, refetchInterval: 10000,
     queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace } }); } });
   const paused = activity.data?.paused ?? true;
-  const wa = useQuery({ queryKey: ['wa-group-monitor', workspace], enabled: !!workspace, refetchInterval: 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return readWa({ data: { workspace } }); } });
-  const fb = useQuery({ queryKey: ['fb-monitor-stack', workspace, 100], enabled: !!workspace, refetchInterval: 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return readFb({ data: { workspace, limit: 100 } }); } });
-  const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', user?.id], enabled: !!user, queryFn: () => readAccounts() });
+  const wa = useQuery({ queryKey: ['wa-group-monitor', workspace], enabled: !!workspace, refetchInterval: demo ? false : 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); if (demo) return Promise.resolve(demoWaMonitorData(workspace)); return readWa({ data: { workspace } }); } });
+  const fb = useQuery({ queryKey: ['fb-monitor-stack', workspace, 100], enabled: !!workspace, refetchInterval: demo ? false : 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); if (demo) return Promise.resolve(demoFbMonitorStack(workspace)); return readFb({ data: { workspace, limit: 100 } }); } });
+  const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', user?.id, demo ? 'demo' : 'live'], enabled: !!user || !!demo, queryFn: () => demo ? Promise.resolve(demoPersonalWaAccounts()) : readAccounts() });
   const accounts = accountsQuery.data ?? [];
   const resolvedAccountId = accountId ?? accounts.find(account => !account.secondary)?.id ?? null;
   const shownPhone = accounts.find(account => account.id === resolvedAccountId && !!account.phone && isPersonalWaAccountUsable(account))?.phone ?? null;
@@ -68,9 +71,9 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
 
   const usable = accounts.filter(account => !!account.phone && isPersonalWaAccountUsable(account));
   const activeAccount = accounts.find(account => account.id === resolvedAccountId);
-  const pages = fb.data?.pages ?? [];
+  const pages = (fb.data?.pages ?? (demo ? [DEMO_FB_PAGE] : [])) as typeof DEMO_FB_PAGE[];
   const activePage = pages.find(page => page.page_id === pageId) ?? pages[0] ?? null;
-  return <section dir="rtl" className="mx-auto w-full max-w-3xl pb-28 pt-[15px]">
+  return <section dir="rtl" className="mx-auto w-full max-w-3xl pb-28 pt-[25px]">
     <Tabs value={tab} onValueChange={value => { setTab(value as 'whatsapp' | 'facebook'); setMenu(null); }} dir="rtl">
       <div className="monitor-source-tabs sticky top-0 z-30 bg-background pb-2">
         <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 border-0 bg-transparent p-0">

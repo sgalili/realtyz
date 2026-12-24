@@ -626,12 +626,19 @@ export function PageHero() {
   void isPropertyDetail;
   // Inside a channel the title names it ("קמפיינים בוואטסאפ שלי") and counts only its campaigns.
   // The demo can keep the channel only in the browser's own address, so it is read from there too.
+  // The demo changes the address outside the router, so the hero follows the live address (back included) and never keeps a stale channel title.
+  const [liveSearch, setLiveSearch] = React.useState(() => typeof window !== "undefined" ? window.location.search : "");
+  React.useEffect(() => {
+    const sync = () => setLiveSearch(current => current === window.location.search ? current : window.location.search);
+    window.addEventListener("popstate", sync); const timer = window.setInterval(sync, 300);
+    return () => { window.removeEventListener("popstate", sync); window.clearInterval(timer); };
+  }, []);
   const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns")
-    ? campaignChannelFromSearch(searchParams) ?? (typeof window !== "undefined" ? campaignChannelFromSearch(new URLSearchParams(window.location.search)) : null)
+    ? campaignChannelFromSearch(searchParams) ?? campaignChannelFromSearch(new URLSearchParams(liveSearch))
     : null;
   const { data: sidebarCounts } = useSidebarCounts();
   // Email and SMS have no published feed of their own, yet their page is titled by the channel too.
-  const composeChannel = isPostsPage && location.pathname.startsWith("/campaigns") && !campaignChannel ? (searchParams.get("channel") ?? (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("channel") : null)) : null;
+  const composeChannel = isPostsPage && location.pathname.startsWith("/campaigns") && !campaignChannel ? (searchParams.get("channel") ?? new URLSearchParams(liveSearch).get("channel")) : null;
   const composeTitle = composeChannel === "email" ? "קמפיינים בדואר אלקטרוני" : composeChannel === "sms" ? "קמפיינים במסרונים" : null;
   // Rita's WhatsApp is the official Meta line, so its icon is Meta's.
   const heroChannelIcon = campaignChannel ? (campaignChannel === "whatsapp-official" ? "meta" : campaignChannel.startsWith("whatsapp") ? "whatsapp" : campaignChannel) : composeTitle ? composeChannel : null;
@@ -735,14 +742,6 @@ export function PageHero() {
           {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}
           {access.projects && location.pathname === '/developer-dashboard' && <HeroSearchToggle emptyKey="developer-projects" open={searchParams.get('search') === '1'} label="חיפוש פרויקטים" controls="developer-project-search" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); if (next.get('search') === '1') next.delete('search'); else next.set('search', '1'); return next; }, { replace: true })} />}
           {access.properties && location.pathname === '/properties' && <PropertiesHeroSearchButton />}
-          {/* Inside a channel's campaign creation: opposite the back arrow, the channel's campaign history and reports (sent, queued, scheduled). */}
-          {campaignChannel && !(searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
-            <Button size="icon" variant="ghost" aria-label="דוחות והיסטוריית הקמפיינים בערוץ" title="דוחות והיסטוריית הקמפיינים"
-              className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
-              onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>
-              <History className="!h-6 !w-6" strokeWidth={2.2} />
-            </Button>
-          )}
           {(location.pathname === '/affiliate' || location.pathname.startsWith('/affiliate-network')) && <AffiliateProgramHelp />}
           {false && isMyAdsPage && (
             <Button
@@ -929,6 +928,14 @@ export function PageHero() {
 
         {/* Visual left (RTL flex end): page-specific action button */}
         <div className="relative z-30 flex items-center justify-end gap-2" style={{ marginLeft: "-5px" }}>
+          {/* Inside a channel's campaign pages, on the hero's left: the channel's campaign history and reports (sent, queued, scheduled). */}
+          {campaignChannel && !(searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
+            <Button size="icon" variant="ghost" aria-label="דוחות והיסטוריית הקמפיינים בערוץ" title="דוחות והיסטוריית הקמפיינים"
+              className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
+              onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>
+              <History className="!h-6 !w-6" strokeWidth={2.2} />
+            </Button>
+          )}
           {location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !searchParams.get('session') && !searchParams.get('user') && <RitaChatsHeroSortButton />}
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
