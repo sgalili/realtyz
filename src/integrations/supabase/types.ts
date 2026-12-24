@@ -15578,6 +15578,14 @@ export type Database = {
         Args: Record<PropertyKey, never>
         Returns: Json
       }
+      broker_conversation_followup_candidates: {
+        Args: { _limit?: number }
+        Returns: {
+          broker_id: string
+          last_user_text: string
+          phone: string
+        }[]
+      }
       broker_gender_dictionary: { Args: { _full: string }; Returns: string }
       broker_gender_name_key: { Args: { _full: string }; Returns: string }
       broker_license_approved_for: {
@@ -17636,6 +17644,10 @@ export type Database = {
       internal_call_headers: { Args: Record<PropertyKey, never>; Returns: Json }
       invite_friend_ready: { Args: { _user: string }; Returns: boolean }
       invited_broker_call_phone: { Args: { _broker: string }; Returns: string }
+      invited_greeting_name: {
+        Args: { _broker?: string; _code?: string }
+        Returns: string
+      }
       is_admin_or_above: { Args: { _uid: string }; Returns: boolean }
       is_affiliate: { Args: { _user_id?: string }; Returns: boolean }
       is_ai_autopilot_enabled: { Args: { _user_id: string }; Returns: boolean }
