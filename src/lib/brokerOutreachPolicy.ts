@@ -187,7 +187,7 @@ export function brokerRemovalConfirmation(gender: unknown): string {
   const female = normalizeRitaGender(gender) === 'female';
   return [
     `תודה על הזמן שהקדשת 🙏 הסרנו אותך מהרשימה, ולא נפנה ${female ? 'אלייך' : 'אליך'} יותר.`,
-    `אם בכל זאת ${female ? 'תרצי' : 'תרצה'} להציץ, הכול מחכה באתר: toraff.co.il`,
+    `אם בכל זאת ${female ? 'תרצי' : 'תרצה'} להציץ, הכול מחכה באתר: https://toraff.co.il`,
     `ואפשר לפנות אליי מתי ${female ? 'שתרצי' : 'שתרצה'}, אני כאן תמיד בשבילך.`,
     '',
     'ריטה מטוראף',
