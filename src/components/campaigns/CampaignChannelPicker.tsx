@@ -4,8 +4,6 @@ import { ArrowLeft } from 'lucide-react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { Button } from '@/components/ui/button';
 import { CampaignServiceIcon } from './CampaignServiceIcon';
-import { useCampaignPricing } from '@/hooks/useCampaignPricing';
-import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
 import { FacebookPageSelector } from './FacebookPageSelector';
 import { inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCollection';
 import { BrandLogo } from '@/components/social/BrandLogo';
@@ -54,7 +52,6 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
   backLabel?: string;
   whatsappSource?: WhatsAppCampaignSource;
 }) {
-  const { data: prices = [], isLoading, isError, refetch } = useCampaignPricing();
   const { data: sidebarCounts } = useSidebarCounts();
   /** Live and scheduled campaigns of a tile's channel; WhatsApp joins personal and official. */
   const channelCount = (id: DistributionChannel) => {
@@ -64,32 +61,21 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
     return keys.reduce((sum, k) => sum + (live?.[k] ?? 0) + (planned?.[k] ?? 0), 0);
   };
   const channel = DISTRIBUTION_CHANNELS.find((item) => item.id === selected);
-  const price = channel ? campaignServicePrice(channel.id, prices) : null;
-  const priceLabel = price ? <><span className="text-base font-bold text-foreground">{formatCampaignCredits(price.credits)}</span> ל{price.unit}</> : 'המחירון אינו זמין';
   const [heroHost, setHeroHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHeroHost(document.getElementById('campaign-hero-back')); }, []);
   const back = channel ? <Button type="button" variant="ghost" size="icon" onClick={onBack} aria-label={backLabel} title={backLabel} className={heroHost ? 'h-10 w-10 shrink-0 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground' : 'shrink-0'}><ArrowLeft className={heroHost ? '!h-6 !w-6' : ''} strokeWidth={2.5} /></Button> : null;
   return (
     <section className="mx-auto w-full max-w-3xl space-y-6" dir="rtl">
       {heroHost ? back && createPortal(back, heroHost) : back}
-      {channel && channel.id !== 'whatsapp' && <div className="min-w-0">
-        <div className="flex min-w-0 items-center gap-3">
-          <h2 className="flex min-w-0 flex-1 items-center gap-2 text-xl font-bold text-foreground">
-            <CampaignServiceIcon channel={channel.id} className="h-6 w-6 shrink-0" />
-            <span className="min-w-0">{`קמפיין · ${channel.label}`}</span>
-            <span className="ms-auto shrink-0 whitespace-nowrap text-sm font-normal text-muted-foreground">{priceLabel}</span>
-          </h2>
-        </div>
-        {channel.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
-      </div>}
+      {/* The page is titled in the blue hero only; prices show when a campaign is confirmed, not in the header. */}
+      {channel?.id === 'facebook' && <FacebookPageSelector hideConnectButton />}
       {!channel && <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {DISTRIBUTION_CHANNELS.map((item) => {
-          const configured = campaignServicePrice(item.id, prices);
           return <div key={item.id} className="relative"><Button type="button" variant="outline" onClick={() => { if (!showInventoryComingSoon(item.id)) onSelect(item.id); }} aria-label={`בחירת ${item.label}`}
             className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent focus-visible:ring-primary [&_svg]:size-7">
             <CampaignServiceIcon channel={item.id} className="h-7 w-7" />
             <span className="flex flex-col items-center justify-center gap-1"><span className="text-base font-semibold">{item.label}</span>
-            <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">{inventoryToolLocked(item.id) ? 'ייפתח בקרוב' : configured ? `${formatCampaignCredits(configured.credits)} ל${configured.unit}` : isLoading ? 'טוען מחיר…' : 'המחירון אינו זמין'}</span></span>
+            <span className="whitespace-nowrap text-xs font-normal text-muted-foreground">{inventoryToolLocked(item.id) ? 'ייפתח בקרוב' : ''}</span></span>
           </Button>
           {/* Only when the channel has campaigns: "43 קמפיינים" and an arrow head, leading to that channel's campaign history. */}
           {(() => { const n = sidebarCounts ? channelCount(item.id) : 0; if (n <= 0) return null; const url = new URL(campaignChannelListUrl((item.id === 'whatsapp' ? 'whatsapp-personal' : item.id) as CampaignChannelId), 'https://x');
@@ -100,7 +86,6 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
         })}
         <div className="relative"><Button asChild variant="outline" className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות בקבוצות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות בקבוצות</span></Link></Button><Link to="/monitoring" aria-label="ניטור חדש בקבוצות" title="ניטור חדש בקבוצות" className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full after:absolute after:-inset-2 after:content-[''] hover:opacity-80"><TonePlus tone="monitoring" /></Link></div>
       </div>}
-      {isError && <Button variant="link" onClick={() => void refetch()}>טעינת המחירון מחדש</Button>}
     </section>
   );
 }
