@@ -55,6 +55,8 @@ export function useDeployDot(): 'none' | 'new' | 'running' | 'overdue' {
   // While a run is going it stays green, also as parts of it finish one by one. Red only when something is pending
   // that the run in progress did not include (a new item arrived after "I ran it").
   if (!runningPrompt) return 'new';
+  // Three minutes since "I ran it" and still pending: orange, whatever else arrived meanwhile.
+  { const at = readStepAt(); if (at && now - at > 3 * 60_000) return 'overdue'; }
   if (!data) { const at = readStepAt(); return at && now - at > 3 * 60_000 ? 'overdue' : 'running'; }
   const notInRun = [...migrations, ...functions].some(n => !runningPrompt.includes(n));
   if (notInRun) return 'new';
