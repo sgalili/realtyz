@@ -33,7 +33,7 @@ import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.t
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
 import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
-reportDeployed('meta-wa-webhook', '2026-12-24h');
+reportDeployed('meta-wa-webhook', '2026-12-24i');
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -270,6 +270,8 @@ Deno.serve(async (req) => {
                 if(file&&ritaInbound){const stored=await storeMediaBytes(admin,file,inboundId,media.name);if(stored)await admin.from('rita_live_messages').update({media:stored}).eq('id',ritaInbound.id);}
                 mediaContent=file?await readMediaContent({kind:media.kind,bytes:file.bytes,mime:file.mime}):null;
                 mediaText=mediaMessageText({kind:media.kind,name:media.name,caption:media.caption,content:mediaContent});
+                // A voice note's transcript stays in Rita's chat, so the Super Admin can read what was said.
+                if(ritaInbound&&mediaContent&&media.kind==='audio'){const {error:tErr}=await admin.from('rita_live_messages').update({content:`🎤 ${mediaContent.slice(0,4000)}`}).eq('id',ritaInbound.id);if(tErr)console.error('[rita-transcript] voice',tErr.message);}
                 console.log('[rita-media] inbound file',{kind:media.kind,downloaded:Boolean(file),read:Boolean(mediaContent),rita:Boolean(ritaInbound||visitorSession)});
               }
               // An answer about Rita's proactive follow-ups ("כן", "הפסק", "הגדרות", the menu numbers) is handled here and goes no further.
