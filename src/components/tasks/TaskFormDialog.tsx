@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { dialogParts } from '@/components/ui/inline-dialog';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -115,6 +116,7 @@ export default function TaskFormDialog({
   onTypeChange?: (type: string | null) => void;
 }) {
   const D = dialogParts(inline, () => onOpenChange(false));
+  const demo = !!usePublicWorkspace();
   const ownerId = useActiveWorkspaceOwnerId();
   const [lead, setLead] = useState<TaskLeadLite | null>(null);
   const [leadQuery, setLeadQuery] = useState('');
@@ -232,25 +234,8 @@ export default function TaskFormDialog({
     }
   };
 
-  return (
-    <D.Root open={open} onOpenChange={onOpenChange}>
-      <D.Content dir="rtl" className="max-h-[90vh] overflow-y-auto text-right sm:max-w-md">
-        <D.Header className="pe-0 text-right">
-          <D.Title className="sr-only">{title}</D.Title>
-          {/* Four equal tiles across the full width; the calendar lives with the date below. */}
-          <div role="radiogroup" aria-label="סוג המשימה" className="grid w-full grid-cols-4 gap-2">
-            {TASK_TYPE_OPTIONS.map(({ value, label, icon: Icon, text: tone, solid }) => {
-              const chosen = actionType === value;
-              return <button key={value} type="button" role="radio" aria-checked={chosen} title={label} onClick={() => setActionType(chosen ? '' : value)} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 text-xs font-semibold transition-colors', chosen ? solid : 'border-input bg-background text-foreground hover:bg-muted')}>
-                <Icon className={cn('h-5 w-5', !chosen && tone)} aria-hidden="true" />
-                <span className="w-full text-center leading-tight">{label}</span>
-              </button>;
-            })}
-          </div>
-        </D.Header>
-
-        <div className="space-y-3">
-          {!personal && !(lockLead && lead) && <div className="space-y-2">
+  const leadBlock = (
+          <>{!personal && !(lockLead && lead) && <div className="space-y-2">
             {lead ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -277,7 +262,7 @@ export default function TaskFormDialog({
                   <Input
                     value={leadQuery}
                     onChange={(e) => setLeadQuery(e.target.value)}
-                    placeholder="חיפוש לפי שם או טלפון"
+                    placeholder="שיוך לאיש קשר"
                     className="pe-10"
                   />
                   {/* At the end of the field: the whole client list, to pick without typing. */}
@@ -309,11 +294,37 @@ export default function TaskFormDialog({
                 )}
               </>
             )}
-          </div>}
+          </div>}</>
+  );
+  const opened = !!(actionType || text);
+  const typeLabel = TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? null;
+  // There is no "מטלה": the button names the chosen type (סיור, משימה, שיחה, הערה).
+  const shownLabel = typeLabel ? submitLabel.replace(/המטלה|מטלה|המשימה/, typeLabel) : submitLabel;
+  const canSave = !!text.trim() && !!when;
 
+  return (
+    <D.Root open={open} onOpenChange={onOpenChange}>
+      <D.Content dir="rtl" className="max-h-[90vh] overflow-y-auto text-right sm:max-w-md">
+        <D.Header className="pe-0 text-right">
+          <D.Title className="sr-only">{title}</D.Title>
+          {/* First the contact it belongs to, then the four types; the rest opens once a type is picked. */}
+          <div className="mb-3 empty:hidden">{leadBlock}</div>
+          <div role="radiogroup" aria-label="סוג המשימה" className="grid w-full grid-cols-4 gap-2">
+            {TASK_TYPE_OPTIONS.map(({ value, label, icon: Icon, text: tone, solid }) => {
+              const chosen = actionType === value;
+              return <button key={value} type="button" role="radio" aria-checked={chosen} title={label} onClick={() => setActionType(chosen ? '' : value)} className={cn('flex min-h-[60px] min-w-0 flex-col items-center justify-center gap-1 rounded-lg border px-1 text-xs font-semibold transition-colors', chosen ? solid : 'border-input bg-background text-foreground hover:bg-muted')}>
+                <Icon className={cn('h-5 w-5', !chosen && tone)} aria-hidden="true" />
+                <span className="w-full text-center leading-tight">{label}</span>
+              </button>;
+            })}
+          </div>
+        </D.Header>
+
+        <div className="space-y-3">
           {/* The text opens only once a type is chosen; an edited item with text keeps it open. */}
           {(actionType || text) && <Textarea aria-label="משימה או תזכורת" placeholder={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? 'משימה או תזכורת'} value={text} onChange={(e) => setText(e.target.value)} rows={4} className="resize-none" />}
 
+          {opened && <>
           {/* Day in words (today by default, or tomorrow); beyond 48 hours a date is picked. */}
           <div className={cn('grid min-w-0 gap-2', personal ? 'grid-cols-[minmax(0,1fr)_92px]' : 'grid-cols-[minmax(0,1fr)_92px_40px]')}>
             <Select value={dayChoice(when)} onValueChange={v => { if (v !== 'today') setIsNow(false); const time = when.slice(11, 16) || '09:00'; if (v === 'today') setWhen(`${localDay(0)}T${time}`); else if (v === 'tomorrow') setWhen(`${localDay(1)}T${time}`); else setWhen(`${localDay(2)}T${time}`); }}>
@@ -348,11 +359,13 @@ export default function TaskFormDialog({
             </SelectContent>
           </Select>}
 
+          </>}
           {footerNote && <p className="text-sm text-muted-foreground">{footerNote}</p>}
-          <Button className="w-full text-[17px] font-bold" onClick={submit} disabled={saving}>
+          {/* Faded green until the minimum is filled in; in the demo it says it cannot save there. */}
+          {opened && <Button variant="success" className="w-full text-[17px] font-bold disabled:opacity-45" onClick={submit} disabled={saving || !canSave}>
             {saving && <Loader2 className="me-2 h-4 w-4 animate-spin" />}
-            {submitLabel}
-          </Button>
+            {shownLabel}{demo ? ' (לא אפשרי במצב הדגמה)' : ''}
+          </Button>}
         </div>
       </D.Content>
     </D.Root>

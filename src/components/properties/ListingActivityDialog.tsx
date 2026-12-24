@@ -1,14 +1,15 @@
 // One place for everything that happened around a property: shares, leads, interested visitors, tours and calls.
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
-import { CalendarCheck, ChevronDown, Eye, Loader2, Phone, Share2, UserPlus } from 'lucide-react';
+import { CalendarCheck, ChevronDown, Eye, Loader2, Megaphone, Phone, Share2, UserPlus } from 'lucide-react';
+import { CAMPAIGN_CHANNELS, campaignChannelOf } from '@/lib/campaignChannels';
 import { useState, type ReactNode } from 'react';
 import { publicUrl } from '@/lib/publicUrl';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 
-type Item = { key: string; at: string; kind: 'share' | 'lead' | 'interest' | 'tour' | 'call'; title: string; detail?: string; leadId?: string | null; facts: Fact[] };
+type Item = { key: string; at: string; kind: 'share' | 'lead' | 'interest' | 'tour' | 'call' | 'campaign'; title: string; detail?: string; leadId?: string | null; facts: Fact[] };
 
 const KIND: Record<Item['kind'], { label: string; icon: ReactNode; tone: string }> = {
   share: { label: 'שיתופים', icon: <Share2 />, tone: 'text-[#ff5fa8]' },
@@ -16,6 +17,7 @@ const KIND: Record<Item['kind'], { label: string; icon: ReactNode; tone: string 
   interest: { label: 'מתעניינים', icon: <Eye />, tone: 'text-warning' },
   tour: { label: 'סיורים', icon: <CalendarCheck />, tone: 'text-sale' },
   call: { label: 'שיחות', icon: <Phone />, tone: 'text-lead-phone' },
+  campaign: { label: 'קמפיינים', icon: <Megaphone />, tone: 'text-[#f97316]' },
 };
 
 type Fact = { label: string; value: string; link?: boolean };
@@ -60,12 +62,13 @@ export function ListingActivityDialog({ listingId, title, open, onOpenChange, in
     enabled: open,
     staleTime: 30_000,
     queryFn: async () => {
-      const [shares, links, interest, tours, calls] = await Promise.all([
+      const [shares, links, interest, tours, calls, campaigns] = await Promise.all([
         rows(supabase.from('property_shares').select('id, created_at, lead_phone, views_count, token, expires_at, updated_at').eq('listing_id', listingId).order('created_at', { ascending: false }).limit(100)),
         rows(supabase.from('lead_listings').select('id, created_at, lead_id, relation').eq('listing_id', listingId).order('created_at', { ascending: false }).limit(100)),
         rows(supabase.from('public_listing_interest').select('id, created_at, visitor_name, visitor_phone, lead_id, intent, callback_window, rita_engaged_at, unlocked_at').eq('listing_id', listingId).order('created_at', { ascending: false }).limit(100)),
         rows(supabase.from('property_tours').select('id, created_at, scheduled_at, client_name, client_phone, lead_id, status, property_address').eq('listing_id', listingId).order('scheduled_at', { ascending: false }).limit(100)),
         rows(supabase.from('rita_call_contexts').select('id, created_at, full_name, lead_phone, lead_id, direction, transcript_summary, status').eq('property_id', listingId).order('created_at', { ascending: false }).limit(100)),
+        rows((supabase.from('campaign_logs') as any).select('id, created_at, channel, campaign_name, status, total_sent, view_count').eq('listing_id', listingId).order('created_at', { ascending: false }).limit(100) as PromiseLike<{ data: { id: string; created_at: string; channel: string | null; campaign_name: string | null; status: string | null; total_sent: number | null; view_count: number | null }[] | null; error: unknown }>),
       ]);
       const leadIds = [...new Set(links.map(l => l.lead_id).filter(Boolean))] as string[];
       const leads = leadIds.length ? await rows(supabase.from('leads').select('id, full_name, phone_number').in('id', leadIds)) : [];
@@ -80,13 +83,15 @@ export function ListingActivityDialog({ listingId, title, open, onOpenChange, in
           facts: facts([['מועד', stamp(t.scheduled_at)], ['כתובת', t.property_address], ['טלפון', t.client_phone ? formatPhoneDisplay(t.client_phone) : null], ['סטטוס', t.status], ['נקבע', stamp(t.created_at)]]) })),
         ...calls.map(c => ({ key: `c${c.id}`, at: c.created_at, kind: 'call' as const, title: c.full_name || formatPhoneDisplay(c.lead_phone), detail: c.direction === 'inbound' ? 'שיחה נכנסת' : 'שיחה יוצאת', leadId: c.lead_id,
           facts: facts([['סיכום', c.transcript_summary], ['טלפון', c.lead_phone ? formatPhoneDisplay(c.lead_phone) : null], ['סטטוס', c.status]]) })),
+        ...campaigns.map(c => { const channel = CAMPAIGN_CHANNELS.find(x => x.id === campaignChannelOf(c.channel))?.label ?? 'פייסבוק'; const scheduled = /schedul|pending|queued/i.test(String(c.status ?? '')); return { key: `m${c.id}`, at: c.created_at, kind: 'campaign' as const, title: `קמפיין ב${channel.replace(/^הוואטסאפ שלי$/, 'וואטסאפ האישי')}`, detail: scheduled ? 'מתוזמן' : c.total_sent ? `נשלח אל ${c.total_sent}` : c.view_count ? `${c.view_count} צפיות` : 'פורסם',
+          facts: facts([['קמפיין', c.campaign_name], ['ערוץ', channel], ['סטטוס', scheduled ? 'מתוזמן' : /fail|error/i.test(String(c.status ?? '')) ? 'נכשל' : 'פורסם'], ['נשלח אל', c.total_sent ? String(c.total_sent) : null], ['צפיות', c.view_count ? String(c.view_count) : null]]) }; }),
       ].filter(item => item.at).sort((a, b) => b.at.localeCompare(a.at));
       return items;
     },
   });
   const counts = (Object.keys(KIND) as Item['kind'][]).map(kind => ({ kind, count: (data ?? []).filter(i => i.kind === kind).length }));
   const body = <>
-      <div className="grid grid-cols-5 gap-1 text-center">
+      <div className="grid grid-cols-3 gap-1 text-center sm:grid-cols-6">
         {counts.map(({ kind, count }) => <div key={kind} className="rounded-lg border bg-muted/30 px-1 py-2">
           <span className={`mx-auto flex h-5 w-5 items-center justify-center [&_svg]:h-5 [&_svg]:w-5 ${KIND[kind].tone}`}>{KIND[kind].icon}</span>
           <div className="mt-1 text-lg font-bold tabular-nums">{count}</div>

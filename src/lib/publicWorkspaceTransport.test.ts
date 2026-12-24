@@ -31,8 +31,8 @@ describe('isolated registered-screen simulation', () => {
     const store = createPublicWorkspaceData('broker');
     expect(store.listings.filter(row => row.deal_type === 'sale')).toHaveLength(5);
     expect(store.listings.filter(row => row.deal_type === 'rent')).toHaveLength(3);
-    expect(store.listings.every(row => row.photos.length >= 6 && row.photos.length <= 10)).toBe(true);
-    expect(store.tables.campaign_logs?.every(row => row.media_urls.length >= 6 && row.media_urls.length <= 10)).toBe(true);
+    expect(store.listings.every(row => row.photos.length >= 5 && row.photos.length <= 6)).toBe(true);
+    expect(store.tables.campaign_logs?.every(row => row.media_urls.length >= 5 && row.media_urls.length <= 6)).toBe(true);
     expect(store.tables.platform_settings?.[0]?.enable_ai_autopilot).toBe(true);
   });
   it('uses distinct gender-matched contacts and preserves the persona profile gender', () => {

@@ -285,9 +285,21 @@ function CampaignsHeroAddButton() {
   // step of the campaign (the steps change the address and drop the navigation state, so it is kept for the visit).
   const stateOrigin = readReturn(location.state);
   // The channel picker starts a fresh visit: an older origin no longer applies.
-  React.useEffect(() => { if (!searchParams.get('channel') && !stateOrigin) { try { window.sessionStorage.removeItem('campaign-return'); } catch { /* optional */ } } }, [searchParams, stateOrigin]);
+  // A channel's history (or one property's campaigns) is a step of its own: back returns where it was opened from.
+  const historyView = searchParams.get('view') === 'campaigns' || (searchParams.get('tab') === 'published' && !!searchParams.get('feed'));
+  React.useEffect(() => { if (!searchParams.get('channel') && !historyView && !stateOrigin) { try { window.sessionStorage.removeItem('campaign-return'); } catch { /* optional */ } } }, [searchParams, stateOrigin]);
   React.useEffect(() => { if (stateOrigin?.returnTo) { try { window.sessionStorage.setItem('campaign-return', JSON.stringify(stateOrigin)); } catch { /* optional */ } } }, [stateOrigin?.returnTo]);
-  const origin = stateOrigin ?? (() => { if (!searchParams.get('channel')) return null; try { return readReturn(JSON.parse(window.sessionStorage.getItem('campaign-return') ?? 'null')); } catch { return null; } })();
+  const origin = stateOrigin ?? (() => { if (!searchParams.get('channel') && !historyView) return null; try { return readReturn(JSON.parse(window.sessionStorage.getItem('campaign-return') ?? 'null')); } catch { return null; } })();
+  if (historyView) {
+    const back = () => {
+      if (origin?.returnTo) { try { window.sessionStorage.removeItem('campaign-return'); } catch { /* optional */ } navigate(origin.returnTo, { state: { restoreScroll: origin.returnScroll ?? 0 } }); return; }
+      const idx = (window.history.state as { idx?: number } | null)?.idx;
+      if (typeof idx === 'number' && idx > 0) { navigate(-1); return; }
+      const next = new URLSearchParams(searchParams); next.delete('view'); next.delete('listing'); if (next.get('tab') === 'published') next.set('tab', 'broadcast');
+      navigate(`${location.pathname}?${next.toString()}`);
+    };
+    return <Button size="icon" variant="ghost" onClick={back} aria-label="חזרה" title="חזרה" className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-5 !w-5" strokeWidth={2.5} /></Button>;
+  }
   // Inside a specific channel view the hero offers a back action to the channel picker.
   if (searchParams.get('channel')) {
     return (
@@ -726,19 +738,6 @@ export function PageHero() {
               <History className="!h-6 !w-6" strokeWidth={2.2} />
             </Button>
           )}
-          {/* In the channel's history view the same spot becomes an arrow back to where the user came from. */}
-          {campaignChannel && (searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
-            <Button size="icon" variant="ghost" aria-label="חזרה לעמוד הקודם" title="חזרה"
-              className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
-              onClick={() => {
-                const idx = (window.history.state as { idx?: number } | null)?.idx;
-                if (typeof idx === 'number' && idx > 0) { navigate(-1); return; }
-                const next = new URLSearchParams(searchParams); next.delete('view'); if (next.get('tab') === 'published') next.set('tab', 'broadcast');
-                navigate(`${location.pathname}?${next.toString()}`);
-              }}>
-              <ArrowRight className="!h-6 !w-6" strokeWidth={2.2} />
-            </Button>
-          )}
           {(location.pathname === '/affiliate' || location.pathname.startsWith('/affiliate-network')) && <AffiliateProgramHelp />}
           {false && isMyAdsPage && (
             <Button
@@ -990,7 +989,7 @@ export function PageHero() {
           {/* A client card always offers a way back, however it was reached: the saved origin, else browser history, else the clients list. */}
           {/^\/lead-crm\/[^/]+/.test(location.pathname) && !crmChatReturn && !dashboardDestination && <Button size="icon" variant="ghost" onClick={() => { if (origin) { void goBackToOrigin(); return; } const index = (location.state as { __TSR_index?: number } | null)?.__TSR_index; if ((typeof index === 'number' && index > 0) || window.history.length > 1) navigate(-1); else navigate('/clients/buyers'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {isPostsPage && <div id="campaign-hero-back" className="flex items-center" />}
-          {isPostsPage && campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined) && <CampaignsHeroAddButton />}
+          {isPostsPage && (searchParams.get('view') === 'campaigns' || campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined)) && <CampaignsHeroAddButton />}
           {isMonitoringPage && <Button size="icon" variant="ghost" onClick={() => { const currentIndex = location.state?.__TSR_index; if (typeof currentIndex === 'number' && currentIndex > 0) navigate(-1); else navigate('/campaigns?tab=create'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {!dashboardDestination && origin && !(ritaChatHero && location.pathname.startsWith('/super-admin')) && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !isMonitoringPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button
