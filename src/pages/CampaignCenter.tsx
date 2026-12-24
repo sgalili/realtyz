@@ -5130,7 +5130,7 @@ const PublishedFeed = ({
     // they are a member of.
     const data = await fetchAllPages<any>((from, to) => supabase
       .from('campaign_logs')
-      .select('id, user_id, campaign_name, channel, message_body, created_at, provider_message_id, provider_response, media_urls, is_archived, like_count, comment_count, share_count, view_count, metrics_updated_at, status, failure_reason, sent_at, group_ids, series_id')
+      .select('id, user_id, campaign_name, channel, message_body, created_at, provider_message_id, provider_response, media_urls, is_archived, like_count, comment_count, share_count, view_count, metrics_updated_at, status, failure_reason, sent_at, group_ids, series_id, listing_id')
       .eq('workspace_owner_id', ownerScope)
       .eq('is_archived', false)
       .order('created_at', { ascending: false })
@@ -6262,7 +6262,12 @@ const PublishedFeed = ({
     if (rows === null) return;
     if (channelTab !== 'all' && channelTab !== feedChannel && !campaignChannelTabs(networkRows, channelTab).some((tab) => tab.id === channelTab)) { setChannelTab('all'); setStatusClass('all'); }
   }, [rows, networkRows, channelTab, feedChannel]);
-  const filteredRows = useMemo(() => filterCampaignRows(networkRows, channelTab, channelTab === 'all' ? 'all' : statusClass).filter((row) => channelTab !== 'all' || !hiddenChannels.has(campaignChannelOf(row.channel) as CampaignChannelId)), [networkRows, channelTab, statusClass, hiddenChannels]);
+  // Opened from a property card: only that property's campaigns.
+  const [feedParams] = useSearchParams();
+  const onlyListing = feedParams.get('listing');
+  const filteredRows = useMemo(() => filterCampaignRows(networkRows, channelTab, channelTab === 'all' ? 'all' : statusClass).filter((row) => channelTab !== 'all' || !hiddenChannels.has(campaignChannelOf(row.channel) as CampaignChannelId)).filter((row) => !onlyListing || (row as { listing_id?: string | null }).listing_id === onlyListing), [networkRows, channelTab, statusClass, hiddenChannels, onlyListing]);
+  // A single campaign of that property opens by itself.
+  useEffect(() => { if (onlyListing && filteredRows.length === 1) setExpanded({ [filteredRows[0]!.id]: true }); }, [onlyListing, filteredRows]);
 
   // Blocking loader ONLY on a true cold start: no cached rows in memory AND
   // the initial background load is still in-flight. As soon as we have any

@@ -192,8 +192,21 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     let unlock: (() => void) | null = null;
     const lock = window.setTimeout(() => { unlock = lockPageScroll(scroller); }, 450);
     const fixedBottom = Array.from(document.querySelectorAll<HTMLElement>('footer, [data-fixed-bottom]')).filter(f => getComputedStyle(f).position === 'fixed').reduce((h, f) => Math.max(h, window.innerHeight - f.getBoundingClientRect().top), 0);
-    const top = Math.max(0, labelsBottom());
-    el.style.maxHeight = `${Math.max(320, Math.round(window.innerHeight - top - fixedBottom))}px`;
+    // Sized, and kept right under the labels, again whenever anything above moves (the rotating tips, photos,
+    // the address bar): measured once while the page was still loading, the card stayed half under the hero, locked.
+    const fit = () => {
+      const top = Math.max(0, labelsBottom());
+      el.style.maxHeight = `${Math.max(320, Math.round(window.innerHeight - top - fixedBottom))}px`;
+      const off = Math.round(el.getBoundingClientRect().top - top);
+      if (Math.abs(off) > 1) scroller.scrollBy({ top: off });
+    };
+    fit();
+    const refit = window.setTimeout(fit, 500);
+    const refitLate = window.setTimeout(fit, 1500);
+    const above = [document.querySelector('[data-page-hero]'), document.querySelector('[data-sticky-labels]'), document.querySelector('[data-testid="property-filter-row"]'), scroller.firstElementChild].filter(Boolean) as Element[];
+    const layout = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(() => window.requestAnimationFrame(fit)) : null;
+    above.forEach(node => layout?.observe(node));
+    window.addEventListener('resize', fit);
     // The open row starts the visible area, with no part of the row above it, also once a row closing above it has shrunk.
     const alignRow = () => { const row = el.querySelector<HTMLElement>('tr[data-open-row]'); if (row) el.scrollTo({ top: row.offsetTop, behavior: 'smooth' }); };
     const first = window.requestAnimationFrame(alignRow);
@@ -204,7 +217,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
     measure();
     const observer = row && typeof ResizeObserver !== 'undefined' ? new ResizeObserver(measure) : null;
     if (row) observer?.observe(row);
-    return () => { window.cancelAnimationFrame(first); window.clearTimeout(settle); window.clearTimeout(lock); unlock?.(); observer?.disconnect(); };
+    return () => { window.cancelAnimationFrame(first); window.clearTimeout(settle); window.clearTimeout(lock); window.clearTimeout(refit); window.clearTimeout(refitLate); window.removeEventListener('resize', fit); layout?.disconnect(); unlock?.(); observer?.disconnect(); };
   }, [expandedId]);
 
   return (

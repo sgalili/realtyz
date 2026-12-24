@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { listingCampaignStatus, loadListingCampaigns } from '@/lib/listingCampaigns';
 import { TaskBellIcon } from '@/components/tasks/TaskBellIcon';
-import TaskFormDialog, { type TaskFormValues } from '@/components/tasks/TaskFormDialog';
+import TaskFormDialog, { TASK_TYPE_OPTIONS, type TaskFormValues } from '@/components/tasks/TaskFormDialog';
 import { toast } from 'sonner';
 import { Activity, ExternalLink, Handshake, Megaphone, MoreVertical, Pencil, Share2, Trash2, UserPlus } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -139,7 +139,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
       metadata: { listing_id: listingId, listing_title: listingTitle, lead_id: values.lead?.id ?? null, lead_name: values.lead?.full_name ?? null, priority: values.priority, action_type: values.actionType ?? 'follow_up', whatsapp_reminder_recipient: values.whatsappRecipient ?? null, calendar_sync: values.calendarSync !== false },
     });
     if (error) throw error;
-    toast.success('המטלה נשמרה');
+    toast.success(`${TASK_TYPE_OPTIONS.find(o => o.value === values.actionType)?.label ?? 'משימה'} נשמרה`);
     setTool(null);
     void queryClient.invalidateQueries({ queryKey: ['listing-tasks', listingId] });
     void queryClient.invalidateQueries({ queryKey: ['command-center-tasks'] });
@@ -168,7 +168,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
       <div className="-mb-3 -mt-2.5 flex h-[62px] w-full min-w-0 items-center justify-evenly gap-1.5 overflow-x-auto pb-3 pt-2.5 whitespace-nowrap sm:max-w-xl sm:gap-3">
         {/* One order in every tools row: activity on the right, then tasks, assigning, sharing, editing, campaigns; more options at the left end. */}
         {button('activity', 'activity', 'פעילות הנכס', <Activity className={icon} strokeWidth={1.8} />, () => toggle('activity'))}
-        {button('task', 'task', openTasks ? `${openTasks} מטלות פתוחות` : 'הוספת מטלה לנכס', <TaskBellIcon className={icon} strokeWidth={1.8} />, () => toggle('task'), false, openTasks)}
+        {button('task', 'task', openTasks ? `${openTasks} פתוחים לנכס` : 'הוספה לנכס', <TaskBellIcon className={icon} strokeWidth={1.8} />, () => toggle('task'), false, openTasks)}
         {!hideAssign && button('clients', 'signature', 'שיוך ללקוח', <UserPlus className={icon} strokeWidth={1.8} />, () => toggle('clients'), false, badges?.clients ?? 0)}
         {button('share', 'share', 'שיתוף הנכס', <Share2 className={icon} strokeWidth={1.8} />, () => toggle('share'))}
         {button('edit', 'rita', 'עריכת הנכס', <Pencil className={icon} strokeWidth={1.8} />, openEdit)}
@@ -194,18 +194,19 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     {tool === 'activity' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="activity" icon={<Activity className={icon} strokeWidth={1.8} />} title={`פעילות הנכס: ${title}`} onClose={() => setTool(null)}>
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
-    {tool === 'task' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="task" icon={<TaskBellIcon className={icon} strokeWidth={1.8} />} title={`מטלה חדשה: ${title}`} onClose={() => setTool(null)}>
-      {openTaskRows.length > 0 && <div className="space-y-1 px-3 pt-3">
-        <p className="text-sm font-semibold">{`מטלות פתוחות לנכס (${openTaskRows.length})`}</p>
+    {tool === 'task' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="task" icon={<TaskBellIcon className={icon} strokeWidth={1.8} plus={false} />} title="סיור, משימה, שיחה או הערה" onClose={() => setTool(null)}>
+      <TaskFormDialog inline open onOpenChange={(v) => { if (!v) setTool(null); }} title={`הוספה לנכס: ${title}`} submitLabel="שמירת המטלה" initial={{ text: '' }} onSubmit={(values) => saveListingTask(values, title)} />
+      {/* What is already open for this property, at the bottom, each with its own type icon. */}
+      {openTaskRows.length > 0 && <div className="space-y-1 border-t px-3 pb-2 pt-3">
+        <p className="text-sm font-semibold">{`פתוחים לנכס (${openTaskRows.length})`}</p>
         <ul className="divide-y">
-          {openTaskRows.map(task => <li key={task.id}><button type="button" onClick={() => navigate('/tasks?tab=tasks')} className="flex w-full items-center gap-2.5 py-2.5 text-start hover:bg-muted/50">
-            <TaskBellIcon className="h-5 w-5 shrink-0 text-[#7c3aed]" strokeWidth={1.8} />
-            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{task.title || task.content || 'מטלה'}</span>
-              <span className="block text-xs text-muted-foreground">{new Date(task.scheduled_for).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}{task.metadata?.lead_name ? ` · ${String(task.metadata.lead_name)}` : ''}</span></span>
-          </button></li>)}
+          {openTaskRows.map(task => { const type = TASK_TYPE_OPTIONS.find(o => o.value === task.metadata?.action_type) ?? TASK_TYPE_OPTIONS[1]!; const TypeIcon = type.icon; return <li key={task.id}><button type="button" onClick={() => navigate('/tasks?tab=tasks')} className="flex w-full items-center gap-2.5 py-2.5 text-start hover:bg-muted/50">
+            <TypeIcon className={`h-5 w-5 shrink-0 ${type.text}`} strokeWidth={1.8} aria-label={type.label} />
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{task.title || task.content || type.label}</span>
+              <span className="block text-xs text-muted-foreground">{type.label} · {new Date(task.scheduled_for).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}{task.metadata?.lead_name ? ` · ${String(task.metadata.lead_name)}` : ''}</span></span>
+          </button></li>; })}
         </ul>
       </div>}
-      <TaskFormDialog inline open onOpenChange={(v) => { if (!v) setTool(null); }} title={`מטלה חדשה: ${title}`} submitLabel="שמירת המטלה" initial={{ text: '' }} onSubmit={(values) => saveListingTask(values, title)} />
     </CardToolPanel>}
     {tool === 'clients' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="signature" icon={<UserPlus className={icon} strokeWidth={1.8} />} title="שיוך ללקוח" heading={<AssignedClientsHeading listingId={listingId} />} onClose={() => setTool(null)}>
       <AssignListingToClients inline listingId={listingId} />
@@ -225,7 +226,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
         {campaignCount > 0 && <div className="mt-4 space-y-1">
           <p className="text-sm font-semibold">{`קמפיינים לנכס (${campaignCount})`}</p>
           <ul className="divide-y">
-            {(badges?.logRows ?? []).map(log => <li key={log.id}><button type="button" onClick={() => navigate(`/campaigns?tab=published&feed=${log.channel || 'facebook'}`)} className="flex w-full items-center gap-2.5 py-2.5 text-start hover:bg-muted/50">
+            {(badges?.logRows ?? []).map(log => <li key={log.id}><button type="button" onClick={() => navigate(`/campaigns?tab=published&feed=${log.channel || 'facebook'}&listing=${listingId}`, { state: { returnTo: `${window.location.pathname}${window.location.search}` } })} className="flex w-full items-center gap-2.5 py-2.5 text-start hover:bg-muted/50">
               <CampaignServiceIcon channel={log.channel.startsWith('whatsapp') ? 'whatsapp' : (log.channel || 'facebook')} className="h-6 w-6 shrink-0" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{`קמפיין ב${CAMPAIGN_CHANNELS.find(c => c.id === log.channel)?.label ?? 'פייסבוק'}`}</span>
                 <span className="block text-xs text-muted-foreground">{new Date(log.created_at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })}</span></span>

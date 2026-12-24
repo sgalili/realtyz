@@ -119,6 +119,25 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
   tables.campaign_logs.forEach((post, i) => { const postId = `demo-post-${i}`; post.provider_message_id = postId; Object.assign(post.provider_response as Record<string, unknown>, { postIds: [postId] }); post.comment_count = 3 + (i % 2); });
   tables.engagement_events = tables.campaign_logs.flatMap((post, i) => demoThreads.slice(0, 3 + (i % 2)).map(([name, text, reply], j) => ({ id: `demo-eng-${i}-${j}`, user_id: owner, workspace_owner_id: owner, platform: 'facebook', sender_handle: name, inbound_text: text, ai_reply_text: reply, status: 'replied', sentiment: 'positive', external_id: `demo-c-${i}-${j}`, external_post_id: `demo-post-${i}`, metadata: { from_name: name, simulated: true }, created_at: new Date(Date.now() - (5 - j) * 600000).toISOString(), is_archived: false })));
   tables.campaign_activity_queue = tables.campaign_logs.flatMap(post => groups.map((group,i) => ({ id: `${post.id}:job:${i}`, user_id: owner, workspace_owner_id: owner, status: i === 2 ? 'processing' : 'completed', publication_status: i === 2 ? 'publishing' : 'published', last_error: null, scheduled_for: now, 'payload->>campaign_log_id': post.id, payload: { campaign_log_id: post.id }, group_url: `https://facebook.com/groups/demo-${i}`, group_name: group.name })));
+  // Every demo property carries 3 to 8 campaigns across the channels, the same ones its toolbar, its campaigns list and its activity show.
+  const moreChannels = [['instagram', 'אינסטגרם'], ['whatsapp', 'הוואטסאפ של ריטה'], ['whatsapp_personal', 'הוואטסאפ האישי'], ['ivr', 'הודעה מוקלטת'], ['ai_call', 'שיחת טלפון של ריטה'], ['facebook', 'פייסבוק'], ['instagram', 'אינסטגרם'], ['whatsapp', 'הוואטסאפ של ריטה']] as const;
+  listings.slice(0, 8).forEach((listing, i) => {
+    const total = 3 + ((i * 5 + 2) % 6);
+    const extra = total - (i < 5 ? 1 : 0);
+    for (let k = 0; k < extra; k++) {
+      const [channel, label] = moreChannels[(i + k) % moreChannels.length]!;
+      const at = new Date(Date.now() - (k + 1) * (2 + i) * 86400000).toISOString();
+      const audience = channel === 'instagram' || channel === 'facebook' ? 0 : 18 + ((i * 7 + k * 3) % 40);
+      const scheduled = k === 0 && i % 3 === 1;
+      tables.campaign_logs.push({ id: demoId(2000 + i * 10 + k), user_id: owner, workspace_owner_id: owner, campaign_id: demoId(2000 + i * 10 + k), listing_id: listing.id,
+        name: `${label}: ${listing.address}`, campaign_name: `${label}: ${listing.address}`, title: `${label}: ${listing.address}`, channel, platform: channel, action: 'publish',
+        status: scheduled ? 'scheduled' : 'published', is_archived: false, created_at: at, sent_at: scheduled ? null : at, scheduled_at: at,
+        message_body: `${listing.property_type} ${listing.rooms} חדרים ברחוב ${listing.address}, ${listing.city}. הפרסום להדגמה בלבד.`, media_urls: listing.photos,
+        total_targets: audience, total_sent: scheduled ? 0 : audience, sent_count: scheduled ? 0 : audience, target_count: audience, published_count: scheduled ? 0 : audience,
+        view_count: 180 + i * 40 + k * 25, like_count: 12 + i + k, comment_count: k % 3, share_count: 1 + (k % 4), total_clicks: 30 + i * 6 + k * 4, group_ids: [],
+        provider_message_id: null, provider_response: { listing_id: listing.id, simulated: true }, response_data: { views: 180 + i * 40 }, failure_reason: null });
+    }
+  });
   tables.fb_user_groups = groups.map(g => ({ workspace_owner_id: owner, group_id: g.id, group_name: g.name, group_icon: null, member_count: g.member_count }));
   tables.community_group_messages = messages.slice(0, 4).map((m, i) => ({ ...m, group_id: groups[0].id, sender_id: i % 2 ? owner : leads[0].id, sender_name: i % 2 ? 'ריטה' : 'נועה לוי' }));
   tables.community_chat_messages = messages.slice(0, 4).map((m, i) => ({ ...m, sender_id: i % 2 ? owner : leads[0].id, recipient_id: i % 2 ? leads[0].id : owner }));
