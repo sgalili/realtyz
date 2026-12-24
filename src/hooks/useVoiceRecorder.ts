@@ -27,6 +27,7 @@ export function transcriptionErrorMessage(code: string | null | undefined): stri
     case 'too_short': return 'ההקלטה קצרה מדי. דברו לפחות חצי שנייה ונסו שוב';
     case 'no_speech': return 'לא זוהה דיבור בהקלטה. דברו קרוב יותר למיקרופון ונסו שוב';
     case 'recording_too_large': return 'ההקלטה ארוכה מדי לשליחה. נסו הקלטה קצרה יותר';
+    case 'visitor_quota': return 'הגעתם למגבלת ההקלטות בהדגמה. אחרי הרשמה חינם ההקלטה פתוחה תמיד';
     case 'invalid_recording': return 'לא הצלחנו לקרוא את ההקלטה. נסו להקליט שוב';
     case 'transcription_busy': return 'שירות התמלול עמוס כרגע. נסו שוב בעוד כמה שניות';
     case 'ai_credits_required': return 'התמלול אינו זמין כרגע בגלל מגבלת שימוש. נסו מאוחר יותר';

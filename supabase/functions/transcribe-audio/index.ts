@@ -3,8 +3,10 @@
 //   - multipart/form-data with a `file` part (+ optional `language`)
 //   - JSON { audio_data_url: string, mime_type?: string, language?: string }
 // Returns { text: string }
-import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
+import { requireCaller, enforceRequestScope, adminClient } from "../_shared/authz.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("transcribe-audio", "2026-12-24k");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -72,9 +74,20 @@ function dataUrlToBlob(dataUrl: string, fallbackMime?: string): Blob {
 Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   const __caller = await requireCaller(req, ["service", "user"]);
-  if (__caller instanceof Response) return __caller;
-  const __scope = await enforceRequestScope(req, __caller);
-  if (__scope) return __scope;
+  // A visitor without an account (the demo, the public chat) may dictate too: short recordings only,
+  // under a per-IP allowance like the visitor chat, never charged.
+  let visitor = false;
+  if (__caller instanceof Response) {
+    const ip = (req.headers.get("cf-connecting-ip") ?? req.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown").trim();
+    const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(ip));
+    const clientKey = Array.from(new Uint8Array(digest)).slice(0, 16).map((b) => b.toString(16).padStart(2, "0")).join("");
+    const { data: allowed, error: quotaError } = await adminClient().rpc("consume_visitor_rita_quota", { p_client: `stt:${clientKey}` });
+    if (quotaError || allowed !== true) return json({ error: "visitor_quota" }, 429);
+    visitor = true;
+  } else {
+    const __scope = await enforceRequestScope(req, __caller);
+    if (__scope) return __scope;
+  }
 
   try {
     const LOVABLE_API_KEY = Deno.env.get("LOVABLE_API_KEY");
@@ -107,7 +120,7 @@ Deno.serve(async (req) => {
 
 
     if (audio.size < 1024) return json({ error: "empty_recording" }, 400);
-    if (audio.size > MAX_BYTES) return json({ error: "recording_too_large" }, 400);
+    if (audio.size > MAX_BYTES || (visitor && audio.size > 2_000_000)) return json({ error: "recording_too_large" }, 400);
     const bytes = new Uint8Array(await audio.slice(0, 12).arrayBuffer());
     const isWav = bytes.length >= 12
       && String.fromCharCode(...bytes.slice(0, 4)) === "RIFF"

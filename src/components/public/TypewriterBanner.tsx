@@ -55,6 +55,8 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
     if (offerWaTrial && rows.length) { rows.splice(1, 0, PERSONAL_WA_TRIAL_MESSAGES[0]); rows.splice(3, 0, PERSONAL_WA_TRIAL_MESSAGES[1]); }
     return rows as ReadonlyArray<{ message_text: string; action_path?: string | null; href?: string }>;
   }, [brokerDemo, data, offerWaTrial]);
+  // Writing starts only once every source is in, so the first message is not restarted when a late one adds its tips.
+  const settling = !!user && !simulation && waSetup.isLoading;
   const messages = useMemo(() => messageRows.map((message) => message.message_text), [messageRows]);
   const signature = messages.join('\u0000');
   const [state, setState] = useState(INITIAL_TYPEWRITER_STATE);
@@ -104,10 +106,11 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
   }, [signature]);
 
   if (dismissed) return null;
-  if (messages.length === 0) return <div className="min-w-0 flex-1" aria-hidden="true" />;
+  // While loading, the same height is kept so nothing below moves.
+  if (messages.length === 0 || settling) return <div className="min-h-11 min-w-0 flex-1" aria-hidden="true" />;
 
   return (
-    <div className="flex min-w-0 flex-1 items-center">
+    <div className="flex min-h-11 min-w-0 flex-1 items-center">
     <button
       type="button"
       disabled={!currentAction}

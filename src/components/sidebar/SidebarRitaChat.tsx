@@ -6,6 +6,7 @@ import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { RitaCallMeButton, RitaCallMeConfirm, useRitaCallMe } from '@/components/sidebar/RitaCallMeButton';
 import { RitaCostConfirm, RitaVoiceLiveBar } from '@/components/rita/RitaCostConfirm';
 import { useRitaAppVoice } from '@/hooks/useRitaAppVoice';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
@@ -18,6 +19,27 @@ import { RITA_CHAT_GREETING, extractRitaActionLinks, resizeRitaTextarea } from '
 import { useNavigate } from '@/lib/router-compat';
 
 type MiniMsg = { role: string; content: string };
+
+/** The demo's chat: no account, so Rita answers through the public visitor brain (with its own per-visitor limit), streamed in. */
+async function askDemoRita(history: MiniMsg[], onText: (text: string) => void): Promise<string> {
+  const res = await fetch(`${import.meta.env.VITE_SUPABASE_URL}/functions/v1/visitor-rita`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY },
+    body: JSON.stringify({ presentation: 'brokers_only', messages: history.slice(-24).map((m, i) => ({ id: `d${i}`, role: m.role === 'user' ? 'user' : 'assistant', parts: [{ type: 'text', text: m.content }] })) }),
+  });
+  if (!res.ok || !res.body) { const e = await res.json().catch(() => null) as { error?: string } | null; throw new Error(e?.error || 'ריטה לא זמינה כרגע. נסו שוב בעוד רגע'); }
+  const reader = res.body.getReader(); const decoder = new TextDecoder(); let buffer = ''; let text = '';
+  for (;;) {
+    const { done, value } = await reader.read(); if (done) break;
+    buffer += decoder.decode(value, { stream: true });
+    const lines = buffer.split('\n'); buffer = lines.pop() ?? '';
+    for (const line of lines) {
+      if (!line.startsWith('data:')) continue;
+      try { const ev = JSON.parse(line.slice(5).trim()) as { type?: string; delta?: string }; if (ev.type === 'text-delta' && ev.delta) { text += ev.delta; onText(text); } } catch { /* keep-alive or [DONE] */ }
+    }
+  }
+  return text;
+}
 
 /** Smallest open conversation: always room for at least Rita's latest answer above the text field. */
 const MIN_VISIBLE = 96;
@@ -34,10 +56,11 @@ function readDock(): { closed: boolean; height: number | null } {
 
 export function SidebarRitaChat() {
   const identity = useRitaWorkspaceIdentity();
-  return <ScopedSidebarRitaChat key={identity.scope} identity={identity} />;
+  const demo = !!usePublicWorkspace();
+  return <ScopedSidebarRitaChat key={demo ? 'demo' : identity.scope} identity={demo ? { ...identity, scope: 'demo', ready: true } : identity} demo={demo} />;
 }
 
-function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRitaWorkspaceIdentity> }) {
+function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnType<typeof useRitaWorkspaceIdentity>; demo?: boolean }) {
   const { scope, firstName, ready } = identity;
   const cache = useQueryClient();
   const navigate = useNavigate();
@@ -65,7 +88,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   });
   const startRecording = () => { baseTextRef.current = text; void rec.start(); };
   const [confirmClear, setConfirmClear] = useState(false);
-  const voice = useRitaAppVoice(scope, { inline: true });
+  const voice = useRitaAppVoice(scope, { inline: true, demo });
   const callMe = useRitaCallMe();
   const askVoice = () => { callMe.cancel(); if (voice.state === 'idle') void voice.ask(); else if (voice.state === 'live') void voice.end(); };
   const askCall = () => { voice.cancel(); callMe.ask(); };
@@ -95,10 +118,16 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
       setMessages(d?.messages ?? []);
       setLoading(!!d?.loading);
     };
+    if (demo) {
+      // The demo keeps its chat here; spoken turns from the voice talk join it too.
+      const onTurn = (e: Event) => { const d = (e as CustomEvent<{ role: string; content: string }>).detail; if (d?.content) setMessages(current => [...current, { role: d.role, content: d.content }]); };
+      window.addEventListener('rita:voice-turn', onTurn);
+      return () => window.removeEventListener('rita:voice-turn', onTurn);
+    }
     window.addEventListener('rita:state', onState);
     window.dispatchEvent(new Event('rita:state-request'));
     return () => window.removeEventListener('rita:state', onState);
-  }, [scope]);
+  }, [scope, demo]);
   // Sending or waiting scrolls to the bottom; Rita's new answer scrolls to its own first line.
   const seenCount = useRef(0);
   useEffect(() => {
@@ -139,6 +168,16 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
   const send = () => {
     const value = text.trim();
     if (!value || loading || !ready || rec.isBusy) return;
+    if (demo) {
+      const history = [...messages, { role: 'user', content: value }];
+      setMessages([...history, { role: 'assistant', content: '' }]); setLoading(true); setText('');
+      if (textareaRef.current) textareaRef.current.style.height = '';
+      void askDemoRita(history, partial => setMessages([...history, { role: 'assistant', content: partial }]))
+        .then(final => setMessages([...history, { role: 'assistant', content: final || 'לא הצלחתי לענות הפעם. נסו שוב.' }]))
+        .catch((e: unknown) => { setMessages(history); toast.error(e instanceof Error ? e.message : 'ריטה לא זמינה כרגע'); })
+        .finally(() => setLoading(false));
+      return;
+    }
     window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: value, scope } }));
     setText('');
     if (textareaRef.current) textareaRef.current.style.height = '';
@@ -251,7 +290,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
             {voiceButton('h-10 w-10', 'h-6 w-6')}
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="הקלטה ושליחה לריטה בדיבור" title="דיבור" onClick={() => { setClosed(false); startRecording(); }}><Mic className="h-5 w-5" /></Button>
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="פתיחת שיחה עם ריטה" title="פתיחת שיחה" onClick={openDefault}><MessageCircle className="h-5 w-5" /></Button>
-            <span className="flex h-9 w-9 items-center justify-center"><RitaCallMeButton className="text-destructive" onClick={askCall} /></span>
+            {!demo && <span className="flex h-9 w-9 items-center justify-center"><RitaCallMeButton className="text-destructive" onClick={askCall} /></span>}
           </div>
         </div>
         </>
@@ -288,7 +327,7 @@ function ScopedSidebarRitaChat({ identity }: { identity: ReturnType<typeof useRi
               <Eraser className="h-4 w-4" />
             </Button>
           )}
-          <span className="flex h-8 w-8 items-center justify-center"><RitaCallMeButton className="text-destructive" onClick={askCall} /></span>
+          {!demo && <span className="flex h-8 w-8 items-center justify-center"><RitaCallMeButton className="text-destructive" onClick={askCall} /></span>}
         </div>
       </div>
 
