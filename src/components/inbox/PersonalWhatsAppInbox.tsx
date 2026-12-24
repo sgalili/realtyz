@@ -37,11 +37,11 @@ import { LeadRitaModeBadge } from './LeadRitaModeBadge';
 function personalSendError(error: unknown): string {
   const text = error instanceof Error ? error.message : String(error ?? '');
   const hebrew = text.match(/[\u0590-\u05FF][^"\]\[{}]*/);
-  if (/disconnected|not connected|מחובר/i.test(text)) return 'הוואטסאפ שלי אינו מחובר כרגע. יש לחבר אותו מחדש בהגדרות ולנסות שוב.';
-  if (/limit|cap|מכסה|יומי/i.test(text)) return 'הגעת למכסת השליחות היומית מהוואטסאפ שלי. אפשר לנסות שוב מחר.';
+  if (/disconnected|not connected|מחובר/i.test(text)) return 'הוואטסאפ האישי אינו מחובר כרגע. יש לחבר אותו מחדש בהגדרות ולנסות שוב.';
+  if (/limit|cap|מכסה|יומי/i.test(text)) return 'הגעת למכסת השליחות היומית מהוואטסאפ האישי. אפשר לנסות שוב מחר.';
   if (/invalid_file|storage|upload/i.test(text)) return 'הקובץ לא עלה. יש לנסות קובץ אחר.';
   if (hebrew) return hebrew[0].trim();
-  return 'ההודעה לא נשלחה. יש לבדוק שהוואטסאפ שלי מחובר ולנסות שוב.';
+  return 'ההודעה לא נשלחה. יש לבדוק שהוואטסאפ האישי מחובר ולנסות שוב.';
 }
 
 export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: boolean; paneOnly?: boolean }) {
@@ -130,7 +130,7 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
           <Button variant="ghost" disabled={!selected?.body} onClick={()=>void navigator.clipboard.writeText(selected?.body??'').then(()=>toast.success('ההודעה הועתקה')).catch(()=>toast.error('לא ניתן להעתיק את ההודעה'))}><Copy className="h-5 w-5"/>העתקת ההודעה האחרונה</Button>
         </ChatHeaderActions></header>
         {searchOpen&&<ChatSearchBar scope={searchScope} version={messages.length} onClose={()=>setSearchOpen(false)}/>}
-        {origin&&<div role="note" className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-sm"><Send className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp"/><div className="min-w-0 flex-1"><p className="font-semibold">שליחה יזומה מהחשבון האישי</p><p className="text-muted-foreground">ההודעה נשלחה בקמפיין מהוואטסאפ שלי. ההיסטוריה והתשובות נשארות בשיחה הזו וניתן להשיב מהחשבון המקורי.</p></div><Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="סגירה" onClick={()=>setOrigin(false)}><X className="h-4 w-4"/></Button></div>}
+        {origin&&<div role="note" className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-sm"><Send className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp"/><div className="min-w-0 flex-1"><p className="font-semibold">שליחה יזומה מהחשבון האישי</p><p className="text-muted-foreground">ההודעה נשלחה בקמפיין מהוואטסאפ האישי. ההיסטוריה והתשובות נשארות בשיחה הזו וניתן להשיב מהחשבון המקורי.</p></div><Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="סגירה" onClick={()=>setOrigin(false)}><X className="h-4 w-4"/></Button></div>}
         {mediaOpen&&<ChatMediaGallery onClose={()=>setMediaOpen(false)} onJump={id=>{setMediaOpen(false);requestAnimationFrame(()=>scroll.current?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView({block:'center'}));}} items={messages.flatMap(row=>row.media?[{id:row.id,media:row.media,time:row.time,outgoing:row.outgoing}]:[])}/>}
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className={`${mediaOpen?'hidden':''} min-h-0 flex-1 space-y-3 overflow-y-auto p-4`}>
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
@@ -174,7 +174,7 @@ export function PersonalWhatsAppThreads({ active, search, onSelect }: { active: 
       }}><Avatar className="h-10 w-10 shrink-0"><AvatarFallback>{row.name.slice(0, 1)}</AvatarFallback></Avatar><span className="min-w-0 flex-1"><span className="flex items-center justify-between gap-2"><span data-chat-title className="min-w-0 truncate">{row.name}</span><span data-chat-timestamp className="shrink-0 whitespace-nowrap text-[10px] text-muted-foreground">{chatPreviewTime(row.time)}</span></span><span data-chat-preview-text className="mt-0.5 flex items-start gap-1 text-sm text-muted-foreground"><Send className="mt-1 h-3 w-3 shrink-0 text-social-whatsapp" aria-label="נשלח בקמפיין וואטסאפ" /><span className="line-clamp-2 min-w-0 break-all whitespace-pre-wrap text-right">{row.body}</span></span></span></Button>
       <div className="absolute left-1 top-1"><ChatHeaderActions label="פעולות כרטיס"><PersonalWaChatActions body={row.body} onOrigin={() => setOrigin(current => current === row.key ? null : row.key)} onOpen={() => { onSelect(); setParams(current => { const next = new URLSearchParams(current); for (const key of ['chat','lead','community','group']) next.delete(key); next.set('section','leads'); next.set('instance',row.instance); next.set('waChat',row.chat); return next; }, {replace:true}); }} /></ChatHeaderActions></div>
     </div>
-      {origin === row.key && <div role="note" className="mx-3 my-2 flex items-start gap-2 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-sm"><Send className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp"/><p className="min-w-0 flex-1 text-muted-foreground"><span className="font-semibold text-foreground">שליחה יזומה מהחשבון האישי. </span>השיחה התחילה בהודעה שנשלחה מהמערכת דרך הוואטסאפ שלי, והתשובות נשארות באותה שיחה.</p><Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="סגירה" onClick={() => setOrigin(null)}><X className="h-4 w-4"/></Button></div>}
+      {origin === row.key && <div role="note" className="mx-3 my-2 flex items-start gap-2 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-sm"><Send className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp"/><p className="min-w-0 flex-1 text-muted-foreground"><span className="font-semibold text-foreground">שליחה יזומה מהחשבון האישי. </span>השיחה התחילה בהודעה שנשלחה מהמערכת דרך הוואטסאפ האישי שלך, והתשובות נשארות באותה שיחה.</p><Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" aria-label="סגירה" onClick={() => setOrigin(null)}><X className="h-4 w-4"/></Button></div>}
     </Fragment>)}
     {list.data?.hasMore && <Button variant="ghost" className="w-full" onClick={() => setPage(value => Math.min(20, value + 1))}>שיחות נוספות</Button>}
   </>;

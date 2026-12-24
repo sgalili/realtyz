@@ -32,7 +32,7 @@ export function GreenPartnerTokenCard() {
   return (
     <div className="space-y-2 rounded-lg border p-3">
       <Label htmlFor="green-partner">מפתח Partner של Green API</Label>
-      <p className="text-xs text-muted-foreground">{saved.data ? 'מפתח שמור. חיבורי הוואטסאפ שלי ששולמו יושלמו אוטומטית.' : 'לא הוזן עדיין. משתמשים יכולים לשלם, ותקבל/י הודעה על כל תשלום.'}</p>
+      <p className="text-xs text-muted-foreground">{saved.data ? 'מפתח שמור. חיבורי הוואטסאפ האישי ששולמו יושלמו אוטומטית.' : 'לא הוזן עדיין. משתמשים יכולים לשלם, ותקבל/י הודעה על כל תשלום.'}</p>
       <div className="flex gap-2">
         <Input id="green-partner" dir="ltr" type="password" autoComplete="off" value={value} onChange={e => setValue(e.target.value)} placeholder={saved.data ? '••••••••' : ''} />
         <Button disabled={busy || value.trim().length < 8} onClick={() => void save()}>שמירה</Button>

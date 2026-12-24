@@ -21,7 +21,7 @@ export type PersonalWaReadiness = { connected: boolean; source: boolean; story: 
 
 /** The single first missing detail and the slide that completes it, or null when nothing is missing. */
 export function personalWaMissing(state: PersonalWaReadiness): { text: string; step: number } | null {
-  if (!state.connected) return { text: 'יש להשלים את חיבור הוואטסאפ שלי', step: 0 };
+  if (!state.connected) return { text: 'יש להשלים את חיבור הוואטסאפ האישי', step: 0 };
   if (!state.source) return { text: 'יש לבחור למי שולחים', step: 0 };
   if (!state.recipientsReady) return { text: 'יש לבחור לפחות נמען אחד', step: 1 };
   if (!state.ownSources) return { text: 'בבחירת כמה חשבונות אפשר לשלוח לאנשי קשר, לקבוצות או לסטורי בלבד', step: 1 };

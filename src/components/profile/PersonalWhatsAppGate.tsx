@@ -31,12 +31,12 @@ export function PersonalWhatsAppGate({ source, compact = false }: { source: stri
   const [open, setOpen] = useState(false);
   const connected = setup.data?.stage === 'connected';
   // Not connected: a free trial while it is still available, otherwise the paid plan.
-  const offer = setup.data?.stage === 'trial_offer' ? `התחל ${trialDays} ימי ניסיון חינם בוואטסאפ שלי` : setup.data?.stage === 'link' ? 'חיבור הוואטסאפ שלי' : 'הוואטסאפ שלי ב 59 ₪ לחודש';
+  const offer = setup.data?.stage === 'trial_offer' ? `התחל ${trialDays} ימי ניסיון חינם בוואטסאפ האישי` : setup.data?.stage === 'link' ? 'חיבור הוואטסאפ האישי' : 'הוואטסאפ שלי ב 59 ₪ לחודש';
   return (
     <>
-      <Button type="button" variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon' : 'sm'} className={compact ? 'h-8 w-8 text-muted-foreground' : 'min-h-9 gap-1.5'} onClick={() => setOpen(true)} aria-label={`הוואטסאפ שלי · ${source}`} title={connected ? 'הוואטסאפ שלי מחובר' : offer}>
+      <Button type="button" variant={compact ? 'ghost' : 'outline'} size={compact ? 'icon' : 'sm'} className={compact ? 'h-8 w-8 text-muted-foreground' : 'min-h-9 gap-1.5'} onClick={() => setOpen(true)} aria-label={`הוואטסאפ שלי · ${source}`} title={connected ? 'הוואטסאפ האישי מחובר' : offer}>
         {connected ? <CheckCircle2 className="h-4 w-4 text-success" /> : <MessageCircle className="h-4 w-4" />}
-        {!compact && (connected ? 'הוואטסאפ שלי מחובר' : offer)}
+        {!compact && (connected ? 'הוואטסאפ האישי מחובר' : offer)}
       </Button>
       <PersonalWhatsAppConnectionDialog source={source} open={open} onOpenChange={setOpen} />
     </>

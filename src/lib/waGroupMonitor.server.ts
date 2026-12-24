@@ -43,7 +43,7 @@ async function recentGroupMessages(connection: PersonalGreenConnection, days: nu
       out.push(...parseGroupMessages((Array.isArray(history) ? history : []).filter(item => item && typeof item === 'object' && (item as Record<string, unknown>)['type'] !== 'outgoing').map(item => ({ chatId: id, ...(item as Record<string, unknown>) }))));
     } };
     await Promise.all([worker(), worker(), worker(), worker(), worker()]);
-  } else if (!journalOk) throw new Error('הוואטסאפ שלי לא ענה בזמן. נסו לסרוק שוב בעוד רגע');
+  } else if (!journalOk) throw new Error('הוואטסאפ האישי לא ענה בזמן. נסו לסרוק שוב בעוד רגע');
   return withinDays(dedupeMessages(out), days);
 }
 
@@ -57,7 +57,7 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
   try { return await scanRules(admin, workspace, connection, rules.data, days); }
   catch (e) {
     const raw = e instanceof Error ? e.message : '';
-    const message = /abort|timeout/i.test(raw) ? 'הוואטסאפ שלי לא ענה בזמן. נסו לסרוק שוב בעוד רגע' : raw || 'הסריקה נכשלה';
+    const message = /abort|timeout/i.test(raw) ? 'הוואטסאפ האישי לא ענה בזמן. נסו לסרוק שוב בעוד רגע' : raw || 'הסריקה נכשלה';
     await admin.from('wa_group_monitor_rules').update({ last_run_at: new Date().toISOString(), last_run_error: message.slice(0, 500) }).in('id', rules.data.map(rule => rule.id));
     throw new Error(message);
   }

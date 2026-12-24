@@ -19,7 +19,7 @@ export const saveAccountInvitationWhatsApp = createServerFn({ method: 'POST' })
       phone ? supabaseAdmin.from('broker_whatsapp_shared_numbers').select('whatsapp_phone').eq('whatsapp_phone', phone).maybeSingle() : Promise.resolve({ data: null, error: null }),
     ]);
     if (profileError || demoError || sharedError || !profile || demo) throw new Error('לא ניתן לשמור מספר הזמנה לחשבון הזה.');
-    if (shared) throw new Error('זהו מספר משותף, לא מספר הוואטסאפ שלי של הנמען.');
+    if (shared) throw new Error('זהו מספר משותף, לא מספר הוואטסאפ האישי של הנמען.');
     const result = phone
       ? await supabaseAdmin.from('broker_whatsapp_contacts').upsert({ broker_id: data.brokerId, workspace_owner_id: data.brokerId, whatsapp_phone: phone, whatsapp_link: `https://wa.me/${phone}`, source_url: 'manual', discovered_at: new Date().toISOString() })
       : await supabaseAdmin.from('broker_whatsapp_contacts').delete().eq('broker_id', data.brokerId).eq('workspace_owner_id', data.brokerId);

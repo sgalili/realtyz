@@ -53,7 +53,7 @@ export function WhatsAppLinkSlider() {
       </div>
       <Dialog open={open !== null} onOpenChange={value => { if (!value) setOpen(null); }}>
         <DialogContent dir="rtl" className="max-h-[100dvh] w-full max-w-lg overflow-y-auto text-right">
-          <DialogHeader><DialogTitle>איך מחברים את הוואטסאפ שלי</DialogTitle></DialogHeader>
+          <DialogHeader><DialogTitle>איך מחברים את הוואטסאפ האישי שלך</DialogTitle></DialogHeader>
           {open !== null && <FullSlider index={open} onIndex={setOpen} />}
         </DialogContent>
       </Dialog>

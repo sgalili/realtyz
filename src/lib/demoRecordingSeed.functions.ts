@@ -167,7 +167,7 @@ export const seedRecordingWorkspace = createServerFn({ method: 'POST' })
         const r = await supabaseAdmin.from('campaign_activity_queue').insert(rows as never);
         if (r.error) notes.push(`קמפיינים: ${r.error.message}`); else campaigns = new Set(rows.map(row => (row.payload as { wa_batch: string }).wa_batch)).size;
       } else if (!campaignCount) notes.push('קמפיינים: לא נמצא סוג משימה של קמפיין אישי');
-    } else notes.push('קמפיינים: יתווספו אחרי חיבור הוואטסאפ שלי ולחיצה נוספת');
+    } else notes.push('קמפיינים: יתווספו אחרי חיבור הוואטסאפ האישי ולחיצה נוספת');
     // Wallet: exactly 485 credits, so the dashboard, wallet and every badge show the same number.
     const { data: wallet } = await supabaseAdmin.from('credit_wallets').select('balance_ils').eq('user_id', owner).maybeSingle();
     const targetIls = RECORDING_CREDITS / DEFAULT_CREDITS_PER_ILS;

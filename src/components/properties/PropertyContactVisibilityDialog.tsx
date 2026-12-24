@@ -61,7 +61,7 @@ export function PropertyContactVisibilityDialog({ listingId, workspaceOwnerId, o
     {inline && editing === row.key && <div className="rounded-xl border border-border bg-muted/20 p-2"><ActivityModeCubes compact label={`אוטומציה עבור ${row.label}`} value={{ mode: TO_CUBE[auto[row.key].mode], identity: auto[row.key].identity }} onChange={next => setAuto(current => ({ ...current, [row.key]: { ...current[row.key], mode: FROM_CUBE[next.mode], identity: next.identity ?? current[row.key].identity } }))} account={auto[row.key].account} onAccountChange={account => setAuto(current => ({ ...current, [row.key]: { ...current[row.key], account } }))} /></div>}
   </div>)}</div>;
   if (inline) return open ? <section dir="rtl" className="space-y-3 p-3" onClick={e => e.stopPropagation()}>
-    <p className="text-sm text-muted-foreground">כל שלושת הכפתורים מוצגים כברירת מחדל. ליד כל כפתור אפשר לבחור מי עונה לפונה (הוואטסאפ שלי או של ריטה), באיזה אופן ובשם מי.</p>
+    <p className="text-sm text-muted-foreground">כל שלושת הכפתורים מוצגים כברירת מחדל. ליד כל כפתור אפשר לבחור מי עונה לפונה (הוואטסאפ האישי שלך או של ריטה), באיזה אופן ובשם מי.</p>
     {checks}
     {dirty && <div className="flex items-center justify-between gap-2"><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={saving} onClick={() => void save()}>שמירת השינויים ({visibilityChanges + autoChanges})</Button><Button variant="outline" disabled={saving} onClick={() => { setDraft(baseline); setAuto(Object.fromEntries(PROPERTY_CONTACT_KEYS.map(k => [k, propertyAutomation(options, k)])) as Record<PropertyContactKey, PropertyAutomation>); setEditing(null); }}>ביטול</Button></div>}
   </section> : null;
