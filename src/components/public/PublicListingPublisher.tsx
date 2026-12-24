@@ -45,6 +45,8 @@ import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 import { useNavigate } from '@/lib/router-compat';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { createPortal } from 'react-dom';
+import { announceAddProperty, ADD_PROPERTY_BACK_EVENT } from '@/lib/addPropertyState';
 import { ArrowLeft, ArrowRight, ChevronDown, ChevronLeft, Film, HelpCircle, ImagePlus, Info, LayoutGrid, Loader2, Pencil, Search, Trophy, X } from 'lucide-react';
 import { ClipboardList as LeadFormIcon, Phone as LeadPhoneIcon } from 'lucide-react';
 import { toast } from 'sonner';
@@ -1215,10 +1217,44 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const adminTier4Type: 'percent' | 'fixed' = (Number(adminRow.affiliate_tier4_amount ?? 0) > 0 ? String(adminRow.affiliate_tier4_type ?? 'fixed') : String(adminDcc?.type ?? 'fixed')) === 'percent' ? 'percent' : 'fixed';
   const adminTypes: RewardTypes = (adminRow.reward_types as RewardTypes | undefined) ?? { form: adminTier1 > 0, whatsapp: adminTier2 > 0, phone: adminTier3 > 0, closing: adminTier4 > 0 };
 
+  // Inline (the properties page): the page header holds the way back; at the first choice it closes the panel.
+  const canStepBack = (reviewMode || step > 0 || manualDeal || seeker || (importOption && !brokersOnlyImport) || (importSlide && pickTarget && targetChosen) || (importSlide && !knownPublisherRole));
+  const stepBackRef = useRef<() => void>(() => {});
+  stepBackRef.current = () => {
+    if (publishing || importing) return;
+    if (!canStepBack) { onMainOpenChange(false); return; }
+            setConfirming(false);
+            // Back walks: form → sale/rent → import options → role choice (only when the role was asked).
+            if (reviewMode || step > 0) { setReviewMode(false); setStep(0); setImportSlide(false); setManualDeal(true); return; }
+            if (manualDeal) { setManualDeal(false); setImportSlide(true); return; }
+            // A chosen import source hides its two buttons: back reopens them.
+            if (importOption && !brokersOnlyImport && (!pickTarget || showImportChoices)) { setImportOption(null); setImportCard(null); return; }
+            if (importSlide && pickTarget && targetChosen) { setTargetChosen(false); return; }
+            if (importSlide && !knownPublisherRole) { setImportSlide(false); setRolePicked(false); return; }
+            setSeeker(false); setRolePicked(false); setImportSlide(false);
+            };
+  useEffect(() => {
+    if (!inline) return;
+    const visible = open && !entryPending;
+    announceAddProperty(visible);
+    const back = () => stepBackRef.current();
+    window.addEventListener(ADD_PROPERTY_BACK_EVENT, back);
+    return () => { window.removeEventListener(ADD_PROPERTY_BACK_EVENT, back); if (visible) announceAddProperty(false); };
+  }, [inline, open, entryPending]);
+  // Everything below the open inline panel fades to white and can't be touched.
+  const [fadeTop, setFadeTop] = useState<number | null>(null);
+  useEffect(() => {
+    if (!inline || !open || entryPending) { setFadeTop(null); return; }
+    let frame = 0;
+    const measure = () => { const el = inlinePanel.current; if (el) setFadeTop(Math.max(0, el.getBoundingClientRect().bottom)); frame = window.requestAnimationFrame(measure); };
+    frame = window.requestAnimationFrame(measure);
+    return () => window.cancelAnimationFrame(frame);
+  }, [inline, open, entryPending]);
+
   const mainBody = (<>
          <DialogHeader className="relative shrink-0 px-10 pb-4 !text-center">
           {pricingOnly && adminOnlyEdit && isSuperAdmin && <Button type="button" variant="ghost" className="absolute left-0 top-0 h-10 gap-1 px-0" aria-label={adminUnlocked ? 'חזרה למצב קריאה בלבד' : 'עריכת מחיר והגדרת תגמולים'} title={adminUnlocked ? 'חזרה למצב קריאה בלבד' : 'עריכה בהרשאת מנהל-על'} onClick={() => setAdminUnlocked(value => !value)}><Pencil className="h-5 w-5" /><span className="h-2.5 w-2.5 rounded-full bg-destructive" aria-hidden /></Button>}
-          {!pricingOnly && (reviewMode || step > 0 || manualDeal || seeker || (importOption && !brokersOnlyImport) || (importSlide && pickTarget && targetChosen) || (importSlide && !knownPublisherRole)) && <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-10 w-10" aria-label="חזרה לבחירת מקור הנכס" title="חזרה לבחירת מקור הנכס" disabled={publishing || importing} onClick={() => {
+          {!pricingOnly && !inline && (reviewMode || step > 0 || manualDeal || seeker || (importOption && !brokersOnlyImport) || (importSlide && pickTarget && targetChosen) || (importSlide && !knownPublisherRole)) && <Button type="button" variant="ghost" size="icon" className="absolute right-0 top-0 h-10 w-10" aria-label="חזרה לבחירת מקור הנכס" title="חזרה לבחירת מקור הנכס" disabled={publishing || importing} onClick={() => {
             setConfirming(false);
             // Back walks: form → sale/rent → import options → role choice (only when the role was asked).
             if (reviewMode || step > 0) { setReviewMode(false); setStep(0); setImportSlide(false); setManualDeal(true); return; }
@@ -1357,8 +1393,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     </Dialog>
     <MaybeDialog inline={inline} open={open && !entryPending} onOpenChange={onMainOpenChange}>
       {inline ? (open && !entryPending && <div ref={inlinePanel} dir="rtl" data-publisher-inline className="relative mx-auto flex w-full max-w-2xl flex-col pb-2 pt-1 animate-in fade-in slide-in-from-top-2 duration-300">
-        <Button type="button" variant="ghost" size="icon" className="absolute left-0 top-0 z-10 h-10 w-10" aria-label="סגירה" onClick={() => onMainOpenChange(false)}><X className="h-5 w-5" /></Button>
         {mainBody}
+        {fadeTop !== null && createPortal(<div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-30 bg-white/90" style={{ top: fadeTop }} onClick={e => e.stopPropagation()} />, document.body)}
       </div>) : <DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()} onClick={event => event.stopPropagation()} className={cn("h-[100dvh] w-screen max-w-none translate-x-[-50%] translate-y-[-50%] grid grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none border-0 p-4 sm:rounded-none sm:p-6 [&>button:last-child]:top-4 [&>button:last-child]:left-4 [&>button:last-child]:right-auto [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:top-6 sm:[&>button:last-child]:left-6", pricingOnly && "!flex !flex-col !overflow-y-auto mx-auto h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-2xl rounded-2xl bg-muted sm:rounded-2xl [&>button:last-child]:left-auto [&>button:last-child]:right-4 [&>button:last-child]:top-4 [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-6 sm:[&>button:last-child]:top-6", pricingOnly && adminOnlyEdit && !adminUnlocked && "grid-rows-[auto_minmax(0,1fr)]")}>
         {mainBody}
       </DialogContent>}

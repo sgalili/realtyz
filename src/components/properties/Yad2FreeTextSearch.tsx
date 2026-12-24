@@ -3,6 +3,17 @@ import { Loader2, Search, ImageOff } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+
+/** Searches a broker might type, shown in turn inside the empty field. */
+const EXAMPLES = [
+  '4 חדרים בהרצליה עד 4 מיליון',
+  'דירת גן ברעננה עם חצר',
+  'פנטהאוז בתל אביב עם מרפסת שמש',
+  '3 חדרים להשכרה בגבעתיים עד 7,000',
+  'קוטג׳ בכפר סבא עם חניה כפולה',
+  'דירה עם ממ״ד ומעלית בנתניה',
+];
 
 type Row = {
   source_url: string; external_id: string | null; title: string | null; price: number | null; rooms: number | null;
@@ -18,10 +29,13 @@ export function Yad2FreeTextSearch({ onImport, importing, initialQuery = '' }: {
   const [error, setError] = useState('');
   const [rows, setRows] = useState<Row[] | null>(null);
   const [picked, setPicked] = useState<string | null>(null);
+  const demo = !!usePublicWorkspace();
+  const [example, setExample] = useState(0);
+  useEffect(() => { if (query) return; const t = window.setInterval(() => setExample(i => (i + 1) % EXAMPLES.length), 3000); return () => window.clearInterval(t); }, [query]);
 
   const run = async () => {
     const q = query.trim();
-    if (q.length < 3 || busy) return;
+    if (q.length < 3 || busy || demo) return;
     setBusy(true); setError(''); setRows(null);
     try {
       const { data, error: err } = await supabase.functions.invoke('yad2-unlocker', { body: { query: q, ai_search: true, preview_only: true, limit: 20, pages: 1 } });
@@ -44,13 +58,18 @@ export function Yad2FreeTextSearch({ onImport, importing, initialQuery = '' }: {
 
   return (
     <div className="space-y-3" dir="rtl">
-      <Textarea aria-label="חיפוש חופשי ביד2" value={query} onChange={e => setQuery(e.target.value)} maxLength={300}
-        onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void run(); } }}
-        placeholder="לדוגמה: 4 חדרים ברחוב סוקולוב הרצליה, קומה גבוהה, מרפסת שמש, נוף לים, עד 4 מיליון" className="min-h-20 text-[16px]" />
-      <Button type="button" className="h-11 w-full gap-2 bg-success text-base font-bold text-success-foreground hover:bg-success/90" disabled={busy || query.trim().length < 3} onClick={() => void run()}>
+      <div className="relative">
+        <Textarea singleLine aria-label="חיפוש חופשי ביד2" value={query} onChange={e => setQuery(e.target.value)} maxLength={300}
+          onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void run(); } }}
+          placeholder="חיפוש חופשי ביד2" className="text-[16px]" />
+        {!query && <span aria-hidden="true" key={example} className="pointer-events-none absolute inset-y-0 right-3 left-20 flex items-center truncate text-[15px] text-muted-foreground animate-in fade-in duration-500">לדוגמה: {EXAMPLES[example]}</span>}
+      </div>
+      {demo
+        ? <p className="flex h-11 items-center justify-center rounded-md bg-muted text-base font-semibold text-muted-foreground">חיפוש ביד2 (לא פעיל בהדגמה)</p>
+        : <Button type="button" className="h-11 w-full gap-2 bg-success text-base font-bold text-success-foreground hover:bg-success/90" disabled={busy || query.trim().length < 3} onClick={() => void run()}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Search className="h-4 w-4" />}{busy ? 'מחפש ביד2…' : 'חיפוש ביד2'}
-      </Button>
-      {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+      </Button>}
+      {error && !demo && <p role="alert" className="text-sm text-destructive">{error}</p>}
       {rows && rows.length === 0 && <p className="text-sm text-muted-foreground">לא נמצאו מודעות מתאימות. נסו לנסח אחרת.</p>}
       {rows && rows.length > 0 && <ul className="max-h-[50dvh] space-y-2 overflow-y-auto">
         {rows.map(r => {
