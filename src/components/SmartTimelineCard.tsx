@@ -1,4 +1,5 @@
 import { useLocation, useNavigate } from '@/lib/router-compat';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { useReducedMotion } from 'framer-motion';
 import { BrandIcon } from '@/components/BrandIcon';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -19,7 +20,7 @@ import { Badge } from '@/components/ui/badge';
 import { Carousel, CarouselContent, CarouselItem, type CarouselApi } from '@/components/ui/carousel';
 import {
   Clock, Phone, MessageSquare, Home, StickyNote, Handshake, CalendarDays, Loader2,
-  ChevronDown, ChevronsUpDown, FileSignature, Mail, ListFilter, CheckCircle2, Settings2, MessageSquareText, Pause, Play, Link2,
+  ChevronDown, ChevronsUpDown, Mail, ListFilter, CheckCircle2, Settings2, MessageSquareText, Pause, Play, Link2,
 } from 'lucide-react';
 import { format } from 'date-fns';
 import { NOTE_CATEGORY_LABEL } from '@/lib/noteActions';
@@ -45,7 +46,7 @@ const KIND_STYLE: Record<string, { icon: ComponentType<{ className?: string }>; 
   offer: { icon: Handshake, cls: 'bg-destructive/10 text-destructive' },
   note: { icon: StickyNote, cls: 'bg-muted text-muted-foreground' },
   task: { icon: TaskBellIcon, cls: 'bg-lead-task/10 text-lead-task' },
-  signature: { icon: FileSignature, cls: 'bg-signature/10 text-signature' },
+  signature: { icon: HandSignature, cls: 'bg-signature/10 text-signature' },
   system: { icon: Settings2, cls: 'bg-muted text-muted-foreground' },
 };
 

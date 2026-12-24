@@ -1,5 +1,6 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
-import { ChevronUp, FileSignature, House, MessageCircle, Plus, Search, User, type LucideProps } from 'lucide-react';
+import { ChevronUp, House, MessageCircle, Plus, Search, User, type LucideProps } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { cn } from '@/lib/utils';
 import { BrandIcon } from '@/components/BrandIcon';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
@@ -62,7 +63,7 @@ export function HousePlusIcon({ className, count = 0, ...props }: LucideProps & 
 /** Digital signature: the document with a plus in the top right corner, like the other tools. */
 export function SignaturePlusIcon({ className, count = 0, ...props }: LucideProps & { count?: number }) {
   return <span className="relative inline-flex shrink-0">
-    <FileSignature className={className} {...props} />
+    <HandSignature className={className} {...props} />
     {count > 0 ? <ToolCountBadge count={count} /> : <Plus aria-hidden="true" className="tool-plus absolute -right-1.5 -top-1.5 h-3.5 w-3.5 text-current" strokeWidth={3} />}
   </span>;
 }

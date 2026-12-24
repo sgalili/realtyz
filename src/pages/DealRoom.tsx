@@ -20,26 +20,8 @@ import {
   SheetDescription,
 } from '@/components/ui/sheet';
 import VoterAvatar from '@/components/VoterAvatar';
-import {
-  Sparkles,
-  Send,
-  Clock,
-  UserPlus,
-  Megaphone,
-  Handshake,
-  CheckCircle2,
-  Database,
-  PenLine,
-  FileSignature,
-  Pencil,
-  Check,
-  ShieldCheck,
-  Home,
-  Filter,
-  Search,
-  Phone,
-  MapPin,
-} from 'lucide-react';
+import { Sparkles, Send, Clock, UserPlus, Megaphone, Handshake, CheckCircle2, Database, PenLine, Pencil, Check, ShieldCheck, Home, Filter, Search, Phone, MapPin } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
 import { ListingOutreachDialog } from '@/components/dealroom/ListingOutreachDialog';
@@ -142,7 +124,7 @@ const SALE_STAGE_COLUMNS: StageColumn[] = [
   { key: 'new_lead',       title: 'לקוח חדש',          icon: UserPlus,      accent: 'text-primary',          legacyKeys: ['new', 'lead', 'new_lead'] },
   { key: 'listing_outreach',   title: 'שליחת נכסים למכירה',   icon: Megaphone,     accent: 'text-social-facebook',  legacyKeys: ['contacted', 'outreach', 'listing_outreach', 'campaign'] },
   { key: 'negotiation',        title: 'משא ומתן על מחיר',     icon: Handshake,     accent: 'text-warning',          legacyKeys: ['negotiation', 'qualified', 'meeting'] },
-  { key: 'awaiting_signature', title: 'ממתין לחתימת זיכרון',  icon: FileSignature, accent: 'text-orange-500',       legacyKeys: ['awaiting_signature', 'signature_pending'] },
+  { key: 'awaiting_signature', title: 'ממתין לחתימת זיכרון',  icon: HandSignature, accent: 'text-orange-500',       legacyKeys: ['awaiting_signature', 'signature_pending'] },
   { key: 'closed',             title: 'סגירה',                icon: CheckCircle2,  accent: 'text-success',          legacyKeys: ['closed', 'won', 'converted', 'lost'] },
 ];
 
@@ -150,7 +132,7 @@ const RENT_STAGE_COLUMNS: StageColumn[] = [
   { key: 'new_lead',       title: 'לקוח חדש',           icon: UserPlus,      accent: 'text-primary',          legacyKeys: ['new', 'lead', 'new_lead'] },
   { key: 'listing_outreach',   title: 'שליחת נכסים להשכרה',    icon: Megaphone,     accent: 'text-social-facebook',  legacyKeys: ['contacted', 'outreach', 'listing_outreach', 'campaign'] },
   { key: 'negotiation',        title: 'תיאום צפייה / מו״מ',    icon: Handshake,     accent: 'text-warning',          legacyKeys: ['negotiation', 'qualified', 'meeting'] },
-  { key: 'awaiting_signature', title: 'ממתין לחתימת חוזה שכירות', icon: FileSignature, accent: 'text-orange-500',       legacyKeys: ['awaiting_signature', 'signature_pending'] },
+  { key: 'awaiting_signature', title: 'ממתין לחתימת חוזה שכירות', icon: HandSignature, accent: 'text-orange-500',       legacyKeys: ['awaiting_signature', 'signature_pending'] },
   { key: 'closed',             title: 'מאוכלס',                icon: CheckCircle2,  accent: 'text-success',          legacyKeys: ['closed', 'won', 'converted', 'lost'] },
 ];
 

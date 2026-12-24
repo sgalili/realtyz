@@ -3,7 +3,8 @@ import { BrandIcon } from '@/components/BrandIcon';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { CalendarClock, Check, FileSignature, Lightbulb, ListChecks, Loader2, ScanSearch, X } from 'lucide-react';
+import { CalendarClock, Check, Lightbulb, ListChecks, Loader2, ScanSearch, X } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
@@ -256,7 +257,7 @@ export function ClientWhatsAppScanPanel({
                           {savingTask === task.id ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}
                           {task.status === 'saved' ? 'המשימה נשמרה' : 'אשר ושמור משימה'}
                         </Button>
-                        {(task.status === 'saved' || task.action_type === 'signature' || task.action_type === 'meeting') && <Button type="button" variant="outline" size="sm" onClick={() => openRelevantAction(task)}>{task.action_type === 'signature' ? <FileSignature className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}{task.action_type === 'signature' ? 'פתח חתימה דיגיטלית' : task.action_type === 'meeting' ? 'פתח סיורים' : 'פתח במשימות'}</Button>}
+                        {(task.status === 'saved' || task.action_type === 'signature' || task.action_type === 'meeting') && <Button type="button" variant="outline" size="sm" onClick={() => openRelevantAction(task)}>{task.action_type === 'signature' ? <HandSignature className="h-4 w-4" /> : <CalendarClock className="h-4 w-4" />}{task.action_type === 'signature' ? 'פתח חתימה דיגיטלית' : task.action_type === 'meeting' ? 'פתח סיורים' : 'פתח במשימות'}</Button>}
                       </div>
                     </div>
                   ))}

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { FileSignature } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { Button } from '@/components/ui/button';
 import { ClosingRoomDialog } from '@/components/dealroom/ClosingRoomDialog';
 
@@ -51,7 +51,7 @@ export function DigitalSignatureButton({
           setOpen(true);
         }}
       >
-        <FileSignature className={`text-orange-500 ${iconOnly ? 'h-[23px] w-[23px]' : 'h-4 w-4 ml-1.5'}`} />
+        <HandSignature className={`text-orange-500 ${iconOnly ? 'h-[23px] w-[23px]' : 'h-4 w-4 ml-1.5'}`} />
         {!iconOnly && label}
       </Button>
 
