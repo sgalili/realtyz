@@ -12,7 +12,7 @@ import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts'
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 
-reportDeployed('admin-broker-invitation', '2026-12-22a');
+reportDeployed('admin-broker-invitation', '2026-12-24a');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -33,6 +33,22 @@ const schema = z.object({
 }).strict();
 const KNOWN_APPROVED_TEMPLATES = new Set(['toraff_broker_onboarding_b3132c8cf46f386d']);
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+// The invitation banner is served by the public site; Meta receives a copy once, when the template is submitted.
+const INVITE_HEADER_IMAGE = '/wa/invite-a.jpg';
+const META_APP_ID = Deno.env.get('META_APP_ID') || '2885631568443536';
+const inviteHeaderImageUrl = () => `${new URL(publicSiteOrigin()).origin}${INVITE_HEADER_IMAGE}`;
+async function uploadHeaderImage(version: string, token: string): Promise<string> {
+  const img = await fetch(inviteHeaderImageUrl(), { signal: AbortSignal.timeout(10000) });
+  if (!img.ok) throw new Error(`header image fetch [${img.status}]`);
+  const bytes = new Uint8Array(await img.arrayBuffer());
+  const start = await fetch(`https://graph.facebook.com/${version}/${META_APP_ID}/uploads?file_name=invite.jpg&file_length=${bytes.byteLength}&file_type=image/jpeg`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+  const session = await start.json() as { id?: string };
+  if (!start.ok || !session.id) throw new Error(`header upload start [${start.status}]`);
+  const put = await fetch(`https://graph.facebook.com/${version}/${session.id}`, { method: 'POST', headers: { Authorization: `OAuth ${token}`, file_offset: '0' }, body: bytes, signal: AbortSignal.timeout(20000) });
+  const done = await put.json() as { h?: string };
+  if (!put.ok || !done.h) throw new Error(`header upload [${put.status}]`);
+  return done.h;
+}
 
 Deno.serve(async req => {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
@@ -170,6 +186,7 @@ Deno.serve(async req => {
   let body: string;
   try { body = firstContact ? text : templateBody(text); } catch (e) { return json({ error: e instanceof Error ? e.message : 'Invalid template' }, 400); }
   let name = await invitationTemplateName(body);
+  let headerImage = '';
   if (input.action === 'send') {
     if (!input.broker_id || !input.request_id || !input.consent) return json({ error: 'נדרשים מתווך, מזהה שליחה ואישור הסכמת הנמען' }, 400);
     // Resolve a lost accepted response before applying the now-invited lifecycle guard.
@@ -206,17 +223,28 @@ Deno.serve(async req => {
       if (data.error) throw new Error(`[${res.status}]: ${raw}`);
       return data;
     };
-    // The first message with buttons replaces the text one as soon as Meta approves it; it is submitted on first use.
+    // The first message with buttons replaces the text one as soon as Meta approves it; the version with the banner image
+    // replaces both once approved. Each is submitted on first use and checked again on every later send.
     if (firstContact && (input.action === 'send' || input.action === 'register')) {
       const v2Name = await invitationTemplateName(`${FIRST_CONTACT_WHATSAPP_V2}|${FIRST_CONTACT_V2_BUTTONS.join('|')}`);
+      const v3Name = await invitationTemplateName(`${FIRST_CONTACT_WHATSAPP_V2}|${FIRST_CONTACT_V2_BUTTONS.join('|')}|img:${INVITE_HEADER_IMAGE}`);
+      const v2Components = [
+        { type: 'BODY', text: FIRST_CONTACT_WHATSAPP_V2, example: { body_text: [['ישראל', 'הרצל 10, תל אביב']] } },
+        { type: 'BUTTONS', buttons: FIRST_CONTACT_V2_BUTTONS.map(t => ({ type: 'QUICK_REPLY', text: t })) },
+      ];
+      const lookup = async (n: string) => ((await call(`${cfg.waba_id}/message_templates?name=${n}&fields=name,status,language&limit=10`)).data ?? []).find((t: { name: string; language: string }) => t.name === n && t.language === BROKER_TEMPLATE_LANGUAGE) as { status?: string } | undefined;
       try {
-        const live = await call(`${cfg.waba_id}/message_templates?name=${v2Name}&fields=name,status,language&limit=10`);
-        const found = (live.data ?? []).find((t: { name: string; language: string }) => t.name === v2Name && t.language === BROKER_TEMPLATE_LANGUAGE);
+        const v3 = await lookup(v3Name);
+        if (v3?.status === 'APPROVED') { body = FIRST_CONTACT_WHATSAPP_V2; name = v3Name; text = FIRST_CONTACT_WHATSAPP_V2; headerImage = inviteHeaderImageUrl(); }
+        else if (!v3) {
+          const handle = await uploadHeaderImage(version, token);
+          await call(`${cfg.waba_id}/message_templates`, { name: v3Name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'HEADER', format: 'IMAGE', example: { header_handle: [handle] } }, ...v2Components] });
+        }
+      } catch (e) { console.error('[broker-invitation] image template', e instanceof Error ? e.message : e); }
+      if (!headerImage) try {
+        const found = await lookup(v2Name);
         if (found?.status === 'APPROVED') { body = FIRST_CONTACT_WHATSAPP_V2; name = v2Name; text = FIRST_CONTACT_WHATSAPP_V2; }
-        else if (!found) await call(`${cfg.waba_id}/message_templates`, { name: v2Name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [
-          { type: 'BODY', text: FIRST_CONTACT_WHATSAPP_V2, example: { body_text: [['ישראל', 'הרצל 10, תל אביב']] } },
-          { type: 'BUTTONS', buttons: FIRST_CONTACT_V2_BUTTONS.map(t => ({ type: 'QUICK_REPLY', text: t })) },
-        ] });
+        else if (!found) await call(`${cfg.waba_id}/message_templates`, { name: v2Name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: v2Components });
       } catch (e) { console.error('[broker-invitation] buttons template', e instanceof Error ? e.message : e); }
     }
     // Approval is scoped to the official account, exact content hash and language.
@@ -274,7 +302,7 @@ Deno.serve(async req => {
       if (site.protocol !== 'https:' || /lovable\./.test(site.hostname)) throw new Error('Invalid public site');
       const link = demo ? demoLink : shortInvitationLink(site.origin, onboarding.invitation_link_token);
       if (!link) throw new Error('Missing invitation link');
-      sent = await call(`${cfg.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name, language: { code: BROKER_TEMPLATE_LANGUAGE }, components: [{ type: 'body', parameters: [{ type: 'text', text: (contact?.name || broker.full_name)?.trim().split(/\s+/)[0] || 'מתווך' }, ...(firstContact ? [{type:'text',text:outreachAddress??''}] : templateHasLink(body) ? [{ type: 'text', text: link }] : [])] }] } });
+      sent = await call(`${cfg.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name, language: { code: BROKER_TEMPLATE_LANGUAGE }, components: [...(headerImage ? [{ type: 'header', parameters: [{ type: 'image', image: { link: headerImage } }] }] : []), { type: 'body', parameters: [{ type: 'text', text: (contact?.name || broker.full_name)?.trim().split(/\s+/)[0] || 'מתווך' }, ...(firstContact ? [{type:'text',text:outreachAddress??''}] : templateHasLink(body) ? [{ type: 'text', text: link }] : [])] }] } });
     } catch (e) {
       await admin.from('broker_invitation_sends').update({ status: 'unknown' }).eq('request_id', input.request_id);
       throw e;
