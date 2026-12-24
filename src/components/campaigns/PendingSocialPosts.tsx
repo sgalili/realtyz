@@ -21,7 +21,7 @@ export function PendingSocialPosts({ workspace, onRelease }: { workspace: string
   if (page === 0 && posts.data?.length === 0) return null;
   return <section dir="rtl" aria-label="פוסטים ממתינים" className="space-y-3 pb-4">
     {posts.isPending && <p role="status" className="text-sm text-muted-foreground">טוען פוסטים ממתינים…</p>}
-    {posts.isError && <Button variant="outline" onClick={() => void posts.refetch()}>טעינה מחדש</Button>}
+
     {posts.data?.map(post => <article key={post.id} className="flex min-w-0 items-center gap-3 rounded-lg border border-border bg-card p-3">
       <CampaignServiceIcon channel={post.channel} className="h-5 w-5 shrink-0" />
       <div className="min-w-0 flex-1"><p className="line-clamp-2 break-words font-medium text-foreground">{post.payload.body}</p><p className="text-xs text-muted-foreground">ממתין לפרסום · {new Date(post.updated_at).toLocaleString('he-IL')}</p></div>

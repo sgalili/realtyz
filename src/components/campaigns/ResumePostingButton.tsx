@@ -152,18 +152,9 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
             aria-label={title}
             aria-expanded={open}
             title={title}
-            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 rounded-md border border-primary/30 bg-primary/10 px-1.5 py-0 text-[11px] font-medium text-primary tabular-nums transition-colors hover:bg-primary/20 hover:border-primary/50 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-ring">
-            {busy ? (
-              <Loader2 className="h-3 w-3 animate-spin" />
-            ) : running ? (
-              <span className="relative flex h-2 w-2" aria-hidden>
-                <span className="absolute inline-flex h-full w-full animate-ping motion-reduce:animate-none rounded-full bg-primary opacity-75" />
-                <span className="relative inline-flex h-2 w-2 rounded-full bg-primary" />
-              </span>
-            ) : (
-              <Play className="h-3 w-3" aria-hidden />
-            )}
-            <span aria-live="polite" dir="ltr">{data.completed}/{data.total}</span>
+            className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 bg-transparent px-0.5 py-0 text-[13px] font-medium text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-0">
+            {busy && <Loader2 className="h-3 w-3 animate-spin" />}
+            <span aria-live="polite">פורסם ב{data.completed} מתוך {data.total} קבוצות</span>
           </Button>
       </PopoverTrigger>
       <PopoverContent align="start" dir="rtl" className="w-72 p-2" onClick={(e) => e.stopPropagation()}>
