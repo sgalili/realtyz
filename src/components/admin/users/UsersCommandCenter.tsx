@@ -1,3 +1,4 @@
+import { userStatusKey } from '@/lib/userStatus';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
 import { fetchInviteDelivery } from '@/lib/inviteDelivery';
 import { messageFailureReason } from '@/lib/chatReceipts';
@@ -730,20 +731,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     </span>;
   };
   const statusOf = (a: CommandAccount): StatusKey => {
-    // Imported accounts that never signed in wait in the broker import queue.
-    if (isWaiting(a)) return 'waiting';
-    const raw0 = pulse.lastActionOf(a.id);
-    // For an account we opened only actions in the app after the first login count; a WhatsApp reply is not one.
-    const since = signedInOf(a);
-    const raw = raw0 && isImported(a.id) && (raw0.kind === 'whatsapp' || (since && raw0.at < since)) ? null : raw0;
-    // Listings we imported are not the user's activity: a "listing" action counts only when the user added a listing of their own.
-    const last = raw && !(raw.kind === 'listing' && ownListings(a.id) === 0) ? raw : null;
-    // Waiting until the first OTP login, new once signed in, active only after a real action in the app.
-    const acted = !!last || ownListings(a.id) > 0 || (!isImported(a.id) && pulse.messagesOf(a.id) > 0);
-    const now = Date.now();
-    if (!acted) return now - Date.parse(a.created_at) < 2 * DAY ? 'new' : 'stuck';
-    const ref = last?.at ?? pulse.signedInOf(a.id) ?? a.last_sign_in_at ?? a.created_at;
-    return now - Date.parse(ref) < 7 * DAY ? 'active' : 'dormant';
+    const since = signedInOf(a) ?? a.created_at;
+    const raw = pulse.lastActionOf(a.id);
+    return userStatusKey({ invitedNotSignedIn: isWaiting(a), wroteBack: pulse.messagesOf(a.id) > 0, since, actions: pulse.actionsSince(a.id, since), lastActionAt: raw?.at ?? null });
   };
   if (factsRef) factsRef.current = (id: string) => {
     const a = rawAccounts.find(x => x.id === id); if (!a) return { status: 'new', facts: '' };
