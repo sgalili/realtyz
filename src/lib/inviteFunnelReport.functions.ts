@@ -7,15 +7,15 @@ import { z } from 'zod';
  * suggestions for the messages, Rita's brain and every step, aimed at logging in and taking action.
  */
 export const inviteFunnelReport = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
-  .inputValidator((input: unknown) => z.object({ from: z.string().datetime().nullable(), label: z.string().max(40) }).parse(input))
+  .inputValidator((input: unknown) => z.object({ from: z.string().datetime().nullable(), to: z.string().datetime().nullable().optional(), label: z.string().max(40) }).parse(input))
   .handler(async ({ data, context }) => {
     const { data: isAdmin, error: roleError } = await context.supabase.rpc('has_role', { _user_id: context.userId, _role: 'super_admin' });
     if (roleError || !isAdmin) throw new Error('Forbidden');
     const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
-    const { data: funnel, error } = await (context.supabase as any).rpc('super_admin_invite_funnel', { _from: data.from });
+    const { data: funnel, error } = await (context.supabase as any).rpc('super_admin_invite_funnel', data.to ? { _from: data.from, _to: data.to } : { _from: data.from });
     if (error) throw new Error('טעינת המשפך נכשלה');
     const since = data.from ?? new Date(Date.now() - 90 * 86400_000).toISOString();
-    const { data: sends } = await admin.from('broker_invitation_sends').select('broker_id').not('message_id', 'is', null).gte('created_at', since).order('created_at', { ascending: false }).limit(400);
+    const { data: sends } = await admin.from('broker_invitation_sends').select('broker_id').not('message_id', 'is', null).gte('created_at', since).lt('created_at', data.to ?? '9999-12-31T00:00:00Z').order('created_at', { ascending: false }).limit(400);
     const brokers = [...new Set((sends ?? []).map(s => s.broker_id))];
     const [template, sessions, events, calls] = await Promise.all([
       admin.from('broker_invitation_template_texts').select('gender,body'),

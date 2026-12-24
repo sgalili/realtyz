@@ -118,6 +118,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261224400000_invited_greeting_name', what: 'דף הכניסה פונה למתווך מוזמן בשמו המלא' },
   { name: '20261224500000_invite_queue_skip_dead_checks', what: 'הזמנות שבדיקת יד2 שלהן הסתיימה בלי מספר יוצאות מהתור ולא נתקעות' },
   { name: '20261224600000_join_phone_status', what: 'דף ההצטרפות מזהה לפי מספר טלפון אם כבר יש למתווך חשבון' },
+  { name: '20261224700000_invite_funnel_to', what: 'משפך ההזמנות: אתמול ובחירת טווח תאריכים' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
