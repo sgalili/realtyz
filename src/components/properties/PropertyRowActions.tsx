@@ -154,7 +154,7 @@ export function OwnerListingActions({ listingId, onOpenNewPage, swipe = false, o
   const openEdit = () => { if (!window.dispatchEvent(new CustomEvent(PROPERTY_EDIT_INLINE_EVENT, { detail: { listingId }, cancelable: true }))) return; const state = { ...returnState(), returnTo: window.location.pathname + window.location.search, openEdit: true }; navigate(`/properties/${listingId}`, { state }); };
   const tile = 'flex h-full w-14 shrink-0 items-center justify-center bg-white transition-colors duration-200 [&_svg]:h-6 [&_svg]:w-6';
   return (
-    <div className={swipe ? 'absolute inset-0 flex items-stretch bg-white' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
+    <div className={swipe ? 'absolute inset-0 flex items-stretch bg-white pr-[15px]' : 'relative flex items-center justify-start'} onClick={(e) => e.stopPropagation()}>
       <ConfirmNavigationDialog intent={navIntent} onClose={() => setNavIntent(null)} />
       {/* Swipe strip, from the row's edge: the menu, edit and share (a found property adds assigning to a client). */}
       {swipe && <>

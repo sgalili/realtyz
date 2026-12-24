@@ -25,7 +25,8 @@ export function publicAdTitle(row: Record<string, unknown>): string {
   const type = publicPropertyType(row);
   const deal = row.deal_type === 'rent' ? 'להשכרה' : row.deal_type === 'sale' ? 'למכירה' : '';
   const address = fullPropertyAddress(row);
-  if (address) return `${type}${deal ? ` ${deal}` : ''} ${streetLine(row) ? 'ברחוב' : 'ב'}${streetLine(row) ? ' ' : ''}${address}`;
+  // A street stored as "רחוב השקד" is not said twice: "ברחוב השקד", never "ברחוב רחוב השקד".
+  if (address) { const bare = address.replace(/^(?:רחוב|רח['׳]?\.?)\s+/, ''); return `${type}${deal ? ` ${deal}` : ''} ${streetLine(row) ? 'ברחוב' : 'ב'}${streetLine(row) ? ' ' : ''}${streetLine(row) ? bare : address}`; }
   const original = text(row.property_title) || text(row.title);
   const remainder = original.replace(/למכירה|להשכרה/g, '').replace(new RegExp(`^${type}\\s*`), '').trim();
   return [type, deal, remainder].filter(Boolean).join(' ');
