@@ -21,22 +21,23 @@ type Offer = { key: string; text: string; choices: string[] };
 
 const OFFERS: Record<string, (name: string, f: boolean) => Offer> = {
   login: (n, f) => ({ key: 'login', choices: ['שלחי לי קישור', 'מה יש שם?', 'לא עכשיו'],
-    text: `היי ${n} 🙂 החשבון שלך כבר מוכן ומחכה, עם הנכסים שלך בפנים.\n\nלחיצה אחת ו${f ? 'את' : 'אתה'} בפנים, הכול חינם, בלי מנוי ובלי כרטיס אשראי. לשלוח לך קישור כניסה?` }),
+    text: `היי 🙂 החשבון שלך כבר מוכן ומחכה, עם הנכסים שלך בפנים.\n\nלחיצה אחת ו${f ? 'את' : 'אתה'} בפנים, הכול חינם, בלי מנוי ובלי כרטיס אשראי. לשלוח לך קישור כניסה?` }),
   groups: (n, f) => ({ key: 'groups', choices: ['כן, תמצאי לי קבוצות', 'איך זה עובד?', 'לא עכשיו'],
-    text: `היי ${n} 🙂 רעיון שיכול להביא לך פניות כבר השבוע:\n\n🎯 אני מאתרת קבוצות וואטסאפ של קהל היעד שלך לפי מילות מפתח\n📣 מפרסמת בהן את הנכסים שלך\n💬 ועונה לפניות אוטומטית או חצי אוטומטית, בשמך או בשמי\n\nלחפש לך קבוצות מתאימות?` }),
+    text: `היי 🙂 רעיון שיכול להביא לך פניות כבר השבוע:\n\n🎯 אני מאתרת קבוצות וואטסאפ של קהל היעד שלך לפי מילות מפתח\n📣 מפרסמת בהן את הנכסים שלך\n💬 ועונה לפניות אוטומטית או חצי אוטומטית, בשמך או בשמי\n\nלחפש לך קבוצות מתאימות?` }),
   connect: (n, f) => ({ key: 'connect', choices: ['כן, נחבר', 'ספרי עוד', 'לא עכשיו'],
-    text: `היי ${n} 🙂 עוד צעד קטן שעושה הבדל גדול: חיבור הוואטסאפ שלך לוקח 3 לחיצות.\n\nאחרי זה אני עונה ללקוחות שלך בזמן אמת, מסננת לידים ושומרת הכול בCRM, ו${f ? 'את מחליטה' : 'אתה מחליט'} מתי לאשר. לחבר עכשיו?` }),
+    text: `היי 🙂 עוד צעד קטן שעושה הבדל גדול: חיבור הוואטסאפ שלך לוקח 3 לחיצות.\n\nאחרי זה אני עונה ללקוחות שלך בזמן אמת, מסננת לידים ושומרת הכול בCRM, ו${f ? 'את מחליטה' : 'אתה מחליט'} מתי לאשר. לחבר עכשיו?` }),
   match: (n, f) => ({ key: 'match', choices: ['יש לי לקוח', 'איך זה עובד?', 'לא עכשיו'],
-    text: `היי ${n} 🙂 ${f ? 'שלחי' : 'שלח'} לי בקשה של לקוח (אזור, חדרים ותקציב) ואמצא לו נכסים מתאימים מהמאגר, כולל חיפוש חינמי ביד2.\n\nיש לקוח שמחפש עכשיו?` }),
+    text: `היי 🙂 ${f ? 'שלחי' : 'שלח'} לי בקשה של לקוח (אזור, חדרים ותקציב) ואמצא לו נכסים מתאימים מהמאגר, כולל חיפוש חינמי ביד2.\n\nיש לקוח שמחפש עכשיו?` }),
 };
 
 /** The next offer for this stage: a different one each attempt, never the one he did not answer. */
-export function stallOffer(c: Pick<StallClaim, 'attempt' | 'first_name' | 'gender' | 'logged_in' | 'has_whatsapp'>): Offer {
+export function stallOffer(c: Pick<StallClaim, 'attempt' | 'first_name' | 'gender' | 'logged_in' | 'has_whatsapp'>, used: string[] = []): Offer | null {
   const name = (c.first_name ?? '').trim() || 'שוב';
   const f = c.gender === 'female';
   const order = !c.logged_in ? ['login', 'groups', 'connect'] : !c.has_whatsapp ? ['groups', 'connect', 'match'] : ['groups', 'match', 'connect'];
-  const offer = OFFERS[order[Math.min(c.attempt, 3) - 1]]!(name, f);
-  return offer;
+  // Never the same offer twice to the same person, even after he wrote in between: the next unused one, or nothing.
+  const key = order.find(k => !used.includes(k));
+  return key ? OFFERS[key]!(name, f) : null;
 }
 
 async function metaCreds(admin: any) {
@@ -86,7 +87,7 @@ async function signedInByOtp(admin: any, userId: string): Promise<boolean> {
 }
 
 // A polite no (he already has a system, does not need it) or Rita's own farewell ends the conversation: no more follow-ups.
-export const SOFT_NO_RE = /(יש לי (כבר )?(מערכת|תוכנה|crm)|אני (כבר )?עובד עם|לא צריך|לא צריכה|אין לי צורך|אין צורך|מסתדר|מסתדרת|לא מתאים לי|לא בשבילי|לא תודה)/i;
+export const SOFT_NO_RE = /(יש לי (כבר )?(מערכת|תוכנה|crm)|אני (כבר )?עובד עם|לא צריך|לא צריכה|אין לי צורך|אין צורך|מסתדר|מסתדרת|לא מתאים לי|לא בשבילי|לא תודה|בהמשך אבדוק|אבדוק בהמשך|אחזור אליך|אחזור אלייך)/i;
 export const FAREWELL_RE = /(מאחלת לך|הרבה הצלחה|בהצלחה רבה|מכבדת את (הבחירה|ההחלטה)|לא אנסה לשכנע|אם בעתיד|אני כאן בשמחה|נשמח לראות אותך בעתיד)/;
 async function conversationClosed(admin: any, c: StallClaim): Promise<boolean> {
   if (SOFT_NO_RE.test(c.last_user_text ?? '')) return true;
@@ -105,8 +106,11 @@ export async function sendStallFollowup(admin: any, c: StallClaim): Promise<{ se
   if (!c.logged_in) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: invitee not signed in, invitation reminders only' }).eq('id', c.followup_id); return { sent: false, reason: 'invitee' }; }
   if (await conversationClosed(admin, c)) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: conversation closed (polite no or farewell)' }).eq('id', c.followup_id); return { sent: false, reason: 'closed' }; }
   let text: string; let offer: string; let res: { ok: boolean; status: number; body: string };
+  const { data: past } = await admin.from('rita_stall_followups').select('offer').eq('user_id', c.user_id).eq('status', 'sent');
+  const used = (past ?? []).map((r: { offer: string | null }) => r.offer ?? '').filter(Boolean);
   if (c.window_open) {
-    const o = stallOffer(c);
+    const o = stallOffer(c, used);
+    if (!o) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: every offer already sent once' }).eq('id', c.followup_id); return { sent: false, reason: 'exhausted' }; }
     text = o.text; offer = o.key;
     res = await sendWhatsApp({ phone_number: c.phone, tenant_id: RITA, force_official: true, message: text, choices: o.choices });
   } else {
