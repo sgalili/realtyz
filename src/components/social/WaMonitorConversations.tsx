@@ -1,3 +1,4 @@
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -13,7 +14,8 @@ export function WaMonitorConversations({ paused }: { paused: boolean }) {
   const read = useServerFn(readWaMonitorConversations);
   const act = useServerFn(actOnWaMonitorConversation);
   const qc = useQueryClient();
-  const query = useQuery({ queryKey: ['wa-monitor-conversations', workspace], enabled: !!workspace, refetchInterval: 10000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace } }); } });
+  const demo = usePublicWorkspace();
+  const query = useQuery({ queryKey: ['wa-monitor-conversations', workspace], enabled: !!workspace, refetchInterval: 10000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); if (demo) return Promise.resolve({ conversations: [] } as never); return read({ data: { workspace } }); } });
   const [busy, setBusy] = useState(false);
   async function action(id: string, input: { action: 'close' | 'mode' | 'send'; mode?: 'manual' | 'copilot'; turn?: string; text?: string; confirmed?: boolean }) {
     if (!workspace) return;

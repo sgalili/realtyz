@@ -1,3 +1,5 @@
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { demoWaMonitorData, demoFbMonitorStack, demoPersonalWaAccounts, DEMO_WA_GROUPS } from '@/lib/demoMonitoring';
 import { useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
@@ -40,13 +42,14 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
   const workspace = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const qc = useQueryClient();
+  const demo = usePublicWorkspace();
   const read = useServerFn(readWaGroupMonitor);
   const save = useServerFn(saveWaGroupRule);
   const change = useServerFn(changeWaGroupRule);
   const run = useServerFn(runWaGroupRules);
   const readGroups = useServerFn(getPersonalWaGroups);
   const readAccounts = useServerFn(getPersonalWaAccounts);
-  const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', user?.id], enabled: !!user, queryFn: () => readAccounts() });
+  const accountsQuery = useQuery({ queryKey: ['personal-wa-accounts', user?.id, demo ? 'demo' : 'live'], enabled: !!user || !!demo, queryFn: () => demo ? Promise.resolve(demoPersonalWaAccounts()) : readAccounts() });
   const [ownAccountId, setOwnAccountId] = useState<string | null>(null);
   const accountId = controlledAccountId ?? ownAccountId;
   const setAccountId = (id: string) => { setOwnAccountId(id); onAccountChange?.(id); };
@@ -61,8 +64,8 @@ export function WaGroupKeywordMonitor({ paused = false, accountId: controlledAcc
   const [focusId, setFocusId] = useState<string | null>(null);
   const [remove, setRemove] = useState<Rule | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
-  const q = useQuery({ queryKey: ['wa-group-monitor', workspace, resolvedAccountId], enabled: !!workspace && !!resolvedAccountId, refetchInterval: 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return read({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
-  const groups = usePersonalWaGroups({ workspace: workspace ?? '', user: user?.id, instance, enabled: !!workspace && setup.data?.stage === 'connected', backgroundSync: true, read: () => { if (!workspace) throw new Error('אין סביבת עבודה'); return readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
+  const q = useQuery({ queryKey: ['wa-group-monitor', workspace, resolvedAccountId], enabled: !!workspace && !!resolvedAccountId, refetchInterval: demo ? false : 15000, queryFn: () => { if (!workspace) throw new Error('אין סביבת עבודה'); if (demo) return Promise.resolve(demoWaMonitorData(workspace)); return read({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
+  const groups = usePersonalWaGroups({ workspace: workspace ?? '', user: user?.id, instance, enabled: !!workspace && setup.data?.stage === 'connected', backgroundSync: true, read: () => { if (!workspace) throw new Error('אין סביבת עבודה'); if (demo) return Promise.resolve(DEMO_WA_GROUPS as never); return readGroups({ data: { workspace, accountId: resolvedAccountId ?? undefined } }); } });
   const heal = useServerFn(healPersonalWaPause);
   const healed = useRef(false);
   // A leftover safety pause is cleared quietly, so monitoring and replies keep running.
