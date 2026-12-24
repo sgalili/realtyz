@@ -317,8 +317,8 @@ export function RootRoute() {
   if (modeLoading) return <PageLoader />;
   if (mode === 'brokers_only') {
     if (!user) return <AppLayout><BrokerGuestHome /></AppLayout>;
-    // The dashboard is the home page; only a broker still in the first entry lands on the property catalog.
-    return <Navigate to={readPostSignupWelcome() ? '/properties' : '/dashboard'} replace />;
+    // The dashboard is the home page for every broker, the first entry included.
+    return <Navigate to="/dashboard" replace />;
   }
   if (!user) return <Suspense fallback={<PageLoader />}><PublicListingsBoard /></Suspense>;
   return <ProtectedRoute><Suspense fallback={<PageLoader />}><PublicListingsBoard embedded /></Suspense></ProtectedRoute>;
@@ -449,7 +449,7 @@ export function AuthRoute() {
     if (next && next.startsWith('/.lovable/oauth/consent')) return <Navigate to={next} replace />;
     // An invitation (or its Super Admin simulation) opened with an active session goes straight to the account's properties.
     const params = new URLSearchParams(window.location.search);
-    if (params.get('broker') || params.get('invitation') || params.get('simulate') === 'invite') return <Navigate to="/properties" replace />;
+    if (params.get('broker') || params.get('invitation') || params.get('simulate') === 'invite') return <Navigate to="/dashboard" replace />;
     return <Navigate to="/" replace />;
   }
   return <Auth />;
@@ -484,7 +484,7 @@ export function AdminBrokerFirstEntry({ children }: { children: React.ReactNode 
     }).catch(() => { if (currentUser.current === uid) setEntry({ userId: uid, path: '/' }); }).finally(() => { if (running.current === uid) running.current = null; });
   }, [user?.id, workspaceLoading, setActiveWorkspace, entry?.userId]);
   if (user && (workspaceLoading || entry?.userId !== user.id)) return <PageLoader />;
-  if (user && entry?.path === '/properties' && ['/', '/index', '/auth'].includes(location.pathname)) return <Navigate to="/properties" replace />;
+  if (user && entry?.path === '/properties' && ['/', '/index', '/auth'].includes(location.pathname)) return <Navigate to="/dashboard" replace />;
   return <>{children}</>;
 }
 

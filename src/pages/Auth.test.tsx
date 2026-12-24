@@ -11,7 +11,7 @@ describe('OTP primary with read-only demo fallback', () => {
   it('offers demo without contacting the OTP service', () => {
     render(<Auth />);
     const demo = screen.getByRole('link', { name: 'כניסה למרחב דמו' });
-    expect(demo).toHaveAttribute('href', '/demo/broker/properties');
+    expect(demo).toHaveAttribute('href', '/demo/broker/dashboard');
     expect(state.invoke).not.toHaveBeenCalled();
   });
   it('does not create a session after OTP rejection and keeps demo available', async () => {
@@ -25,6 +25,6 @@ describe('OTP primary with read-only demo fallback', () => {
     expect(state.invoke.mock.calls[1]?.[1].body.action).toBe('verify');
     await screen.findByRole('alert');
     expect(state.setSession).not.toHaveBeenCalled(); expect(state.verifyOtp).not.toHaveBeenCalled();
-    expect(screen.getByRole('link', { name: 'מרחב הדגמה' })).toHaveAttribute('href', '/demo/broker/properties');
+    expect(screen.getByRole('link', { name: 'מרחב הדגמה' })).toHaveAttribute('href', '/demo/broker/dashboard');
   });
 });

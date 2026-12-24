@@ -89,7 +89,7 @@ describe('isolated registered-screen simulation', () => {
   it('allows only isolated demo windows, never external publishing or public-board windows', () => {
     expect(isDemoWindowUrl('https://facebook.com','http://localhost')).toBe(false);
     expect(isDemoWindowUrl('/public-listings','http://localhost')).toBe(false);
-    expect(isDemoWindowUrl('/demo/broker/properties','http://localhost')).toBe(true);
+    expect(isDemoWindowUrl('/demo/broker/dashboard','http://localhost')).toBe(true);
   });
   it('blocks raw RPC, storage, OAuth, AI provider and remote fetch traffic without changing a real session', async () => {
     const remote=vi.spyOn(window,'fetch').mockResolvedValue(new Response('{}'));

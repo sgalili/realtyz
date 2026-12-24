@@ -32,8 +32,9 @@ import type { PublicCard } from '@/pages/PublicListingsBoard';
 
 type Row = { card: PublicCard; result: UnifiedResult };
 
-/** Width of the swipe strip: three 56px toggles and the 48px menu. Keep in sync with -translate-x-[216px]. */
-const STRIP = 216;
+/** Width of the swipe strip: edit and share (56px each) and the 48px menu; a found property adds the 56px assign button. */
+const STRIP_BASE = 160;
+const STRIP_FOUND = 216;
 const shekel = (n?: number | null) => (n ? `₪${Number(n).toLocaleString('he-IL')}` : '');
 
 /** /properties table: same columns, headers, rows and expansion as the homepage board, plus management tools. */
@@ -101,6 +102,8 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   }, [results]);
 
   const { data: foundListings } = useFoundListings();
+  // The strip is as wide as its buttons, so the row's image and title end right beside them.
+  const STRIP = results.some(r => r.localId && foundListings?.ids.has(r.localId)) ? STRIP_FOUND : STRIP_BASE;
   useEffect(() => { if (!expandedId) setEditingId(null); }, [expandedId]);
   // The row menu (three dots) sits past the table's right edge; a leftward swipe on one row brings it in for a few seconds.
   const [revealedKey, setRevealedKey] = useState<string | null>(null);
