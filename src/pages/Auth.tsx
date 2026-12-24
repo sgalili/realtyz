@@ -8,7 +8,7 @@ import { Input } from '@/components/ui/input';
 import { InputOTP, InputOTPGroup, InputOTPSlot } from '@/components/ui/input-otp';
 import { OTP_LENGTH, OTP_SLOTS, otpDigits } from '@/lib/otpPolicy';
 import { toast } from '@/i18n/personalToast';
-import { ArrowRight, Eye, User, UserRound, X } from 'lucide-react';
+import { ArrowRight, ChevronLeft, Eye, User, UserRound, X } from 'lucide-react';
 import { PlatformBrand } from '@/components/branding/PlatformBrand';
 import realtyzLogo from '@/assets/realtyz-logo.webp';
 import { useLocation, useNavigate } from '@/lib/router-compat';
@@ -192,6 +192,11 @@ const Auth = () => {
           </div>
           {(ready || brokersOnly) && <Button type="submit" disabled={loading || !ready} className={`h-12 w-full text-xl font-bold ${brokersOnly ? 'broker-auth-submit' : ''}`}>{loading ? 'שולח...' : invitedBroker ? 'שלחו לי קוד בוואטסאפ' : 'שלחו לי קוד ב-SMS'}</Button>}
           {(ready || brokersOnly) && <p className="text-center text-xs leading-5 text-muted-foreground">בכניסה אני מאשר את <a href="/terms" target="_blank" rel="noopener" className="underline underline-offset-2">תנאי השימוש</a> ואת <a href="/privacy-policy" target="_blank" rel="noopener" className="underline underline-offset-2">מדיניות הפרטיות</a></p>}
+          {/* Quiet ways out for whoever looks for them; the phone check stays the focus. */}
+          {brokersOnly && <div className="flex items-center justify-center gap-5 pt-1 text-xs text-muted-foreground/80">
+            <a href="/demo/broker/properties" className="inline-flex items-center gap-0.5 hover:text-foreground">חשבון להדגמה<ChevronLeft className="h-3 w-3" aria-hidden /></a>
+            <a href="/" className="inline-flex items-center gap-0.5 hover:text-foreground">לעמוד הבית<ChevronLeft className="h-3 w-3" aria-hidden /></a>
+          </div>}
         </form>}
         {failure && <div className="mt-4 space-y-3"><p role="alert" className="text-center text-sm text-destructive">{failure}</p><OtpFailureActions disabled={loading || (codeSent && (needsNewCode || attempts >= 3) && resendSeconds > 0)} retryLabel={codeSent && (needsNewCode || attempts >= 3) ? resendSeconds > 0 ? `קוד חדש בעוד ${resendSeconds}` : 'בקשת קוד חדש' : 'ניסיון נוסף'} onRetry={() => { if (codeSent && !needsNewCode && attempts < 3) { setFailure(null); setOtp(''); } else void sendCode(); }} /></div>}
       </div>
