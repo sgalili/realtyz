@@ -45,6 +45,7 @@ import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as Task
 import { SuperAdminSectionSelect } from "@/components/admin/SuperAdminSectionSelect";
 import { useHeroBackTarget } from "@/lib/heroBackStack";
 import { ADD_PROPERTY_BACK_EVENT, useAddingProperty } from "@/lib/addPropertyState";
+import { CampaignServiceIcon } from "@/components/campaigns/CampaignServiceIcon";
 import { adminSectionFromParams } from "@/lib/superAdminViewState";
 import { useRitaChatHero } from "@/lib/ritaChatHero";
 import { UsersAutomationButton } from "@/components/admin/users/UsersAutomationButton";
@@ -612,9 +613,12 @@ export function PageHero() {
   void propertySuffix;
   void isPropertyDetail;
   // Inside a channel the title names it ("קמפיינים בוואטסאפ שלי") and counts only its campaigns.
-  const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns") ? campaignChannelFromSearch(searchParams) : null;
+  // The demo can keep the channel only in the browser's own address, so it is read from there too.
+  const campaignChannel = isPostsPage && location.pathname.startsWith("/campaigns")
+    ? campaignChannelFromSearch(searchParams) ?? (typeof window !== "undefined" ? campaignChannelFromSearch(new URLSearchParams(window.location.search)) : null)
+    : null;
   const { data: sidebarCounts } = useSidebarCounts();
-  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'לקוחות' : title;
+  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isPostsPage && location.pathname.startsWith("/campaigns") && campaignsTab === "published" ? "כל הקמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'לקוחות' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const tasksTotal = useTasksTotal();
   const taskTabLive = useTaskTabCountsLive();
@@ -912,7 +916,7 @@ export function PageHero() {
             ) : (
               <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
                 {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : location.pathname.startsWith('/campaigns') ? (
-                  <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>{displayTitleWithCount}</button>
+                  <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}><span className="inline-flex items-center gap-2">{campaignChannel && <span className="grid h-7 w-7 place-items-center rounded-full bg-white"><CampaignServiceIcon channel={campaignChannel.startsWith('whatsapp') ? 'whatsapp' : campaignChannel} className="h-5 w-5" /></span>}{displayTitleWithCount}</span></button>
                 ) : displayTitleWithCount}
               </h1>
             )}

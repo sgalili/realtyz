@@ -113,7 +113,7 @@ function RitaModuleQuestions({ module, settings, update }: {
   };
 
   if (module === 'leads' && leadScreening.isPending) return <Loader2 className="mx-auto h-5 w-5 animate-spin text-muted-foreground" />;
-  if (module === 'leads' && leadScreening.isError) return <Button type="button" variant="outline" onClick={() => void leadScreening.refetch()}>טעינה מחדש</Button>;
+  if (module === 'leads' && leadScreening.isError) return null;
   return <div className="space-y-3 rounded-lg border border-border p-3">
     <p className="text-sm text-muted-foreground">ריטה תשתמש בשאלות האלה ב{MODULES.find(item => item.id === module)?.label}.</p>
     <QuestionList questions={questions} onChange={change} />

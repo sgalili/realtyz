@@ -15,5 +15,6 @@ export function PageAvatarIcon({ className }: { className?: string }) {
         className={cn('shrink-0 rounded-full border border-border object-cover', className)} />
     );
   }
-  return <BrandIcon name="facebook" className={cn('text-primary', className)} />;
+  // Facebook's official blue, set inline so no theme color can override it.
+  return <BrandIcon name="facebook" className={cn('shrink-0', className)} style={{ color: '#0866FF' }} />;
 }

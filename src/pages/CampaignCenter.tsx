@@ -4285,6 +4285,7 @@ const GlobalSocialFeed = ({
   selectedFeedIds = [],
   filteredRows = [],
   channelTab = 'all', onChannelTab,
+  hiddenChannels, onToggleChannel,
   statusClass = 'all', onStatusClass,
   bulkDeletingFeed = false,
   onToggleSelectAll,
@@ -4300,6 +4301,8 @@ const GlobalSocialFeed = ({
   filteredRows?: CampaignRow[];
   channelTab?: CampaignChannelId | 'all';
   onChannelTab?: (channel: CampaignChannelId | 'all') => void;
+  hiddenChannels?: Set<CampaignChannelId>;
+  onToggleChannel?: (channel: CampaignChannelId) => void;
   statusClass?: CampaignStatusClass | 'all';
   onStatusClass?: (status: CampaignStatusClass | 'all') => void;
   bulkDeletingFeed?: boolean;
@@ -4374,7 +4377,7 @@ const GlobalSocialFeed = ({
   };
 
 
-  const channelTabs = campaignChannelTabs(rows, channelTab);
+  const channelTabs = campaignChannelTabs(rows, channelTab).filter((tab) => (tab.count ?? 0) > 0);
   const channelRows = channelTab === 'all' ? [] : filterCampaignRows(rows, channelTab, 'all');
   const statusClasses = presentStatusClasses(channelRows);
   return (
@@ -4394,15 +4397,13 @@ const GlobalSocialFeed = ({
         <div aria-hidden className="min-w-0" />
       )}
       <div className="flex min-w-0 items-center justify-center gap-1 overflow-x-auto" role="tablist" aria-label="ערוצי קמפיינים">
-        {channelTabs.length > 0 && <>
-          <Button type="button" role="tab" aria-selected={channelTab === 'all'} variant="ghost" size="sm" className={cn('h-8 shrink-0 px-2 text-xs', channelTab === 'all' ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground')} onClick={() => onChannelTab?.('all')}>הכל</Button>
-          {channelTabs.map((tab) => <Button key={tab.id} type="button" role="tab" aria-selected={channelTab === tab.id} aria-label={`${tab.label} ${tab.count}`} title={tab.label} variant="ghost" size="sm"
-            className={cn('h-8 shrink-0 gap-1 px-2 text-xs', channelTab === tab.id ? 'bg-muted font-semibold text-foreground' : 'text-muted-foreground')} onClick={() => onChannelTab?.(tab.id)}>
+        {/* Shown only when the list mixes platforms: every one starts on, a tap hides it. */}
+        {channelTab === 'all' && channelTabs.length > 1 && channelTabs.map((tab) => { const on = !hiddenChannels?.has(tab.id); return <Button key={tab.id} type="button" aria-pressed={on} aria-label={`${on ? 'הסתרת' : 'הצגת'} ${tab.label} (${tab.count})`} title={tab.label} variant="ghost" size="sm"
+            className={cn('h-8 shrink-0 gap-1 px-2 text-xs', on ? 'font-semibold text-foreground' : 'text-muted-foreground opacity-40 grayscale')} onClick={() => onToggleChannel?.(tab.id)}>
             <CampaignServiceIcon channel={tab.icon} className="h-[18px] w-[18px]" />
             <span className="hidden sm:inline">{tab.label}</span>
             <span className="tabular-nums">{tab.count}</span>
-          </Button>)}
-        </>}
+          </Button>; })}
       </div>
       {(feedSelectMode && selectedCount > 0) ? (
         <div className="flex justify-self-end">
@@ -4973,6 +4974,7 @@ const PublishedFeed = ({
   const [feedSearch] = useSearchParams();
   const feedChannel = campaignChannelOf(feedSearch.get('feed')) ?? 'all';
   const [channelTab, setChannelTab] = useState<CampaignChannelId | 'all'>(feedChannel);
+  const [hiddenChannels, setHiddenChannels] = useState<Set<CampaignChannelId>>(() => new Set());
   const [statusClass, setStatusClass] = useState<CampaignStatusClass | 'all'>('all');
   useEffect(() => { setChannelTab(feedChannel); setStatusClass('all'); setSelectedFeedIds([]); }, [workspaceOwnerId, feedChannel]);
   const [connectedChannels, setConnectedChannels] = useState<Set<string>>(() =>
@@ -6260,7 +6262,7 @@ const PublishedFeed = ({
     if (rows === null) return;
     if (channelTab !== 'all' && channelTab !== feedChannel && !campaignChannelTabs(networkRows, channelTab).some((tab) => tab.id === channelTab)) { setChannelTab('all'); setStatusClass('all'); }
   }, [rows, networkRows, channelTab, feedChannel]);
-  const filteredRows = useMemo(() => filterCampaignRows(networkRows, channelTab, channelTab === 'all' ? 'all' : statusClass), [networkRows, channelTab, statusClass]);
+  const filteredRows = useMemo(() => filterCampaignRows(networkRows, channelTab, channelTab === 'all' ? 'all' : statusClass).filter((row) => channelTab !== 'all' || !hiddenChannels.has(campaignChannelOf(row.channel) as CampaignChannelId)), [networkRows, channelTab, statusClass, hiddenChannels]);
 
   // Blocking loader ONLY on a true cold start: no cached rows in memory AND
   // the initial background load is still in-flight. As soon as we have any
@@ -6365,6 +6367,8 @@ const PublishedFeed = ({
       <GlobalSocialFeed
         rows={networkRows}
         channelTab={channelTab}
+        hiddenChannels={hiddenChannels}
+        onToggleChannel={(channel) => setHiddenChannels((current) => { const next = new Set(current); if (next.has(channel)) next.delete(channel); else next.add(channel); return next; })}
         onChannelTab={(channel) => { setChannelTab(channel); setStatusClass('all'); setSelectedFeedIds([]); }}
         statusClass={statusClass}
         onStatusClass={(status) => { setStatusClass(status); setSelectedFeedIds([]); }}
