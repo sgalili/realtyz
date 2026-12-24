@@ -24,6 +24,17 @@ export const startRitaAppVoice = createServerFn({ method: 'POST' }).middleware([
     return startRitaAppVoiceSession({ admin: supabaseAdmin, userClient: context.supabase, userId: context.userId, rawInput: data });
   });
 
+/** The demo's voice talk: no account and no price, a short capped session under the visitor allowance. */
+export const startRitaDemoVoice = createServerFn({ method: 'POST' })
+  .inputValidator((input: unknown) => input)
+  .handler(async ({ data }) => {
+    const { getRequestHeader } = await import('@tanstack/react-start/server');
+    const clientIp = (getRequestHeader('cf-connecting-ip') ?? getRequestHeader('x-forwarded-for')?.split(',')[0] ?? 'unknown').trim();
+    const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+    const { startRitaDemoVoiceSession } = await import('./ritaAppVoice.server');
+    return startRitaDemoVoiceSession({ admin: supabaseAdmin, rawInput: data, clientIp });
+  });
+
 export const bindRitaAppVoice = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
   .inputValidator((input: unknown) => input)
   .handler(async ({ data, context }) => {

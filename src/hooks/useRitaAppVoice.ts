@@ -1,10 +1,10 @@
-import { useCallback, useEffect, useSyncExternalStore } from 'react';
+import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { agorotToCredits } from '@/lib/credits';
-import { bindRitaAppVoice, startRitaAppVoice } from '@/lib/ritaVoice.functions';
+import { bindRitaAppVoice, startRitaAppVoice, startRitaDemoVoice } from '@/lib/ritaVoice.functions';
 
 export type RitaVoiceState = 'idle' | 'confirm' | 'connecting' | 'live' | 'ending';
 type Session = { endSession: () => Promise<void>; setMicMuted?: (muted: boolean) => void; setVolume?: (o: { volume: number }) => void };
@@ -76,8 +76,12 @@ function finish() {
  * Every spoken turn is mirrored into the open Rita chat, so all channels share one history.
  * inline: this view shows the call itself (the side chat); while none does, a floating bar keeps it visible.
  */
-export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean } = {}) {
-  const start = useServerFn(startRitaAppVoice);
+export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean; demo?: boolean } = {}) {
+  const startPaid = useServerFn(startRitaAppVoice);
+  const startDemo = useServerFn(startRitaDemoVoice);
+  // In the demo there is no account and no price: the call opens straight away, short and free.
+  const demoOwnerId = !!opts.demo;
+  const start = useCallback((args: { data: Record<string, never> }) => demoOwnerId ? startDemo({ data: {}, headers: { 'x-demo-live': '1' } }) : startPaid(args), [demoOwnerId, startDemo, startPaid]);
   const bind = useServerFn(bindRitaAppVoice);
   const cache = useQueryClient();
   const store = useSyncExternalStore(subscribe, snapshot, snapshot);
@@ -93,13 +97,15 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean }
     window.setTimeout(() => { void cache.invalidateQueries({ queryKey: ['credit-wallet'] }); void cache.invalidateQueries({ queryKey: ['wallet-ledger'] }); }, 15000);
   };
 
+  const beginRef = useRef<() => Promise<void>>(async () => undefined);
   const ask = useCallback(async () => {
     if (g.store.state !== 'idle') return;
     set({ state: 'confirm' });
+    if (demoOwnerId) { void beginRef.current(); return; }
     const { data: rows } = await supabase.from('action_pricing').select('action_key,price_agorot').in('action_key', ['ai_voice_app_minute', 'ai_call_minute']);
     const data = rows?.find(r => r.action_key === 'ai_voice_app_minute') ?? rows?.find(r => r.action_key === 'ai_call_minute');
     set({ pricePerMinute: data ? agorotToCredits(Number(data.price_agorot)) : 0 });
-  }, []);
+  }, [demoOwnerId]);
 
   const cancel = useCallback(() => { if (g.store.state === 'confirm') set({ state: 'idle' }); }, []);
 
@@ -132,11 +138,11 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean }
           dropTapUnmute();
           tapUnmute = () => unmuteMedia();
           document.addEventListener('pointerdown', tapUnmute, true);
-          void bind({ data: { context_id: opened.context_id, conversation_id: conversationId } }).catch(() => undefined);
+          if (!demoOwnerId && opened.context_id) void bind({ data: { context_id: opened.context_id, conversation_id: conversationId } }).catch(() => undefined);
           g.timer = window.setInterval(() => {
             const elapsed = Math.round((Date.now() - g.startedAt) / 1000);
             set({ seconds: elapsed });
-            if (elapsed === g.limit - 30) toast.message('נשארו 30 שניות לפי יתרת הקרדיטים');
+            if (elapsed === g.limit - 30) toast.message(demoOwnerId ? 'נשארו 30 שניות לשיחת ההדגמה. אחרי הרשמה חינם אפשר להמשיך מתוך המערכת' : 'נשארו 30 שניות לפי יתרת הקרדיטים');
             if (elapsed >= g.limit) void g.session?.endSession();
           }, 1000);
         },
@@ -162,7 +168,8 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean }
       set({ state: 'idle' });
       toast.error(ritaVoiceErrorMessage(error));
     }
-  }, [bind, scope, start]);
+  }, [bind, scope, start, demoOwnerId]);
+  beginRef.current = begin;
 
   const toggleMute = useCallback(() => {
     const muted = !g.store.muted;

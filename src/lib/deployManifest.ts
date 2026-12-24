@@ -132,6 +132,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'ai-agent', rev: '2026-12-24j' },
   { name: 'rita-conversation', rev: '2026-12-24j' },
   { name: 'visitor-rita', rev: '2026-12-24j' },
+  { name: 'transcribe-audio', rev: '2026-12-24k' },
   { name: 'meta-wa-webhook', rev: '2026-12-24j' },
   { name: 'public-listing-view', rev: '2026-12-22a' },
   { name: 'public-listings-board', rev: '2026-12-19a' },

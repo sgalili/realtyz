@@ -156,7 +156,9 @@ export function installPublicWorkspaceTransport(role: DemoType, platformMode: Pl
   }).catch(() => {});
   client.from = (name: string) => simulationQuery(store, name);
   client.rpc = (name: string, args?: DemoRow) => Promise.resolve(simulationRpc(store, name, args));
-  client.functions.invoke = (name: string, opts?: DemoRow) => Promise.resolve(simulationFunction(store, name, opts));
+  // Rita's public brain and dictation work for a visitor too (each with its own per-visitor limit), so the demo reaches them for real.
+  const DEMO_LIVE_FUNCTIONS = new Set(['visitor-rita', 'transcribe-audio']);
+  client.functions.invoke = (name: string, opts?: DemoRow) => DEMO_LIVE_FUNCTIONS.has(name) ? saved.invoke.call(client.functions, name, opts as never) : Promise.resolve(simulationFunction(store, name, opts));
   client.storage.from = () => new Proxy({}, { get: (_target, method) => (..._args: unknown[]) => method === 'getPublicUrl' ? { data: { publicUrl: '' } } : Promise.resolve(denied(true)) });
   const idleChannel: any = { on: () => idleChannel, subscribe: () => idleChannel, teardown: () => {}, unsubscribe: async () => 'ok', send: async () => { notifyDemoReadOnly(); return 'error'; }, track: async () => 'error', presenceState: () => ({}) };
   client.channel = () => idleChannel; client.removeChannel = async () => 'ok'; client.removeAllChannels = async () => [];
@@ -170,6 +172,8 @@ export function installPublicWorkspaceTransport(role: DemoType, platformMode: Pl
     const method = init?.method ?? (input instanceof Request ? input.method : 'GET');
     if (url.origin === location.origin && /^(GET|HEAD)$/i.test(method) && !url.pathname.includes('/functions/') && !url.pathname.includes('/rest/')) return saved.fetch(input, init);
     const fn = url.pathname.match(/\/functions\/v1\/(.+)/)?.[1];
+    const headers = new Headers(init?.headers ?? (input instanceof Request ? input.headers : undefined));
+    if ((fn && DEMO_LIVE_FUNCTIONS.has(fn.split('?')[0])) || headers.get('x-demo-live') === '1' || /(^|\.)(elevenlabs\.io|livekit\.cloud|elevenlabs\.com)$/.test(url.hostname)) return saved.fetch(input, init);
     const answer = fn ? simulationFunction(store, `${fn}${url.search}`) : denied(!/^(GET|HEAD)$/i.test(method));
     return new Response(JSON.stringify(answer.data ?? answer), { status: answer.error ? 403 : 200, headers: { 'content-type': 'application/json' } });
   };

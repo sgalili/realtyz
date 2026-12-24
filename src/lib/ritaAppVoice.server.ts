@@ -130,3 +130,54 @@ export async function bindRitaAppVoiceSession(args: { admin: RitaAdmin; userId: 
   if (error) throw new Error('עדכון השיחה הקולית נכשל');
   return { bound: !!data };
 }
+
+/** The longest voice talk a demo visitor gets: enough to hear Rita, then the system itself takes over. */
+export const RITA_DEMO_VOICE_MAX_SECONDS = 180;
+
+/**
+ * A short live voice talk for a visitor in the demo, without an account and without any price:
+ * under a per-IP allowance like the visitor chat, capped at three minutes, never saved or billed.
+ */
+export async function startRitaDemoVoiceSession(args: { admin: RitaAdmin; rawInput: unknown; clientIp: string }) {
+  const { admin } = args;
+  const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(args.clientIp || 'unknown'));
+  const clientKey = Array.from(new Uint8Array(digest)).slice(0, 16).map(b => b.toString(16).padStart(2, '0')).join('');
+  // A voice talk costs more than a message, so it uses up several of the visitor's allowance at once.
+  for (let i = 0; i < 3; i += 1) {
+    const { data: allowed, error } = await admin.rpc('consume_visitor_rita_quota' as never, { p_client: `voice:${clientKey}` } as never);
+    if (error || allowed !== true) throw new Error('הגעתם למגבלת השיחות הקוליות בהדגמה. אפשר להמשיך בהרשמה חינם.');
+  }
+  const key = process.env['ELEVENLABS_API_KEY'];
+  if (!key) throw new Error('ElevenLabs אינו מחובר לפרויקט');
+  await requireRitaStartupBalance(key);
+  const runtime = await getRitaRuntime(admin);
+  const variables = buildRitaDynamicVariables({
+    agencyName: 'TORAFF',
+    agentName: 'TORAFF',
+    brokerId: '',
+    fullName: '',
+    phone: '',
+    source: 'app_voice',
+    instructions: 'זו שיחה קולית קצרה עם מבקר במרחב ההדגמה של TORAFF, בלי חשבון. ענה בקצרה ובחום על כל שאלה על המערכת, הסבר מה ריטה עושה עבור מתווך, ובסוף הזמן את המבקר להירשם חינם כדי להמשיך מתוך המערכת עצמה. אל תדבר על מחירי השיחה הזו ואל תבצע פעולות בחשבון.',
+    callRole: 'general_inbound',
+    gender: normalizeRitaGender(null),
+  });
+  // The demo has no real workspace, so nothing is saved and nothing is billed.
+  const dynamicVariables = { ...variables };
+  const response = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/token?agent_id=${encodeURIComponent(runtime.agent_id)}`, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(10000) });
+  if (!response.ok) throw new Error('ElevenLabs דחה את פתיחת השיחה הקולית');
+  const { token } = await response.json() as { token?: string };
+  if (!token) throw new Error('ElevenLabs לא החזיר אסימון שיחה');
+  const signedUrl = await fetch(`https://api.elevenlabs.io/v1/convai/conversation/get-signed-url?agent_id=${encodeURIComponent(runtime.agent_id)}`, { headers: { 'xi-api-key': key }, signal: AbortSignal.timeout(10000) })
+    .then(async r => r.ok ? String(((await r.json()) as { signed_url?: string }).signed_url ?? '') : '').catch(() => '');
+  return {
+    token,
+    signed_url: signedUrl || null,
+    context_id: null,
+    dynamic_variables: ritaProviderVariables(dynamicVariables),
+    first_message: 'היי, אני ריטה מ־TORAFF. על מה תרצה לשמוע?',
+    pronunciation: ritaPronunciationLocators(runtime.pronunciation_dictionaries, dynamicVariables.gender),
+    max_seconds: RITA_DEMO_VOICE_MAX_SECONDS,
+    price_agorot: 0,
+  };
+}

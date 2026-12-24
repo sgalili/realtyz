@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@/lib/router-compat';
-import { History, Plus, UserSearch, X } from 'lucide-react';
+import { ChevronDown, History, Plus, UserSearch, X } from 'lucide-react';
 import NewLeadDialog from '@/components/leads/NewLeadDialog';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -171,7 +171,9 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
         </div> : <>
         <div className="flex items-center gap-2">
           {/* The field holds the picked clients; a tap on its empty part opens the list again. */}
-          <div onPointerDown={() => { openAtPress.current = focused; }} onClick={toggleList} className="flex min-h-10 min-w-0 flex-1 cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-background px-1.5 py-1 focus-within:ring-2 focus-within:ring-ring">
+          <div onPointerDown={() => { openAtPress.current = focused; }} onClick={toggleList} className="relative flex min-h-10 min-w-0 flex-1 cursor-text flex-wrap items-center gap-1 rounded-md border border-input bg-background py-1 ps-1.5 pe-8 focus-within:ring-2 focus-within:ring-ring">
+            {/* The list's triangle sits inside the field, at its left end. */}
+            <ChevronDown aria-hidden className={`pointer-events-none absolute end-2 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground transition-transform ${focused ? 'rotate-180' : ''}`} />
             {picked.map(c => <span key={c.id} className="inline-flex max-w-full items-center gap-1 rounded-full bg-muted py-0.5 pe-0.5 ps-0.5 text-sm" onClick={e => e.stopPropagation()}>
               {c.profile_picture_url ? <img src={c.profile_picture_url} alt="" className="h-6 w-6 rounded-full object-cover" /> : <span className="h-6 w-6 rounded-full bg-background" />}
               <span className="truncate font-semibold">{c.full_name || phone(c.phone_number) || 'לקוח'}</span>
@@ -234,8 +236,9 @@ export function AssignedClientsHeading({ listingId }: { listingId: string }) {
       <button type="button" onClick={() => { setConfirmId(null); void remove(pending.id, pending.lead!.id); }} className="h-9 rounded-lg bg-destructive px-3 font-semibold text-destructive-foreground">ביטול השיוך</button>
     </span>
   </span>;
-  return <span className="flex min-w-0 items-center gap-1.5 overflow-x-auto whitespace-nowrap">
-    <span className="shrink-0">שיוך:</span>
+  // Up to two rows of chips are seen at once; any more scroll inside the title.
+  return <span className="flex min-w-0 flex-wrap items-center gap-1.5 overflow-y-auto whitespace-nowrap py-0.5" style={{ maxHeight: '4.5rem' }}>
+    <span className="shrink-0">משויך ל:</span>
     {assigned.map(({ id, lead }) => <span key={id} className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-muted py-0.5 pe-0.5 ps-0.5 text-sm font-semibold">
       {/* A tap on the client opens their own card, where this property shows among the assigned properties. */}
       <button type="button" aria-label={`מעבר לכרטיס של ${lead!.full_name || 'הלקוח'}`} onClick={e => { e.stopPropagation(); navigate(`/lead-crm/${lead!.id}`, { state: { returnTo: window.location.pathname + window.location.search } }); }} className="inline-flex items-center gap-1.5 rounded-full hover:underline">
