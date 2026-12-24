@@ -15,7 +15,6 @@ import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
-import { InvitesSentCounter } from './InvitesSentCounter';
 
 const call = <T,>(body: Record<string, unknown>) => brokerWhatsAppRequest<T>('admin-broker-contact', body);
 
@@ -31,6 +30,10 @@ export function BrokerInviteBatchMenu() {
   const [channel, setChannel] = useState<QueueChannel | null>(null);
   const [tracking, setTracking] = useState(false);
   const [funnel, setFunnel] = useState(false);
+  // The funnel's chosen range is remembered; the number beside the stack button counts invitations sent in it.
+  const [funnelRange, setFunnelRangeState] = useState<FunnelRange>(() => { try { const v = localStorage.getItem(FUNNEL_RANGE_KEY); return FUNNEL_RANGES.some(r => r[0] === v) ? v as FunnelRange : 'all'; } catch { return 'all'; } });
+  const setFunnelRange = (r: FunnelRange) => { setFunnelRangeState(r); try { localStorage.setItem(FUNNEL_RANGE_KEY, r); } catch { /* storage unavailable */ } };
+  const funnelData = useInviteFunnel(funnelRange, true);
   const [count, setCount] = useState('10');
   const [confirmed, setConfirmed] = useState(false);
   const items = queue.data?.items ?? [];
@@ -51,7 +54,6 @@ export function BrokerInviteBatchMenu() {
   }, onError: (e: Error) => toast.error(e.message) });
   const open = (c: QueueChannel) => { setChannel(c); setConfirmed(false); setCount('10'); };
   return <>
-    <InvitesSentCounter items={items} />
     <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild>
       <Button size="icon" variant="ghost" className="relative h-8 w-7 shrink-0" aria-label="בחירה מרוכזת לשליחת הזמנות" title="בחירה מרוכזת לשליחת הזמנות"><Layers className="h-4 w-4" />{active > 0 && <span className="absolute -top-1 -start-1.5 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-lead-whatsapp px-1 text-[10px] font-bold leading-none tabular-nums text-white" aria-label={`${active} ממתינים לשליחה`}>{active}</span>}</Button>
     </DropdownMenuTrigger><DropdownMenuContent align="start" className="max-w-[calc(100vw-1rem)]">
@@ -62,6 +64,7 @@ export function BrokerInviteBatchMenu() {
       <DropdownMenuItem onSelect={() => setTracking(true)}><ListChecks className="me-2 h-4 w-4" />מעקב שליחות ({items.filter(i => i.status !== 'returned').length})</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => setFunnel(true)}><Filter className="me-2 h-4 w-4" />משפך הזמנות</DropdownMenuItem>
     </DropdownMenuContent></DropdownMenu>
+    {funnelData.data && <button type="button" onClick={() => setFunnel(true)} className="shrink-0 px-1 text-sm font-semibold tabular-nums" title={`הזמנות שנשלחו: ${FUNNEL_RANGES.find(r => r[0] === funnelRange)?.[1]}`} aria-label={`${funnelData.data.sent} הזמנות נשלחו, פתיחת משפך ההזמנות`}>{funnelData.data.sent}</button>}
     <Dialog open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
@@ -71,7 +74,7 @@ export function BrokerInviteBatchMenu() {
       {/* The stack arrives already re-checked in Yad2, so it sends straight away: confirmed numbers first, then the rest. */}
       <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setChannel(null)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={!confirmed || !eligible.length || !countValid || add.isPending} onClick={() => add.mutate(ordered.slice(0, Math.max(1, Math.min(countValue, 200))).map(b => b.user_id))}>{add.isPending ? 'מוסיף…' : `שליחת הזמנות (${countValid ? Math.min(countValue, eligible.length) : 0})`}</Button></DialogFooter>
     </DialogContent></Dialog>
-    <InviteFunnelDialog open={funnel} onOpenChange={setFunnel} />
+    <InviteFunnelDialog open={funnel} onOpenChange={setFunnel} range={funnelRange} setRange={setFunnelRange} />
     <InviteTrackingDialog open={tracking} onOpenChange={setTracking} items={items} pending={pending.data?.brokers ?? []} />
   </>;
 }
@@ -110,10 +113,15 @@ type FunnelRange = typeof FUNNEL_RANGES[number][0];
 const rangeStart = (r: FunnelRange) => { if (r === 'all') return null; const d = new Date(); if (r === 'today') d.setHours(0, 0, 0, 0); else d.setDate(d.getDate() - (r === 'week' ? 7 : 30)); return d.toISOString(); };
 
 /** Every broker once, by the latest invitation in the range: how far they got, with the share of those sent, and a report with suggestions. */
-function InviteFunnelDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (v: boolean) => void }) {
-  const [range, setRange] = useState<FunnelRange>('all');
+const FUNNEL_RANGE_KEY = 'toraff:invite-funnel-range';
+function useInviteFunnel(range: FunnelRange, enabled: boolean) {
   const from = useMemo(() => rangeStart(range), [range]);
-  const data = useQuery({ queryKey: ['invite-funnel', range], enabled: open, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
+  return useQuery({ queryKey: ['invite-funnel', range], enabled, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
+}
+
+function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boolean; onOpenChange: (v: boolean) => void; range: FunnelRange; setRange: (r: FunnelRange) => void }) {
+  const from = useMemo(() => rangeStart(range), [range]);
+  const data = useInviteFunnel(range, open);
   const row = data.data;
   const pct = (n: number, of: number) => of > 0 ? `${Math.round((n / of) * 100)}%` : '';
   const runReport = useServerFn(inviteFunnelReport);
