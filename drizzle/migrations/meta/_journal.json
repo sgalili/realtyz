@@ -4565,6 +4565,13 @@
       "when": 1798022252139,
       "tag": "0650_rita_callbacks",
       "breakpoints": true
+    },
+    {
+      "idx": 651,
+      "version": "7",
+      "when": 1798127168602,
+      "tag": "0651_run_pending_rita_callbacks",
+      "breakpoints": true
     }
   ]
 }

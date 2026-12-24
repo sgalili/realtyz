@@ -12083,6 +12083,60 @@ export type Database = {
           },
         ]
       }
+      rita_callbacks: {
+        Row: {
+          created_at: string
+          due_at: string
+          error: string | null
+          id: string
+          message: string
+          message_id: string | null
+          phone: string
+          sent_at: string | null
+          source_message_id: string | null
+          status: string
+          user_id: string
+          via: string | null
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          due_at: string
+          error?: string | null
+          id?: string
+          message: string
+          message_id?: string | null
+          phone: string
+          sent_at?: string | null
+          source_message_id?: string | null
+          status?: string
+          user_id: string
+          via?: string | null
+        }
+        Update: {
+          created_at?: string
+          due_at?: string
+          error?: string | null
+          id?: string
+          message?: string
+          message_id?: string | null
+          phone?: string
+          sent_at?: string | null
+          source_message_id?: string | null
+          status?: string
+          user_id?: string
+          via?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "rita_callbacks_user_id_fkey"
+            columns: ["user_id"]
+            isOneToOne: false
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       rita_chat_gateway_state: {
         Row: {
           blocked: boolean
@@ -16025,6 +16079,17 @@ export type Database = {
         Returns: number
       }
       claim_rita_broker_demo: { Args: { _broker: string }; Returns: Json }
+      claim_rita_callbacks: {
+        Args: { _limit?: number }
+        Returns: {
+          callback_id: string
+          first_name: string
+          message: string
+          phone: string
+          user_id: string
+          window_open: boolean
+        }[]
+      }
       claim_rita_ordered_send: {
         Args: { _flow: string; _owner?: string; _phone: string; _step: string }
         Returns: Json
