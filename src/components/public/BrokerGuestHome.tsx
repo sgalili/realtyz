@@ -1,21 +1,15 @@
 import { useEffect, useRef, useState, type CSSProperties, type TransitionEvent } from 'react';
-import { Building2, CircleHelp, Home, ClipboardList, Eye, Megaphone, UserPlus, Users, type LucideIcon } from 'lucide-react';
+import { CircleHelp, Home, ClipboardList, Eye, Megaphone, UserPlus, Users, type LucideIcon } from 'lucide-react';
 import { HandSignature } from '@/components/icons/HandSignature';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { Link } from '@/lib/router-compat';
-import ritaProperties from '@/assets/rita-hero/rita-properties.webp.asset.json';
-import ritaGroups from '@/assets/rita-hero/rita-groups.webp.asset.json';
 import ritaDay from '@/assets/rita-hero/rita-day.webp.asset.json';
-import ritaInquiries from '@/assets/rita-hero/rita-inquiries.webp.asset.json';
 import ritaShapeIntro from '@/assets/rita-hero/rita-shape-intro.png.asset.json';
 import ritaShapeProperties from '@/assets/rita-hero/rita-shape-properties.png.asset.json';
 import ritaShapeGroups from '@/assets/rita-hero/rita-shape-groups.png.asset.json';
 import ritaShapeInquiries from '@/assets/rita-hero/rita-shape-inquiries.png.asset.json';
 import ritaShapeClient from '@/assets/rita-hero/rita-shape-client.png.asset.json';
 import ritaShapeSignature from '@/assets/rita-hero/rita-shape-signature.png.asset.json';
-import ritaIntro from '@/assets/rita-hero/rita-intro.webp.asset.json';
-import ritaClient from '@/assets/rita-hero/rita-client.webp.asset.json';
-import ritaSignature from '@/assets/rita-hero/rita-signature.webp.asset.json';
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { PLATFORMS } from '@/components/landing/LogoTickers';
 import { VisitorRitaChat } from './VisitorRitaChat';
@@ -25,23 +19,23 @@ type Pose = 'standing' | 'reclining';
 /** The WhatsApp logo in its own green, wherever a slide or a card shows its icon. */
 const WhatsappMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="whatsapp" size={28} className={className} />) as unknown as LucideIcon;
 const MetaMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="meta" size={28} className={className} />) as unknown as LucideIcon;
-type Slide = { icon?: LucideIcon; kicker?: string; title: string; accent: string; text: string; chips?: string[]; finale?: boolean; accentColor?: string; badges?: ('whatsapp' | 'meta' | 'facebook')[]; whiteLogo?: boolean; noMark?: boolean; oneLine?: boolean; oneLineAccent?: boolean; dense?: boolean; light?: boolean; hot?: string; chipItems?: { label: string; icon: LucideIcon; color: string }[]; rita?: 'pointing'; art?: { src: string; shape?: string; pose: Pose; alt: string; side?: 'right' } };
+type Slide = { icon?: LucideIcon; kicker?: string; title: string; accent: string; text: string; chips?: string[]; finale?: boolean; accentColor?: string; badges?: ('whatsapp' | 'meta' | 'facebook')[]; whiteLogo?: boolean; noMark?: boolean; oneLine?: boolean; oneLineAccent?: boolean; titleColor?: string; markColor?: string; fitFull?: boolean; dense?: boolean; light?: boolean; hot?: string; chipItems?: { label: string; icon: LucideIcon; color: string }[]; rita?: 'pointing'; art?: { src: string; shape?: string; pose: Pose; alt: string; side?: 'right'; w?: number } };
 
 // Short enough to read in six seconds; prices are named once, on the last slide.
-const intro: Slide = { light: true, kicker: 'נדל״ן. פשוט.', hot: 'מטורף!', oneLine: true, oneLineAccent: true, title: 'המשרד שלך,', accent: 'על טייס אוטומטי.', accentColor: '#29a845', text: 'ריטה עונה, משווקת, מייצרת לך לידים וסוגרת לך פגישות.', chipItems: [
+const intro: Slide = { light: true, kicker: 'נדל״ן. פשוט.', hot: 'מטורף!', oneLine: true, oneLineAccent: true, fitFull: true, titleColor: '#ff7a1a', title: 'המשרד שלך,', accent: 'על טייס אוטומטי.', accentColor: '#29a845', text: 'ריטה עונה, משווקת, מייצרת לך לידים וסוגרת לך פגישות.', chipItems: [
   { label: 'נכסים', icon: Home, color: '#f97316' }, { label: 'וואטסאפ', icon: WhatsappMark, color: '#25D366' }, { label: 'שיווק', icon: Megaphone, color: '#d22b2b' }, { label: 'חתימות', icon: HandSignature, color: '#111827' },
-], art: { src: ritaIntro.url, shape: ritaShapeIntro.url, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
+], art: { src: '/rita-hero/rita-intro.webp', shape: ritaShapeIntro.url, w: 349, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
 const benefits: (Slide & { icon: LucideIcon; card: string; cardText: string })[] = [
-  { icon: WhatsappMark, card: 'הוואטסאפ האישי, עם ריטה בפנים', cardText: 'ריטה עונה, מסננת ומתאמת בשמך, מהמספר שלך.', dense: true, title: 'ריטה מנהלת בשבילך,', accent: 'את הוואטסאפ שלך.', text: 'ריטה עונה ללקוחות שלך, מסננת, מחממת ומתאמת בשמך.\n\nריטה גם יודעת לאתר קבוצות וואטסאפ וקבוצות פייסבוק לפי מילות מפתח שלך, להצטרף לקבוצות, לפרסם בקבוצות ולענות לתגובות, ולמצוא לך לקוחות.', badges: ['whatsapp'], whiteLogo: true, art: { src: '/rita-hero/rita-inquiries.webp', shape: ritaShapeInquiries.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית טלפון והודעה' } },
-  { icon: MetaMark, card: 'הוואטסאפ של ריטה, רשמי של מטא', cardText: 'קמפיינים ותפוצה רחבה בלי סיכון לחסימות.', title: 'הוואטסאפ של ריטה.', accent: 'קמפיינים בלי חסימות.', oneLine: true, noMark: true, text: 'מספר רשמי ומאושר של מטא. ריטה מייצגת את המשרד שלך, שולחת לתפוצה רחבה, עונה לתגובות ומחממת לידים, בשקיפות מלאה.', badges: ['meta'], art: { src: '/rita-hero/rita-official.webp', shape: '/rita-hero/rita-shape-official.png', pose: 'standing', alt: 'ריטה מחזיקה קובייה עם הלוגו של מטא', side: 'right' } },
-  { icon: Building2, card: 'כל הנכסים שלך, מסודרים', cardText: 'ייבוא בקליק אחד וניהול נוח של כל תיק הנכסים.', title: 'כל הנכסים.', accent: 'בקליק אחד.', text: 'מייבאים את כל הנכסים שלכם מיד2 או מכל תוכנת ניהול אחרת, ומנהלים הכול במקום אחד עם אוטומציות מטורפות.', art: { src: ritaProperties.url, shape: ritaShapeProperties.url, pose: 'standing', alt: 'ריטה מציגה קוביית זכוכית עם בית' } },
-  { icon: Megaphone, card: 'קבוצות וואטסאפ ופייסבוק על אוטומט', cardText: 'ריטה כותבת, מפרסמת, עונה לתגובות ומחממת לידים.', title: 'הקבוצות', accent: 'עובדות בשבילך.', accentColor: '#0d2440', noMark: true, text: 'ריטה כותבת, מפרסמת בקבוצות וואטסאפ ופייסבוק, עונה לתגובות ומייצרת לידים חמים מוכנים לשיחה.', art: { src: ritaGroups.url, shape: ritaShapeGroups.url, pose: 'standing', alt: 'ריטה מחזיקה קוביות של פייסבוק, אינסטגרם ווואטסאפ', side: 'right' } },
-  { icon: ClipboardList, card: 'יום עבודה בשליטה', cardText: 'משימות, סיורים ותזכורות שמסודרים בשבילך.', title: 'היום שלך,', accent: 'בשליטה מלאה.', text: 'משימות, סיורים ותזכורות מסודרים מראש. אתה סוגר עסקאות.', art: { src: ritaDay.url, pose: 'reclining', alt: 'ריטה שוכבת ומחזיקה קוביית לוח שנה' } },
-  { icon: Users, card: 'כרטיס לקוח אחד לכל הערוצים', cardText: 'וואטסאפ, מייל, פייסבוק ושיחות במסך אחד.', title: 'לקוח אחד,', accent: 'כרטיס אחד.', text: 'כל השיחות מכל הערוצים, בכרטיס אחד מול העיניים.', art: { src: ritaClient.url, shape: ritaShapeClient.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית כרטיס לקוח' } },
-  { icon: HandSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתה רואה כל שלב.', art: { src: ritaSignature.url, shape: ritaShapeSignature.url, pose: 'standing', alt: 'ריטה מציגה קוביית חתימה דיגיטלית' } },
+  { icon: WhatsappMark, card: 'הוואטסאפ האישי, עם ריטה בפנים', cardText: 'ריטה עונה, מסננת ומתאמת בשמך, מהמספר שלך.', dense: true, oneLine: true, oneLineAccent: true, title: 'ריטה מנהלת בשבילך,', accent: 'את הוואטסאפ שלך.', accentColor: '#1fa855', markColor: '#1fa855', text: 'ריטה עונה ללקוחות שלך, מסננת, מחממת ומתאמת בשמך.\nהיא גם יודעת לאתר קבוצות וואטסאפ, לקבוע לך סיורים בנכסים עם לקוחות, לנהל את היומן שלך ואת כל מערך הפרסום והשיווק בוואטסאפ (24/7).', badges: ['whatsapp'], whiteLogo: true, art: { src: '/rita-hero/rita-inquiries.webp', shape: ritaShapeInquiries.url, w: 319, pose: 'standing', alt: 'ריטה מחזיקה קובייה עם הלוגו של וואטסאפ' } },
+  { icon: MetaMark, card: 'הוואטסאפ של ריטה, רשמי של מטא', cardText: 'קמפיינים ותפוצה רחבה בלי סיכון לחסימות.', title: 'הוואטסאפ של ריטה.', accent: 'קמפיינים בלי חסימות.', titleColor: '#0866FF', accentColor: '#d22b2b', oneLine: true, noMark: true, text: 'מספר רשמי ומאושר של מטא. ריטה מייצגת את המשרד שלך, שולחת לתפוצה רחבה, עונה לתגובות ומחממת לידים, בשקיפות מלאה.', badges: ['meta'], art: { src: '/rita-hero/rita-official.webp', shape: '/rita-hero/rita-shape-official.png', w: 397, pose: 'standing', alt: 'ריטה מחזיקה קובייה עם הלוגו של מטא', side: 'right' } },
+  { icon: Home, card: 'כל הנכסים שלך, מסודרים', cardText: 'ייבוא בקליק אחד וניהול נוח של כל תיק הנכסים.', oneLine: true, oneLineAccent: true, title: 'כל הנכסים.', accent: 'בקליק אחד.', accentColor: '#f97316', markColor: '#f97316', text: 'מייבאים את כל הנכסים שלכם מיד2 ומכל תוכנת ניהול אחרת בכמה קליקים, ומנהלים הכול במקום אחד עם אוטומציות מטורפות.', art: { src: '/rita-hero/rita-properties.webp', shape: ritaShapeProperties.url, w: 397, pose: 'standing', alt: 'ריטה מציגה קוביית זכוכית עם בית' } },
+  { icon: Megaphone, card: 'קבוצות וואטסאפ ופייסבוק על אוטומט', cardText: 'ריטה כותבת, מפרסמת, עונה לתגובות ומחממת לידים.', oneLine: true, title: 'הקבוצות', accent: 'עובדות בשבילך.', titleColor: '#d22b2b', accentColor: '#29a845', noMark: true, text: 'ריטה כותבת, מפרסמת בקבוצות וואטסאפ ופייסבוק, עונה לתגובות ומייצרת לידים חמים מוכנים לשיחה.', art: { src: '/rita-hero/rita-groups.webp', shape: ritaShapeGroups.url, w: 396, pose: 'standing', alt: 'ריטה מחזיקה קוביות של פייסבוק, אינסטגרם ווואטסאפ', side: 'right' } },
+  { icon: ClipboardList, card: 'יום עבודה בשליטה', cardText: 'משימות, סיורים ותזכורות שמסודרים בשבילך.', title: 'היום שלך,', accent: 'בשליטה מלאה.', accentColor: '#7c3aed', markColor: '#7c3aed', text: 'משימות, סיורים ותזכורות מסודרים מראש. אתה סוגר עסקאות.', art: { src: ritaDay.url, pose: 'reclining', alt: 'ריטה שוכבת ומחזיקה קוביית לוח שנה' } },
+  { icon: Users, card: 'כרטיס לקוח אחד לכל הערוצים', cardText: 'וואטסאפ, מייל, פייסבוק ושיחות במסך אחד.', oneLine: true, oneLineAccent: true, title: 'לקוח אחד,', accent: 'כרטיס אחד.', accentColor: '#f97316', markColor: '#f97316', text: 'כל השיחות מכל הערוצים, בכרטיס אחד מול העיניים.', art: { src: '/rita-hero/rita-client.webp', shape: ritaShapeClient.url, w: 328, pose: 'standing', alt: 'ריטה מחזיקה קוביית כרטיס לקוח' } },
+  { icon: HandSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', oneLine: true, oneLineAccent: true, title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', accentColor: 'hsl(var(--signature))', markColor: 'hsl(var(--signature))', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתה רואה כל שלב.', art: { src: '/rita-hero/rita-signature.webp', shape: ritaShapeSignature.url, w: 396, pose: 'standing', alt: 'ריטה מציגה קובייה עם מסמך ועט לחתימה דיגיטלית' } },
 ];
-const finale: Slide = { finale: true, title: 'מתחילים?', accent: 'בלי מנוי ובלי התחייבות.', text: '' };
-const slides: Slide[] = [intro, ...benefits, finale];
+const finale: Slide = { finale: true, title: 'מתחילים?', accent: 'בלי מנוי ובלי התחייבות.', accentColor: '#29a845', text: '' };
+const slides: Slide[] = [intro, ...benefits, finale].map(s => ({ ...s, light: true }));
 /** The live guest home slides, shown read-only in the super admin tutorials area (brokers only mode). */
 export const BROKER_GUEST_SLIDES = slides.map(s => ({ title: s.title, accent: s.accent, text: s.text, image: s.art?.src ?? null }));
 /** One background color per slide, in slide order. */
@@ -53,15 +47,15 @@ const marquee = [...PLATFORMS, ...PLATFORMS, ...PLATFORMS];
 const count = slides.length;
 /** The opening slide sits on a near white stage with soft touches of the site colors. */
 const LIGHT_BG = 'radial-gradient(60% 50% at 85% 10%, rgb(41 168 69 / .10), transparent 70%), radial-gradient(50% 45% at 10% 90%, rgb(249 115 22 / .10), transparent 70%), radial-gradient(40% 40% at 55% 55%, rgb(210 43 43 / .06), transparent 70%), linear-gradient(165deg, #ffffff 0%, #f4f7fc 100%)';
-const tile = 'flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-2xl px-2 text-center text-[17px] font-bold shadow-lg transition hover:brightness-95 sm:text-xl';
+const tile = 'flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-2xl px-2 text-center text-[17px] font-bold shadow-lg ring-1 ring-black/5 transition hover:brightness-95 sm:text-xl';
 
 /** The slide's logo or icon, opening its title line: no circle behind it, sized to the heading. */
 function TitleMark({ slide }: { slide: Slide }) {
   const Icon = slide.icon;
-  const box = (slide.light ? 'me-1.5' : 'me-2') + ' inline-flex translate-y-[-4px] items-center gap-1.5 align-middle';
-  if (slide.badges) return <span aria-hidden="true" className={`${box} ${slide.whiteLogo ? '[&_path]:!fill-white' : ''}`}>{slide.badges.map(b => <BrandLogo key={b} platform={b} size={38} className="h-9 w-9 drop-shadow-sm sm:h-12 sm:w-12" />)}</span>;
+  const box = 'inline-flex items-center gap-2';
+  if (slide.badges) return <span aria-hidden="true" className={`${box} ${slide.whiteLogo ? '[&_path]:!fill-white' : ''}`}>{slide.badges.map(b => <BrandLogo key={b} platform={b} size={38} className="h-10 w-10 drop-shadow-sm sm:h-14 sm:w-14" />)}</span>;
   if (!Icon) return null;
-  return <span aria-hidden="true" className={box}><Icon className={slide.light ? 'h-7 w-7 sm:h-11 sm:w-11' : 'h-9 w-9 sm:h-12 sm:w-12'} strokeWidth={2.2} style={{ color: slide.light ? '#f97316' : '#ffffff' }} /></span>;
+  return <span aria-hidden="true" className={box}><Icon className="h-10 w-10 sm:h-14 sm:w-14" strokeWidth={2.2} style={{ color: slide.markColor ?? (slide.light ? '#f97316' : '#ffffff') }} /></span>;
 }
 
 export function BrokerGuestHome() {
@@ -109,16 +103,17 @@ export function BrokerGuestHome() {
         <div className="flex" style={{ transform: `translateX(${index * 100}%)`, transition: animate ? 'transform 700ms cubic-bezier(.22,.8,.25,1)' : 'none' }} onTransitionEnd={onTrackEnd}>
         {[...slides, slides[0]].map((s, i) => { const clone = i === count; const n = i % count; const reclining = s.art?.pose === 'reclining'; const right = s.art?.side === 'right'; const Icon = s.icon;
           const standing = s.art && !reclining;
-          return <div key={i} role="group" aria-roledescription="שקופית" aria-hidden={clone || n !== active} aria-label={`${n + 1} מתוך ${count}`} style={s.light ? { color: '#0d2440' } : undefined} className="relative flex h-[460px] w-full shrink-0 flex-col overflow-hidden px-5 pt-7 sm:h-[510px] sm:px-10 sm:pt-10">
+          return <div key={i} role="group" aria-roledescription="שקופית" aria-hidden={clone || n !== active} aria-label={`${n + 1} מתוך ${count}`} style={{ containerType: 'inline-size', ...(s.light ? { color: '#0d2440' } : {}) }} className="[--slide-title-max:30px] sm:[--slide-title-max:48px] relative flex h-[460px] w-full shrink-0 flex-col overflow-hidden px-5 pt-7 sm:h-[510px] sm:px-10 sm:pt-10">
           <div className="relative z-10 min-h-0 flex-1">
             {/* Standing Rita floats with her own silhouette as the wrap shape, so each text line follows her contour. */}
             {standing && <img src={s.art!.src} alt={s.art!.alt} draggable={false} crossOrigin="anonymous"
               style={{ shapeOutside: `url(${s.art!.shape ?? s.art!.src})`, shapeMargin: '10px', shapeImageThreshold: 0.5 }}
               className={`broker-guest-rita-float pointer-events-none h-[418px] w-auto max-w-none sm:-mt-4 sm:h-[474px] ${right ? 'float-right -ms-1 me-4' : 'float-left -me-3 ms-4'}`} />}
             <div className={reclining ? 'max-w-full sm:max-w-[46%]' : ''}>
-              {s.kicker && <p className="mb-2 whitespace-nowrap text-[21px] font-black leading-tight sm:text-3xl" style={{ color: s.light ? '#0d2440' : '#ff4d4d' }}>{!s.noMark && s.badges && <TitleMark slide={s} />}{s.kicker}{s.hot && <> <span style={{ color: '#d22b2b' }}>{s.hot}</span></>}</p>}
-              <p className={`mt-1 font-extrabold leading-tight sm:text-5xl ${s.oneLine ? 'text-[clamp(21px,6.3vw,30px)]' : 'text-[30px]'}`}>{!s.finale && !s.kicker && !s.noMark && (s.badges || Icon) && <TitleMark slide={s} />}{s.oneLine ? <span className="whitespace-nowrap">{s.title}</span> : s.title}<br /><span data-one-line={s.oneLine ? '' : undefined} style={s.accentColor ? { color: s.accentColor } : undefined} className={`${s.accentColor ? '' : 'text-guest-sun'} ${s.oneLineAccent ? 'whitespace-nowrap' : right ? "text-[clamp(22px,6.4vw,30px)] sm:text-5xl" : ""} ${s.finale ? 'text-[24px] sm:text-4xl' : ''}`}>{s.accent}</span></p>
-              {s.text && <p className={`mt-3 whitespace-pre-line sm:text-[24px] ${s.dense ? 'text-[16px] leading-snug' : 'text-[19px] leading-relaxed'}`}>{s.text}</p>}
+              {!s.finale && !s.noMark && (s.badges || Icon) && <div className="mb-2 flex justify-center"><TitleMark slide={s} /></div>}
+              {s.kicker && <>{/* The opening line sits in the exact center of the slide; an invisible copy keeps Rita and the heading where they are. */}<p aria-hidden="true" className="invisible mb-2 whitespace-nowrap text-[21px] font-black leading-tight sm:text-3xl">{s.kicker}{s.hot && <> <span style={{ color: '#d22b2b' }}>{s.hot}</span></>}</p><p className="pointer-events-none absolute inset-x-0 top-0 z-20 text-center whitespace-nowrap text-[21px] font-black leading-tight sm:text-3xl" style={{ color: s.light ? '#0d2440' : '#ff4d4d' }}>{s.kicker}{s.hot && <> <span style={{ color: '#d22b2b' }}>{s.hot}</span></>}</p></>}
+              <p className={`mt-1 font-extrabold leading-tight ${s.finale ? 'text-[30px] sm:text-5xl' : 'text-[clamp(21px,6.3vw,30px)] sm:text-5xl'}`}><span style={s.titleColor ? { color: s.titleColor } : undefined}>{s.title}</span><br /><span data-one-line={s.oneLine ? '' : undefined} style={s.accentColor ? { color: s.accentColor } : undefined} className={`${s.accentColor ? '' : 'text-guest-sun'}  ${s.finale ? 'text-[24px] sm:text-4xl' : ''}`}>{s.accent}</span></p>
+              {s.text && <p className={`mt-3 whitespace-pre-line sm:text-[24px] text-[19px] leading-relaxed`}>{s.text}</p>}
               {s.chipItems && <div className="mt-4 grid max-w-[270px] grid-cols-2 gap-2 sm:max-w-sm">{s.chipItems.map(({ label, icon: ChipIcon, color }) => <span key={label} className="inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-full bg-white px-3.5 py-1.5 text-[14px] font-bold shadow-sm ring-1 ring-black/5 sm:text-lg" style={{ color: '#0d2440' }}>
                 <ChipIcon className="h-5 w-5 shrink-0" strokeWidth={2.1} style={{ color }} aria-hidden="true" />{label}</span>)}</div>}
             </div>
@@ -143,7 +138,7 @@ export function BrokerGuestHome() {
     </div>
     <div className="grid sm:grid-cols-2">
       {benefits.map(({ icon: Icon, card, cardText }, index) => <button type="button" key={card} style={{ '--benefit-color': SLIDE_COLORS[index + 1] } as CSSProperties} data-tone={index} data-active={active === index + 1} aria-pressed={active === index + 1} onClick={() => { goTo(index + 1); banner.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }); }} className="broker-guest-benefit flex gap-4 px-5 py-5 text-right sm:px-7">
-        <Icon className={`mt-1 h-7 w-7 shrink-0 ${Icon === HandSignature ? '!text-orange-500' : ''}`} aria-hidden="true" />
+        <Icon className={`mt-1 h-7 w-7 shrink-0 ${Icon === HandSignature ? '!text-signature' : ''}`} aria-hidden="true" />
         <div><h2 className="text-xl font-bold text-foreground">{card}</h2><p className="mt-1 text-base leading-relaxed text-muted-foreground">{cardText}</p></div>
       </button>)}
     </div>
