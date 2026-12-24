@@ -12,7 +12,7 @@ import { ArrowRight, Eye, User, UserRound, X } from 'lucide-react';
 import { PlatformBrand } from '@/components/branding/PlatformBrand';
 import realtyzLogo from '@/assets/realtyz-logo.webp';
 import { useLocation, useNavigate } from '@/lib/router-compat';
-import { isInvitedVisitor } from '@/lib/demoLinkTracking';
+import { isInvitedVisitor, demoRef } from '@/lib/demoLinkTracking';
 import { clearPendingSignupRole, clearPostSignupWelcome } from '@/lib/signupRole';
 import { clearSmsSignup, formatAuthMobile, israeliMobile, saveSmsSignup, smsSignupSchema } from '@/lib/smsSignup';
 import { OtpFailureActions } from '@/components/auth/OtpFailureActions';
@@ -51,6 +51,14 @@ const Auth = () => {
   // Came from one of our invitations or demo links: his account and properties are already in, he only signs in.
   const [cameInvited, setCameInvited] = useState(false);
   useEffect(() => { setCameInvited(isInvitedVisitor()); }, []);
+  // His own name on the message, so he knows the account is really his and not a line every visitor sees.
+  const [invitedName, setInvitedName] = useState<string | null>(null);
+  useEffect(() => {
+    const code = demoRef();
+    const broker = brokerId && /^[0-9a-f-]{36}$/i.test(brokerId) ? brokerId : null;
+    if (!code && !broker) return;
+    void supabase.rpc('invited_greeting_name' as never, { _code: code, _broker: broker } as never).then(({ data }) => { const name = data as unknown; if (typeof name === 'string' && name.trim()) setInvitedName(name.trim().slice(0, 60)); });
+  }, [brokerId]);
   const accountReady = brokersOnly && (invitedBroker || cameInvited);
   useEffect(() => { if (accountReady) setSignup(false); }, [accountReady]);
   const [delivery, setDelivery] = useState<'sms' | 'whatsapp'>(invitedBroker ? 'whatsapp' : 'sms');
@@ -161,7 +169,7 @@ const Auth = () => {
       {inviteSimulation && <p role="status" className="mb-3 rounded-md bg-amber-100 px-3 py-1 text-sm font-semibold text-amber-900">מצב סימולציה: כניסה ראשונה של מתווך מוזמן</p>}
       {brokersOnly ? <PlatformBrand tagline className="h-10" /> : <img src={realtyzLogo} alt="TORAFF" className="h-14 w-auto shrink-0 object-contain" />}
       <h1 className={brokersOnly ? 'broker-auth-heading mb-3 mt-8 text-center text-3xl font-bold' : `mb-8 mt-[50px] text-center !font-normal ${codeSent ? 'text-xl' : 'text-[17px]'}`}>{codeSent ? `הזינו את הקוד שקיבלתם ${delivery === 'whatsapp' ? 'בוואטסאפ' : 'ב-SMS'}` : brokersOnly ? signup ? 'מתחילים לעבוד חכם' : 'טוב לראות אתכם שוב!' : signup ? 'להרשמה מהירה בחינם:' : 'כניסה לחשבון'}</h1>
-      {accountReady && !codeSent && <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-base font-semibold leading-relaxed text-emerald-900">כבר יצרנו לך חשבון, עם הנכסים שלך בפנים.<br />אין צורך בהרשמה: מזינים את מספר הנייד, מקבלים קוד, ונכנסים.</p>}
+      {accountReady && !codeSent && <p role="status" className="mb-4 rounded-xl bg-emerald-50 px-4 py-3 text-center text-base font-semibold leading-relaxed text-emerald-900">{invitedName && <span className="mb-1 block text-lg font-bold">{invitedName}, זה בשבילך 👋</span>}כבר יצרנו לך חשבון, עם הנכסים שלך בפנים.<br />אין צורך בהרשמה: מזינים את מספר הנייד, מקבלים קוד, ונכנסים.</p>}
       {brokersOnly && (codeSent || signup) && <p className="mb-5 text-center text-base leading-relaxed text-muted-foreground">{codeSent ? 'עוד רגע ואתם בפנים.' : signup ? 'הרשמה חינם, עם ריטה לצידכם.' : ''}</p>}
       <div className={`min-h-0 w-full overflow-y-auto overscroll-contain ${brokersOnly ? 'broker-auth-form rounded-lg px-5 py-5' : ''}`}>
         {codeSent ? <div className="space-y-5 text-center">

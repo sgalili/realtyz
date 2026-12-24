@@ -26,13 +26,15 @@ export function useDeployPending() {
 /** The deploy page remembers "I ran it in Lovable" here, and tells every open screen when it changes. */
 export const DEPLOY_STEP_KEY = 'toraff:deploy-step';
 export const DEPLOY_STEP_EVENT = 'toraff:deploy-step';
+/** When the current run was marked as running, to turn the dot orange after 3 minutes. */
+const readStepAt = () => { try { const v = JSON.parse(localStorage.getItem(DEPLOY_STEP_KEY) ?? 'null') as { step?: string; at?: number } | null; return v?.step === 'running' && typeof v.at === 'number' ? v.at : null; } catch { return null; } };
 const readStepPrompt = () => { try { const v = JSON.parse(localStorage.getItem(DEPLOY_STEP_KEY) ?? 'null') as { prompt?: string; step?: string } | null; return v?.step === 'running' ? v.prompt ?? null : null; } catch { return null; } };
 
 /**
  * The dot on the Super Admin shield: 'new' (red) while a run waits to be sent to Lovable,
  * 'running' (orange) from "I ran it" until the check confirms it, 'none' once everything is done.
  */
-export function useDeployDot(): 'none' | 'new' | 'running' {
+export function useDeployDot(): 'none' | 'new' | 'running' | 'overdue' {
   const { isSuperAdmin } = useUserRole();
   const pending = useDeployPending();
   const [runningPrompt, setRunningPrompt] = useState<string | null>(() => (typeof window === 'undefined' ? null : readStepPrompt()));
@@ -41,6 +43,9 @@ export function useDeployDot(): 'none' | 'new' | 'running' {
     window.addEventListener(DEPLOY_STEP_EVENT, sync); window.addEventListener('storage', sync);
     return () => { window.removeEventListener(DEPLOY_STEP_EVENT, sync); window.removeEventListener('storage', sync); };
   }, []);
+  // A clock tick so the dot turns orange on its own once 3 minutes passed since "I ran it".
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => { if (!runningPrompt) return; const t = window.setInterval(() => setNow(Date.now()), 15_000); return () => window.clearInterval(t); }, [runningPrompt]);
   const status = useQuery<Status>({ queryKey: ['super-admin-deploy-status'], enabled: false });
   if (!isSuperAdmin || !pending) return 'none';
   const data = status.data;
@@ -50,9 +55,12 @@ export function useDeployDot(): 'none' | 'new' | 'running' {
   // While a run is going it stays green, also as parts of it finish one by one. Red only when something is pending
   // that the run in progress did not include (a new item arrived after "I ran it").
   if (!runningPrompt) return 'new';
-  if (!data) return 'running';
+  if (!data) { const at = readStepAt(); return at && now - at > 3 * 60_000 ? 'overdue' : 'running'; }
   const notInRun = [...migrations, ...functions].some(n => !runningPrompt.includes(n));
-  return notInRun ? 'new' : 'running';
+  if (notInRun) return 'new';
+  // Three minutes and still not done: orange, the run needs to be copied and run again.
+  const at = readStepAt();
+  return at && now - at > 3 * 60_000 ? 'overdue' : 'running';
 }
 
 export const DEPLOY_PAGE = '/super-admin?section=deploy';

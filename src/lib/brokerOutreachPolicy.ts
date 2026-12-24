@@ -71,10 +71,11 @@ export function brokerDemoCallQuestion(gender: unknown): string {
 
 /** Written twin of the call question at the end of the recording, for brokers who stop listening early. */
 export function brokerVoiceCallFollowup(gender: unknown): string {
-  return `רוצה שאתקשר ${normalizeRitaGender(gender) === 'female' ? 'אלייך' : 'אליך'} למספר הזה לשיחת הדגמה קצרה? אפשר פשוט לענות "כן"`;
+  const female = normalizeRitaGender(gender) === 'female';
+  return `רוצה לשמוע איך אני נשמעת בטלפון? ככה אדבר עם הלקוחות שלך, ${female ? 'ותוכלי' : 'ותוכל'} לתת לי משימות פשוט בשיחה. דקה אחת 🙂`;
 }
 
-export const BROKER_CALL_BUTTON_TITLE = 'כן';
+export const BROKER_CALL_BUTTON_TITLE = 'איך אני נשמעת? 📞';
 
 export function brokerVoiceIntro(firstName: string, gender: string | null, _draftCount: number, _propertyContext = '', sameLoginPhone = true, hasLoggedIn = false, includeDemoCallOffer = false): string {
   gender = normalizeRitaGender(gender);
@@ -91,7 +92,7 @@ export function brokerVoiceIntro(firstName: string, gender: string | null, _draf
 }
 
 export function brokerAlternativeCallOffer(gender: unknown): string {
-  return `אין בעיה, לא אשלח הקלטה. ${normalizeRitaGender(gender) === 'female' ? 'תרצי' : 'תרצה'} שיחת הדגמה קצרה בטלפון במקום?`;
+  return `אין בעיה, לא אשלח הקלטה. במקום זה, דקה אחת בטלפון: ככה אדבר עם הלקוחות שלך, ${normalizeRitaGender(gender) === 'female' ? 'ותוכלי' : 'ותוכל'} לתת לי משימות פשוט בשיחה 🙂`;
 }
 
 export function invitedBrokerDemoCall(firstName: string, gender: string | null, draftCount: number) {

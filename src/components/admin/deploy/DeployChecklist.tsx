@@ -99,7 +99,7 @@ export function DeployChecklist() {
               : <p className="pt-1 text-muted-foreground">אין הרצות קודמות שנשארו פתוחות.</p>}
           </div>}
           {overdue
-            ? <Button className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-5 w-5" />עברו 3 דקות: העתקה והרצה שוב</Button>
+            ? <Button className="h-12 w-full bg-orange-500 text-base text-white hover:bg-orange-600" onClick={() => void copy()}><Copy className="h-5 w-5" />עברו 3 דקות: העתקה והרצה שוב</Button>
             : step === 'running'
             ? <div role="status" className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-success/40 bg-background text-base font-semibold text-success"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />ממתינה לסיום ההרצה ב Lovable</div>
             : step === 'copied'
