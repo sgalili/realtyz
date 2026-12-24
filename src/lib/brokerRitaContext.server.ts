@@ -58,19 +58,25 @@ export async function generateBrokerRitaScript(context: Awaited<ReturnType<typeo
 }
 /** Rita's next WhatsApp message in an invitation chat, from the whole conversation so far: moves it forward on her own initiative. */
 export async function generateBrokerFollowupText(context: Awaited<ReturnType<typeof loadBrokerRitaContext>>, transcript: { role: string; content: string }[], key: string, answerOnly = false) {
+  return (await generateBrokerFollowup(context,transcript,key,answerOnly)).text;
+}
+/** The same next message with its one-tap reply buttons. */
+export async function generateBrokerFollowup(context: Awaited<ReturnType<typeof loadBrokerRitaContext>>, transcript: { role: string; content: string }[], key: string, answerOnly = false): Promise<{text:string;buttons:string[]}> {
   const run=createLovableAiGatewayRunIdFetch();
   const provider=createOpenAI({baseURL:'https://ai.gateway.lovable.dev/v1',apiKey:key,headers:{'Lovable-API-Key':key,'X-Lovable-AIG-SDK':'vercel-ai-sdk'},fetch:run.fetch});
   const history=transcript.slice(-20).map(m=>`${m.role==='user'?'המתווך':'ריטה'}: ${m.content.slice(0,1200)}`).join('\n\n');
   const result=streamText({model:provider.responses('openai/gpt-6-astra'),
-    instructions:answerOnly?`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת שעונה בבהירות ובקצרה על כל שאלה של המתווך שעוד לא נענתה, לפי העובדות המאומתות בלבד, עם שורות רווח. אל תוסיפי קישור, שאלה על קישור או מספר טלפון; שאלת הקישור תתווסף אחריה.`:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת בלבד, ביוזמתך, שממשיכה בטבעיות את השיחה מהנקודה שבה היא נמצאת. אל תחזרי על מה שכבר נכתב ואל תפתחי שוב בברכת היכרות. התאימי את הצעד הבא לשלב שלו לפי העובדות: אם hasLoggedIn שקר, עזרי לו להיכנס: שאלי בעדינות מה עצר אותו, הזכירי שהחשבון והנכסים כבר מחכים לו ושהכניסה היא רק קוד חד פעמי לנייד, ואם עוד לא הוצע לו בשיחה, הציעי להציץ קודם במרחב ההדגמה. אם הוא כבר נכנס ו personalWhatsAppConnected שקר, עודדי אותו לחבר עכשיו את הוואטסאפ האישי (3 לחיצות), עם יתרון אחד או שניים שחשובים לו: ריטה עונה ללקוחות שלו בשמו בזמן אמת, כל השיחות נשמרות בכרטיס הלקוח, פרסום בקבוצות וקמפיינים מהמספר שלו. אם גם זה מחובר, הציעי עזרה בצעד הבא: הוספת לקוחות (clientsInCrm), התאמת נכסים ללקוח או שליחת מסמך לחתימה דיגיטלית. תמיד המשיכי ממה שהוא אמר לאחרונה, ואל תחזרי על הצעה שכבר נכתבה. סיימי בשאלה אחת שמניעה לפעולה. עד 70 מילים, עברית טבעית בלשון נקבה ובהתאמה למגדר שלו, בלי מספרי טלפון ובלי מקפים; בלי קישורים, חוץ מקישור מרחב ההדגמה ${RITA_DEMO_URL} בשורה נפרדת.`,
+    instructions:answerOnly?`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת שעונה בבהירות ובקצרה על כל שאלה של המתווך שעוד לא נענתה, לפי העובדות המאומתות בלבד, עם שורות רווח. אל תוסיפי קישור, שאלה על קישור או מספר טלפון; שאלת הקישור תתווסף אחריה.`:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}\n\nכתבי עכשיו הודעת וואטסאפ אחת בלבד, ביוזמתך, שממשיכה בטבעיות את השיחה מהנקודה שבה היא נמצאת. אל תחזרי על מה שכבר נכתב ואל תפתחי שוב בברכת היכרות. התאימי את הצעד הבא לשלב שלו לפי העובדות: אם hasLoggedIn שקר, עזרי לו להיכנס: שאלי בעדינות מה עצר אותו, הזכירי שהחשבון והנכסים כבר מחכים לו ושהכניסה היא רק קוד חד פעמי לנייד, ואם עוד לא הוצע לו בשיחה, הציעי להציץ קודם במרחב ההדגמה. אם הוא כבר נכנס ו personalWhatsAppConnected שקר, עודדי אותו לחבר עכשיו את הוואטסאפ האישי (3 לחיצות), עם יתרון אחד או שניים שחשובים לו: ריטה עונה ללקוחות שלו בשמו בזמן אמת, כל השיחות נשמרות בכרטיס הלקוח, פרסום בקבוצות וקמפיינים מהמספר שלו. אם גם זה מחובר, הציעי עזרה בצעד הבא: הוספת לקוחות (clientsInCrm), התאמת נכסים ללקוח או שליחת מסמך לחתימה דיגיטלית. תמיד המשיכי ממה שהוא אמר לאחרונה, ואל תחזרי על הצעה שכבר נכתבה. סיימי בשאלה אחת שמניעה לפעולה. עד 70 מילים, עברית טבעית בלשון נקבה ובהתאמה למגדר שלו, בלי מספרי טלפון ובלי מקפים; בלי קישורים, חוץ מקישור מרחב ההדגמה ${RITA_DEMO_URL} בשורה נפרדת.${answerOnly?'':`
+
+כפתורים (כלל ברזל בוואטסאפ הרשמי): במקום שאלה שמחכה לתשובה כתובה, הציעי בשדה buttons עד 3 כפתורי תגובה שמובילים בלחיצה אחת לשלב הבא, כל אחד עד 20 תווים, מסקרנים ומניעים לפעולה, בגוף ראשון של המתווך (למשל "תראי לי את הנכסים", "חברי לי וואטסאפ", "תתקשרי אליי 📞", "הציצי בדמו"). הטקסט עצמו לא מבקש לענות כן או לא ולא אומר "עונים כן", כי הכפתורים עושים את זה. לעולם אל תשימי כפתור הסרה או סירוב; אם צריך, אפשר לכתוב בתוך הטקסט "להסרה כתבו הסר". כשההודעה כוללת קישור או כשההודעה היא רק אישור קצר, השאירי buttons ריק.`}`,
     messages:[{role:'user',content:`עובדות מאומתות בלבד:\n${context.facts}\n\nהשיחה עד עכשיו:\n${history}`}],
-    output:Output.object({schema:z.object({text:z.string()}).strict()}),maxRetries:0,
+    output:Output.object({schema:z.object({text:z.string(),buttons:z.array(z.string())}).strict()}),maxRetries:0,
     providerOptions:{openai:{forceReasoning:true,reasoningEffort:'low',reasoningSummary:'auto',store:false,include:['reasoning.encrypted_content']}},
   });
   const parsed=await result.output;
   const text=typeof parsed.text==='string'?parsed.text.replace(/\s*[—–]\s*|\s--\s/g,', ').trim():'';
   if(!text||text.length>900||/https?:|www\./i.test(text.replace(RITA_DEMO_URL_RE,'')))throw new Error('ההודעה הבאה של ריטה לא נוצרה כראוי; לא נשלח דבר');
-  return text;
+  return {text,buttons:answerOnly?[]:cleanRitaButtons(parsed.buttons,text)};
 }
 
 export const RITA_DEMO_URL='https://toraff.co.il/d';
@@ -84,7 +90,14 @@ function israelNow(){
   return `${parts} (שעון ישראל, ${d.toISOString()} UTC)`;
 }
 
-export type BrokerAnswer={text:string;defer:boolean;callbackAt:string|null;callbackText:string|null};
+export type BrokerAnswer={text:string;defer:boolean;callbackAt:string|null;callbackText:string|null;buttons:string[]};
+
+/** Up to 3 one-tap reply buttons (Meta: 20 characters each), never a removal or refusal button, none next to a link. */
+export function cleanRitaButtons(raw: unknown, text: string): string[] {
+  if(!Array.isArray(raw)||/https?:/i.test(text))return [];
+  const out=raw.filter((b):b is string=>typeof b==='string').map(b=>b.replace(/\s*[—–]\s*|\s--\s/g,' ').trim()).filter(b=>b&&b.length<=20&&!/הסר|הסירו|לא מעוניין|לא תודה|ביטול/.test(b));
+  return [...new Set(out)].slice(0,3);
+}
 
 /** An answer to the broker's latest messages, and, when he asked Rita to come back later, the agreed time and the message for it. */
 export async function generateBrokerAnswer(context: Awaited<ReturnType<typeof loadBrokerRitaContext>>, transcript: { role: string; content: string }[], key: string): Promise<BrokerAnswer> {
@@ -98,9 +111,11 @@ export async function generateBrokerAnswer(context: Awaited<ReturnType<typeof lo
 
 כשהוא כותב שהוא לא יכול עכשיו אבל לא מסרב (בנהיגה, בפגישה, עסוק, "אתפנה אחר כך", "דברי איתי ביום ראשון", "שניה"): זה לא סירוב ולא סוף שיחה. כתבי הודעה קצרה מאוד וחמה, בלי הסברים ובלי שאלות על המערכת, שמציעה לחזור אליו בזמן מסוים, למשל "בנהיגה לא עונים 🙂 לחזור אליך בעוד שעה, או שתגיד לי מתי נוח?". אם הוא כבר ציין זמן, אל תשאלי שוב: אשרי במשפט אחד מתי תחזרי אליו. סמני defer=true בשני המקרים.
 כשהוא מאשר זמן שהצעת או נותן זמן משלו (גם "בסדר", "כן", "בעוד שעה", "ראשון ב10"), החזירי callback_at בזמן המוסכם בפורמט ISO 8601 עם אזור זמן, ו callback_text: ההודעה שתישלח אליו אז, שממשיכה בדיוק מהנקודה שבה השיחה עצרה (למשל עונה על השאלה שהוא שאל לפני שנאלץ להפסיק), בלי לפתוח מחדש בהיכרות ובלי לחזור על מה שכבר נאמר, עד 60 מילים. בלי זמן מוסכם, callback_at ו callback_text הם null. אם לא נקבע זמן מדויק ("אחר כך"), הציעי זמן קונקרטי ואל תקבעי עדיין.
-הזמן עכשיו: ${israelNow()}. אל תקבעי חזרה בלילה (22:00 עד 08:00) או בשבת; הציעי את הבוקר הבא במקום.`,
+הזמן עכשיו: ${israelNow()}. אל תקבעי חזרה בלילה (22:00 עד 08:00) או בשבת; הציעי את הבוקר הבא במקום.
+
+כפתורים (כלל ברזל בוואטסאפ הרשמי): במקום שאלה שמחכה לתשובה כתובה, הציעי בשדה buttons עד 3 כפתורי תגובה שמובילים בלחיצה אחת לשלב הבא, כל אחד עד 20 תווים, מסקרנים ומניעים לפעולה, בגוף ראשון של המתווך (למשל "תראי לי את הנכסים", "חברי לי וואטסאפ", "תתקשרי אליי 📞", "הציצי בדמו"). הטקסט עצמו לא מבקש לענות כן או לא ולא אומר "עונים כן", כי הכפתורים עושים את זה. לעולם אל תשימי כפתור הסרה או סירוב; אם צריך, אפשר לכתוב בתוך הטקסט "להסרה כתבו הסר". כשההודעה כוללת קישור או כשההודעה היא רק אישור קצר, השאירי buttons ריק.`,
     messages:[{role:'user',content:`עובדות מאומתות בלבד:\n${context.facts}\n\nהשיחה עד עכשיו:\n${history}`}],
-    output:Output.object({schema:z.object({text:z.string(),defer:z.boolean(),callback_at:z.string().nullable(),callback_text:z.string().nullable()}).strict()}),maxRetries:0,
+    output:Output.object({schema:z.object({text:z.string(),defer:z.boolean(),callback_at:z.string().nullable(),callback_text:z.string().nullable(),buttons:z.array(z.string())}).strict()}),maxRetries:0,
     providerOptions:{openai:{forceReasoning:true,reasoningEffort:'low',reasoningSummary:'auto',store:false,include:['reasoning.encrypted_content']}},
   });
   const parsed=await result.output;
@@ -113,5 +128,5 @@ export async function generateBrokerAnswer(context: Awaited<ReturnType<typeof lo
   // A callback needs a real future time (up to two weeks) and a message that is safe to send then.
   const okAt=Number.isFinite(at)&&at>Date.now()+5*60_000&&at<Date.now()+14*86_400_000;
   const okText=!!callbackText&&callbackText.length<=700&&linkFree(callbackText);
-  return {text,defer:!!parsed.defer,callbackAt:okAt&&okText?new Date(at).toISOString():null,callbackText:okAt&&okText?callbackText:null};
+  return {text,defer:!!parsed.defer,callbackAt:okAt&&okText?new Date(at).toISOString():null,callbackText:okAt&&okText?callbackText:null,buttons:cleanRitaButtons(parsed.buttons,text)};
 }

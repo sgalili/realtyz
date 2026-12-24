@@ -13,7 +13,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
 import { brokerLoginWelcome } from '../../supabase/functions/_shared/brokerLoginMessages';
-import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText, generateBrokerAnswer, RITA_DEMO_URL_RE } from './brokerRitaContext.server';
+import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText,generateBrokerFollowup, generateBrokerAnswer, RITA_DEMO_URL_RE } from './brokerRitaContext.server';
 import { scopeBrokerRun, isCurrentBrokerRun } from './brokerJourneyRun';
 import { readBrokerLinkPermission } from './brokerLinkPermission.server';
 
@@ -421,7 +421,7 @@ export async function sendBrokerPermissionQuestion(admin: Admin, j: Record<strin
 
 export async function sendBrokerCallOffer(admin: Admin, input: {brokerId:string;owner:string;phone:string;outreachId:string|null;gender:unknown;declined?:boolean;afterVoice?:boolean}) {
   const message=input.declined?brokerAlternativeCallOffer(input.gender):input.afterVoice?brokerVoiceCallFollowup(input.gender):brokerSimulationAck(input.gender,'voice_sent','');
-  return orderedRitaSend(admin,{flow:`broker-call-offer:${input.brokerId}:${input.outreachId}`,step:'text',phone:input.phone,owner:input.owner,payload:invitationPayload(input.brokerId,input.outreachId,{phone_number:input.phone,message,...(input.afterVoice?{reply_button:{id:`broker-call:${input.brokerId}`,title:BROKER_CALL_BUTTON_TITLE}}:{})})},payload=>officialOutreachSend(admin,input.owner,payload));
+  return orderedRitaSend(admin,{flow:`broker-call-offer:${input.brokerId}:${input.outreachId}`,step:'text',phone:input.phone,owner:input.owner,payload:invitationPayload(input.brokerId,input.outreachId,{phone_number:input.phone,message,...(input.afterVoice||input.declined?{reply_button:{id:`broker-call:${input.brokerId}`,title:BROKER_CALL_BUTTON_TITLE}}:{})})},payload=>officialOutreachSend(admin,input.owner,payload));
 }
 
 export async function sendBrokerFollowup(admin: Admin, brokerId: string) {
@@ -636,10 +636,12 @@ export async function sendBrokerConversationFollowup(admin: Admin, j: Record<str
   if(blocked===true)throw new Error('המתווך ביקש הסרה מרשימת התפוצה; לא נשלחה הודעה');
   const aiKey=process.env['LOVABLE_API_KEY'];if(!aiKey)throw new Error('מנוע הנוסח של ריטה אינו זמין');
   const context=await loadBrokerRitaContext(admin,j.broker_id);
-  const message=await personalDemoLinks(admin,j.broker_id,stripHebrewNiqqud(await generateBrokerFollowupText(context,transcript,aiKey)));
+  const next=await generateBrokerFollowup(context,transcript,aiKey);
+  const message=await personalDemoLinks(admin,j.broker_id,stripHebrewNiqqud(next.text));
+  const buttons=/https?:/.test(message)?[]:next.buttons;
   const last=transcript.at(-1);
   // One follow-up per point in the conversation: a second click before anything new happens sends nothing again.
-  const messageId=await orderedRitaSend(admin,{flow:`broker-continue:${j.broker_id}:${last?.id??'start'}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
+  const messageId=await orderedRitaSend(admin,{flow:`broker-continue:${j.broker_id}:${last?.id??'start'}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message,...(buttons.length?{choices:buttons}:{})})},payload=>officialOutreachSend(admin,j.created_by,payload));
   await outreachEvent(admin,j.broker_id,'conversation_followup_sent',{message_id:messageId});
   return messageId;
 }
@@ -684,8 +686,13 @@ export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,an
   answer=await personalDemoLinks(admin,j.broker_id,answer);
   // The link question closes the answer only when it is not already there, the broker has not said no, and he is not busy right now.
   const asksAlready=/קישור|להתחבר|התחברות/.test(answer.split('\n').slice(-2).join(' '));
-  const message=withLinkQuestion&&!asksAlready&&!reply.defer?`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`:answer;
-  const sent=await orderedRitaSend(admin,{flow:`broker-question:${j.broker_id}:${messageId}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
+  // Official WhatsApp: the next step is a one-tap button, not a question waiting for a typed yes. The login link is the
+  // first button (the same words the invitation's button sends, so the existing consent path handles the tap).
+  const hasLink=/https?:/.test(answer);
+  const linkButton=withLinkQuestion&&!asksAlready&&!reply.defer&&!hasLink;
+  const buttons=hasLink?[]:[...new Set([...(linkButton?[BROKER_LINK_BUTTON_TITLE]:[]),...reply.buttons])].slice(0,3);
+  const message=answer;
+  const sent=await orderedRitaSend(admin,{flow:`broker-question:${j.broker_id}:${messageId}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message,...(buttons.length?{choices:buttons}:{})})},payload=>officialOutreachSend(admin,j.created_by,payload));
   // He agreed on a time: Rita comes back then and picks up from this point (one pending callback per person).
   if(sent&&reply.callbackAt&&reply.callbackText){
     const {error:cancelError}=await admin.from('rita_callbacks' as never).update({status:'cancelled',error:'replaced by a newer agreed time'} as never).eq('user_id',j.broker_id).eq('status','pending');
