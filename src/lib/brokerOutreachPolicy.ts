@@ -145,7 +145,9 @@ export function brokerPostCallSummary(gender: unknown, summary: string, loginLin
   const next = hasLoggedIn
     ? `לחבר את הוואטסאפ שלי בסריקת קוד אחת, כדי שאענה ללקוחות שלך. רוצה שאסביר איך?`
     : `${female ? 'היכנסי' : 'היכנס'} עם מספר הטלפון הרשום לחשבון וקוד האימות כדי להתחיל להשתמש בTORAFF.\n${loginLink}`;
-  return stripHebrewNiqqud(`שמחתי לשוחח איתך!\n\nסיכום שיחת ההדגמה:\n${points.length ? points.join('\n') : 'שיחת ההדגמה שלך עם ריטה הסתיימה.'}\n\nהצעד הבא:\n${next}`);
+  // Cost, said plainly: no subscription or monthly fee, gift credits to start, pay only for actions performed.
+  const pricing = 'בלי דמי מנוי, בלי תשלום חודשי ובלי כרטיס אשראי. 20 קרדיטים מתנה כבר בחשבון ועוד 5 קרדיטים מתנה בכל יום, ומעבר לזה משלמים רק על פעולות שבוצעו בפועל.\nהמחירון המלא בקרדיטים: https://toraff.co.il/pricing';
+  return stripHebrewNiqqud(`שמחתי לשוחח איתך!\n\nסיכום שיחת ההדגמה:\n${points.length ? points.join('\n') : 'שיחת ההדגמה שלך עם ריטה הסתיימה.'}\n\nכמה זה עולה:\n${pricing}\n\nהצעד הבא:\n${next}`);
 }
 
 /** Mandatory WhatsApp after every completed Rita phone call: brief summary, warm word and sidebar reminder. */
