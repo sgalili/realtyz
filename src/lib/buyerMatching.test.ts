@@ -23,11 +23,15 @@ describe('ranked automatic buyer matching',() => {
     expect(buyerPropertyScore({city:'הרצליה',rooms_min:4,rooms_max:5},land).eligible).toBe(false);
     expect(buyerPropertyScore({city:'הרצליה',property_type:'מגרש'},{...land,property_type:'מגרש'}).eligible).toBe(true);
   });
-  it('a requested safe room hides listings with only a shelter or no safe room stated',() => {
+  it('a requested safe room hides listings with only a shelter, and flags ones that do not say',() => {
     const shelterOnly = {...property,attributes:{parking:true},description:'מקלט במרחק 27 מ׳'};
     expect(buyerPropertyScore({mamad:true},shelterOnly).eligible).toBe(false);
     expect(buyerPropertyScore({mamad:true},{...shelterOnly,description:'דירה עם ממ"ד'}).eligible).toBe(true);
     expect(buyerPropertyScore({mamad:true},property).eligible).toBe(true);
+    const silent = {...property,attributes:{parking:true},description:'דירה מרווחת'};
+    expect(buyerPropertyScore({mamad:true},silent).eligible).toBe(true);
+    expect(buyerPropertyScore({mamad:true},silent).mismatches).toContain('ממ״ד לא צוין, כדאי לברר');
+    expect(buyerPropertyScore({mamad:true},{...silent,description:'אין ממ"ד'}).eligible).toBe(false);
   });
   it('a price under the requested range is not shown',() => {
     expect(buyerPropertyScore({budget_min:2000000,budget_max:3000000},{...property,price:653200}).eligible).toBe(false);

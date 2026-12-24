@@ -52,6 +52,9 @@ const hasSafeRoomText = (property: BuyerProperty) => {
   return /ממד|מרחב מוגן/.test(t) && !/(אין|ללא|בלי) (ממד|מרחב מוגן)/.test(t);
 };
 
+// An ad that says it has no safe room, or names only a shelter (that is what it has instead), is a no.
+const hasNoSafeRoomText = (property: BuyerProperty) => /(אין|ללא|בלי) (ממד|מרחב מוגן)|מקלט/.test(text(property.description));
+
 export type BuyerMatchScore = { matches: boolean; eligible: boolean; exact: boolean; score: number; mismatches: string[] };
 /**
  * `matches` preserves the original strict core-fact predicate. `eligible` only
@@ -132,8 +135,12 @@ export function buyerPropertyScore(rawCriteria: BuyerCriteria, rawProperty: Buye
     const requested = criteria[key] as boolean;
     const label = amenityLabels[key]!;
     if (key === 'mamad' && requested && observed !== true) {
-      // Asked for a safe room: a listing that does not state one (only a shelter, or nothing) is not shown.
-      if (!hasSafeRoomText(property)) { reject(observed === false ? `אין ${label}` : `${label} לא צוין בנכס (מקלט אינו ממ״ד)`, true); preference(false); continue; }
+      // Asked for a safe room: a listing that says it has none is not shown; one that does not say (most Yad2 ads)
+      // is shown last, flagged for the broker to check (Shay, 2026-12-24). A shelter alone is not a safe room.
+      if (!hasSafeRoomText(property)) {
+        if (observed === false || hasNoSafeRoomText(property)) { reject(`אין ${label}`, true); preference(false); continue; }
+        mismatches.push(`${label} לא צוין, כדאי לברר`); preference(false, 3); continue;
+      }
     } else if (typeof observed === 'boolean' && observed !== requested) {
       reject(requested ? `אין ${label}` : `יש ${label} בניגוד לדרישה`, true);
     } else if (typeof observed !== 'boolean') {
