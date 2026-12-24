@@ -1,3 +1,5 @@
+import { useUsersPulse } from '@/components/admin/users/useUsersPulse';
+import { userStatusKey, USER_STATUS_FRAME, USER_STATUS_LABEL, type UserStatusKey } from '@/lib/userStatus';
 import { outreachEventLabel } from '@/lib/outreachEventLabels';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -336,6 +338,15 @@ export function RitaChatsManager() {
     return counts;
   } });
   const sort = useChatSort();
+  // Each card's frame shows the person's stage (new, active, dormant, stuck, waiting), as in the users window.
+  const pulse = useUsersPulse(userIds);
+  const statusOfCard = (c: Card): UserStatusKey | null => {
+    if (!c.user_id || !pulse.ready) return null;
+    const j = q.data?.journeys.get(c.user_id);
+    const signedIn = pulse.signedInOf(c.user_id) ?? j?.first_otp_login_at ?? null;
+    const since = signedIn ?? c.last_message_at;
+    return userStatusKey({ invitedNotSignedIn: !!j && !signedIn, wroteBack: pulse.messagesOf(c.user_id) > 0, since, actions: pulse.actionsSince(c.user_id, since), lastActionAt: pulse.lastActionOf(c.user_id)?.at ?? null });
+  };
   const qc = useQueryClient();
   const viewer = useSuperAdminGate().uid;
   // Message counts for "most messages": the same cached count each card shows.
@@ -383,7 +394,8 @@ export function RitaChatsManager() {
       <ul className="grid min-w-0 grid-cols-1 gap-2 sm:grid-cols-2">{sessions.map(s => {
         const profile = s.user_id ? q.data!.profiles.get(s.user_id) : undefined;
         const guest = !s.user_id;
-        return <li key={s.id} className="min-w-0"><button type="button" onClick={() => setOpen(s.id)} className="flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden rounded-xl border border-border/70 p-3 text-right transition-colors hover:bg-muted/50">
+        const st = statusOfCard(s);
+        return <li key={s.id} className="min-w-0"><button type="button" onClick={() => setOpen(s.id)} title={st ? USER_STATUS_LABEL[st] : undefined} className={`flex w-full min-w-0 max-w-full items-start gap-3 overflow-hidden rounded-xl border p-3 ${st ? USER_STATUS_FRAME[st] : 'border-border/70'} text-right transition-colors hover:bg-muted/50`}>
           <Identity profile={profile} guest={guest} />
           <div className="min-w-0 flex-1">
             <span className="flex min-w-0 items-center gap-1.5 break-words text-base font-bold">{guest ? 'מבקר אנונימי' : profile?.full_name?.trim() || 'משתמש רשום'}
@@ -490,7 +502,8 @@ function applyChatSort(cards: Card[], key: SortKey, facts: { journeys: Map<strin
     visitors: c => !c.user_id,
     opted_out: c => !!journey(c)?.opted_out_at,
   };
-  const out = cards.filter(keep[key]);
+  // Whoever asked to be removed is out of every list (archive and blocked), except the removal filter itself.
+  const out = cards.filter(c => key === 'opted_out' || !journey(c)?.opted_out_at).filter(keep[key]);
   if (key === 'most' && counts) return [...out].sort((a, b) => (counts.get(b.id) ?? 0) - (counts.get(a.id) ?? 0));
   if (key === 'no_reply') return [...out].sort((a, b) => a.last_message_at.localeCompare(b.last_message_at));
   return out;
