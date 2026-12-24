@@ -1,6 +1,7 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bot, Check, CheckCheck, Filter, Layers, Link2, ListChecks, Loader2, LogIn, Mail, MessageCircle, Phone, Sparkles, ThumbsDown, ThumbsUp, UserX } from 'lucide-react';
+import { AlertTriangle, Bot, Check, CheckCheck, Filter, Layers, Link2, ListChecks, Loader2, LogIn, Mail, MessageCircle, Phone, Sparkles, ThumbsDown, ThumbsUp, UserX, X } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
 import { cn } from '@/lib/utils';
 import { inviteFunnelReport } from '@/lib/inviteFunnelReport.functions';
@@ -131,6 +132,10 @@ function useInviteFunnel(range: FunnelRange, enabled: boolean, custom?: { from: 
   return useQuery({ queryKey: ['invite-funnel', range, from, to], enabled, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', to ? { _from: from, _to: to } : { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
 }
 
+type FunnelReport = { at: string; label: string; text: string };
+const REPORTS_KEY = 'toraff:invite-funnel-reports';
+const readReports = (): FunnelReport[] => { try { const v = JSON.parse(localStorage.getItem(REPORTS_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
+
 function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boolean; onOpenChange: (v: boolean) => void; range: FunnelRange; setRange: (r: FunnelRange) => void }) {
   const [custom, setCustomState] = useState(readCustom);
   const setCustom = (v: { from: string; to: string }) => { setCustomState(v); try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } };
@@ -139,10 +144,20 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
   const row = data.data;
   const pct = (n: number, of: number) => of > 0 ? `${Math.round((n / of) * 100)}%` : '';
   const runReport = useServerFn(inviteFunnelReport);
-  const report = useMutation({ mutationFn: () => runReport({ data: { from, to, label: FUNNEL_RANGES.find(r => r[0] === range)?.[1] ?? '' } }), onError: e => toast.error(e instanceof Error ? e.message : 'יצירת הדוח נכשלה') });
+  const label = range === 'custom' ? `${custom.from.split('-').reverse().join('.')} עד ${custom.to.split('-').reverse().join('.')}` : FUNNEL_RANGES.find(r => r[0] === range)?.[1] ?? '';
+  // Every report stays in the history under the button, with its date and time, even after the page reloads.
+  const [history, setHistory] = useState<FunnelReport[]>(readReports);
+  const [openReport, setOpenReport] = useState<number | null>(null);
+  const report = useMutation({ mutationFn: () => runReport({ data: { from, to, label: range === 'custom' ? 'טווח שנבחר' : label } }), onSuccess: d => {
+    const next = [{ at: new Date().toISOString(), label, text: d.text }, ...history].slice(0, 30);
+    setHistory(next); setOpenReport(0); try { localStorage.setItem(REPORTS_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
+  }, onError: e => toast.error(e instanceof Error ? e.message : 'יצירת הדוח נכשלה') });
   const chip = (active: boolean) => cn('rounded-full px-3 py-1 text-xs font-semibold transition-colors', active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground');
-  return <Dialog open={open} onOpenChange={onOpenChange}><DialogContent dir="rtl" className="max-h-[calc(100dvh-2rem)] overflow-y-auto text-right">
-    <DialogHeader><DialogTitle>משפך הזמנות</DialogTitle></DialogHeader>
+  const [target, setTarget] = useState<HTMLElement | null>(null);
+  useEffect(() => { if (open) setTarget(document.getElementById('scanner-inline-panel')); }, [open]);
+  if (!open) return null;
+  const panel = <section dir="rtl" aria-label="משפך הזמנות" className="space-y-3 rounded-lg border border-border bg-background p-3 text-right">
+    <div className="flex items-center justify-between"><h2 className="text-lg font-bold">משפך הזמנות</h2><Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label="סגירת משפך ההזמנות" onClick={() => onOpenChange(false)}><X className="h-5 w-5" /></Button></div>
     <div className="flex flex-wrap gap-1.5" role="tablist">{FUNNEL_RANGES.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={range === k} className={chip(range === k)} onClick={() => { setRange(k); report.reset(); }}>{label}</button>)}</div>
     {range === 'custom' && <div className="grid grid-cols-2 gap-2 text-sm">
       <label className="grid gap-1"><span className="text-muted-foreground">מתאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.from} max={custom.to} onChange={e => { if (e.target.value) { setCustom({ ...custom, from: e.target.value }); report.reset(); } }} /></label>
@@ -152,16 +167,22 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
     <table className="w-full text-sm tabular-nums">
       <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => <tr key={k} className="border-b last:border-0">
         <td className="py-2"><span className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" />{label}</span></td>
-        <td className="py-2 text-start"><b>{Number(row[k] ?? 0).toLocaleString('en-US')}</b>{k !== 'sent' && <span className="ms-2 text-xs text-muted-foreground">{pct(Number(row[k] ?? 0), Number(row.sent ?? 0))}</span>}</td>
+        <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: 17 }}>{Number(row[k] ?? 0).toLocaleString('en-US')}</b>{k !== 'sent' && <span style={{ fontSize: 12 }} className="text-muted-foreground">&nbsp;{pct(Number(row[k] ?? 0), Number(row.sent ?? 0))}</span>}</span></td>
       </tr>)}</tbody>
     </table>}
-    {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.data ? report.reset() : report.mutate()}>
-      {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : report.data ? 'סגירת הדוח' : 'דוח והצעות לשיפור ההמרה'}
+    {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.mutate()}>
+      {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : 'דוח והצעות לשיפור ההמרה'}
     </Button>}
-    {report.data && <div className="space-y-1 rounded-lg border border-border bg-muted/30 p-3 text-sm leading-relaxed">{report.data.text.split('\n').map((line, i) => {
-      const t = line.trim(); if (!t) return null;
-      if (t.startsWith('##')) return <p key={i} className="pt-2 font-bold first:pt-0">{t.replace(/^#+\s*/, '')}</p>;
-      return <p key={i} className={cn('whitespace-pre-wrap', /^[•*-]\s/.test(t) && 'ps-3')}>{t.replace(/^[*-]\s/, '• ')}</p>;
-    })}</div>}
-  </DialogContent></Dialog>;
+    {history.length > 0 && <div className="space-y-2"><p className="text-sm font-semibold">דוחות קודמים</p>
+      {history.map((h, n) => <div key={h.at} className="rounded-lg border border-border">
+        <button type="button" aria-expanded={openReport === n} onClick={() => setOpenReport(openReport === n ? null : n)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-sm">
+          <span className="font-semibold">{h.label}</span><span className="tabular-nums text-muted-foreground">{new Date(h.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></button>
+        {openReport === n && <div className="space-y-1 border-t border-border bg-muted/30 p-3 text-sm leading-relaxed">{h.text.split('\n').map((line, i) => {
+          const t = line.trim(); if (!t) return null;
+          if (t.startsWith('##')) return <p key={i} className="pt-2 font-bold first:pt-0">{t.replace(/^#+\s*/, '')}</p>;
+          return <p key={i} className={cn('whitespace-pre-wrap', /^[•*-]\s/.test(t) && 'ps-3')}>{t.replace(/^[*-]\s/, '• ')}</p>;
+        })}</div>}
+      </div>)}</div>}
+  </section>;
+  return target ? createPortal(panel, target) : panel;
 }
