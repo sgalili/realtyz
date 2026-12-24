@@ -44,6 +44,7 @@ import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as Task
 } from "lucide-react";
 import { SuperAdminSectionSelect } from "@/components/admin/SuperAdminSectionSelect";
 import { useHeroBackTarget } from "@/lib/heroBackStack";
+import { ADD_PROPERTY_BACK_EVENT, useAddingProperty } from "@/lib/addPropertyState";
 import { adminSectionFromParams } from "@/lib/superAdminViewState";
 import { useRitaChatHero } from "@/lib/ritaChatHero";
 import { UsersAutomationButton } from "@/components/admin/users/UsersAutomationButton";
@@ -167,6 +168,9 @@ function usePropertyHeroSuffix(pathname: string): string {
 function PropertiesHeroAddButton() {
   const { connected } = useHomelyConnection();
   const brokersOnly = useBrokersOnly();
+  const adding = useAddingProperty();
+  // While a property is being added the plus becomes the way back through the steps.
+  if (adding) return <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.2} /></Button>;
   const dispatch = (action: "manual" | "yad2" | "import" | "homely") =>
     window.dispatchEvent(new CustomEvent("properties:add", { detail: { action } }));
   // Brokers: one tap opens the add property panel straight on the Yad2 link.
@@ -412,7 +416,8 @@ export function PageHero() {
   const { preferences: affiliatePrefs } = useAffiliatePreferences();
   const automationAnyOn = Boolean(affiliatePrefs.rita_auto_mode || affiliatePrefs.auto_funnel_enabled);
   const access = usePropertyPageAccess();
-  const title = resolvePageTitle(location.pathname);
+  const addingProperty = useAddingProperty();
+  const title = addingProperty && /\/properties\/?$/.test(location.pathname) ? 'הוספת נכס חדש' : resolvePageTitle(location.pathname);
   const isFaqPage = location.pathname === '/faq';
   const isProfilePage = location.pathname.startsWith('/profile');
   const isPostsPage = location.pathname.startsWith("/campaigns") || location.pathname.startsWith("/posts");
