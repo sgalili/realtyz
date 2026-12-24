@@ -13,7 +13,7 @@ import type { Json } from '@/integrations/supabase/types';
 import { IVR_DEFAULT_VOICES } from '../../supabase/functions/_shared/ivrVoices';
 import { invitationLink, shortInvitationLink, publicSiteOrigin } from '../../supabase/functions/_shared/importInvitationPolicy';
 import { brokerLoginWelcome } from '../../supabase/functions/_shared/brokerLoginMessages';
-import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText } from './brokerRitaContext.server';
+import { loadBrokerRitaContext, generateBrokerRitaScript, generateBrokerFollowupText, generateBrokerAnswer } from './brokerRitaContext.server';
 import { scopeBrokerRun, isCurrentBrokerRun } from './brokerJourneyRun';
 import { readBrokerLinkPermission } from './brokerLinkPermission.server';
 
@@ -658,15 +658,35 @@ export async function sendBrokerLoginWelcome(admin: Admin, brokerId: string) {
 export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,any> & { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string, messageId: string, text: string, withLinkQuestion = true) {
   const aiKey=process.env['LOVABLE_API_KEY'];if(!aiKey)return null;
   const {data:session}=await admin.from('rita_live_sessions').select('id').eq('user_id',j.broker_id).eq('phone',phone).eq('channel','whatsapp').maybeSingle();
+  // Several messages in a row get one answer: the reply to an earlier one is dropped once a newer one arrived.
+  const {data:own}=session?await admin.from('rita_live_messages').select('created_at').eq('session_id',session.id).eq('external_id',messageId).maybeSingle():{data:null};
+  const superseded=async()=>{
+    if(!session||!own?.created_at)return false;
+    const {count}=await admin.from('rita_live_messages').select('id',{count:'exact',head:true}).eq('session_id',session.id).eq('role','user').gt('created_at',own.created_at);
+    return (count??0)>0;
+  };
+  await new Promise(r=>setTimeout(r,4000));
+  if(await superseded())return 'superseded';
   const {data:rows}=session?await admin.from('rita_live_messages').select('role,content').eq('session_id',session.id).order('created_at',{ascending:false}).limit(30):{data:[]};
   const transcript=(rows??[]).filter(m=>m.role==='user'||m.role==='assistant').reverse();
-  if(transcript.at(-1)?.content!==text)transcript.push({role:'user',content:text});
+  if(!transcript.some(m=>m.role==='user'&&m.content===text))transcript.push({role:'user',content:text});
   const [context,{data:profile}]=await Promise.all([loadBrokerRitaContext(admin,j.broker_id),admin.from('profiles').select('gender').eq('id',j.broker_id).maybeSingle()]);
-  const answer=stripHebrewNiqqud(await generateBrokerFollowupText(context,transcript,aiKey,true));
-  // The link question closes the answer only when it is not already there and the broker has not said no.
+  const reply=await generateBrokerAnswer(context,transcript,aiKey);
+  if(await superseded())return 'superseded';
+  const answer=stripHebrewNiqqud(reply.text);
+  // The link question closes the answer only when it is not already there, the broker has not said no, and he is not busy right now.
   const asksAlready=/קישור|להתחבר|התחברות/.test(answer.split('\n').slice(-2).join(' '));
-  const message=withLinkQuestion&&!asksAlready?`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`:answer;
-  return orderedRitaSend(admin,{flow:`broker-question:${j.broker_id}:${messageId}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
+  const message=withLinkQuestion&&!asksAlready&&!reply.defer?`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`:answer;
+  const sent=await orderedRitaSend(admin,{flow:`broker-question:${j.broker_id}:${messageId}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
+  // He agreed on a time: Rita comes back then and picks up from this point (one pending callback per person).
+  if(sent&&reply.callbackAt&&reply.callbackText){
+    const {error:cancelError}=await admin.from('rita_callbacks' as never).update({status:'cancelled',error:'replaced by a newer agreed time'} as never).eq('user_id',j.broker_id).eq('status','pending');
+    if(cancelError)console.error('[rita-callback] replace failed',cancelError.message);
+    const {error:cbError}=await admin.from('rita_callbacks' as never).insert({user_id:j.broker_id,phone,due_at:reply.callbackAt,message:stripHebrewNiqqud(reply.callbackText),source_message_id:messageId} as never);
+    if(cbError)console.error('[rita-callback] schedule failed',cbError.message);
+    else await outreachEvent(admin,j.broker_id,'rita_callback_scheduled',{due_at:reply.callbackAt,inbound_message_id:messageId});
+  }
+  return sent;
 }
 
 /** Reply to a "no" or a removal word: one message per kind per broker, on the official line, inside the window the broker just opened. */

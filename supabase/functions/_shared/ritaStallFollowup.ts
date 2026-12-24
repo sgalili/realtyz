@@ -104,6 +104,9 @@ export async function sendStallFollowup(admin: any, c: StallClaim): Promise<{ se
   // An OTP code that went out (or a verified one) means he is inside: never offer him a sign in link again.
   if (!c.logged_in) c.logged_in = await signedInByOtp(admin, c.user_id);
   if (!c.logged_in) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: invitee not signed in, invitation reminders only' }).eq('id', c.followup_id); return { sent: false, reason: 'invitee' }; }
+  // A time was agreed with him: Rita comes back then, not with a reminder of her own before it.
+  const { count: agreed } = await admin.from('rita_callbacks').select('id', { count: 'exact', head: true }).eq('user_id', c.user_id).in('status', ['pending', 'sending']);
+  if ((agreed ?? 0) > 0) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: callback time agreed' }).eq('id', c.followup_id); return { sent: false, reason: 'callback' }; }
   if (await conversationClosed(admin, c)) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: conversation closed (polite no or farewell)' }).eq('id', c.followup_id); return { sent: false, reason: 'closed' }; }
   let text: string; let offer: string; let res: { ok: boolean; status: number; body: string };
   const { data: past } = await admin.from('rita_stall_followups').select('offer').eq('user_id', c.user_id).eq('status', 'sent');

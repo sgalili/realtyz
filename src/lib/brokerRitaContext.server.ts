@@ -67,3 +67,44 @@ export async function generateBrokerFollowupText(context: Awaited<ReturnType<typ
   if(!text||text.length>900||/https?:|www\./i.test(text))throw new Error('ההודעה הבאה של ריטה לא נוצרה כראוי; לא נשלח דבר');
   return text;
 }
+
+export const RITA_DEMO_URL='https://toraff.co.il/demo/broker/properties';
+
+/** Israel wall clock now, for the model to place a callback time ("in an hour", "Sunday at 10"). */
+function israelNow(){
+  const d=new Date();
+  const parts=new Intl.DateTimeFormat('he-IL',{timeZone:'Asia/Jerusalem',weekday:'long',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).format(d);
+  return `${parts} (שעון ישראל, ${d.toISOString()} UTC)`;
+}
+
+export type BrokerAnswer={text:string;defer:boolean;callbackAt:string|null;callbackText:string|null};
+
+/** An answer to the broker's latest messages, and, when he asked Rita to come back later, the agreed time and the message for it. */
+export async function generateBrokerAnswer(context: Awaited<ReturnType<typeof loadBrokerRitaContext>>, transcript: { role: string; content: string }[], key: string): Promise<BrokerAnswer> {
+  const run=createLovableAiGatewayRunIdFetch();
+  const provider=createOpenAI({baseURL:'https://ai.gateway.lovable.dev/v1',apiKey:key,headers:{'Lovable-API-Key':key,'X-Lovable-AIG-SDK':'vercel-ai-sdk'},fetch:run.fetch});
+  const history=transcript.slice(-20).map(m=>`${m.role==='user'?'המתווך':'ריטה'}: ${m.content.slice(0,1200)}`).join('\n\n');
+  const result=streamText({model:provider.responses('openai/gpt-6-astra'),
+    instructions:`${context.system}\n\n${RITA_BROKER_RESPONSE_RULES}
+
+כתבי עכשיו הודעת וואטסאפ אחת שעונה בבהירות ובקצרה על כל מה שהמתווך כתב מאז ההודעה האחרונה שלך. אם הוא שלח כמה הודעות ברצף, ענייני על כולן יחד בהודעה אחת. התייחסי תמיד למה שהוא אמר עכשיו, לפי העובדות המאומתות בלבד, עם שורות רווח. אל תוסיפי קישור התחברות, שאלה על קישור או מספר טלפון; שאלת הקישור תתווסף אחריה כשצריך. הקישור היחיד שמותר לכתוב הוא קישור מרחב ההדגמה ${RITA_DEMO_URL}, בשורה נפרדת ולפי כללי ההדגמה.
+
+כשהוא כותב שהוא לא יכול עכשיו אבל לא מסרב (בנהיגה, בפגישה, עסוק, "אתפנה אחר כך", "דברי איתי ביום ראשון", "שניה"): זה לא סירוב ולא סוף שיחה. כתבי הודעה קצרה מאוד וחמה, בלי הסברים ובלי שאלות על המערכת, שמציעה לחזור אליו בזמן מסוים, למשל "בנהיגה לא עונים 🙂 לחזור אליך בעוד שעה, או שתגיד לי מתי נוח?". אם הוא כבר ציין זמן, אל תשאלי שוב: אשרי במשפט אחד מתי תחזרי אליו. סמני defer=true בשני המקרים.
+כשהוא מאשר זמן שהצעת או נותן זמן משלו (גם "בסדר", "כן", "בעוד שעה", "ראשון ב10"), החזירי callback_at בזמן המוסכם בפורמט ISO 8601 עם אזור זמן, ו callback_text: ההודעה שתישלח אליו אז, שממשיכה בדיוק מהנקודה שבה השיחה עצרה (למשל עונה על השאלה שהוא שאל לפני שנאלץ להפסיק), בלי לפתוח מחדש בהיכרות ובלי לחזור על מה שכבר נאמר, עד 60 מילים. בלי זמן מוסכם, callback_at ו callback_text הם null. אם לא נקבע זמן מדויק ("אחר כך"), הציעי זמן קונקרטי ואל תקבעי עדיין.
+הזמן עכשיו: ${israelNow()}. אל תקבעי חזרה בלילה (22:00 עד 08:00) או בשבת; הציעי את הבוקר הבא במקום.`,
+    messages:[{role:'user',content:`עובדות מאומתות בלבד:\n${context.facts}\n\nהשיחה עד עכשיו:\n${history}`}],
+    output:Output.object({schema:z.object({text:z.string(),defer:z.boolean(),callback_at:z.string().nullable(),callback_text:z.string().nullable()}).strict()}),maxRetries:0,
+    providerOptions:{openai:{forceReasoning:true,reasoningEffort:'low',reasoningSummary:'auto',store:false,include:['reasoning.encrypted_content']}},
+  });
+  const parsed=await result.output;
+  const clean=(s:unknown)=>typeof s==='string'?s.replace(/\s*[—–]\s*|\s--\s/g,', ').trim():'';
+  const text=clean(parsed.text);
+  const linkFree=(s:string)=>!/https?:|www\./i.test(s.split(RITA_DEMO_URL).join(''));
+  if(!text||text.length>900||!linkFree(text))throw new Error('ההודעה הבאה של ריטה לא נוצרה כראוי; לא נשלח דבר');
+  const at=parsed.callback_at?Date.parse(parsed.callback_at):NaN;
+  const callbackText=clean(parsed.callback_text);
+  // A callback needs a real future time (up to two weeks) and a message that is safe to send then.
+  const okAt=Number.isFinite(at)&&at>Date.now()+5*60_000&&at<Date.now()+14*86_400_000;
+  const okText=!!callbackText&&callbackText.length<=700&&linkFree(callbackText);
+  return {text,defer:!!parsed.defer,callbackAt:okAt&&okText?new Date(at).toISOString():null,callbackText:okAt&&okText?callbackText:null};
+}
