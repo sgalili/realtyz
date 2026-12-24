@@ -18,6 +18,8 @@ const STEP_KEY = DEPLOY_STEP_KEY;
 type Step = { prompt: string; step: 'copied' | 'running'; at: number };
 const readStep = (): Step | null => { try { return JSON.parse(localStorage.getItem(STEP_KEY) ?? 'null'); } catch { return null; } };
 
+// Inline colors: a class can lose to the button's own variant or a stale stylesheet; red here is always red.
+const RED_BUTTON = { backgroundColor: '#d22b2b', color: '#ffffff', opacity: 1 } as const;
 export function DeployChecklist() {
   const qc = useQueryClient();
   const publishPending = usePublishPending(true);
@@ -99,11 +101,11 @@ export function DeployChecklist() {
               : <p className="pt-1 text-muted-foreground">אין הרצות קודמות שנשארו פתוחות.</p>}
           </div>}
           {overdue
-            ? <Button className="h-12 w-full !bg-destructive text-base font-semibold !text-white !opacity-100 hover:!bg-destructive/90" onClick={() => void copy()}><Copy className="h-5 w-5" />עברו 3 דקות: העתקה והרצה שוב</Button>
+            ? <Button className="h-12 w-full text-base font-semibold hover:opacity-90" style={RED_BUTTON} onClick={() => void copy()}><Copy className="h-5 w-5" />עברו 3 דקות: העתקה והרצה שוב</Button>
             : step === 'running'
             ? <div role="status" className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-success/40 bg-background text-base font-semibold text-success"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />ממתינה לסיום ההרצה ב Lovable</div>
             : step === 'copied'
-              ? <Button className="h-12 w-full bg-primary text-base text-primary-foreground hover:bg-primary/90" onClick={ran}><Rocket className="h-5 w-5" />הרצתי ב Lovable</Button>
+              ? <Button className="h-12 w-full text-base font-semibold hover:opacity-90" style={RED_BUTTON} onClick={ran}><Rocket className="h-5 w-5" />הרצתי ב Lovable</Button>
               : <Button className="h-12 w-full bg-success text-base text-success-foreground hover:bg-success/90" onClick={() => void copy()}><Copy className="h-5 w-5" />העתקה</Button>}
           <p className="text-xs text-muted-foreground">{overdue ? 'הפריטים שלמטה עוד לא סומנו. מעתיקים, מדביקים ב Lovable ושולחים; הדף ממשיך לבדוק לבד.' : step === 'running' ? 'הדף בודק לבד ויתעדכן ברגע שההרצה תסתיים.' : step === 'copied' ? 'אחרי ששלחת ב Lovable, לוחצים כאן.' : 'מדביקים ב Lovable ושולחים.'}</p>
           {/* What is still missing, by name, so a run that ended in Lovable with one part not applied is clear right away. */}

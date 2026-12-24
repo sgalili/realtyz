@@ -15,6 +15,7 @@ import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
+import { InvitesSentCounter } from './InvitesSentCounter';
 
 const call = <T,>(body: Record<string, unknown>) => brokerWhatsAppRequest<T>('admin-broker-contact', body);
 
@@ -50,6 +51,7 @@ export function BrokerInviteBatchMenu() {
   }, onError: (e: Error) => toast.error(e.message) });
   const open = (c: QueueChannel) => { setChannel(c); setConfirmed(false); setCount('10'); };
   return <>
+    <InvitesSentCounter items={items} />
     <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild>
       <Button size="icon" variant="ghost" className="relative h-8 w-7 shrink-0" aria-label="בחירה מרוכזת לשליחת הזמנות" title="בחירה מרוכזת לשליחת הזמנות"><Layers className="h-4 w-4" />{active > 0 && <span className="absolute -top-1 -start-1.5 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-lead-whatsapp px-1 text-[10px] font-bold leading-none tabular-nums text-white" aria-label={`${active} ממתינים לשליחה`}>{active}</span>}</Button>
     </DropdownMenuTrigger><DropdownMenuContent align="start" className="max-w-[calc(100vw-1rem)]">
