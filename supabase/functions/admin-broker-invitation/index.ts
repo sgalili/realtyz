@@ -12,7 +12,7 @@ import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts'
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 
-reportDeployed('admin-broker-invitation', '2026-12-24b');
+reportDeployed('admin-broker-invitation', '2026-12-24c');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -36,8 +36,8 @@ const json = (data: unknown, status = 200) => new Response(JSON.stringify(data),
 // The invitation banner is served by the public site; Meta receives a copy once, when the template is submitted.
 const INVITE_HEADER_IMAGE = '/wa/invite-a.jpg';
 const META_APP_ID = Deno.env.get('META_APP_ID') || '2885631568443536';
-// Three banners rotate at send time (A/B/C test); the template itself is approved with banner A.
-const INVITE_HEADER_VARIANTS = ['/wa/invite-a.jpg', '/wa/invite-b.jpg', '/wa/invite-c.jpg'];
+// Two banners rotate at send time (A/B test); the template itself is approved with banner A.
+const INVITE_HEADER_VARIANTS = ['/wa/invite-a.jpg', '/wa/invite-b.jpg']; // banner C (invite-c.jpg) is for group posts only
 const inviteHeaderImageUrl = (brokerId?: string) => {
   const path = brokerId ? INVITE_HEADER_VARIANTS[[...brokerId].reduce((n, c) => n + c.charCodeAt(0), 0) % INVITE_HEADER_VARIANTS.length] : INVITE_HEADER_IMAGE;
   return `${new URL(publicSiteOrigin()).origin}${path}`;
