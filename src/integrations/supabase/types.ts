@@ -18735,7 +18735,7 @@ export type Database = {
         }[]
       }
       super_admin_invite_funnel: {
-        Args: { _from?: string }
+        Args: { _from?: string; _to?: string }
         Returns: {
           auto_reply: number
           called: number
