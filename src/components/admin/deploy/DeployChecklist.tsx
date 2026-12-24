@@ -20,6 +20,7 @@ const readStep = (): Step | null => { try { return JSON.parse(localStorage.getIt
 
 // Inline colors: a class can lose to the button's own variant or a stale stylesheet; red here is always red.
 const RED_BUTTON = { backgroundColor: '#d22b2b', color: '#ffffff', opacity: 1 } as const;
+const ORANGE_BUTTON = { backgroundColor: '#f97316', color: '#ffffff', opacity: 1 } as const;
 export function DeployChecklist() {
   const qc = useQueryClient();
   const publishPending = usePublishPending(true);
@@ -101,7 +102,7 @@ export function DeployChecklist() {
               : <p className="pt-1 text-muted-foreground">אין הרצות קודמות שנשארו פתוחות.</p>}
           </div>}
           {overdue
-            ? <Button className="h-12 w-full text-base font-semibold hover:opacity-90" style={RED_BUTTON} onClick={() => void copy()}><Copy className="h-5 w-5" />עברו 3 דקות: העתקה והרצה שוב</Button>
+            ? <Button className="h-12 w-full text-base font-semibold hover:opacity-90" style={ORANGE_BUTTON} onClick={() => void copy()}><Copy className="h-5 w-5" />עברו 3 דקות: העתקה והרצה שוב</Button>
             : step === 'running'
             ? <div role="status" className="flex h-12 w-full items-center justify-center gap-2 rounded-md border border-success/40 bg-background text-base font-semibold text-success"><Loader2 className="h-5 w-5 animate-spin" aria-hidden />ממתינה לסיום ההרצה ב Lovable</div>
             : step === 'copied'
