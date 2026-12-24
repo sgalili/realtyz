@@ -1,3 +1,5 @@
+import { demoPersonas } from '@/lib/demoIdentities';
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
 import { CampaignFollowupControls } from '@/components/campaigns/CampaignFollowupControls';
 import { OfficialWaCampaignFlow } from '@/components/campaigns/OfficialWaCampaignFlow';
@@ -53,6 +55,7 @@ import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { useTrialStatus } from '@/hooks/useTrialStatus';
 import { useDemoMode } from '@/hooks/useDemoMode';
 import { DeliverySettings } from '@/components/DeliverySettings';
+import { SmsIdeaTicker } from '@/components/campaigns/SmsIdeaTicker';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 
 type ChannelId = 'whatsapp' | 'sms' | 'email' | 'voice' | 'ivr' | 'linkedin' | 'instagram' | 'tiktok' | 'telegram' | 'messenger' | 'twitter' | 'youtube' | 'facebook';
@@ -177,6 +180,9 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [pasteText, setPasteText] = useState('');
   const [pastedNumbers, setPastedNumbers] = useState<string[]>([]);
   const { isDemoMode } = useDemoMode();
+  // The demo's email is already connected: Yoav's Gmail, ready to compose, with no sign in step.
+  const publicDemo = usePublicWorkspace();
+  const demoEmail = !!publicDemo && dedicatedChannel === 'email';
   const navigate = useNavigate();
   const location = useLocation();
 
@@ -393,7 +399,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [waCallReady, setWaCallReady] = useState<boolean | null>(null);
   const [waActions, setWaActions] = useState({ ...emptyWhatsAppActions });
   const [waSummary, setWaSummary] = useState<{ accepted: number; failed: number; pending: number } | null>(null);
-  useEffect(() => { if (dedicatedChannel === 'whatsapp') setBlastName(campaignNameFromContent(waActiveConversation ? messageBody : waTemplateBody)); }, [dedicatedChannel, waTemplateBody, waActiveConversation, messageBody]);
+  // No name field: a campaign is always named by the first words of its own message.
+  useEffect(() => { setBlastName(campaignNameFromContent(dedicatedChannel === 'whatsapp' && !waActiveConversation ? waTemplateBody : messageBody)); }, [dedicatedChannel, waTemplateBody, waActiveConversation, messageBody]);
   // Per-channel message overrides — when set, overrides the master messageBody for that channel
   const [channelMessages, setChannelMessages] = useState<Partial<Record<ChannelId, string>>>({});
   const getChannelText = useCallback((channel: ChannelId) => channelMessages[channel] ?? messageBody, [channelMessages, messageBody]);
@@ -547,6 +554,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [testPhone, setTestPhone] = useState('');
   const [dripEnabled, setDripEnabled] = useState(true);
+  // SMS has no daily cap or random delays.
+  useEffect(() => { if (dedicatedChannel === 'sms') setDripEnabled(false); }, [dedicatedChannel]);
   const [dailyLimit, setDailyLimit] = useState(500);
   const [sendWindowStart, setSendWindowStart] = useState('09:00');
   const [sendWindowEnd, setSendWindowEnd] = useState('20:00');
@@ -572,6 +581,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
   // Dedicated-WhatsApp two-step flow: skip the connection screen for now.
   const [waConnectSkipped, setWaConnectSkipped] = useState(false);
   const [emailSenderChosen, setEmailSenderChosen] = useState<'alias' | 'gmail' | null>(null);
+  useEffect(() => { if (!demoEmail) return; setEmailSenderChosen('gmail'); setEmailAccountInfo({ count: 1, addresses: ['yoav.cohen.realestate@gmail.com'], picture: demoPersonas.broker.avatar }); }, [demoEmail, connectionsLoaded]);
   const [phase, setPhase] = useState<'compose' | 'sending' | 'done'>('compose');
   const [sent, setSent] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -1250,8 +1260,8 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
     } catch { /* optional storage */ }
   }, [officialSession, officialReady, dedicatedChannel, phase, recipientMode, pasteText, pastedNumbers, waTemplate, messageBody, waTemplateBody, waActiveConversation, waAudienceTargets, recipientSource, totalRecipients, dripEnabled, dailyLimit, sendWindowStart, sendWindowEnd, delayMin, delayMax]);
 
-  const senderReady = dedicatedChannel !== 'email' || (connectionsLoaded && aliasLoaded && (emailSenderChosen === 'alias' ? !!emailAlias : emailSenderChosen === 'gmail' && emailAccountInfo.count > 0));
-  if (dedicatedChannel === 'email' && phase === 'compose' && (!connectionsLoaded || !aliasLoaded)) return <p role="status" className="py-8 text-center text-muted-foreground">טוען פרטי שולח…</p>;
+  const senderReady = demoEmail || dedicatedChannel !== 'email' || (connectionsLoaded && aliasLoaded && (emailSenderChosen === 'alias' ? !!emailAlias : emailSenderChosen === 'gmail' && emailAccountInfo.count > 0));
+  if (dedicatedChannel === 'email' && phase === 'compose' && !demoEmail && (!connectionsLoaded || !aliasLoaded)) return <p role="status" className="py-8 text-center text-muted-foreground">טוען פרטי שולח…</p>;
 
   // Two-step flow for the dedicated email window: sender configuration must be
   // completed before recipient selection is reachable.
@@ -1656,7 +1666,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
             <Card className={dedicatedChannel === 'whatsapp' ? 'border-0 bg-transparent shadow-none' : undefined}>
               <CardContent className={dedicatedChannel === 'whatsapp' ? 'space-y-3 px-0 py-0' : 'space-y-4 pt-6'}>
                 <div className="space-y-2">
-                  {dedicatedChannel !== 'whatsapp' && <Input value={blastName} onChange={(event) => setBlastName(event.target.value)} placeholder="שם הקמפיין" maxLength={100} />}
+                  
                 </div>
 
                 {dedicatedChannel !== 'whatsapp' && selectedChannels.includes('whatsapp') && (
@@ -1667,6 +1677,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
 
                 {dedicatedChannel !== 'whatsapp' && totalRecipients > 0 && !!(messageProperty || sendMessageBody.trim()) && <CampaignFollowupControls value={followup.value} onChange={followup.change} />}
                 {dedicatedChannel !== 'whatsapp' && !templateOnly && <div className="space-y-2">
+                  {dedicatedChannel === 'sms' && <SmsIdeaTicker onPick={text => setMessageBody(text)} />}
                   <div className="relative">
                     <Textarea className="pb-12 text-[16px]" value={messageBody} onChange={(event) => setMessageBody(event.target.value)} rows={6} maxLength={1000} placeholder="כתוב כאן את ההודעה שלך" />
                     <span className="pointer-events-none absolute bottom-2 left-3 text-xs text-muted-foreground" dir="ltr">{messageBody.length}/1000</span>
@@ -1847,7 +1858,9 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                   </Card>
                 )}
 
-                {dedicatedChannel !== 'whatsapp' && <DeliverySettings enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />}
+                {/* SMS goes out through 019 with no volume limits: no drip settings, only the fixed sending hours. */}
+                {dedicatedChannel === 'sms' && <p className="text-sm text-muted-foreground">שעות שליחה: א׳ עד ה׳, 09:00 עד 20:00</p>}
+                {dedicatedChannel !== 'whatsapp' && dedicatedChannel !== 'sms' && <DeliverySettings enabled={dripEnabled} onEnabledChange={setDripEnabled} dailyLimit={dailyLimit} onDailyLimitChange={setDailyLimit} windowStart={sendWindowStart} onWindowStartChange={setSendWindowStart} windowEnd={sendWindowEnd} onWindowEndChange={setSendWindowEnd} delayMin={delayMin} onDelayMinChange={setDelayMin} delayMax={delayMax} onDelayMaxChange={setDelayMax} />}
 
                 {((bar: React.ReactNode) => bar)(<div className={dedicatedChannel === 'whatsapp' ? 'wa-campaign-cost flex flex-col gap-3' : 'flex flex-col gap-3 rounded-md border border-primary/15 bg-card p-3'} dir="rtl">
                   {dedicatedChannel !== 'whatsapp' && costSummary}
