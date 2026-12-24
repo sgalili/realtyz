@@ -43,7 +43,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-24b');
+reportDeployed('scheduled-post-dispatcher', '2026-12-24c');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -293,6 +293,13 @@ Deno.serve(async (req) => {
       });
       if (!response.ok) console.error('[broker-followup-dispatch]', response.status);
     } catch (error) { console.error('[broker-followup-dispatch]', error instanceof Error ? error.message : 'Request failed'); }
+  }
+  // Quiet conversations with invited brokers: Rita writes the next step herself (every 15 minutes; the rules live in the app).
+  if (new Date().getUTCMinutes() % 15 === 7) {
+    try {
+      const response = await fetch('https://toraff.co.il/api/public/broker-outreach/continue', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE}` }, body: '{}', signal: AbortSignal.timeout(110000) });
+      if (!response.ok) console.error('[broker-continue-dispatch]', response.status);
+    } catch (error) { console.error('[broker-continue-dispatch]', error instanceof Error ? error.message : 'Request failed'); }
   }
   // Undelivered invitation, re-checked in Yad2 with a new number: send the invitation again once, through the same
   // official invitation function and its checks, in the name of the Super Admin who sent the first one.

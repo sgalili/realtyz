@@ -174,6 +174,32 @@ export async function handleBrokerFollowupRequest(request: Request): Promise<Res
   }
 }
 
+/** The scheduler's tick: Rita writes the next step in each quiet conversation (3 hours of silence, inside the 24 hour window). */
+export async function handleBrokerContinueTick(request: Request): Promise<Response> {
+  try {
+    const {supabaseAdmin:admin}=await import('@/integrations/supabase/client.server');
+    const {requireServiceBearer}=await import('./ritaVoiceSecurity.server');requireServiceBearer(request);
+    const {data:due,error}=await admin.rpc('broker_conversation_followup_candidates' as never,{_limit:8} as never);
+    if(error)throw error;
+    const {sendBrokerConversationFollowup}=await import('./brokerOutreach.server');
+    let sent=0;const failed:string[]=[];
+    for(const row of (due??[]) as {broker_id:string;phone:string;last_user_text:string|null}[]){
+      // Only a person who really wrote to Rita; an automatic greeting is not a conversation to continue.
+      if(!row.last_user_text||isBrokerAutoReply(row.last_user_text))continue;
+      try{
+        const {data:j}=await admin.from('broker_outreach_journeys').select('*').eq('broker_id',row.broker_id).maybeSingle();
+        if(!j)continue;
+        if(await sendBrokerConversationFollowup(admin,{...j,created_by:j.created_by??row.broker_id},row.phone))sent++;
+      }catch(e){failed.push(`${row.broker_id.slice(0,8)}: ${e instanceof Error?e.message.slice(0,120):'failed'}`);}
+    }
+    if(failed.length)console.error('[broker-continue]',failed.join(' | '));
+    return Response.json({sent,failed:failed.length});
+  }catch(error){
+    const unauthorized=error instanceof Error&&error.message==='Unauthorized';
+    return Response.json({error:unauthorized?'Unauthorized':'Continue failed'},{status:unauthorized?401:500});
+  }
+}
+
 /** Only called by a verified provider handoff; no browser-callable RPC. */
 export const handleBrokerOutreachReply=createServerOnlyFn(async(input:{phone:string;messageId:string;replyTo:string|null;text:string})=>{
   // An automatic greeting often carries the broker's real name: keep it on his profile before Rita answers it.

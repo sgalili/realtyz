@@ -614,6 +614,13 @@ export async function sendBrokerPostCall(admin: Admin, context: {id?:string;crea
   return true;
 }
 
+/** The demo link goes out as his own short link, so we can see whether he opened it and what he looked at. */
+async function personalDemoLinks(admin: Admin, brokerId: string, text: string) {
+  if(!new RegExp(RITA_DEMO_URL_RE.source).test(text))return text;
+  const {data:code,error}=await admin.rpc('demo_link_code' as never,{_user:brokerId} as never);
+  return text.replace(RITA_DEMO_URL_RE,!error&&typeof code==='string'?`https://toraff.co.il/d/${code}`:'https://toraff.co.il/d');
+}
+
 /** The resume button when nothing in the fixed sequence is due: Rita writes the next message herself, from the conversation so far. */
 export async function sendBrokerConversationFollowup(admin: Admin, j: Record<string,any> & { broker_id: string; created_by: string; outreach_message_id: string | null }, phone: string) {
   const {data:session,error:sessionError}=await admin.from('rita_live_sessions').select('id').eq('user_id',j.broker_id).eq('phone',phone).eq('channel','whatsapp').maybeSingle();
@@ -629,7 +636,7 @@ export async function sendBrokerConversationFollowup(admin: Admin, j: Record<str
   if(blocked===true)throw new Error('המתווך ביקש הסרה מרשימת התפוצה; לא נשלחה הודעה');
   const aiKey=process.env['LOVABLE_API_KEY'];if(!aiKey)throw new Error('מנוע הנוסח של ריטה אינו זמין');
   const context=await loadBrokerRitaContext(admin,j.broker_id);
-  const message=stripHebrewNiqqud(await generateBrokerFollowupText(context,transcript,aiKey));
+  const message=await personalDemoLinks(admin,j.broker_id,stripHebrewNiqqud(await generateBrokerFollowupText(context,transcript,aiKey)));
   const last=transcript.at(-1);
   // One follow-up per point in the conversation: a second click before anything new happens sends nothing again.
   const messageId=await orderedRitaSend(admin,{flow:`broker-continue:${j.broker_id}:${last?.id??'start'}`,step:'text',phone,owner:j.created_by,payload:invitationPayload(j.broker_id,j.outreach_message_id,{phone_number:phone,message})},payload=>officialOutreachSend(admin,j.created_by,payload));
@@ -674,12 +681,7 @@ export async function sendBrokerQuestionAnswer(admin: Admin, j: Record<string,an
   const reply=await generateBrokerAnswer(context,transcript,aiKey);
   if(await superseded())return 'superseded';
   let answer=stripHebrewNiqqud(reply.text);
-  // The demo link goes out as his own short link, so we can see whether he opened it and what he looked at.
-  if(new RegExp(RITA_DEMO_URL_RE.source).test(answer)){
-    const {data:code,error:codeError}=await admin.rpc('demo_link_code' as never,{_user:j.broker_id} as never);
-    const short=!codeError&&typeof code==='string'?`https://toraff.co.il/d/${code}`:'https://toraff.co.il/d';
-    answer=answer.replace(RITA_DEMO_URL_RE,short);
-  }
+  answer=await personalDemoLinks(admin,j.broker_id,answer);
   // The link question closes the answer only when it is not already there, the broker has not said no, and he is not busy right now.
   const asksAlready=/קישור|להתחבר|התחברות/.test(answer.split('\n').slice(-2).join(' '));
   const message=withLinkQuestion&&!asksAlready&&!reply.defer?`${answer}\n\n${brokerLoginLinkQuestion(profile?.gender)}`:answer;

@@ -104,6 +104,11 @@ export async function sendStallFollowup(admin: any, c: StallClaim): Promise<{ se
   // An OTP code that went out (or a verified one) means he is inside: never offer him a sign in link again.
   if (!c.logged_in) c.logged_in = await signedInByOtp(admin, c.user_id);
   if (!c.logged_in) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: invitee not signed in, invitation reminders only' }).eq('id', c.followup_id); return { sent: false, reason: 'invitee' }; }
+  // An invited broker inside the open window gets Rita's own written next step (the app's conversation follow-up), not a fixed offer.
+  if (c.window_open) {
+    const { count: invited } = await admin.from('broker_outreach_journeys').select('broker_id', { count: 'exact', head: true }).eq('broker_id', c.user_id);
+    if ((invited ?? 0) > 0) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: invited broker, conversation follow-up writes the next step' }).eq('id', c.followup_id); return { sent: false, reason: 'conversation' }; }
+  }
   // A time was agreed with him: Rita comes back then, not with a reminder of her own before it.
   const { count: agreed } = await admin.from('rita_callbacks').select('id', { count: 'exact', head: true }).eq('user_id', c.user_id).in('status', ['pending', 'sending']);
   if ((agreed ?? 0) > 0) { await admin.from('rita_stall_followups').update({ status: 'failed', error: 'skipped: callback time agreed' }).eq('id', c.followup_id); return { sent: false, reason: 'callback' }; }
