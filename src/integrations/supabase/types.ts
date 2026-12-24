@@ -17673,6 +17673,7 @@ export type Database = {
         Args: { _owner: string; _phone: string }
         Returns: boolean
       }
+      join_phone_status: { Args: { _phone: string }; Returns: Json }
       lead_identity_keys: {
         Args: {
           _lead: Omit<
