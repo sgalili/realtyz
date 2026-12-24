@@ -1,3 +1,5 @@
+import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
+import { demoPersonas } from '@/lib/demoIdentities';
 import { OTP_LENGTH, OTP_SLOTS } from '@/lib/otpPolicy';
 import { formatPhoneAsTyped, formatPhoneDisplay } from '@/lib/formatPhone';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
@@ -39,7 +41,10 @@ export function usePersonalWhatsAppSetup(accountId?: string) {
   const { user } = useAuth();
   const workspace = user?.id ?? null;
   const read = useServerFn(getPersonalWaSetup);
-  return useQuery({ queryKey: [...personalWaSetupKey(workspace, accountId), user?.id], enabled: !!workspace && !!user, staleTime: 15_000, refetchInterval: 30_000, queryFn: () => {
+  // The demo skips the connection step: the demo broker's WhatsApp is shown as already connected.
+  const demo = usePublicWorkspace();
+  return useQuery({ queryKey: [...personalWaSetupKey(workspace, accountId), user?.id, demo ? 'demo' : 'live'], enabled: !!demo || (!!workspace && !!user), staleTime: 15_000, refetchInterval: demo ? false : 30_000, queryFn: () => {
+    if (demo) return Promise.resolve({ progress: null, provisioningReady: true, stage: 'connected', connectionPending: false, phone: demoPersonas.broker.phone, instanceId: 'demo', paid: true, trial: null } as unknown as Awaited<ReturnType<typeof read>>);
     if (!workspace) throw new Error('יש לבחור את החשבון שלך');
     return read({ data: { workspace, accountId } });
   } });

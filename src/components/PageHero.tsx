@@ -630,7 +630,12 @@ export function PageHero() {
     ? campaignChannelFromSearch(searchParams) ?? (typeof window !== "undefined" ? campaignChannelFromSearch(new URLSearchParams(window.location.search)) : null)
     : null;
   const { data: sidebarCounts } = useSidebarCounts();
-  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : isCampaignsCreate ? "קמפיינים" : isPostsPage && location.pathname.startsWith("/campaigns") && campaignsTab === "published" ? "כל הקמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'לקוחות' : title;
+  // Email and SMS have no published feed of their own, yet their page is titled by the channel too.
+  const composeChannel = isPostsPage && location.pathname.startsWith("/campaigns") && !campaignChannel ? (searchParams.get("channel") ?? (typeof window !== "undefined" ? new URLSearchParams(window.location.search).get("channel") : null)) : null;
+  const composeTitle = composeChannel === "email" ? "קמפיינים בדואר אלקטרוני" : composeChannel === "sms" ? "קמפיינים במסרונים" : null;
+  // Rita's WhatsApp is the official Meta line, so its icon is Meta's.
+  const heroChannelIcon = campaignChannel ? (campaignChannel === "whatsapp-official" ? "meta" : campaignChannel.startsWith("whatsapp") ? "whatsapp" : campaignChannel) : composeTitle ? composeChannel : null;
+  const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : composeTitle ? composeTitle : isCampaignsCreate ? "קמפיינים" : isPostsPage && location.pathname.startsWith("/campaigns") && campaignsTab === "published" ? "כל הקמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'לקוחות' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const tasksTotal = useTasksTotal();
   const taskTabLive = useTaskTabCountsLive();
@@ -915,7 +920,7 @@ export function PageHero() {
             ) : (
               <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
                 {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : location.pathname.startsWith('/campaigns') ? (
-                  <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}><span className="inline-flex items-center gap-2">{campaignChannel && <span className="grid h-7 w-7 place-items-center rounded-full bg-white"><CampaignServiceIcon channel={campaignChannel.startsWith('whatsapp') ? 'whatsapp' : campaignChannel} className="h-5 w-5" /></span>}{displayTitleWithCount}</span></button>
+                  <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}><span className="inline-flex items-center gap-2">{heroChannelIcon && <span className="grid h-7 w-7 place-items-center rounded-md bg-white"><CampaignServiceIcon channel={heroChannelIcon} className="h-5 w-5" /></span>}{displayTitleWithCount}</span></button>
                 ) : displayTitleWithCount}
               </h1>
             )}
