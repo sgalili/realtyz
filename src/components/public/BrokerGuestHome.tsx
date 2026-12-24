@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type TransitionEvent } from 'react';
-import { Building2, ClipboardList, FileSignature, Megaphone, MessageCircle, Sparkles, UserPlus, Users, type LucideIcon } from 'lucide-react';
-import { Button } from '@/components/ui/button';
+import { Building2, CircleHelp, ClipboardList, Eye, FileSignature, Megaphone, Sparkles, UserPlus, Users, type LucideIcon } from 'lucide-react';
+import { RitaAvatar } from '@/components/RitaAvatar';
 import { Link } from '@/lib/router-compat';
 import ritaProperties from '@/assets/rita-hero/rita-properties.webp.asset.json';
 import ritaGroups from '@/assets/rita-hero/rita-groups.webp.asset.json';
@@ -23,28 +23,32 @@ import { GuestHomeMore } from './GuestHomeMore';
 type Pose = 'standing' | 'reclining';
 /** The WhatsApp logo in its own green, wherever a slide or a card shows its icon. */
 const WhatsappMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="whatsapp" size={28} className={className} />) as unknown as LucideIcon;
-type Slide = { icon?: LucideIcon; title: string; accent: string; text: string; rita?: 'pointing'; art?: { src: string; shape?: string; pose: Pose; alt: string; side?: 'right' } };
+const MetaMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="meta" size={28} className={className} />) as unknown as LucideIcon;
+type Slide = { icon?: LucideIcon; kicker?: string; title: string; accent: string; text: string; chips?: string[]; finale?: boolean; accentColor?: string; badge?: 'whatsapp' | 'meta' | 'facebook'; rita?: 'pointing'; art?: { src: string; shape?: string; pose: Pose; alt: string; side?: 'right' } };
 
-/** Slide 0 is the main pitch; each following slide matches one feature card below, in the same order and color. */
-const intro: Slide = { title: 'פחות ניירת.', accent: 'יותר עסקאות.', text: '20 קרדיטים מתנה בהרשמה. בלי מנוי ובלי התחייבות.', rita: 'pointing', icon: Sparkles, art: { src: ritaIntro.url, shape: ritaShapeIntro.url, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
+// Short enough to read in six seconds; prices are named once, on the last slide.
+const intro: Slide = { kicker: 'נדל״ן. פשוט. מטורף.', title: 'המשרד שלך,', accent: 'על טייס אוטומטי.', text: 'ריטה עונה, משווקת ומסדרת לך את היום.', chips: ['🏠 נכסים', '💬 וואטסאפ', '📣 שיווק', '✍️ חתימות'], icon: Sparkles, art: { src: ritaIntro.url, shape: ritaShapeIntro.url, pose: 'standing', alt: 'ריטה, סוכנת ה-AI של TORAFF' } };
 const benefits: (Slide & { icon: LucideIcon; card: string; cardText: string })[] = [
-  { icon: WhatsappMark, card: 'הוואטסאפ האישי, עם ריטה בפנים', cardText: 'מחברים בסריקת קוד, וריטה עונה, מסננת ומתאמת בשמך.', title: 'הוואטסאפ שלך.', accent: 'עם ריטה בפנים.', text: 'מחברים את הוואטסאפ האישי שלך בסריקת קוד. ריטה עונה מיד, מסננת ומעבירה אליך רק לקוחות רציניים. שליחה מדורגת שומרת על המספר מחסימות, ולצידו גם הוואטסאפ הרשמי של ריטה.', art: { src: ritaInquiries.url, shape: ritaShapeInquiries.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית טלפון והודעה' } },
-  { icon: Building2, card: 'כל הנכסים שלך, מסודרים', cardText: 'ייבוא בקליק אחד וניהול נוח של כל תיק הנכסים.', title: 'כל הנכסים.', accent: 'בקליק אחד.', text: 'מייבאים את כל הנכסים בקליק אחד ומנהלים אותם בקלות וביעילות בממשק של טוראף.', art: { src: ritaProperties.url, shape: ritaShapeProperties.url, pose: 'standing', alt: 'ריטה מציגה קוביית זכוכית עם בית' } },
-  { icon: Megaphone, card: 'קבוצות פייסבוק על אוטומט', cardText: 'ריטה כותבת, מפרסמת, מגיבה ומחממת לקוחות.', title: 'הקבוצות', accent: 'עובדות בשבילך.', text: 'ריטה כותבת ומעצבת פוסטים, מפרסמת ומפיצה בקבוצות, עונה לתגובות ומחממת לקוחות עד שהם מוכנים לשיחה.', art: { src: ritaGroups.url, shape: ritaShapeGroups.url, pose: 'standing', alt: 'ריטה מחזיקה קוביות של פייסבוק, אינסטגרם ווואטסאפ', side: 'right' } },
-  { icon: ClipboardList, card: 'יום עבודה בשליטה', cardText: 'משימות, סיורים ותזכורות שמסודרים בשבילך.', title: 'היום שלך,', accent: 'בשליטה מלאה.', text: 'משימות, סיורים ותזכורות מסודרים מראש, כדי שתתפנה למה שחשוב באמת: לסגור עסקאות.', art: { src: ritaDay.url, pose: 'reclining', alt: 'ריטה שוכבת ומחזיקה קוביית לוח שנה' } },
-  { icon: Users, card: 'כרטיס לקוח אחד לכל הערוצים', cardText: 'וואטסאפ, מייל, פייסבוק ושיחות במסך אחד.', title: 'לקוח אחד,', accent: 'כרטיס אחד.', text: 'לכל לקוח יש כרטיס אחד שמרכז את כל השיחות מכל הערוצים, כך שהכול מול העיניים במסך אחד.', art: { src: ritaClient.url, shape: ritaShapeClient.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית כרטיס לקוח' } },
-  { icon: FileSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתם רואים כל שלב. בלי מנוי, משלמים רק כשמשתמשים.', art: { src: ritaSignature.url, shape: ritaShapeSignature.url, pose: 'standing', alt: 'ריטה מציגה קוביית חתימה דיגיטלית' } },
+  { icon: WhatsappMark, card: 'הוואטסאפ האישי, עם ריטה בפנים', cardText: 'ריטה עונה, מסננת ומתאמת בשמך, מהמספר שלך.', title: 'הוואטסאפ שלך.', accent: 'ריטה עונה בשבילך.', text: 'ריטה עונה ללקוחות שלך מהמספר שלך, מסננת ומתאמת בשמך.', badge: 'whatsapp', art: { src: ritaInquiries.url, shape: ritaShapeInquiries.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית טלפון והודעה' } },
+  { icon: MetaMark, card: 'הוואטסאפ של ריטה, רשמי של מטא', cardText: 'קמפיינים ותפוצה רחבה בלי סיכון לחסימות.', title: 'הוואטסאפ של ריטה.', accent: 'קמפיינים בלי חסימות.', text: 'מספר רשמי ומאושר של מטא. ריטה מייצגת את המשרד ושולחת לתפוצה רחבה, בשקיפות מלאה.', badge: 'meta', art: { src: ritaIntro.url, shape: ritaShapeIntro.url, pose: 'standing', alt: 'ריטה מציגה את הוואטסאפ הרשמי', side: 'right' } },
+  { icon: Building2, card: 'כל הנכסים שלך, מסודרים', cardText: 'ייבוא בקליק אחד וניהול נוח של כל תיק הנכסים.', title: 'כל הנכסים.', accent: 'בקליק אחד.', text: 'מייבאים את כל הנכסים בקליק ומנהלים הכול במקום אחד.', art: { src: ritaProperties.url, shape: ritaShapeProperties.url, pose: 'standing', alt: 'ריטה מציגה קוביית זכוכית עם בית' } },
+  { icon: Megaphone, card: 'קבוצות פייסבוק על אוטומט', cardText: 'ריטה כותבת, מפרסמת, מגיבה ומחממת לקוחות.', title: 'הקבוצות', accent: 'עובדות בשבילך.', accentColor: '#0d2440', badge: 'facebook', text: 'ריטה כותבת, מפרסמת בקבוצות ועונה לתגובות עד שהלקוח מוכן לשיחה.', art: { src: ritaGroups.url, shape: ritaShapeGroups.url, pose: 'standing', alt: 'ריטה מחזיקה קוביות של פייסבוק, אינסטגרם ווואטסאפ', side: 'right' } },
+  { icon: ClipboardList, card: 'יום עבודה בשליטה', cardText: 'משימות, סיורים ותזכורות שמסודרים בשבילך.', title: 'היום שלך,', accent: 'בשליטה מלאה.', text: 'משימות, סיורים ותזכורות מסודרים מראש. אתה סוגר עסקאות.', art: { src: ritaDay.url, pose: 'reclining', alt: 'ריטה שוכבת ומחזיקה קוביית לוח שנה' } },
+  { icon: Users, card: 'כרטיס לקוח אחד לכל הערוצים', cardText: 'וואטסאפ, מייל, פייסבוק ושיחות במסך אחד.', title: 'לקוח אחד,', accent: 'כרטיס אחד.', text: 'כל השיחות מכל הערוצים, בכרטיס אחד מול העיניים.', art: { src: ritaClient.url, shape: ritaShapeClient.url, pose: 'standing', alt: 'ריטה מחזיקה קוביית כרטיס לקוח' } },
+  { icon: FileSignature, card: 'חתימה דיגיטלית בלי ניירת', cardText: 'שליחת מסמכים לחתימה ומעקב אחר כל שלב.', title: 'חתימה דיגיטלית', accent: 'בתוך דקות.', text: 'שולחים מסמך, הלקוח חותם מהנייד ואתה רואה כל שלב.', art: { src: ritaSignature.url, shape: ritaShapeSignature.url, pose: 'standing', alt: 'ריטה מציגה קוביית חתימה דיגיטלית' } },
 ];
-const slides: Slide[] = [intro, ...benefits];
+const finale: Slide = { finale: true, title: 'מתחילים?', accent: 'בלי מנוי ובלי התחייבות.', text: '' };
+const slides: Slide[] = [intro, ...benefits, finale];
 /** The live guest home slides, shown read-only in the super admin tutorials area (brokers only mode). */
 export const BROKER_GUEST_SLIDES = slides.map(s => ({ title: s.title, accent: s.accent, text: s.text, image: s.art?.src ?? null }));
 /** One background color per slide, in slide order. */
-export const SLIDE_COLORS = ['#0B4F4A', '#075E54', '#102A43', '#4A2574', '#8C2D19', '#6E470B', '#14532D'];
-/** Slide 1 stays 4 seconds; every following slide stays 6 seconds. */
-export const slideDuration = (slide: number) => (slide === 0 ? 4000 : 6000);
+export const SLIDE_COLORS = ['#0d2440', '#1f8f3a', '#0e7f96', '#2563eb', '#ea6a10', '#7c3aed', '#c2185b', '#c62828', '#334155'];
+/** Every slide stays long enough to read; the last one, with the four actions, a little longer. */
+export const slideDuration = (slide: number) => (slide === count - 1 ? 9000 : 6500);
 // Each half repeats the logos enough to stay wider than the screen, so the loop never shows a gap.
 const marquee = [...PLATFORMS, ...PLATFORMS, ...PLATFORMS];
 const count = slides.length;
+const tile = 'flex min-h-[104px] flex-col items-center justify-center gap-2 rounded-2xl px-2 text-center text-[17px] font-bold shadow-lg transition hover:brightness-95 sm:text-xl';
 
 export function BrokerGuestHome() {
   // index runs 0..count; index === count is a copy of slide 0 so 7 → 1 keeps moving forward.
@@ -92,21 +96,23 @@ export function BrokerGuestHome() {
         {[...slides, slides[0]].map((s, i) => { const clone = i === count; const n = i % count; const reclining = s.art?.pose === 'reclining'; const right = s.art?.side === 'right'; const Icon = s.icon;
           const standing = s.art && !reclining;
           return <div key={i} role="group" aria-roledescription="שקופית" aria-hidden={clone || n !== active} aria-label={`${n + 1} מתוך ${count}`} className="relative flex h-[460px] w-full shrink-0 flex-col overflow-hidden px-5 pt-7 sm:h-[510px] sm:px-10 sm:pt-10">
-          {Icon && <Icon aria-hidden="true" strokeWidth={1.5} className={`broker-guest-slide-icon pointer-events-none absolute bottom-16 hidden h-12 w-12 sm:block ${right ? 'left-[10%]' : 'left-[44%]'} ${Icon === FileSignature ? '!text-orange-500' : ''}`} />}
           <div className="relative z-10 min-h-0 flex-1">
             {/* Standing Rita floats with her own silhouette as the wrap shape, so each text line follows her contour. */}
             {standing && <img src={s.art!.src} alt={s.art!.alt} draggable={false} crossOrigin="anonymous"
               style={{ shapeOutside: `url(${s.art!.shape ?? s.art!.src})`, shapeMargin: '14px', shapeImageThreshold: 0.5 }}
               className={`broker-guest-rita-float pointer-events-none h-[418px] w-auto max-w-[44%] sm:-mt-4 sm:h-[474px] ${right ? 'float-right -ms-1 me-4' : 'float-left -me-1 ms-4'}`} />}
             <div className={reclining ? 'max-w-full sm:max-w-[46%]' : ''}>
-              <p className="mt-1 text-[30px] font-extrabold leading-tight sm:text-5xl">{s.title}<br /><span className={`text-guest-sun ${right ? "inline-block whitespace-nowrap ps-2 text-[clamp(22px,6.4vw,30px)] sm:text-5xl" : ""}`}>{s.accent}</span></p>
-              <p className="mt-3 text-[19px] leading-relaxed sm:text-[24px]">{s.text}</p>
+              {s.kicker && <p className="mb-2 text-[22px] font-black leading-tight sm:text-3xl" style={{ color: '#ff4d4d' }}>{s.kicker}</p>}
+              <p className="mt-1 text-[30px] font-extrabold leading-tight sm:text-5xl">{s.title}<br /><span style={s.accentColor ? { color: s.accentColor } : undefined} className={`${s.accentColor ? '' : 'text-guest-sun'} ${right ? "text-[clamp(22px,6.4vw,30px)] sm:text-5xl" : ""} ${s.finale ? 'text-[24px] sm:text-4xl' : ''}`}>{s.accent}</span>{Icon && !s.finale && <span aria-hidden="true" className="ms-2 inline-flex h-9 w-9 translate-y-[-3px] items-center justify-center rounded-full bg-white align-middle shadow-md sm:h-12 sm:w-12">{s.badge ? <BrandLogo platform={s.badge} size={22} /> : <Icon className="h-5 w-5 sm:h-7 sm:w-7" strokeWidth={2} style={{ color: SLIDE_COLORS[n] }} />}</span>}</p>
+              {s.text && <p className="mt-3 text-[19px] leading-relaxed sm:text-[24px]">{s.text}</p>}
+              {s.chips && <div className="mt-4 grid max-w-[260px] grid-cols-2 gap-1.5 sm:max-w-sm sm:gap-2">{s.chips.map(chip => <span key={chip} className="whitespace-nowrap rounded-full bg-white/15 px-2.5 py-1 text-center text-[14px] font-semibold sm:text-lg">{chip}</span>)}</div>}
             </div>
-            {n === count - 1 && <div className="mt-5">
-              <Button asChild style={{ backgroundColor: '#29a845', color: '#ffffff', opacity: 1 }} className="h-12 gap-2 px-5 text-lg font-bold hover:brightness-95"><Link to="/auth?mode=signup" tabIndex={clone ? -1 : undefined}><UserPlus className="h-5 w-5" />הרשמה חינם</Link></Button>
-            </div>}
-            {s.rita === 'pointing' && <div className="pt-5">
-              <Button variant="link" className="h-auto p-0 text-lg font-bold text-guest-on-stage" tabIndex={clone ? -1 : undefined} onClick={() => setChat(true)}><MessageCircle className="me-2 h-5 w-5" />דברו עם ריטה</Button>
+            {/* The last slide: the four ways in, each with the icon and color it has everywhere else. */}
+            {s.finale && <div className="mt-6 grid grid-cols-2 gap-3">
+              <Link to="/auth?mode=signup" tabIndex={clone ? -1 : undefined} style={{ backgroundColor: '#29a845', color: '#ffffff', opacity: 1 }} className={tile}><UserPlus className="h-8 w-8" aria-hidden="true" />הרשמה חינם</Link>
+              <button type="button" tabIndex={clone ? -1 : undefined} onClick={() => window.location.assign('/demo/broker/dashboard')} className={`${tile} bg-white text-[#0d2440]`}><Eye className="h-8 w-8 text-primary" aria-hidden="true" />חשבון הדגמה</button>
+              <button type="button" tabIndex={clone ? -1 : undefined} onClick={() => setChat(true)} className={`${tile} bg-white text-[#0d2440]`}><RitaAvatar className="h-9 w-9" />דברו עם ריטה</button>
+              <Link to="/faq" tabIndex={clone ? -1 : undefined} className={`${tile} bg-white text-[#0d2440]`}><CircleHelp className="h-8 w-8 text-primary" aria-hidden="true" />שאלות ותשובות</Link>
             </div>}
           </div>
           {reclining && <img src={s.art!.src} alt={s.art!.alt} width={1200} height={561} draggable={false} className="pointer-events-none absolute bottom-7 left-[2%] z-0 w-[96%] object-contain sm:bottom-8 sm:left-[3%] sm:w-[60%]" />}
