@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type { LucideIcon } from 'lucide-react';
-import { Activity, Bell, Bot, Building2, CalendarDays, CreditCard, Download, FileCheck2, FileSignature, LogIn, Megaphone, MessageCircle, Phone, Send, Share2, Smartphone, StickyNote, UserPlus, Users } from 'lucide-react';
+import { Activity, Bell, Bot, Building2, CalendarDays, CreditCard, Download, FileCheck2, LogIn, Megaphone, MessageCircle, Phone, Send, Share2, Smartphone, StickyNote, UserPlus, Users } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { supabase } from '@/integrations/supabase/client';
 import { chatDayKey, formatChatDayLabel, formatChatTime } from '@/lib/chatDateDividers';
 
@@ -23,7 +24,7 @@ const LINES: Record<string, Line> = {
   scheduled_post: { icon: Share2, one: ['תזמן פוסט ברשתות', 'תזמנה פוסט ברשתות'], many: n => [`תזמן ${n} פוסטים ברשתות`, `תזמנה ${n} פוסטים ברשתות`] },
   broadcast: { icon: Send, one: ['תזמן הפצה', 'תזמנה הפצה'], many: n => [`תזמן ${n} הפצות`, `תזמנה ${n} הפצות`] },
   campaign: { icon: Megaphone, one: ['הפעיל קמפיין', 'הפעילה קמפיין'], many: n => [`הפעיל ${n} קמפיינים`, `הפעילה ${n} קמפיינים`] },
-  signature_sent: { icon: FileSignature, one: ['שלח מסמך לחתימה', 'שלחה מסמך לחתימה'], many: n => [`שלח ${n} מסמכים לחתימה`, `שלחה ${n} מסמכים לחתימה`] },
+  signature_sent: { icon: HandSignature, one: ['שלח מסמך לחתימה', 'שלחה מסמך לחתימה'], many: n => [`שלח ${n} מסמכים לחתימה`, `שלחה ${n} מסמכים לחתימה`] },
   signature_signed: { icon: FileCheck2, one: ['מסמך ששלח נחתם', 'מסמך ששלחה נחתם'], many: n => [`${n} מסמכים ששלח נחתמו`, `${n} מסמכים ששלחה נחתמו`] },
   whatsapp_connected: { icon: Smartphone, one: ['חיבר הוואטסאפ שלי', 'חיברה הוואטסאפ שלי'] },
   message: { icon: MessageCircle, one: ['שלח הודעה ללקוח', 'שלחה הודעה ללקוח'], many: n => [`שלח ${n} הודעות ללקוחות`, `שלחה ${n} הודעות ללקוחות`] },

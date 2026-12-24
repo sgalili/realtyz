@@ -1,6 +1,7 @@
 import { useRef, useState, type TouchEvent } from 'react';
 import { useNavigate } from '@/lib/router-compat';
-import { Building2, Network, Bot, Megaphone, UserRound, ArrowLeft, ArrowRight, CalendarCheck, FileSignature } from 'lucide-react';
+import { Building2, Network, Bot, Megaphone, UserRound, ArrowLeft, ArrowRight, CalendarCheck } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { Button } from '@/components/ui/button';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 
@@ -16,7 +17,7 @@ const brokerSlides = [
   { icon: Bot, color: 'text-destructive', title: 'ריטה עובדת איתכם', text: 'ריטה מסייעת בכתיבת תוכן לנכסים, במענה לפניות ובבירור צרכים לפי השאלות שהגדרתם. הלקוחות והשיחות מגיעים אליכם, ואתם שולטים בהרשאות ובמענה האוטומטי.' },
   { icon: Megaphone, color: 'text-primary', title: 'מהנכס לקמפיין', text: 'מוסיפים נכס או מייבאים מיד2, בודקים את הפרטים ומכינים קמפיין לפייסבוק או לוואטסאפ. בוחרים את הערוץ והנמענים ומאשרים לפני שליחה. חיבורים ופעילות כפופים להרשאות ולכללי הספק.' },
   { icon: CalendarCheck, color: 'text-destructive', title: 'אף פנייה לא הולכת לאיבוד', text: 'מרכזים לקוחות, סיורים, משימות, סיכומי שיחות והערות. לוח הבקרה מציג את פעילות המשרד כדי שתוכלו להתמקד במה שמצריך טיפול.' },
-  { icon: FileSignature, color: 'text-orange-500', title: 'מהשיחה ועד החתימה', text: 'מנהלים מסמכים וחתימות דיגיטליות לצד העבודה השוטפת. ההרשמה חינם, מחירי פעולות בקרדיטים מוצגים לפני הביצוע, ואפשר להכיר את הכלים במרחב הדגמה לקריאה בלבד.' },
+  { icon: HandSignature, color: 'text-orange-500', title: 'מהשיחה ועד החתימה', text: 'מנהלים מסמכים וחתימות דיגיטליות לצד העבודה השוטפת. ההרשמה חינם, מחירי פעולות בקרדיטים מוצגים לפני הביצוע, ואפשר להכיר את הכלים במרחב הדגמה לקריאה בלבד.' },
 ];
 export default function AboutToraff() {
   const brokersOnly = useBrokersOnly();

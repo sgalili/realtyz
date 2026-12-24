@@ -27,18 +27,8 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import {
-  CalendarClock,
-  FileSignature,
-  Check,
-  X,
-  Loader2,
-  Mail,
-  MapPin,
-  Phone,
-  Pencil,
-  StickyNote,
-} from 'lucide-react';
+import { CalendarClock, Check, X, Loader2, Mail, MapPin, Phone, Pencil, StickyNote } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
 import { fetchAllPages } from '@/lib/fetchAllPages';
@@ -402,7 +392,7 @@ export function ScheduledToursCard({
     return (
       <Button type="button" variant="ghost" size="icon" className="h-9 w-9 shrink-0 text-orange-600 hover:text-orange-700 [&_svg]:!size-5" aria-label={formSent ? 'הסכם הסיור נשלח, פתיחת החתימות' : 'הכנת הסכם סיור לחתימה'} title={formSent ? 'הסכם הסיור נשלח' : 'מסמך דיגיטלי לחתימה'}
         onClick={() => navigate(`/signatures?${qs.toString()}`, { state: { returnTo: `${location.pathname}${location.search}`, returnScroll: window.scrollY } })}>
-        <FileSignature />
+        <HandSignature />
       </Button>
     );
   }

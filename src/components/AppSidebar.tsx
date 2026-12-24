@@ -63,7 +63,8 @@ import { AffiliateFlowchartIcon } from '@/components/icons/AffiliateFlowchartIco
 import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
 import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu';
-import { Accessibility, ArrowLeft, ChevronDown, FileSignature } from 'lucide-react';
+import { Accessibility, ArrowLeft, ChevronDown } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
 import { Megaphone as MyAdsIcon  } from 'lucide-react';
@@ -122,7 +123,7 @@ const NAV_ITEMS: NavItem[] = [
   {
     title: 'חתימות דיגיטליות',
     url: '/signatures',
-    icon: FileSignature,
+    icon: HandSignature,
     iconColor: '!text-[hsl(var(--signature))]',
     badgeClass: 'bg-rose-50 text-rose-700 ring-rose-200',
   },

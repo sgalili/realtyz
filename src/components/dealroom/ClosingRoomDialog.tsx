@@ -10,7 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Label } from '@/components/ui/label';
 import { Badge } from '@/components/ui/badge';
-import { FileSignature, Loader2, X, Send, Clock, CheckCircle2, FileText, Footprints, HandCoins, Handshake, KeyRound, Plus, type LucideIcon } from 'lucide-react';
+import { Loader2, X, Send, Clock, CheckCircle2, FileText, Footprints, HandCoins, Handshake, KeyRound, Plus, type LucideIcon } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { toast } from 'sonner';
 import { publicUrl } from '@/lib/publicUrl';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
@@ -446,7 +447,7 @@ export function ClosingRoomDialog({
       <D.Content className={cn("flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden", !inline && "max-w-lg")} dir="rtl">
         {!inline && <D.Header>
           <D.Title className="flex items-center gap-2">
-            <FileSignature data-panel-icon className="h-5 w-5 text-orange-500" />
+            <HandSignature data-panel-icon className="h-5 w-5 text-orange-500" />
             {docTitle}
           </D.Title>
         </D.Header>}

@@ -1,8 +1,5 @@
-import {
-  Activity, BadgePercent, Bell, Bot, Building2, Compass, FileSignature, Gift, Globe2, Handshake,
-  Home, LayoutDashboard, Megaphone, MessageCircle, Newspaper, PencilLine, Radar, Send, Share2,
-  Trophy, UserPlus, UserRound, Users, UsersRound, Wallet, type LucideIcon,
-} from 'lucide-react';
+import { Activity, BadgePercent, Bell, Bot, Building2, Compass, Gift, Globe2, Handshake, Home, LayoutDashboard, Megaphone, MessageCircle, Newspaper, PencilLine, Radar, Send, Share2, Trophy, UserPlus, UserRound, Users, UsersRound, Wallet, type LucideIcon } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { AffiliateFlowchartIcon } from '@/components/icons/AffiliateFlowchartIcon';
 import { BrandLogo } from '@/components/social/BrandLogo';
 import type { TutorialIcon } from '@/lib/tutorials';
@@ -40,7 +37,7 @@ export const EXPLAINER_ICONS: Record<TutorialIcon, { Icon: LucideIcon | typeof A
   profile: { Icon: UserRound, color: 'hsl(var(--brand-gold))' },
   owner: { Icon: Home, color: 'hsl(var(--success))' },
   rewards: { Icon: Trophy, color: 'hsl(var(--brand-gold))' },
-  signatures: { Icon: FileSignature, color: 'hsl(var(--signature))' },
+  signatures: { Icon: HandSignature, color: 'hsl(var(--signature))' },
   invite: { Icon: Gift, color: 'hsl(175 77% 40%)' },
   share: { Icon: Share2, color: 'hsl(var(--brand-gold))' },
   monitoring: { Icon: Radar, color: 'hsl(var(--brand-gold))' },

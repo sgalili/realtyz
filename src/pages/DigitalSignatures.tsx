@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, ChevronDown, Clock, FileSignature, FileText, Link2, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clock, FileText, Link2, Plus, ShieldCheck, Trash2, Upload, X } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { normalizePhoneForStorage } from '@/lib/formatPhone';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
@@ -216,12 +217,12 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       <Dialog open={!!pendingUpload} onOpenChange={o => { if (!o && !sendingUpload) { setPendingUpload(null); void refresh(); } }}>
         <DialogContent dir="rtl" className="max-w-md">
           <DialogHeader><DialogTitle>סיכום לפני שליחה</DialogTitle><DialogDescription>{pendingUpload?.name} · {lead?.full_name || 'ללא שם'}</DialogDescription></DialogHeader>
-          <Button variant="outline" className="gap-2" onClick={() => void openFile(pendingUpload?.path ?? null)}><FileSignature className="h-4 w-4 text-orange-500" />צפייה בקובץ</Button>
+          <Button variant="outline" className="gap-2" onClick={() => void openFile(pendingUpload?.path ?? null)}><HandSignature className="h-4 w-4 text-orange-500" />צפייה בקובץ</Button>
           <div className="flex justify-between gap-2"><Button variant="outline" disabled={sendingUpload} onClick={() => { setPendingUpload(null); void refresh(); }}>ביטול</Button><Button disabled={sendingUpload} onClick={() => void confirmUploadSend()}>{sendingUpload ? 'שולח…' : 'אישור ושליחה'}</Button></div>
         </DialogContent>
       </Dialog>
       <div className="grid grid-cols-3 gap-2">
-        {([['pending', 'בתהליך', Clock, 'text-warning'], ['signed', 'לאישור', FileSignature, 'text-orange-500'], ['approved', 'אושרו', CheckCircle2, 'text-success']] as const).map(([key, label, Icon, tone]) => (
+        {([['pending', 'בתהליך', Clock, 'text-warning'], ['signed', 'לאישור', HandSignature, 'text-orange-500'], ['approved', 'אושרו', CheckCircle2, 'text-success']] as const).map(([key, label, Icon, tone]) => (
           <button key={key} type="button" onClick={() => setFilter(key)} aria-pressed={filter === key}
             className={`flex flex-col items-center gap-1 rounded-2xl border bg-card p-3 shadow-sm transition-colors ${filter === key ? 'border-primary ring-1 ring-primary' : 'border-border hover:border-primary/40'}`}>
             <Icon className={`h-5 w-5 ${tone}`} />
@@ -250,7 +251,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
       ) : (
       <Card className="rounded-2xl border-border shadow-sm"><CardContent className="space-y-3 p-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="flex items-center gap-2 text-lg font-bold"><FileSignature className="h-5 w-5 text-orange-500" />מסמך חדש לחתימה</p>
+          <p className="flex items-center gap-2 text-lg font-bold"><HandSignature className="h-5 w-5 text-orange-500" />מסמך חדש לחתימה</p>
           <button type="button" onClick={() => { setComposerOpen(false); setDocType(null); }} aria-label="סגירה" className="rounded-full p-1 text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
         </div>
         <div role="radiogroup" aria-label="סוג המסמך" className="grid grid-cols-5 gap-1.5">
@@ -277,7 +278,7 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
         {docType && canPrepareSignature(lead) && <div className="flex justify-center">
           {docType === 'custom_pdf'
             ? <Button disabled={!lead || uploading} onClick={() => { if (demo) notifyDemoReadOnly(); else fileRef.current?.click(); }} className="h-10 min-w-[180px] gap-2 bg-success text-success-foreground hover:bg-success/90"><Upload className="h-4 w-4" />{uploading ? 'מעלה…' : 'בחירת קובץ PDF'}</Button>
-            : <Button onClick={() => setTemplateOpen(true)} className="h-10 min-w-[180px] gap-2 bg-success text-success-foreground hover:bg-success/90"><FileSignature className="h-4 w-4" />המשך: {DOC_TYPE_LABEL[docType]}</Button>}
+            : <Button onClick={() => setTemplateOpen(true)} className="h-10 min-w-[180px] gap-2 bg-success text-success-foreground hover:bg-success/90"><HandSignature className="h-4 w-4" />המשך: {DOC_TYPE_LABEL[docType]}</Button>}
         </div>}
         <input ref={fileRef} type="file" accept="application/pdf" hidden onChange={e => { const f = e.target.files?.[0]; if (f) void uploadAndSend(f); }} />
       </CardContent></Card>

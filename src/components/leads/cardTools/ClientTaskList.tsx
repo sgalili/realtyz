@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import { Check, ChevronDown, FileSignature, Plus, type LucideIcon, BellRing } from 'lucide-react';
+import { Check, ChevronDown, Plus, type LucideIcon, BellRing } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -95,9 +96,9 @@ export function ClientSignaturePanelBody({ leadId, form }: { leadId: string; for
   return <div className="space-y-4">
     <div className="space-y-2">
       <p className="text-sm font-bold">ממתינים לחתימה ({open.length})</p>
-      <ul className="space-y-1.5">{open.map(d => <Row key={d.id} icon={FileSignature} title={d.title || 'מסמך'} meta={signatureStatus(d)} />)}</ul>
+      <ul className="space-y-1.5">{open.map(d => <Row key={d.id} icon={HandSignature} title={d.title || 'מסמך'} meta={signatureStatus(d)} />)}</ul>
     </div>
     <Button type="button" variant="outline" className="w-full gap-2 font-bold" onClick={() => setAdding(true)}><Plus className="h-4 w-4" />מסמך חדש לחתימה</Button>
-    <History count={done.length}>{done.map(d => <Row key={d.id} done icon={FileSignature} title={d.title || 'מסמך'} meta={signatureStatus(d)} />)}</History>
+    <History count={done.length}>{done.map(d => <Row key={d.id} done icon={HandSignature} title={d.title || 'מסמך'} meta={signatureStatus(d)} />)}</History>
   </div>;
 }

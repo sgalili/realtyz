@@ -8,10 +8,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import {
-  Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, FileSignature,
-  Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet,
-  UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig, MessageSquare } from 'lucide-react';
+import { Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet, UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig, MessageSquare } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { DashboardHomeTiles } from '@/components/dashboard/DashboardHomeTiles';
 import { useTasksTotal } from '@/hooks/useTasksTotal';
@@ -633,7 +631,7 @@ function ActivityRow({ item, onOpen }: { item: ActivityFeedItem; onOpen: (leadId
   const config = {
     inquiry: { Icon: MessageCircle, color: 'text-primary', bg: 'bg-primary/10' },
     showing: { Icon: Eye, color: 'text-accent-foreground', bg: 'bg-accent/30' },
-    contract: { Icon: FileSignature, color: 'text-orange-500', bg: 'bg-orange-500/10' },
+    contract: { Icon: HandSignature, color: 'text-orange-500', bg: 'bg-orange-500/10' },
     reply: { Icon: MessageCircle, color: 'text-foreground', bg: 'bg-muted' },
   }[item.type];
   const { Icon } = config;
