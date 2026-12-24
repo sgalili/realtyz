@@ -27,7 +27,7 @@ export function PropertyRitaFace({ options, size = 28 }: { options: LeadContactO
   const { first, count } = propertyAutomationVariants(options);
   return <span className="relative inline-flex">
     {first.mode === 'off' ? <RitaAutomationIcon mode="off" size={size} /> : <AutomationAvatar mode={first.mode} who={first.identity} size={size} />}
-    {count > 1 && <span aria-hidden="true" className="absolute -right-1.5 -top-1.5 z-10 grid h-[18px] min-w-[18px] place-items-center rounded-full bg-destructive px-1 text-[11px] font-bold leading-none text-white">{count}</span>}
+    {/* No number on the face: it counted mixed settings, not conversations, and only confused. */}
   </span>;
 }
 

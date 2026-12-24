@@ -31,6 +31,17 @@ let pendingAssign: string | null = null;
 let pendingTool: PropertyToolKey = 'clients';
 /** Asks the property's card to expand and open its client search, even before the card is mounted. */
 /** True once, for the property whose assign request is still waiting for its card (the tools row takes it). */
+/** The clients a property is assigned to. Two plain reads (no embedded join), so it also works where the join is refused. */
+async function loadAssignedClients(listingId: string): Promise<{ id: string; lead: Client }[]> {
+  const { data, error } = await (supabase.from('lead_listings') as any).select('id, lead_id').eq('listing_id', listingId);
+  if (error) throw error;
+  const links = (data ?? []) as { id: string; lead_id: string }[];
+  if (!links.length) return [];
+  const { data: leads } = await (supabase.from('leads') as any).select('id,full_name,phone_number,profile_picture_url,lead_category').in('id', links.map(l => l.lead_id));
+  const byId = new Map(((leads ?? []) as Client[]).map(l => [l.id, l]));
+  return links.flatMap(l => { const lead = byId.get(l.lead_id); return lead ? [{ id: l.id, lead }] : []; });
+}
+
 export function takePendingAssign(listingId: string): PropertyToolKey | null { if (pendingAssign !== listingId) return null; pendingAssign = null; return pendingTool; }
 /** Expands the property's card and opens one of its tools there ("שיוך ללקוח" or "שיתוף הנכס"). */
 export function requestPropertyTool(listingId: string, tool: PropertyToolKey) {
@@ -84,10 +95,7 @@ export function AssignListingToClients({ listingId, inline = false }: { listingI
   const { data: assigned = [] } = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const { data, error } = await (supabase.from('lead_listings') as any)
-        .select('id, lead:leads(id,full_name,phone_number,profile_picture_url,lead_category)').eq('listing_id', listingId);
-      if (error) throw error;
-      return ((data ?? []) as { id: string; lead: Client | null }[]).filter(r => r.lead);
+      return loadAssignedClients(listingId);
     },
   });
   const { data: clients = [], isPending: clientsLoading } = useQuery({
@@ -207,10 +215,7 @@ export function AssignedClientsHeading({ listingId }: { listingId: string }) {
   const { data: assigned = [] } = useQuery({
     queryKey: key,
     queryFn: async () => {
-      const { data, error } = await (supabase.from('lead_listings') as any)
-        .select('id, lead:leads(id,full_name,phone_number,profile_picture_url,lead_category)').eq('listing_id', listingId);
-      if (error) throw error;
-      return ((data ?? []) as { id: string; lead: Client | null }[]).filter(r => r.lead);
+      return loadAssignedClients(listingId);
     },
   });
   // The X asks first, in place: only the link to this client goes, the property stays under found properties.

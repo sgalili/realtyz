@@ -5,7 +5,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { BellRing, CalendarDays, Footprints, MessagesSquare, Loader2, Search, StickyNote, type LucideIcon } from 'lucide-react';
+import { BellRing, CalendarDays, Footprints, MessagesSquare, Loader2, Search, ChevronDown, StickyNote, type LucideIcon } from 'lucide-react';
 import { BrandIcon } from '@/components/BrandIcon';
 import { cn } from '@/lib/utils';
 import { TaskCalendarPanel } from '@/components/tasks/TaskCalendarPanel';
@@ -119,6 +119,15 @@ export default function TaskFormDialog({
   const [lead, setLead] = useState<TaskLeadLite | null>(null);
   const [leadQuery, setLeadQuery] = useState('');
   const [leadResults, setLeadResults] = useState<TaskLeadLite[]>([]);
+  const [allLeadsOpen, setAllLeadsOpen] = useState(false);
+  const toggleAllLeads = async () => {
+    if (allLeadsOpen) { setAllLeadsOpen(false); setLeadResults([]); return; }
+    if (!ownerId) return;
+    setAllLeadsOpen(true); setSearching(true);
+    const { data } = await (supabase as any).from('leads').select('id, full_name, phone_number, city, profile_picture_url')
+      .eq('workspace_owner_id', ownerId).order('full_name', { ascending: true }).limit(500);
+    setLeadResults(Array.isArray(data) ? data : []); setSearching(false);
+  };
   const [searching, setSearching] = useState(false);
   const [when, setWhen] = useState(localDefaultDue());
   // A new task starts "עכשיו" (saved with the moment it is saved) until a time is picked.
@@ -169,7 +178,8 @@ export default function TaskFormDialog({
   useEffect(() => {
     if (!open || !ownerId || personal) return;
     const q = leadQuery.trim();
-    if (q.length < 2) { setLeadResults([]); return; }
+    if (q.length < 2) { if (!allLeadsOpen) setLeadResults([]); return; }
+    setAllLeadsOpen(false);
     let cancelled = false;
     setSearching(true);
     const t = setTimeout(async () => {
@@ -241,7 +251,6 @@ export default function TaskFormDialog({
 
         <div className="space-y-3">
           {!personal && !(lockLead && lead) && <div className="space-y-2">
-            <Label className="text-sm font-semibold">ליד</Label>
             {lead ? (
               <div className="flex items-center justify-between gap-2 rounded-lg border border-border bg-muted/60 px-3 py-2">
                 <div className="flex min-w-0 items-center gap-2">
@@ -265,25 +274,26 @@ export default function TaskFormDialog({
             ) : (
               <>
                 <div className="relative">
-                  <Search
-                    className="pointer-events-none absolute top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                    style={{ insetInlineStart: '0.75rem' }}
-                  />
                   <Input
                     value={leadQuery}
                     onChange={(e) => setLeadQuery(e.target.value)}
                     placeholder="חיפוש לפי שם או טלפון"
-                    className="ps-9"
+                    className="pe-10"
                   />
+                  {/* At the end of the field: the whole client list, to pick without typing. */}
+                  <button type="button" aria-label="כל הלקוחות" title="כל הלקוחות" onClick={() => void toggleAllLeads()}
+                    className="absolute end-1 top-1/2 z-10 grid h-8 w-8 -translate-y-1/2 place-items-center rounded-md text-muted-foreground hover:bg-muted hover:text-foreground">
+                    <ChevronDown className={cn('h-4 w-4 transition-transform', allLeadsOpen && 'rotate-180')} />
+                  </button>
                 </div>
                 {searching && <p className="text-xs text-muted-foreground">מחפש…</p>}
                 {leadResults.length > 0 && (
-                  <div className="max-h-44 space-y-1 overflow-y-auto rounded-lg border border-border p-1">
+                  <div className="max-h-60 space-y-1 overflow-y-auto rounded-lg border border-border p-1">
                     {leadResults.map((r) => (
                       <button
                         key={r.id}
                         type="button"
-                        onClick={() => { setLead(r); setLeadResults([]); }}
+                        onClick={() => { setLead(r); setLeadResults([]); setAllLeadsOpen(false); }}
                         className="flex w-full items-center justify-between gap-2 rounded-md px-2 py-1.5 text-right transition hover:bg-accent"
                       >
                         <span className="flex min-w-0 items-center gap-2">

@@ -1,6 +1,7 @@
 import { EditPropertyDialog } from './EditPropertyDialog';
 import { IdentityAvatar } from '@/components/campaigns/IdentityAvatar';
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
+import { CAMPAIGN_CHANNELS } from '@/lib/campaignChannels';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
@@ -90,10 +91,14 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
     queryFn: async () => {
       const [clients, campaigns] = await Promise.all([
         (supabase.from('lead_listings') as any).select('id', { count: 'exact', head: true }).eq('listing_id', listingId),
-        (supabase.from('campaign_logs') as any).select('id,series_id').eq('listing_id', listingId).limit(1000),
+        (supabase.from('campaign_logs') as any).select('id,series_id,channel,created_at,status').eq('listing_id', listingId).order('created_at', { ascending: false }).limit(1000),
       ]);
-      const series = new Set(((campaigns.data ?? []) as { id: string; series_id: string | null }[]).map(r => r.series_id || r.id));
-      return { clients: clients.count ?? 0, logs: series.size };
+      // One line per campaign (a series counts once), newest first: the same list the panel shows.
+      const seen = new Set<string>(); const logRows: { id: string; channel: string; created_at: string; status: string | null }[] = [];
+      for (const r of (campaigns.data ?? []) as { id: string; series_id: string | null; channel: string | null; created_at: string; status: string | null }[]) {
+        const k = r.series_id || r.id; if (seen.has(k)) continue; seen.add(k); logRows.push({ id: r.id, channel: String(r.channel ?? ''), created_at: r.created_at, status: r.status });
+      }
+      return { clients: clients.count ?? 0, logs: logRows.length, logRows };
     },
   });
   // Every campaign made for this property, any status (queued, sending, done): one number on the megaphone and the list in its panel.
@@ -116,14 +121,16 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
   });
   // Open tasks tied to this property (scheduled_items.metadata.listing_id), counted on the bell like a client's tasks.
   const queryClient = useQueryClient();
-  const { data: openTasks = 0 } = useQuery({
+  // The open tasks themselves: the bell's number is their count, and the task panel lists them.
+  const { data: openTaskRows = [] } = useQuery({
     queryKey: ['listing-tasks', listingId], enabled: !!user?.id, staleTime: 30_000,
     queryFn: async () => {
-      const { count, error } = await (supabase as any).from('scheduled_items').select('id', { count: 'exact', head: true }).eq('item_type', 'task').eq('status', 'pending').eq('metadata->>listing_id', listingId);
-      if (error) return 0;
-      return count ?? 0;
+      const { data, error } = await (supabase as any).from('scheduled_items').select('id,title,content,scheduled_for,metadata').eq('item_type', 'task').eq('status', 'pending').eq('metadata->>listing_id', listingId).order('scheduled_for', { ascending: true }).limit(50);
+      if (error) return [];
+      return (data ?? []) as { id: string; title: string | null; content: string | null; scheduled_for: string; metadata: Record<string, unknown> | null }[];
     },
   });
+  const openTasks = openTaskRows.length;
   const saveListingTask = async (values: TaskFormValues, listingTitle: string) => {
     const text = values.text.trim();
     const { error } = await (supabase as any).from('scheduled_items').insert({
@@ -188,6 +195,16 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
       <ListingActivityDialog inline listingId={listingId} title={title} open onOpenChange={open => { if (!open) setTool(null); }} />
     </CardToolPanel>}
     {tool === 'task' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="task" icon={<TaskBellIcon className={icon} strokeWidth={1.8} />} title={`מטלה חדשה: ${title}`} onClose={() => setTool(null)}>
+      {openTaskRows.length > 0 && <div className="space-y-1 px-3 pt-3">
+        <p className="text-sm font-semibold">{`מטלות פתוחות לנכס (${openTaskRows.length})`}</p>
+        <ul className="divide-y">
+          {openTaskRows.map(task => <li key={task.id}><button type="button" onClick={() => navigate('/tasks?tab=tasks')} className="flex w-full items-center gap-2.5 py-2.5 text-start hover:bg-muted/50">
+            <TaskBellIcon className="h-5 w-5 shrink-0 text-[#7c3aed]" strokeWidth={1.8} />
+            <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{task.title || task.content || 'מטלה'}</span>
+              <span className="block text-xs text-muted-foreground">{new Date(task.scheduled_for).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}{task.metadata?.lead_name ? ` · ${String(task.metadata.lead_name)}` : ''}</span></span>
+          </button></li>)}
+        </ul>
+      </div>}
       <TaskFormDialog inline open onOpenChange={(v) => { if (!v) setTool(null); }} title={`מטלה חדשה: ${title}`} submitLabel="שמירת המטלה" initial={{ text: '' }} onSubmit={(values) => saveListingTask(values, title)} />
     </CardToolPanel>}
     {tool === 'clients' && <CardToolPanel stickyTop={TOOLBAR_HEIGHT} tone="signature" icon={<UserPlus className={icon} strokeWidth={1.8} />} title="שיוך ללקוח" heading={<AssignedClientsHeading listingId={listingId} />} onClose={() => setTool(null)}>
@@ -205,9 +222,15 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
           </SelectContent>
         </Select>
         {/* The campaigns already made for this property, with where each one stands. */}
-        {listingCampaigns.length > 0 && <div className="mt-4 space-y-1">
-          <p className="text-sm font-semibold">{`קמפיינים לנכס (${listingCampaigns.length})`}</p>
+        {campaignCount > 0 && <div className="mt-4 space-y-1">
+          <p className="text-sm font-semibold">{`קמפיינים לנכס (${campaignCount})`}</p>
           <ul className="divide-y">
+            {(badges?.logRows ?? []).map(log => <li key={log.id}><button type="button" onClick={() => navigate(`/campaigns?tab=published&feed=${log.channel || 'facebook'}`)} className="flex w-full items-center gap-2.5 py-2.5 text-start hover:bg-muted/50">
+              <CampaignServiceIcon channel={log.channel.startsWith('whatsapp') ? 'whatsapp' : (log.channel || 'facebook')} className="h-6 w-6 shrink-0" />
+              <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{`קמפיין ב${CAMPAIGN_CHANNELS.find(c => c.id === log.channel)?.label ?? 'פייסבוק'}`}</span>
+                <span className="block text-xs text-muted-foreground">{new Date(log.created_at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })}</span></span>
+              <span className="shrink-0 text-xs font-semibold text-success">{/fail|error/i.test(String(log.status ?? '')) ? 'נכשל' : /schedul|pending|queued/i.test(String(log.status ?? '')) ? 'מתוזמן' : 'פורסם'}</span>
+            </button></li>)}
             {listingCampaigns.map(item => { const status = listingCampaignStatus(item); return <li key={item.key} className="flex items-center gap-2.5 py-2.5">
               <CampaignServiceIcon channel={item.channel === 'facebook' ? 'facebook' : 'whatsapp'} className="h-6 w-6 shrink-0" />
               <div className="min-w-0 flex-1"><p className="truncate text-[15px] font-medium">{item.name}</p><p className="text-xs text-muted-foreground">{new Date(item.createdAt).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })}{item.total ? ` · ${item.total} ${item.channel === 'facebook' ? 'קבוצות' : item.channel === 'personal_contact' ? 'נמענים' : item.channel === 'personal_status' ? 'סטורי' : 'קבוצות'}` : ''}</p></div>
