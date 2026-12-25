@@ -51,7 +51,7 @@ export function BrokerInviteBatchMenu() {
   const countValue = Number(count);
   const countValid = count.trim() !== '' && Number.isInteger(countValue) && countValue >= 1 && countValue <= Math.min(200, Math.max(1, eligible.length));
   const add = useMutation({ mutationFn: (ids: string[]) => call<{ added: number }>({ action: 'queue_add', channel, broker_ids: ids }), onSuccess: d => {
-    toast.success(d.added ? `${d.added} נוספו לתור ויישלחו מהענן ברצף, גם אם הדף ייסגר` : 'לא נמצאו חשבונות מתאימים חדשים');
+    toast.success(d.added ? `${d.added} נוספו לתור. נשלחים מהענן בימים א עד ה בין 9:00 ל 11:00, גם אם הדף ייסגר` : 'לא נמצאו חשבונות מתאימים חדשים');
     setChannel(null); setConfirmed(false);
     void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] });
   }, onError: (e: Error) => toast.error(e.message) });
