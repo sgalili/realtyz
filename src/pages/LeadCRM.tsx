@@ -1,7 +1,6 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
 import { useReportHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { ClientsAddButton } from '@/components/leads/ClientsAddButton';
-import { TypewriterBanner } from '@/components/public/TypewriterBanner';
 import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
 import { CardToolButton, CardToolPanel, cardToolButtonClass, FitToScreenBottom, ChatsIcon, HousePlusIcon, PersonPlusIcon, SignaturePlusIcon, WhatsAppScanIcon } from '@/components/leads/cardTools/CardTools';
 import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
@@ -2235,7 +2234,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       <input type="file" ref={fileInputRef} accept=".csv,.xlsx,.xls,.json,.pdf,application/json,text/csv" className="hidden" onChange={handleFileSelect} />
       {/* Desktop: rotating sentences, the clients / properties tabs and the trial summary share one row that scrolls away with the page. Phone: sentences, then the tabs. */}
       {((!activityOnly && !managedLeadOpen && freemium.isTrial) || (!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen)) && <div className={`${!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen ? 'flex' : 'hidden sm:flex'} mb-2 min-w-0 flex-wrap items-center gap-x-3 gap-y-1.5 sm:mt-1 sm:flex-nowrap max-sm:[&:has(>.order-1:empty)]:hidden`}>
-        {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="order-1 flex min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1"><TypewriterBanner brokersOnly /></div>}
+        {!embeddedLeadId && !selectedVoterId && ownerKind && !managedLeadOpen && <div className="order-1 flex min-w-0 basis-full sm:order-none sm:basis-auto sm:flex-1" />}
         {!activityOnly && !managedLeadOpen && freemium.isTrial && (
           <div className="order-3 hidden shrink-0 sm:order-none sm:flex items-center gap-3 rounded-md border border-border/60 bg-muted/30 px-3 py-1.5 text-xs text-muted-foreground w-fit ms-auto">
             <span>נותרו <span className="font-semibold text-foreground tabular-nums">{freemium.daysLeft}</span> ימי התנסות</span>
