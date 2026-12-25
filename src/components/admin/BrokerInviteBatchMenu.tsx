@@ -32,8 +32,8 @@ export function BrokerInviteBatchMenu() {
   const [tracking, setTracking] = useState(false);
   const [funnel, setFunnel] = useState(false);
   // The funnel's chosen range is remembered; the number beside the stack button counts invitations sent in it.
-  const [funnelRange, setFunnelRangeState] = useState<FunnelRange>(() => { try { const v = localStorage.getItem(FUNNEL_RANGE_KEY); return FUNNEL_RANGES.some(r => r[0] === v) ? v as FunnelRange : 'all'; } catch { return 'all'; } });
-  const setFunnelRange = (r: FunnelRange) => { setFunnelRangeState(r); try { localStorage.setItem(FUNNEL_RANGE_KEY, r); } catch { /* storage unavailable */ } };
+  const [funnelRange, setFunnelRangeState] = useState<FunnelRange[]>(readRanges);
+  const setFunnelRange = (r: FunnelRange[]) => { setFunnelRangeState(r); try { localStorage.setItem(FUNNEL_RANGE_KEY, JSON.stringify(r)); } catch { /* storage unavailable */ } };
   const funnelData = useInviteFunnel(funnelRange, true);
   const [count, setCount] = useState('10');
   const [confirmed, setConfirmed] = useState(false);
@@ -65,7 +65,7 @@ export function BrokerInviteBatchMenu() {
       <DropdownMenuItem onSelect={() => setTracking(true)}><ListChecks className="me-2 h-4 w-4" />מעקב שליחות ({items.filter(i => i.status !== 'returned').length})</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => setFunnel(true)}><Filter className="me-2 h-4 w-4" />משפך הזמנות</DropdownMenuItem>
     </DropdownMenuContent></DropdownMenu>
-    {funnelData.data && <button type="button" onClick={() => setFunnel(true)} style={{ marginInlineStart: -7 }} className="shrink-0 px-1 text-sm font-semibold tabular-nums" title={`הזמנות שנשלחו: ${FUNNEL_RANGES.find(r => r[0] === funnelRange)?.[1]}`} aria-label={`${funnelData.data.sent} הזמנות נשלחו, פתיחת משפך ההזמנות`}>{funnelData.data.sent}</button>}
+    {funnelData.data && <button type="button" onClick={() => setFunnel(true)} style={{ marginInlineStart: -7 }} className="inline-flex shrink-0 items-center gap-0.5 px-1 text-sm font-semibold tabular-nums" title={`הזמנות שנשלחו: ${rangesLabel(funnelRange)}`} aria-label={`${funnelData.data.sent} הזמנות נשלחו, פתיחת משפך ההזמנות`}><Filter className="h-4 w-4 shrink-0" aria-hidden="true" />{funnelData.data.sent}</button>}
     <Dialog inline open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
@@ -95,22 +95,42 @@ function InviteTrackingDialog({ open, onOpenChange, items, pending }: { open: bo
 
 type FunnelRow = { sent: number; delivered: number; read: number; failed: number; replied: number; positive: number; negative: number; called: number; opted_out: number; auto_reply: number; link_requested: number; logged_in: number };
 type StepIcon = (props: { className?: string }) => JSX.Element;
-const FUNNEL_STEPS: [keyof FunnelRow, string, StepIcon][] = [
+const FUNNEL_STEPS: [keyof FunnelRow | 'replied_other', string, StepIcon][] = [
   ['sent', 'נשלחו', p => <Check {...p} className={cn(p.className, 'text-slate-500')} />],
   ['delivered', 'נמסרו', p => <CheckCheck {...p} className={cn(p.className, 'text-slate-500')} />],
   ['read', 'נקראו', p => <CheckCheck {...p} className={cn(p.className, 'text-[#53bdeb]')} />],
   ['replied', 'ענו', p => <MessageCircle {...p} className={cn(p.className, 'text-sky-600')} />],
-  ['positive', 'ענו בחיוב', p => <ThumbsUp {...p} className={cn(p.className, 'text-[#16a34a]')} />],
-  ['negative', 'ענו בשלילה', p => <ThumbsDown {...p} className={cn(p.className, 'text-[#ef4444]')} />],
+  ['positive', 'בחיוב', p => <ThumbsUp {...p} className={cn(p.className, 'text-[#16a34a]')} />],
+  ['negative', 'בשלילה', p => <ThumbsDown {...p} className={cn(p.className, 'text-[#ef4444]')} />],
+  ['opted_out', 'ביקשו הסרה', p => <UserX {...p} className={cn(p.className, 'text-orange-600')} />],
+  ['replied_other', 'בלי הכרעה', p => <MessageCircle {...p} className={cn(p.className, 'text-slate-400')} />],
   ['called', 'שיחת טלפון עם ריטה', p => <Phone {...p} className={cn(p.className, 'text-[#ef4444]')} />],
   ['link_requested', 'ביקשו קישור כניסה', p => <Link2 {...p} className={cn(p.className, 'text-violet-600')} />],
   ['logged_in', 'נכנסו לחשבון', p => <LogIn {...p} className={cn(p.className, 'text-[#16a34a]')} />],
-  ['opted_out', 'ביקשו הסרה', p => <UserX {...p} className={cn(p.className, 'text-orange-600')} />],
   ['auto_reply', 'מענה אוטומטי', p => <Bot {...p} className={cn(p.className, 'text-slate-500')} />],
   ['failed', 'לא נמסרו', p => <AlertTriangle {...p} className={cn(p.className, 'text-[#ef4444]')} />],
 ];
+/** The rows that split "ענו": they add up to it, shown indented under it. */
+const REPLY_PARTS = new Set(['positive', 'negative', 'opted_out', 'replied_other']);
+/** Everyone who replied falls in exactly one part: positive first, then declined, then removal, the rest undecided. */
+const stepValue = (row: FunnelRow, k: string) => {
+  const n = (key: keyof FunnelRow) => Number(row[key] ?? 0);
+  if (k === 'opted_out') return Math.min(n('opted_out'), Math.max(0, n('replied') - n('positive') - n('negative')));
+  if (k === 'replied_other') return Math.max(0, n('replied') - n('positive') - n('negative') - n('opted_out'));
+  return n(k as keyof FunnelRow);
+};
 const FUNNEL_RANGES = [['all', 'הכול'], ['today', 'היום'], ['yesterday', 'אתמול'], ['thisweek', 'השבוע'], ['week', '7 ימים'], ['thismonth', 'החודש'], ['month', '30 ימים'], ['custom', 'בחירה']] as const;
 type FunnelRange = typeof FUNNEL_RANGES[number][0];
+const readRanges = (): FunnelRange[] => { try { const raw = localStorage.getItem(FUNNEL_RANGE_KEY); const v = raw?.startsWith('[') ? JSON.parse(raw) : [raw]; const ok = (Array.isArray(v) ? v : []).filter((r: string) => FUNNEL_RANGES.some(x => x[0] === r)); return ok.length ? ok : ['all']; } catch { return ['all']; } };
+const rangesLabel = (rs: FunnelRange[], custom?: { from: string; to: string }) => rs.map(r => r === 'custom' && custom ? `${custom.from.split('-').reverse().join('.')} עד ${custom.to.split('-').reverse().join('.')}` : FUNNEL_RANGES.find(x => x[0] === r)?.[1] ?? '').join(' + ');
+/** Several ranges together: from the earliest start to the latest end (an open end is now), so no broker counts twice. */
+const rangesSpan = (rs: FunnelRange[], custom = readCustom()): FunnelSpan => {
+  if (!rs.length || rs.includes('all')) return { from: null, to: null };
+  const spans = rs.map(r => rangeSpan(r, custom));
+  const from = spans.map(s => s.from!).sort()[0];
+  const to = spans.some(s => !s.to) ? null : spans.map(s => s.to!).sort().reverse()[0];
+  return { from, to };
+};
 type FunnelSpan = { from: string | null; to: string | null };
 const CUSTOM_KEY = 'toraff:invite-funnel-custom';
 const dayStart = (ymd: string) => new Date(`${ymd}T00:00:00`);
@@ -130,28 +150,28 @@ const rangeSpan = (r: FunnelRange, custom = readCustom()): FunnelSpan => {
 
 /** Every broker once, by the latest invitation in the range: how far they got, with the share of those sent, and a report with suggestions. */
 const FUNNEL_RANGE_KEY = 'toraff:invite-funnel-range';
-function useInviteFunnel(range: FunnelRange, enabled: boolean, custom?: { from: string; to: string }) {
-  const { from, to } = useMemo(() => rangeSpan(range, custom), [range, custom?.from, custom?.to]);
-  return useQuery({ queryKey: ['invite-funnel', range, from, to], enabled, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', to ? { _from: from, _to: to } : { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
+function useInviteFunnel(range: FunnelRange[], enabled: boolean, custom?: { from: string; to: string }) {
+  const { from, to } = useMemo(() => rangesSpan(range, custom), [range.join(), custom?.from, custom?.to]);
+  return useQuery({ queryKey: ['invite-funnel', from, to], enabled, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', to ? { _from: from, _to: to } : { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
 }
 
 type FunnelReport = { at: string; label: string; text: string };
 const REPORTS_KEY = 'toraff:invite-funnel-reports';
 const readReports = (): FunnelReport[] => { try { const v = JSON.parse(localStorage.getItem(REPORTS_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
-function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boolean; onOpenChange: (v: boolean) => void; range: FunnelRange; setRange: (r: FunnelRange) => void }) {
+function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boolean; onOpenChange: (v: boolean) => void; range: FunnelRange[]; setRange: (r: FunnelRange[]) => void }) {
   const [custom, setCustomState] = useState(readCustom);
   const setCustom = (v: { from: string; to: string }) => { setCustomState(v); try { localStorage.setItem(CUSTOM_KEY, JSON.stringify(v)); } catch { /* storage unavailable */ } };
-  const { from, to } = useMemo(() => rangeSpan(range, custom), [range, custom]);
+  const { from, to } = useMemo(() => rangesSpan(range, custom), [range.join(), custom]);
   const data = useInviteFunnel(range, open, custom);
   const row = data.data;
   const pct = (n: number, of: number) => of > 0 ? `${Math.round((n / of) * 100)}%` : '';
   const runReport = useServerFn(inviteFunnelReport);
-  const label = range === 'custom' ? `${custom.from.split('-').reverse().join('.')} עד ${custom.to.split('-').reverse().join('.')}` : FUNNEL_RANGES.find(r => r[0] === range)?.[1] ?? '';
+  const label = rangesLabel(range, custom);
   // Every report stays in the history under the button, with its date and time, even after the page reloads.
   const [history, setHistory] = useState<FunnelReport[]>(readReports);
   const [openReport, setOpenReport] = useState<number | null>(null);
-  const report = useMutation({ mutationFn: () => runReport({ data: { from, to, label: range === 'custom' ? 'טווח שנבחר' : label } }), onSuccess: d => {
+  const report = useMutation({ mutationFn: () => runReport({ data: { from, to, label: range.includes('custom') ? 'טווח שנבחר' : label } }), onSuccess: d => {
     const next = [{ at: new Date().toISOString(), label, text: d.text }, ...history].slice(0, 30);
     setHistory(next); setOpenReport(0); try { localStorage.setItem(REPORTS_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
   }, onError: e => toast.error(e instanceof Error ? e.message : 'יצירת הדוח נכשלה') });
@@ -159,19 +179,24 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
   const [target, setTarget] = useState<HTMLElement | null>(null);
   useEffect(() => { if (open) setTarget(document.getElementById('scanner-inline-panel')); }, [open]);
   if (!open) return null;
-  const panel = <section dir="rtl" aria-label="משפך הזמנות" className="space-y-3 rounded-lg border border-border bg-background p-3 text-right">
+  // The panel sits under the pinned toolbar, so it scrolls inside itself: the report button and the rest are always reachable.
+  const panel = <section dir="rtl" aria-label="משפך הזמנות" className="max-h-[calc(100dvh-300px)] min-h-[240px] space-y-3 overflow-y-auto overscroll-contain rounded-lg border border-border bg-background p-3 text-right">
     <div className="flex items-center justify-between"><h2 className="text-lg font-bold">משפך הזמנות</h2><Button type="button" size="icon" variant="ghost" className="h-8 w-8" aria-label="סגירת משפך ההזמנות" onClick={() => onOpenChange(false)}><X className="h-5 w-5" /></Button></div>
-    <div className="flex flex-wrap gap-1.5" role="tablist">{FUNNEL_RANGES.map(([k, label]) => <button key={k} type="button" role="tab" aria-selected={range === k} className={chip(range === k)} onClick={() => { setRange(k); report.reset(); }}>{label}</button>)}</div>
-    {range === 'custom' && <div className="grid grid-cols-2 gap-2 text-sm">
+    {/* Several ranges can be chosen together; "הכול" stands alone. */}
+    <div className="flex flex-wrap gap-1.5" role="group" aria-label="טווח">{FUNNEL_RANGES.map(([k, label]) => { const on = range.includes(k); return <button key={k} type="button" aria-pressed={on} className={chip(on)} onClick={() => {
+      const next = k === 'all' ? ['all'] as FunnelRange[] : on ? range.filter(r => r !== k) : [...range.filter(r => r !== 'all'), k];
+      setRange(next.length ? next : ['all']); report.reset();
+    }}>{label}</button>; })}</div>
+    {range.includes('custom') && <div className="grid grid-cols-2 gap-2 text-sm">
       <label className="grid gap-1"><span className="text-muted-foreground">מתאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.from} max={custom.to} onChange={e => { if (e.target.value) { setCustom({ ...custom, from: e.target.value }); report.reset(); } }} /></label>
       <label className="grid gap-1"><span className="text-muted-foreground">עד תאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.to} min={custom.from} onChange={e => { if (e.target.value) { setCustom({ ...custom, to: e.target.value }); report.reset(); } }} /></label>
     </div>}
     {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !row || !Number(row.sent) ? <p className="text-sm text-muted-foreground">לא נשלחו הזמנות בטווח הזה</p> :
     <table className="w-full text-sm tabular-nums">
-      <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => <tr key={k} className="border-b last:border-0">
-        <td className="py-2"><span className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" />{label}</span></td>
-        <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: 17 }}>{Number(row[k] ?? 0).toLocaleString('en-US')}</b>{k !== 'sent' && <span style={{ fontSize: 14 }} className="text-muted-foreground">&nbsp;{pct(Number(row[k] ?? 0), Number(row.sent ?? 0))}</span>}</span></td>
-      </tr>)}</tbody>
+      <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => { const v = stepValue(row, k); const part = REPLY_PARTS.has(k); return <tr key={k} className={cn('border-b last:border-0', part && 'border-dashed')}>
+        <td className="py-2"><span className={cn('flex items-center gap-2', part && 'ps-6 text-muted-foreground')}><Icon className="h-4 w-4 shrink-0" />{label}</span></td>
+        <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: part ? 15 : 17 }}>{v.toLocaleString('en-US')}</b>{k !== 'sent' && <span style={{ fontSize: 14 }} className="text-muted-foreground">&nbsp;{pct(v, part ? Number(row.replied ?? 0) : Number(row.sent ?? 0))}</span>}</span></td>
+      </tr>; })}</tbody>
     </table>}
     {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.mutate()}>
       {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : 'דוח והצעות לשיפור ההמרה'}
