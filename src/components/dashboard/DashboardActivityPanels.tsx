@@ -144,15 +144,18 @@ export function DashboardCreditsPanel() {
   if (!data) return <Empty text="אין נתוני קרדיטים" />;
   const c = (ils: number) => Math.floor(ilsToCredits(ils)).toLocaleString('he-IL');
   const bonus = data.dailyBonus + data.welcomeBonus;
+  const topUp = () => navigate('/wallet?topup=1');
+  // The daily bonus never shows in the history: deposits and recent credit actions only.
+  const moves = data.transactions.filter(t => !/בונוס יומי/.test(t.note ?? ''));
   return (
     <div className="space-y-3">
       <div className="grid grid-cols-2 gap-2 text-center">
-        <div className="rounded-xl border border-border/70 p-3"><p className="text-xs text-muted-foreground">קרדיטים בתשלום</p><p className="text-xl font-extrabold tabular-nums" style={{ color: '#16a34a' }}>{c(Math.max(0, data.balance - bonus))}</p></div>
-        <div className="rounded-xl border border-border/70 p-3"><p className="text-xs text-muted-foreground">קרדיטי בונוס</p><p className="text-xl font-extrabold tabular-nums" style={{ color: '#7c3aed' }}>{c(bonus)}</p></div>
+        <div className="rounded-xl border border-border/70 p-3"><p className="text-xs text-muted-foreground">קרדיטים בונוס</p><p className="text-xl font-extrabold tabular-nums" style={{ color: '#7c3aed' }}>{c(bonus)}</p></div>
+        <button type="button" onClick={topUp} className="rounded-xl border border-border/70 p-3 hover:bg-muted/40"><p className="text-xs text-muted-foreground">קרדיטים בתשלום</p><p className="text-xl font-extrabold tabular-nums" style={{ color: '#16a34a' }}>{c(Math.max(0, data.balance - bonus))}</p></button>
       </div>
-      {data.transactions.length > 0 && (
+      {moves.length > 0 && (
         <div className="divide-y divide-border/60">
-          {data.transactions.slice(0, 4).map((t) => (
+          {moves.slice(0, 4).map((t) => (
             <div key={t.id} className="flex items-center gap-3 py-2 text-sm">
               <span className="min-w-0 flex-1 truncate">{(t.note ?? '').split('|').pop() || (Number(t.amount_ils) > 0 ? 'הפקדה' : 'חיוב')}</span>
               <span className="shrink-0 font-bold tabular-nums" dir="ltr" style={{ color: Number(t.amount_ils) > 0 ? '#16a34a' : undefined }}>{Number(t.amount_ils) > 0 ? '+' : ''}{Math.round(ilsToCredits(Number(t.amount_ils)))}</span>
@@ -161,7 +164,7 @@ export function DashboardCreditsPanel() {
           ))}
         </div>
       )}
-      <button type="button" onClick={() => navigate('/wallet')} className="h-11 w-full rounded-xl text-sm font-bold" style={{ backgroundColor: '#16a34a', color: '#fff' }}>טעינת קרדיטים</button>
+      <button type="button" onClick={topUp} className="h-11 w-full rounded-xl text-sm font-bold" style={{ backgroundColor: '#16a34a', color: '#fff' }}>טעינת קרדיטים</button>
     </div>
   );
 }

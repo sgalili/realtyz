@@ -52,7 +52,7 @@ export function GrowSubscriptionPurchase() {
   return <section className="space-y-3 border-t pt-4">
     {entitlements.data?.map((e, index) => <div key={index}>
       <p className="text-sm"><span className="font-semibold">{e.title}</span> · {e.cancelled_at ? 'בוטל, ' : ''}פעיל עד {new Date(e.expires_at).toLocaleDateString('he-IL')}
-        {e.plan_code === 'personal_whatsapp_monthly' && !e.cancelled_at && <button type="button" className="ms-2 text-xs text-muted-foreground underline hover:text-destructive" onClick={() => setCancelOpen(v => !v)}>ביטול</button>}</p>
+        {e.plan_code === 'personal_whatsapp_monthly' && !e.cancelled_at && <button type="button" className="ms-2 text-sm font-bold underline underline-offset-2" style={{ color: '#2563eb' }} onClick={() => setCancelOpen(v => !v)}>ביטול</button>}</p>
       {e.plan_code === 'personal_whatsapp_monthly' && !e.cancelled_at && cancelOpen && <PersonalWaCancel onDone={() => { setCancelOpen(false); void entitlements.refetch(); }} onClose={() => setCancelOpen(false)} />}
     </div>)}
     {offer.data && <Button variant="outline" onClick={() => setOpen(true)}>{offer.data.title} · ₪6,500</Button>}

@@ -172,7 +172,7 @@ function PropertiesHeroAddButton() {
   const brokersOnly = useBrokersOnly();
   const adding = useAddingProperty();
   // While a property is being added the plus becomes the way back through the steps.
-  if (adding) return <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.2} /></Button>;
+  if (adding) return <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>;
   const dispatch = (action: "manual" | "yad2" | "import" | "homely") =>
     window.dispatchEvent(new CustomEvent("properties:add", { detail: { action } }));
   // Brokers: one tap opens manual entry; Yad2 lives under "ייבוא נכסים".
@@ -299,7 +299,7 @@ function CampaignsHeroAddButton() {
       const next = new URLSearchParams(searchParams); next.delete('view'); next.delete('listing'); if (next.get('tab') === 'published') next.set('tab', 'broadcast');
       navigate(`${location.pathname}?${next.toString()}`);
     };
-    return <Button size="icon" variant="ghost" onClick={back} aria-label="חזרה" title="חזרה" className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-5 !w-5" strokeWidth={2.5} /></Button>;
+    return <Button size="icon" variant="ghost" onClick={back} aria-label="חזרה" title="חזרה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>;
   }
   // Inside a specific channel view the hero offers a back action to the channel picker.
   if (searchParams.get('channel')) {
@@ -310,9 +310,9 @@ function CampaignsHeroAddButton() {
         onClick={() => { if (origin?.returnTo) { try { window.sessionStorage.removeItem('campaign-return'); } catch { /* optional */ } navigate(origin.returnTo, { state: { restoreScroll: origin.returnScroll ?? 0 } }); } else setSearchParams(newCampaignSearch(), { replace: true }); }}
         aria-label={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
         title={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
-        className="h-9 w-9 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
+        className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
       >
-        <ArrowLeft className="!h-5 !w-5" strokeWidth={2.5} />
+        <ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} />
       </Button>
     );
   }
@@ -830,7 +830,8 @@ export function PageHero() {
             {inboxLeadChatSlots ? <div id="inbox-chat-hero-title" className="flex max-w-[60vw] items-center gap-2" /> : clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : <h1 className="whitespace-nowrap text-xl font-bold text-primary-foreground sm:text-2xl">{displayTitleWithCount}</h1>}
           </div>
         ) : !isFaqPage ? (
-          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
+          // The wallet balance sits on the right of the band, clear of the price list and the back arrow.
+          <div className={location.pathname.startsWith('/wallet') ? "absolute right-4 top-1/2 -translate-y-1/2" : "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}>
             {clientHeroIdentity ? null : addingProperty && !/\/properties\/?$/.test(location.pathname) ? (
               // The add property panel open on any page: the header names what is on screen.
               <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">{addingPropertyTitle}</h1>
@@ -952,7 +953,7 @@ export function PageHero() {
           )}
           {location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !searchParams.get('session') && !searchParams.get('user') && <RitaChatsHeroSortButton />}
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
-          {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}
           {isAdminUsers && <Button size="icon" variant="ghost" aria-label="הוסף משתמש" title="הוסף משתמש" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('admin-users:add'))}><UserPlus className="h-5 w-5" /></Button>}
@@ -994,7 +995,7 @@ export function PageHero() {
             <Button size="icon" variant="ghost" aria-label="חזרה ליצירת קמפיין" title="חזרה ליצירת קמפיין"
               className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
               onClick={() => navigate('/campaigns?tab=broadcast&channel=whatsapp&wa=personal')}>
-              <ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} />
+              <ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} />
             </Button>
           )}
           {access.projects && location.pathname === "/developer-dashboard" && (
@@ -1005,20 +1006,20 @@ export function PageHero() {
             </Button>
           )}
           {!dashboardDestination && origin && location.pathname === '/developer-dashboard' && (
-            <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
+            <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>
           )}
           {/* The add property panel open outside /properties: the plus becomes the way back through its steps. */}
-          {addingProperty && location.pathname !== '/properties' && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {addingProperty && location.pathname !== '/properties' && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           {isCrmPage && !clientCardOpen && !addingProperty && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
-          {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {ritaChatHero?.onBack && location.pathname.startsWith('/super-admin') && <Button size="icon" variant="ghost" onClick={ritaChatHero.onBack} aria-label={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} title={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
-          {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => { const st = (location.state as { crmReturnState?: unknown } | null)?.crmReturnState; navigate(crmChatReturn, st && typeof st === 'object' ? { state: st as never } : undefined); }} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
+          {ritaChatHero?.onBack && location.pathname.startsWith('/super-admin') && <Button size="icon" variant="ghost" onClick={ritaChatHero.onBack} aria-label={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} title={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
+          {crmChatReturn && <Button size="icon" variant="ghost" onClick={() => { const st = (location.state as { crmReturnState?: unknown } | null)?.crmReturnState; navigate(crmChatReturn, st && typeof st === 'object' ? { state: st as never } : undefined); }} aria-label="חזרה לשיחה" title="חזרה לשיחה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           {/* A client card always offers a way back, however it was reached: the saved origin, else browser history, else the clients list. */}
-          {/^\/lead-crm\/[^/]+/.test(location.pathname) && !crmChatReturn && !dashboardDestination && <Button size="icon" variant="ghost" onClick={() => { if (origin) { void goBackToOrigin(); return; } const index = (location.state as { __TSR_index?: number } | null)?.__TSR_index; if ((typeof index === 'number' && index > 0) || window.history.length > 1) navigate(-1); else navigate('/clients/buyers'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {/^\/lead-crm\/[^/]+/.test(location.pathname) && !crmChatReturn && !dashboardDestination && <Button size="icon" variant="ghost" onClick={() => { if (origin) { void goBackToOrigin(); return; } const index = (location.state as { __TSR_index?: number } | null)?.__TSR_index; if ((typeof index === 'number' && index > 0) || window.history.length > 1) navigate(-1); else navigate('/clients/buyers'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           {isPostsPage && <div id="campaign-hero-back" className="flex items-center" />}
           {isPostsPage && (searchParams.get('view') === 'campaigns' || campaignHeroCanCreate(searchParams, sidebarCounts ? sidebarCounts.campaigns > 0 : undefined)) && <CampaignsHeroAddButton />}
-          {isMonitoringPage && <Button size="icon" variant="ghost" onClick={() => { const currentIndex = location.state?.__TSR_index; if (typeof currentIndex === 'number' && currentIndex > 0) navigate(-1); else navigate('/campaigns?tab=create'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isMonitoringPage && <Button size="icon" variant="ghost" onClick={() => { const currentIndex = location.state?.__TSR_index; if (typeof currentIndex === 'number' && currentIndex > 0) navigate(-1); else navigate('/campaigns?tab=create'); }} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           {!dashboardDestination && origin && !(ritaChatHero && location.pathname.startsWith('/super-admin')) && !isCrmPage && !clientChatMode && !isPropertyDetail && !isPostsPage && !isMonitoringPage && !location.pathname.startsWith('/developer-dashboard') && (
             <Button
               size="icon"
@@ -1028,7 +1029,7 @@ export function PageHero() {
               title="חזרה למסך הקודם"
               className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
             >
-              <ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} />
+              <ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} />
             </Button>
           )}
           {!dashboardDestination && isPropertyDetail && (
@@ -1042,12 +1043,12 @@ export function PageHero() {
               aria-label="חזרה למסך הקודם"
               className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
             >
-              <ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} />
+              <ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} />
             </Button>
           )}
-          {dashboardDestination === location.pathname && <Button size="icon" variant="ghost" aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => void goBackToOrigin()}><ArrowLeft className="h-5 w-5" /></Button>}
+          {dashboardDestination === location.pathname && <Button size="icon" variant="ghost" aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => void goBackToOrigin()}><ArrowLeft className="!h-7 !w-7" /></Button>}
           {/* The general way back, leftmost and pointing left; any specific back arrow wins over it. */}
-          {showGeneralBack && <Button size="icon" variant="ghost" data-general-back="1" onClick={() => navigate(heroBackTarget!)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.2} /></Button>}
+          {showGeneralBack && <Button size="icon" variant="ghost" data-general-back="1" onClick={() => navigate(heroBackTarget!)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
         </div>
       </div>
       {clientHeroIdentity && (
