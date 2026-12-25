@@ -212,7 +212,7 @@ export function InstagramConnectionCard({ pageConnected = false }: { pageConnect
             <ol className="list-inside list-decimal space-y-1.5 text-[15px] text-muted-foreground">
               <li>ודא שחשבון האינסטגרם הוא חשבון מקצועי (Business או Creator).</li>
               <li>באפליקציית אינסטגרם: הגדרות ← קישור חשבונות ← פייסבוק, ובחר את עמוד הפייסבוק המחובר כאן.</li>
-              <li>חזור לכאן — האינסטגרם יופיע מקושר אוטומטית.</li>
+              <li>חזור לכאן, האינסטגרם יופיע מקושר אוטומטית.</li>
             </ol>
             <Button
               type="button"

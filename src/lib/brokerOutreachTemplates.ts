@@ -117,7 +117,7 @@ export const BROKER_OUTREACH_TEMPLATES: BrokerOutreachTemplate[] = [
 export const ONBOARDING_SHORT_TEMPLATES: BrokerOutreachTemplate[] = [
   {
     id: 'new-broker-welcome',
-    title: 'ברוך הבא – מתווך חדש',
+    title: 'ברוך הבא, מתווך חדש',
     channel: 'whatsapp',
     body:
       'היי {{name}}, ברוך הבא ל-TORAFF.\n' +
@@ -126,7 +126,7 @@ export const ONBOARDING_SHORT_TEMPLATES: BrokerOutreachTemplate[] = [
   },
   {
     id: 'new-affiliate-welcome',
-    title: 'ברוך הבא – שותף חדש',
+    title: 'ברוך הבא, שותף חדש',
     channel: 'whatsapp',
     body:
       'היי {{name}}, ברוך הבא לרשת השותפים של TORAFF.\n' +

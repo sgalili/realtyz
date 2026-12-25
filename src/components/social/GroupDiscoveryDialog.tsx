@@ -190,7 +190,7 @@ export function GroupDiscoveryDialog({
       setResults(fresh);
       preselect(fresh);
       setSearched(true);
-      if (!fresh.length) toast.info("לא נמצאו קבוצות — נסו מילת חיפוש אחרת");
+      if (!fresh.length) toast.info("לא נמצאו קבוצות, נסו מילת חיפוש אחרת");
     } catch (e: any) {
       if (controller.signal.aborted) return;
       const message = e?.message || "הסריקה בפייסבוק נכשלה";

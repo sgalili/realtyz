@@ -726,7 +726,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
       if (!(data as any)?.connected) {
         const desc = note === 'no_credentials' ? 'הגדר אישורי Homely בהגדרות API'
           : note === 'no_password' ? 'סיסמת Homely חסרה'
-          : note === 'missing_guids' ? 'תצורת סנכרון Webtiv חסרה — אין GUID של קונים/מוכרים. עדכן בהגדרות.'
+          : note === 'missing_guids' ? 'תצורת סנכרון Webtiv חסרה, אין GUID של קונים/מוכרים. עדכן בהגדרות.'
           : (data as any)?.error || 'בדוק אישורים בהגדרות';
         toast.error('Homely לא מחובר', { id: t, description: desc });
       } else {
@@ -2441,16 +2441,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             const status = v?.status || 'cold';
             const cfg = getLoyalty(status);
             const descriptions: Record<string, string> = {
-              cold: 'לקוח קר — נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית. ריטה תנסה ליצור קשר ראשוני.',
-              qualified: 'ליד מוסמך — נוצר קשר, אומתו צרכים בסיסיים (תקציב/אזור/סוג נכס). מוכן לשלב הצגת נכסים.',
-              negotiation: 'במשא ומתן — התקיים סיור או הוצגה הצעה. שלב רגיש: הסוכן מעדיף תשובה אישית של הברוקר.',
-              closed: 'נסגר — העסקה הושלמה. הלקוח עובר למאגר חיזוק קשר ולא ייפנה אוטומטית.',
-              contacted: 'נוצר קשר — בוצעה פנייה ראשונית. ממתינים לתגובה כדי להעלות לשלב הבא.',
-              inactive: 'לא רלוונטי — לא מתאים כרגע. לא תישלחנה פניות עד שינוי ידני של הסטטוס.',
-              lead: 'לקוח קר — נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית.',
-              supporter: 'נסגר — העסקה הושלמה.',
-              active: 'ליד מוסמך — קשר פעיל ושוטף.',
-              voted: 'נסגר — העסקה הושלמה.',
+              cold: 'לקוח קר, נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית. ריטה תנסה ליצור קשר ראשוני.',
+              qualified: 'ליד מוסמך, נוצר קשר, אומתו צרכים בסיסיים (תקציב/אזור/סוג נכס). מוכן לשלב הצגת נכסים.',
+              negotiation: 'במשא ומתן, התקיים סיור או הוצגה הצעה. שלב רגיש: הסוכן מעדיף תשובה אישית של הברוקר.',
+              closed: 'נסגר, העסקה הושלמה. הלקוח עובר למאגר חיזוק קשר ולא ייפנה אוטומטית.',
+              contacted: 'נוצר קשר, בוצעה פנייה ראשונית. ממתינים לתגובה כדי להעלות לשלב הבא.',
+              inactive: 'לא רלוונטי, לא מתאים כרגע. לא תישלחנה פניות עד שינוי ידני של הסטטוס.',
+              lead: 'לקוח קר, נרשם במערכת אך עדיין לא הייתה אינטראקציה משמעותית.',
+              supporter: 'נסגר, העסקה הושלמה.',
+              active: 'ליד מוסמך, קשר פעיל ושוטף.',
+              voted: 'נסגר, העסקה הושלמה.',
             };
             const lastInteraction = v?.last_interaction_at
               ? format(new Date(v.last_interaction_at), 'dd/MM/yyyy HH:mm')

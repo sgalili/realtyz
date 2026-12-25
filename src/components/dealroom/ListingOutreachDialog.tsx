@@ -193,7 +193,7 @@ export function ListingOutreachDialog({
       const d = (data as any)?.draft as Draft | undefined;
       if (!d?.message) throw new Error('הוחזרה טיוטה ריקה');
       setDraft(d);
-      toast.success('טיוטת פנייה נוצרה — עברו עליה לפני שליחה');
+      toast.success('טיוטת פנייה נוצרה, עברו עליה לפני שליחה');
     } catch (err: any) {
       console.error(err);
       toast.error('יצירת הטיוטה נכשלה', { description: err?.message });

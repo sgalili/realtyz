@@ -38,7 +38,7 @@ const PLATFORMS: PlatformConfig[] = [
   {
     key: 'google',
     brand: 'gmail',
-    title: 'Google (Gmail + Drive) — אפליקציית OAuth משותפת',
+    title: 'Google (Gmail + Drive), אפליקציית OAuth משותפת',
     subtitle: 'אותו Client ID מאפשר חיבור מהיר ל-Gmail וגם ל-Google Drive בלחיצה אחת',
     consoleLabel: 'Google Cloud Console · Credentials',
     consoleUrl: 'https://console.cloud.google.com/apis/credentials',
@@ -55,7 +55,7 @@ const PLATFORMS: PlatformConfig[] = [
   {
     key: 'linkedin',
     brand: 'linkedin',
-    title: 'LinkedIn — אפליקציית OAuth משותפת',
+    title: 'LinkedIn, אפליקציית OAuth משותפת',
     subtitle: 'מאפשרת התחברות מהירה בלחיצה אחת לכל המשתמשים',
     consoleLabel: 'LinkedIn Developers · Apps',
     consoleUrl: 'https://www.linkedin.com/developers/apps',
@@ -66,7 +66,7 @@ const PLATFORMS: PlatformConfig[] = [
   {
     key: 'meta',
     brand: 'facebook',
-    title: 'Meta (Facebook + Instagram) — אפליקציית OAuth משותפת',
+    title: 'Meta (Facebook + Instagram), אפליקציית OAuth משותפת',
     subtitle: 'אותו App ID של Meta משרת גם פייסבוק וגם אינסטגרם',
     consoleLabel: 'Meta for Developers · App Dashboard',
     consoleUrl: 'https://developers.facebook.com/apps/',

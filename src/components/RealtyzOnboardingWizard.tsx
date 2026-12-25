@@ -195,7 +195,7 @@ export function RealtyzOnboardingWizard() {
                       : "border-muted-foreground/30 text-muted-foreground",
                   )}
                   aria-current={isCurrent ? "step" : undefined}
-                  aria-label={`שלב ${idx + 1}: ${s.title}${isDone ? " — הושלם" : ""}`}
+                  aria-label={`שלב ${idx + 1}: ${s.title}${isDone ? ", הושלם" : ""}`}
                 >
                   {isDone ? (
                     <Check className="h-5 w-5" aria-hidden="true" />

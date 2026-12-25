@@ -211,7 +211,7 @@ export const AddVoiceDialog = ({
 
               {!cloneOnly && <label className="rounded-xl border-2 border-dashed border-[#0f1b3d]/25 bg-muted/30 p-4 flex flex-col items-center gap-2 cursor-pointer hover:bg-muted/50">
                 <Upload className="h-6 w-6 text-[#0f1b3d]/50" />
-                <p className="text-[11px] text-muted-foreground text-center">קובץ אודיו (10-60 שניות) — mp3 / wav / m4a / webm</p>
+                <p className="text-[11px] text-muted-foreground text-center">קובץ אודיו (10-60 שניות), mp3 / wav / m4a / webm</p>
                 <input ref={fileRef} type="file" accept="audio/*" onChange={(e) => setFile(e.target.files?.[0] ?? null)} className="hidden" />
                 <div className="text-[11px] text-[#0f1b3d] font-medium">{file ? file.name : "בחרו קובץ"}</div>
               </label>}

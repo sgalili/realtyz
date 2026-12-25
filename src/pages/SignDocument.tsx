@@ -235,7 +235,7 @@ export default function SignDocument() {
           <HandSignature className="h-6 w-6 text-signature" />
           <div className="flex-1 min-w-0">
             <h1 className="font-semibold truncate">{doc.title}</h1>
-            <p className="text-xs text-muted-foreground">חתימה מאובטחת — חדר סגירה דיגיטלי של TORAFF</p>
+            <p className="text-xs text-muted-foreground">חתימה מאובטחת, חדר סגירה דיגיטלי של TORAFF</p>
           </div>
           <span className="hidden sm:flex items-center gap-1 text-xs text-muted-foreground">
             <ShieldCheck className="h-4 w-4" /> קישור מוצפן

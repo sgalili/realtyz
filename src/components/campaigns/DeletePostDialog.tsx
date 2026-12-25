@@ -56,7 +56,7 @@ export function DeletePostDialog({
           <DialogDescription>
             {hasExternalPost
               ? 'איך למחוק את הקמפיין? ניתן למחוק רק מהמערכת, או גם מעמוד הפייסבוק.'
-              : 'לקמפיין הזה אין מזהה פרסום ברשת החברתית — הוא יימחק מהמערכת בלבד.'}
+              : 'לקמפיין הזה אין מזהה פרסום ברשת החברתית, הוא יימחק מהמערכת בלבד.'}
           </DialogDescription>
         </DialogHeader>
 

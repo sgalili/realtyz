@@ -522,7 +522,7 @@ function CampaignCommentsStreamInner({ userId, campaign, commentCount, onLiveCou
     const now = Date.now();
     if (nextAllowedAtRef.current > now) {
       const wait = Math.ceil((nextAllowedAtRef.current - now) / 1000);
-      toast.message(`ספק ההודעות (Meta) חסם זמנית להגנת החשבון — נסה שוב בעוד ${wait} שניות`);
+      toast.message(`ספק ההודעות (Meta) חסם זמנית להגנת החשבון, נסה שוב בעוד ${wait} שניות`);
       onRefreshComplete?.(campaign.id, { ok: false, count: treeCount(rowsRef.current), error: `rate_limited: ${wait}s` });
       return;
     }
@@ -636,7 +636,7 @@ function CampaignCommentsStreamInner({ userId, campaign, commentCount, onLiveCou
         onRefreshComplete?.(campaign.id, {
           ok: false,
           count: finalCount,
-          error: "חיבור הרשתות החברתיות מושהה — לא ניתן למשוך תגובות כרגע",
+          error: "חיבור הרשתות החברתיות מושהה, לא ניתן למשוך תגובות כרגע",
         });
       } else {
         onRefreshComplete?.(campaign.id, { ok: true, count: finalCount });
@@ -1106,10 +1106,10 @@ function CampaignCommentsStreamInner({ userId, campaign, commentCount, onLiveCou
       } else if (sendPublic && dmText && !dmSent) {
         toast.success("התגובה פורסמה");
         if (dmFailReason) toast.error(dmFailReason);
-        else toast.error("שליחת ה-DM הפרטי נכשלה — בדוק חיבור Messenger.");
+        else toast.error("שליחת ה-DM הפרטי נכשלה, בדוק חיבור Messenger.");
       } else if (!sendPublic && dmText) {
         if (dmSent) toast.success("ההודעה הפרטית נשלחה למסנג'ר");
-        else toast.error(dmFailReason ?? "שליחת ה-DM הפרטי נכשלה — בדוק חיבור Messenger.");
+        else toast.error(dmFailReason ?? "שליחת ה-DM הפרטי נכשלה, בדוק חיבור Messenger.");
       } else {
         toast.success("התגובה פורסמה");
       }

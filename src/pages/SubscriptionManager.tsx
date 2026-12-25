@@ -1057,7 +1057,7 @@ function CalculatorBody() {
               icon={<Users className="h-5 w-5" />}
               title="רישיונות סוכן"
               value={`${includedSeats} רישיונות`}
-              note="גישה מלאה לכל סוכן במשרד — CRM, עסקאות וחתימות"
+              note="גישה מלאה לכל סוכן במשרד, CRM, עסקאות וחתימות"
             />
             <ResourceFeatureCard
               icon={<MessageSquare className="h-5 w-5" />}

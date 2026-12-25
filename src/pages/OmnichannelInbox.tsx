@@ -1100,7 +1100,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
           },
         },
       });
-      if (error) throw new Error((await readFunctionError(error)) || 'שליחת ההודעה נכשלה — נסה שוב');
+      if (error) throw new Error((await readFunctionError(error)) || 'שליחת ההודעה נכשלה, נסה שוב');
       // Edge function may return 200 with { success:false, code:'no_recipient_psid' }
       // when a Messenger/IG/LinkedIn DM can't be delivered — surface as an error so
       // the onError handler pivots to a WA/SMS invite instead of showing "sent".

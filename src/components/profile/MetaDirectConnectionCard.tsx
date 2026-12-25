@@ -663,7 +663,7 @@ export const MetaDirectConnectionCard = forwardRef<HTMLDivElement, { onStatus?: 
             <ol className="list-inside list-decimal space-y-1.5 text-[15px] text-muted-foreground">
               <li>פתחו את Graph API Explorer של Meta (developers.facebook.com/tools/explorer).</li>
               <li>בצד שמאל בחרו את האפליקציה שלכם, ולחצו "Generate Access Token".</li>
-              <li>בתפריט "User or Page" בחרו את עמוד הפייסבוק שלכם — זה הטוקן של העמוד.</li>
+              <li>בתפריט "User or Page" בחרו את עמוד הפייסבוק שלכם, זה הטוקן של העמוד.</li>
               <li>העתיקו את הטוקן ואת מזהה העמוד (Page ID, מתחת לשם העמוד בפייסבוק) לשדות כאן ושמרו.</li>
             </ol>
             <Button

@@ -132,7 +132,7 @@ const RAW_MOCK_HOMELY_PROPERTIES: HomelyProperty[] = [
     id: "homely-p-1006",
     source: "homely",
     title: 'דירת גן 4 חד\' עם חצר',
-    description: "דירת גן מקסימה עם כניסה פרטית וחצר מטופחת — מושלם למשפחה.",
+    description: "דירת גן מקסימה עם כניסה פרטית וחצר מטופחת, מושלם למשפחה.",
     price: 2780000, currency: "₪", city: "פתח תקווה", rooms: 4, size_sqm: 110, property_type: "garden_apt",
     photos: [PHOTO("1493809842364-78817add7ffb")],
     url: null, features: ["חצר פרטית", "כניסה פרטית", "חניה", "מחסן"],

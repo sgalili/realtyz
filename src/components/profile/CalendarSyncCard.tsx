@@ -19,7 +19,7 @@ export function CalendarSyncCard() {
         <GoogleServiceConnectCard
           platform="google_calendar"
           title="סנכרון יומן מלא"
-          hint="חבר את יומן Google שלך — כל סיור, פגישה ותזכורת שנקבעים ב-TORAFF יסונכרנו אוטומטית ליומן."
+          hint="חבר את יומן Google שלך, כל סיור, פגישה ותזכורת שנקבעים ב-TORAFF יסונכרנו אוטומטית ליומן."
         />
         <ul className="list-inside list-disc space-y-1 text-[13px] text-muted-foreground">
           <li>סיורי נכסים ופגישות נוצרים ביומן עם כתובת הנכס ופרטי הלקוח.</li>

@@ -1135,7 +1135,7 @@ export default function PropertyDetail() {
       const finalUrl = mirrored || raw;
       setPhotos((photos) => Array.from(new Set([...photos, finalUrl])));
       if (mirrored) toast.success('התמונה שוכפלה למאגר');
-      else toast.message('לא ניתן היה לשכפל — הקישור נוסף כפי שהוא');
+      else toast.message('לא ניתן היה לשכפל, הקישור נוסף כפי שהוא');
     } finally {
       setUploadingPhoto(false);
     }

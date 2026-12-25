@@ -87,7 +87,7 @@ export function FaqDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
           <DialogTitle className="text-2xl font-extrabold">שאלות ותשובות</DialogTitle>
         </div>
         <DialogDescription className="text-[16px] leading-relaxed">
-          כל מה שרציתם לדעת על TORAFF{roleFaqs ? ' — כולל שאלות שמותאמות במיוחד אליכם' : ''}.
+          כל מה שרציתם לדעת על TORAFF{roleFaqs ? ', כולל שאלות שמותאמות במיוחד אליכם' : ''}.
         </DialogDescription>
 
         {roleFaqs ? (

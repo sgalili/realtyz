@@ -196,7 +196,7 @@ export function AddPropertyDialog({ open, onOpenChange, onCreated, initialText, 
       setRawPreviewPhotos(mergedPhotos);
       setRawPreviewSourceUrl(sourceUrl);
       setParsed({ ...d, source_url: sourceUrl, photos: mergedPhotos });
-      toast.success(`הפרטים חולצו בהצלחה${mergedPhotos.length ? ` (${mergedPhotos.length} תמונות)` : ''} — סקרו ושמרו`);
+      toast.success(`הפרטים חולצו בהצלחה${mergedPhotos.length ? ` (${mergedPhotos.length} תמונות)` : ''}, סקרו ושמרו`);
     } catch (e: any) {
       toast.error(`שגיאה בחילוץ: ${e.message ?? e}`);
     } finally {
@@ -342,7 +342,7 @@ export function AddPropertyDialog({ open, onOpenChange, onCreated, initialText, 
               <Textarea
                 dir="rtl"
                 rows={6}
-                placeholder="הדבק את גוף המודעה — AI יחלץ אוטומטית את כל הפרטים והתמונות..."
+                placeholder="הדבק את גוף המודעה, AI יחלץ אוטומטית את כל הפרטים והתמונות..."
                 value={aiText}
                 onChange={(e) => setAiText(e.target.value)}
                 className="resize-none text-sm bg-background"

@@ -42,7 +42,7 @@ export function BrokerUpgradeRequestsCard() {
       if (error) throw error;
       notifyLicenseStatus(userId);
       const published = (data as any)?.published ?? 0; const failed = (data as any)?.failed ?? 0;
-      if (approve && failed) toast.warning(`${failed} מודעות לא פורסמו — פרטי השגיאה נשמרו במודעה`);
+      if (approve && failed) toast.warning(`${failed} מודעות לא פורסמו, פרטי השגיאה נשמרו במודעה`);
       toast.success(approve ? `החשבון שודרג למתווך מורשה${published ? ` · ${published} מודעות פורסמו` : ''}` : 'הבקשה נדחתה');
       await qc.invalidateQueries({ queryKey: ['admin-broker-upgrade-requests'] });
       await qc.invalidateQueries({ queryKey: ['notif-admin-pending-licenses'] });

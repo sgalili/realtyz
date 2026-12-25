@@ -54,12 +54,12 @@ export function MetaWabaHealthCard() {
     try {
       const { data, error } = await supabase.functions.invoke('meta-wa-health', { body: {} });
       if (error) {
-        setResult({ error: 'בדיקת המוכנות נכשלה — נסה שוב.' });
+        setResult({ error: 'בדיקת המוכנות נכשלה, נסה שוב.' });
       } else {
         setResult(data as HealthResult);
       }
     } catch {
-      setResult({ error: 'בדיקת המוכנות נכשלה — נסה שוב.' });
+      setResult({ error: 'בדיקת המוכנות נכשלה, נסה שוב.' });
     } finally {
       setLoading(false);
     }

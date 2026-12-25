@@ -400,7 +400,7 @@ export function OnboardingWizard({ open, onClose }: OnboardingWizardProps) {
             <div className="flex items-center gap-2 text-foreground font-semibold">
               <FileSpreadsheet className="h-4 w-4 text-success" /> כמה להערכתך מהרשימה החמה יהפכו לתומכים?
             </div>
-            <SliderBlock label="רשימה חמה – אחוז המרה" value={hotConversionRate} onChange={setHotConversionRate} min={5} max={80} suffix="%" />
+            <SliderBlock label="רשימה חמה, אחוז המרה" value={hotConversionRate} onChange={setHotConversionRate} min={5} max={80} suffix="%" />
             <div className="rounded-lg bg-muted/40 p-3">
               <Label className="text-xs">רשימה חמה נדרשת</Label>
               <Input type="number" value={hotList} onChange={(e) => setHotList(Number(e.target.value))} className="mt-1 font-black" />
@@ -413,7 +413,7 @@ export function OnboardingWizard({ open, onClose }: OnboardingWizardProps) {
             <div className="flex items-center gap-2 text-foreground font-semibold">
               <Target className="h-4 w-4 text-primary" /> כמה מהרשימה הקרה יהפכו לתומכים?
             </div>
-            <SliderBlock label="רשימה קרה – אחוז המרה" value={coldConversionRate} onChange={setColdConversionRate} min={1} max={30} suffix="%" />
+            <SliderBlock label="רשימה קרה, אחוז המרה" value={coldConversionRate} onChange={setColdConversionRate} min={1} max={30} suffix="%" />
             <div className="rounded-lg bg-muted/40 p-3">
               <Label className="text-xs">רשימה קרה נדרשת</Label>
               <Input type="number" value={coldList} onChange={(e) => setColdList(Number(e.target.value))} className="mt-1 font-black" />
@@ -424,8 +424,8 @@ export function OnboardingWizard({ open, onClose }: OnboardingWizardProps) {
         {false && (
           <div className="space-y-5">
             <div className="grid grid-cols-2 gap-4">
-              <SliderBlock label="רשימה חמה – אחוז המרה" value={hotConversionRate} onChange={setHotConversionRate} min={5} max={80} suffix="%" />
-              <SliderBlock label="רשימה קרה – אחוז המרה" value={coldConversionRate} onChange={setColdConversionRate} min={1} max={30} suffix="%" />
+              <SliderBlock label="רשימה חמה, אחוז המרה" value={hotConversionRate} onChange={setHotConversionRate} min={5} max={80} suffix="%" />
+              <SliderBlock label="רשימה קרה, אחוז המרה" value={coldConversionRate} onChange={setColdConversionRate} min={1} max={30} suffix="%" />
             </div>
             <div className="grid grid-cols-2 gap-3">
               <div className="rounded-lg bg-muted/40 p-3">

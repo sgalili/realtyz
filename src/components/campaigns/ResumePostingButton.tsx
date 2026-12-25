@@ -82,7 +82,7 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
   const resume = async () => {
     if (busy) return;
     if (!owner) {
-      toast.error('לא ניתן לחדש — סביבת העבודה עדיין נטענת, נסו שוב בעוד רגע');
+      toast.error('לא ניתן לחדש, סביבת העבודה עדיין נטענת, נסו שוב בעוד רגע');
       return;
     }
     setBusy(true);

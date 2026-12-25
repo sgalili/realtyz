@@ -54,11 +54,11 @@ const TEMPLATES = [
     action_type: 'composite',
     action_config: {
       message_template:
-        'היי {{first_name}}! תודה שפנית — אני כאן כדי לעזור לך למצוא את הנכס המתאים. מתי נוח לדבר?',
+        'היי {{first_name}}! תודה שפנית, אני כאן כדי לעזור לך למצוא את הנכס המתאים. מתי נוח לדבר?',
       note_title: 'נשלחה ברכת קבלה ל-{{name}}',
       note_body: 'נשלחה ברכת קבלה אוטומטית בפנייה הראשונה.',
       notify_event_type: 'new_high_priority',
-      notify_detail: 'לקוח חדש נרשם — נשלחה ברכת קבלה אוטומטית.',
+      notify_detail: 'לקוח חדש נרשם, נשלחה ברכת קבלה אוטומטית.',
     },
   },
   {
@@ -70,7 +70,7 @@ const TEMPLATES = [
     action_config: {
       delay_hours: 48,
       message_template:
-        'היי {{first_name}}, רק בודק/ת — הספקת להסתכל על האפשרויות ששלחתי? אשמח לשלוח עוד.',
+        'היי {{first_name}}, רק בודק/ת, הספקת להסתכל על האפשרויות ששלחתי? אשמח לשלוח עוד.',
     },
   },
   {

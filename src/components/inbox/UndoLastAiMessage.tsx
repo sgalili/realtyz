@@ -88,7 +88,7 @@ export default function UndoLastAiMessage({
         (data as any)?.content ||
         "";
       if (!reply) {
-        toast.warning("ההודעה נמחקה — לא התקבל ניסוח חדש מהבינה");
+        toast.warning("ההודעה נמחקה, לא התקבל ניסוח חדש מהבינה");
       } else {
         onRegenerated(reply);
         toast.success("ההודעה בוטלה וטיוטה חדשה מוכנה לעריכה");

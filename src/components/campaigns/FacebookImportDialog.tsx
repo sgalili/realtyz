@@ -193,7 +193,7 @@ export function FacebookImportDialog({ since = DEFAULT_SINCE }: { since?: string
                 )}
                 <div className="space-y-1">
                   <p className="font-semibold">
-                    {report.ok ? 'הייבוא הושלם בהצלחה' : 'הייבוא הושלם חלקית — נמצאו בעיות'}
+                    {report.ok ? 'הייבוא הושלם בהצלחה' : 'הייבוא הושלם חלקית, נמצאו בעיות'}
                   </p>
                   {report.problems.map((p, i) => (
                     <p key={i} className="leading-relaxed">{p}</p>
