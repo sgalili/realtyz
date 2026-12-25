@@ -1,0 +1,23 @@
+import { Gift, HelpCircle, Home, Lightbulb, Megaphone, MessageCircle, MessagesSquare, PenLine, Sparkles, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+
+type Look = { icon: LucideIcon; color: string; words: string[] };
+
+/** Each tip's small icon and colour follow the page it opens; its keyword is the first of that page's words found in the sentence. */
+const LOOKS: { match: (path: string) => boolean; look: Look }[] = [
+  { match: p => p.includes('wa=personal') || p.includes('channel=whatsapp'), look: { icon: MessageCircle, color: '#16a34a', words: ['הוואטסאפ האישי', 'ניטור קבוצות וואטסאפ', 'ניטור קבוצות', 'וואטסאפ'] } },
+  { match: p => p.startsWith('/campaigns'), look: { icon: Megaphone, color: '#ea580c', words: ['קבוצות הפייסבוק', 'קמפיינים', 'קמפיין', 'מפרסמים'] } },
+  { match: p => p.startsWith('/properties') || p.startsWith('/my-ads'), look: { icon: Home, color: '#16a34a', words: ['הנכסים', 'נכסים', 'נכס'] } },
+  { match: p => p.startsWith('/inbox'), look: { icon: MessagesSquare, color: '#2563eb', words: ['ללקוחות', 'לקוחות', 'שיחות'] } },
+  { match: p => p.startsWith('/signatures'), look: { icon: PenLine, color: '#7c3aed', words: ['חתימות דיגיטליות', 'חתימה'] } },
+  { match: p => p.startsWith('/referral') || p.startsWith('/invite'), look: { icon: Gift, color: '#ff5fa8', words: ['הזמינו', 'מתווכים חברים', 'חברים'] } },
+  { match: p => p.startsWith('/wallet'), look: { icon: Wallet, color: '#16a34a', words: ['קרדיטים', 'ארנק'] } },
+  { match: p => p.startsWith('/profile'), look: { icon: UserRound, color: '#06b6c4', words: ['פרופיל'] } },
+  { match: p => p.startsWith('/faq') || p.startsWith('/what-is'), look: { icon: HelpCircle, color: '#2563eb', words: ['שאלות'] } },
+  { match: p => p.startsWith('/auth'), look: { icon: Sparkles, color: '#16a34a', words: ['נרשמים חינם', 'נרשמים', 'הרשמה'] } },
+];
+
+export function tipLook(text: string, path?: string | null): { icon: LucideIcon; color: string; keyword: string | null } {
+  const found = path ? LOOKS.find(l => l.match(path))?.look : undefined;
+  const look = found ?? { icon: Lightbulb, color: '#d97706', words: [] };
+  return { icon: look.icon, color: look.color, keyword: path ? look.words.find(w => text.includes(w)) ?? null : null };
+}

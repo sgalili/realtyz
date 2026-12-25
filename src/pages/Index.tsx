@@ -13,6 +13,7 @@ import { HandSignature } from '@/components/icons/HandSignature';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { DashboardLiveFeed } from '@/components/dashboard/DashboardLiveFeed';
 import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
+import { TypewriterBanner } from '@/components/public/TypewriterBanner';
 import { DashboardHomeTiles } from '@/components/dashboard/DashboardHomeTiles';
 import { useTasksTotal } from '@/hooks/useTasksTotal';
 import { useCreditWallet } from '@/hooks/useSubscription';
@@ -338,6 +339,8 @@ const RealEstateDashboard = () => {
 
   return (
     <div className="realtyz-dashboard-scale space-y-6" dir="rtl">
+      {/* Rotating tips, on the dashboard only: a sentence every 10 seconds, swipe to move on, each opening its page. */}
+      <div className="-mb-2 flex min-w-0"><TypewriterBanner brokersOnly={brokersOnly} /></div>
       {/* Clean, light card like the rest of the app: a barely there silver diagonal, no dark gradient. */}
       <div className="dashboard-hero relative overflow-hidden rounded-2xl border border-border/70 px-3 pb-4 pt-3 text-center text-foreground shadow-sm sm:px-5 sm:pb-5 sm:pt-4">
         <h1 className="sr-only">לוח בקרה</h1>

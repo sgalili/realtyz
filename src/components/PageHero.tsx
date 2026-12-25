@@ -1048,6 +1048,8 @@ export function PageHero() {
           )}
           {dashboardDestination === location.pathname && <Button size="icon" variant="ghost" aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => void goBackToOrigin()}><ArrowLeft className="!h-7 !w-7" /></Button>}
           {/* The general way back, leftmost and pointing left; any specific back arrow wins over it. */}
+          {/* The Yad2 finds page: a way back to the dashboard. */}
+          {/\/properties\/found\/?$/.test(location.pathname) && !addingProperty && <Button size="icon" variant="ghost" onClick={() => navigate('/dashboard')} aria-label="חזרה ללוח הבקרה" title="חזרה ללוח הבקרה" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
           {showGeneralBack && <Button size="icon" variant="ghost" data-general-back="1" onClick={() => navigate(heroBackTarget!)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
         </div>
       </div>
