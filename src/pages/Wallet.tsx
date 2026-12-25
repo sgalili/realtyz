@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Link } from '@/lib/router-compat';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { AlertTriangle, ArrowDownLeft, ChevronDown, CreditCard, FileText, Plus, Wallet as WalletIcon, X } from 'lucide-react';
@@ -235,16 +236,30 @@ export default function Wallet() {
       )}
 
       {wallet && <section aria-label="יתרת הקרדיטים" className="grid grid-cols-3 gap-2 text-center">
-        {([
-          ['בונוס יומי', wallet.dailyBonus, 'מתאפס כל יום', 'text-primary'],
-          ['מתנת הצטרפות', wallet.welcomeBonus, 'נשאר עד שמנצלים', 'text-[#f97316]'],
-          ['קרדיטים בתשלום', wallet.paid, 'נצברים ולא פגים', 'text-success'],
-        ] as const).map(([label, ils, hint, tone]) => <div key={label} className="rounded-xl border bg-card px-2 py-3">
-          <p className="text-xs text-muted-foreground">{label}</p>
-          <p className={`whitespace-nowrap text-base font-bold tabular-nums sm:text-xl ${tone}`}>{fmtCredits(ilsToCredits(ils))}</p>
-          <p className="text-[11px] text-muted-foreground">{hint}</p>
-        </div>)}
-        <p className="col-span-3 text-xs text-muted-foreground">כל פעולה משתמשת קודם בבונוס היומי, אחר כך במתנת ההצטרפות, ורק בסוף בקרדיטים בתשלום.</p>
+        {(() => {
+          // The daily bonus is renewed at midnight, Israel time: show when, with "מחר" only when that is another day.
+          const nowIl = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
+          const next = new Date(nowIl); next.setHours(24, 0, 0, 0);
+          const time = `${String(next.getHours()).padStart(2, '0')}:${String(next.getMinutes()).padStart(2, '0')}`;
+          const renewAt = next.getDate() !== nowIl.getDate() ? `מחר ${time}` : time;
+          const dailyEmpty = wallet.dailyBonus <= 0;
+          // Once the welcome gift is used up, the tile shows the credits earned by inviting friends.
+          const referral = ledger.filter(r => r.type === 'referral_reward' && r.amount_ils > 0).reduce((sum, r) => sum + r.amount_ils, 0);
+          const tiles: { label: string; value: string; hint: string; tone: string; to?: string }[] = [
+            { label: 'בונוס יומי', value: dailyEmpty ? renewAt : fmtCredits(ilsToCredits(wallet.dailyBonus)), hint: dailyEmpty ? 'חידוש הבונוס' : `מתחדש ${renewAt}`, tone: 'text-primary' },
+            wallet.welcomeBonus > 0
+              ? { label: 'מתנת הצטרפות', value: fmtCredits(ilsToCredits(wallet.welcomeBonus)), hint: 'מתנה חד פעמית', tone: 'text-[#f97316]' }
+              : { label: 'הזמנת חברים', value: fmtCredits(ilsToCredits(referral)), hint: 'על כל חבר', tone: 'text-[#ff5fa8]', to: '/referral' },
+            { label: 'קרדיטים בתשלום', value: fmtCredits(ilsToCredits(wallet.paid)), hint: 'נצברים ולא פגים', tone: 'text-success' },
+          ];
+          return tiles.map(t => { const body = <>
+            <p className="text-xs text-muted-foreground">{t.label}</p>
+            <p className={`whitespace-nowrap text-base font-bold tabular-nums sm:text-xl ${t.tone}`}>{t.value}</p>
+            <p className="whitespace-nowrap text-[11px] text-muted-foreground">{t.hint}</p>
+          </>; return t.to
+            ? <Link key={t.label} to={t.to} className="block rounded-xl border bg-card px-2 py-3 hover:bg-muted/40">{body}</Link>
+            : <div key={t.label} className="rounded-xl border bg-card px-2 py-3">{body}</div>; });
+        })()}
       </section>}
 
       {!topupOpen && !pricesOpen && <div className="flex justify-center"><Button onClick={() => setTopupOpen(true)} className="btn-green-3d h-12 min-w-[200px] gap-2 rounded-full px-8 text-base font-bold"><Plus className="h-5 w-5" strokeWidth={2.5} />טעינת ארנק</Button></div>}
