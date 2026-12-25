@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ChevronDown, ClipboardPaste, Database, FileSpreadsheet, HelpCircle, Send, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
@@ -11,7 +11,17 @@ import { toast } from 'sonner';
 // The brokerage CRMs Israeli brokers use most (research, December 2026): Homely / Webtiv first.
 export const COMPETITOR_CRMS = ['הומלי (וובטיב)', "ארצ'י (ARCH)", 'במבי (BMBY)', "מאצ'י", 'BrokerCRM', 'WEBOT', 'גוגל אנשי קשר', 'תוכנה אחרת'] as const;
 
-type Source = 'whatsapp' | 'excel' | 'crm' | 'yad2' | 'paste' | 'other';
+export type ImportSource = 'whatsapp' | 'excel' | 'crm' | 'yad2' | 'paste' | 'other';
+type Source = ImportSource;
+
+/** The client import sources, in the same order everywhere (the hero's plus menu lists them too). */
+export const CLIENT_IMPORT_SOURCES: { key: ImportSource; title: string }[] = [
+  { key: 'whatsapp', title: 'אנשי קשר מהוואטסאפ האישי' },
+  { key: 'excel', title: 'קובץ אקסל או CSV' },
+  { key: 'crm', title: 'תוכנת CRM אחרת' },
+  { key: 'paste', title: 'הדבקת רשימה' },
+  { key: 'other', title: 'אחר' },
+];
 
 const GREEN = 'hsl(var(--success))';
 
@@ -20,7 +30,9 @@ const GREEN = 'hsl(var(--success))';
  * under that, never a popup or another page. Excel opens the page's own file picker, Yad2 the property publisher,
  * and paste, WhatsApp contacts and "other" go to Rita, who imports or passes the request on to the team.
  */
-export function ImportSourcesPanel({ label, plural, properties = false, onPickFile, addButton, importFirst = false }: {
+export function ImportSourcesPanel({ label, plural, properties = false, onPickFile, addButton, importFirst = false, openSource }: {
+  /** Opens the list on this source (from the hero's plus menu); a new `n` reopens it. */
+  openSource?: { key: ImportSource; n: number } | null;
   /** Properties: the import is the main green button on top, its sources open under it, and the manual add follows below. */
   importFirst?: boolean;
   label: string;
@@ -38,6 +50,12 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
   const [crm, setCrm] = useState<string | null>(null);
   const [text, setText] = useState('');
   const { scope } = useRitaWorkspaceIdentity();
+  const rootRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!openSource) return;
+    setOpen(true); setSource(openSource.key); setCrm(null); setText('');
+    window.setTimeout(() => rootRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60);
+  }, [openSource?.n]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const askRita = (message: string) => {
     window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } }));
@@ -68,7 +86,7 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
   );
 
   return (
-    <div className="w-full max-w-sm">
+    <div ref={rootRef} className="w-full max-w-sm">
       <div className={cn('grid gap-2', addButton && !importFirst ? 'grid-cols-2' : 'grid-cols-1')}>
         {!importFirst && addButton}
         <Button type="button" size="lg" variant="outline" aria-expanded={open} className={cn('h-12 w-full gap-1.5 px-2 text-[17px] font-semibold', importFirst ? 'border-0' : 'border-success text-success hover:bg-success/10 hover:text-success')}

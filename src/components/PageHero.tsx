@@ -1,4 +1,5 @@
-import { Link2, Pencil, Phone } from 'lucide-react';
+import { Link2, Pencil, Phone, Upload } from 'lucide-react';
+import { CLIENT_IMPORT_SOURCES } from '@/components/import/ImportSourcesPanel';
 import { BrandIcon } from '@/components/BrandIcon';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
 import { useInboxFavorites } from '@/hooks/useInboxFavorites';
@@ -265,9 +266,11 @@ function LeadsHeroAddButton() {
         <DropdownMenuItem onClick={() => dispatch("manual")} className="gap-2" disabled={busy}>
           <User className="h-4 w-4" /> {copy.addLabel}
         </DropdownMenuItem>
-        <DropdownMenuItem onClick={() => dispatch("import")} className="gap-2" disabled={busy}>
-          <FileSpreadsheet className="h-4 w-4" /> {copy.importLabel}
-        </DropdownMenuItem>
+        {/* Import, with the same sources as the import button on the page. */}
+        <DropdownMenuLabel className="flex items-center gap-2 text-xs font-semibold text-muted-foreground"><Upload className="h-3.5 w-3.5" /> {copy.importLabel}</DropdownMenuLabel>
+        {CLIENT_IMPORT_SOURCES.map(src => <DropdownMenuItem key={src.key} onClick={() => { if (!busy) window.dispatchEvent(new CustomEvent("leads:add", { detail: { action: "import-source", source: src.key } })); }} className="gap-2 ps-6" disabled={busy}>
+          {src.title}
+        </DropdownMenuItem>)}
         {connected && !lockedKind && <DropdownMenuItem onClick={() => dispatch("homely")} className="gap-2" disabled={busy}>
           <DownloadCloud className="h-4 w-4" /> משיכת לקוחות מ-Homely
         </DropdownMenuItem>}
