@@ -173,7 +173,7 @@ export function ritaAccountContextLine(ctx: RitaAccountContext): string {
   if (typeof ctx.importedListings === 'number') parts.push(`נכסים בחשבון: ${ctx.importedListings}`);
   if (ctx.invited) parts.push(ctx.firstLoginAt ? 'מתווך מוזמן שכבר נכנס לחשבון' : 'מתווך מוזמן שעוד לא נכנס לחשבון');
   const step = ctx.invited && !ctx.firstLoginAt
-    ? 'הצעד הבא: כניסה בקישור הכניסה עם הטלפון הרשום וקוד אימות; אחרי הכניסה המערכת נפתחת על לקוחות, לשונית נכסים.'
+    ? 'הצעד הבא: כניסה לחשבון בקישור הכניסה; אחרי הכניסה המערכת נפתחת על לקוחות, לשונית נכסים.'
     : (ctx.importedListings ?? 0) > 0
       ? (ctx.personalWa === 'connected' ? 'הצעד הבא המומלץ: קמפיין וואטסאפ אישי לנכסים, או ניטור קבוצות.' : `הצעד הבא המומלץ: חיבור הוואטסאפ האישי (${ritaAppUrl(PERSONAL_WA_CONNECT_LINK)}).`)
       : `הצעד הבא המומלץ: הוספת נכסים או ייבוא מיד2 (${ritaAppUrl('/clients/all?view=properties')}).`;

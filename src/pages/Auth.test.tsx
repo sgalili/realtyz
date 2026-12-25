@@ -18,7 +18,7 @@ describe('OTP primary with read-only demo fallback', () => {
     state.invoke.mockResolvedValueOnce({ data: { channel: 'sms' }, error: null }).mockResolvedValueOnce({ data: { error: 'קוד שגוי', code: 'otp_mismatch' }, error: null });
     render(<Auth />);
     fireEvent.change(screen.getByRole('textbox', { name: 'מספר טלפון נייד' }), { target: { value: '0502222222' } });
-    fireEvent.click(screen.getByRole('button', { name: 'שלחו לי קוד ב-SMS' }));
+    fireEvent.click(screen.getByRole('button', { name: 'כניסה לחשבון' }));
     const code = await screen.findByRole('textbox', { name: '' });
     fireEvent.change(code, { target: { value: '1111' } });
     await waitFor(() => expect(state.invoke).toHaveBeenCalledTimes(2));
