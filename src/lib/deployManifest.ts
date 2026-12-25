@@ -119,6 +119,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261224500000_invite_queue_skip_dead_checks', what: 'הזמנות שבדיקת יד2 שלהן הסתיימה בלי מספר יוצאות מהתור ולא נתקעות' },
   { name: '20261224600000_join_phone_status', what: 'דף ההצטרפות מזהה לפי מספר טלפון אם כבר יש למתווך חשבון' },
   { name: '20261224700000_invite_funnel_to', what: 'משפך ההזמנות: אתמול ובחירת טווח תאריכים' },
+  { name: '20261225100000_daily_buyer_scan', what: 'סריקה יומית לאיתור נכסים מותאמים: טבלה, מחיר במחירון וחיוב יומי' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -168,7 +169,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-24c' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-24c' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-25a' },
   { name: 'wa-group-discovery', rev: '2026-12-20h' },
 );
 
