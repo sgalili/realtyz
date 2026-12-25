@@ -9,14 +9,22 @@ import { useRotatingMessages } from '@/hooks/useRotatingMessages';
 import { resolveRotatingMessageAudience, rotatingMessageNavigation } from '@/lib/rotatingMessages';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { X } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 
-/** Closing the banner hides it for this session; a new session, or 24 hours later, shows it again. */
+/** Closing the banner hides it until the next sign in: signing out clears it, so it shows again after logging back in. */
 const DISMISS_KEY = 'toraff:typewriter-dismissed-at';
 const DISMISS_EVENT = 'toraff:typewriter-dismissed';
-const DISMISS_MS = 24 * 60 * 60 * 1000;
 function dismissedNow(): boolean {
-  try { const at = Number(sessionStorage.getItem(DISMISS_KEY) ?? 0); return at > 0 && Date.now() - at < DISMISS_MS; } catch { return false; }
+  try { return Number(localStorage.getItem(DISMISS_KEY) ?? 0) > 0; } catch { return false; }
+}
+if (typeof window !== 'undefined') {
+  try { sessionStorage.removeItem(DISMISS_KEY); } catch { /* storage unavailable */ }
+  supabase.auth.onAuthStateChange(event => {
+    if (event !== 'SIGNED_OUT') return;
+    try { localStorage.removeItem(DISMISS_KEY); } catch { /* storage unavailable */ }
+    window.dispatchEvent(new Event(DISMISS_EVENT));
+  });
 }
 
 /** Brokers-only demo for visitors: broker-focused tips only, no partners, commissions or public board. */
@@ -38,7 +46,7 @@ const PERSONAL_WA_TRIAL_MESSAGES = [
   { message_text: 'ניטור קבוצות וואטסאפ: כל מי שמחפש או מציע נכס מגיע אליכם עם תשובה מוכנה', href: PERSONAL_WA_URL },
 ] as const;
 
-export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolean } = {}) {
+export function TypewriterBanner({ brokersOnly = false, framed = false }: { brokersOnly?: boolean; framed?: boolean } = {}) {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { roles, loading: rolesLoading } = useUserRole();
@@ -63,7 +71,7 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
   const [shown, setShown] = useState(true);
   const [dismissed, setDismissed] = useState(dismissedNow);
   useEffect(() => { const sync = () => setDismissed(dismissedNow()); window.addEventListener(DISMISS_EVENT, sync); return () => window.removeEventListener(DISMISS_EVENT, sync); }, []);
-  const dismiss = () => { try { sessionStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* storage unavailable */ } setDismissed(true); window.dispatchEvent(new Event(DISMISS_EVENT)); };
+  const dismiss = () => { try { localStorage.setItem(DISMISS_KEY, String(Date.now())); } catch { /* storage unavailable */ } setDismissed(true); window.dispatchEvent(new Event(DISMISS_EVENT)); };
   useEffect(() => setIndex(0), [signature]);
 
   // A new sentence every 10 seconds, with a short fade; a swipe moves on or back at once and restarts the count.
@@ -107,13 +115,13 @@ export function TypewriterBanner({ brokersOnly = false }: { brokersOnly?: boolea
 
   if (dismissed) return null;
   // While loading, the same height is kept so nothing below moves.
-  if (messages.length === 0 || settling) return <div className="min-h-11 min-w-0 flex-1" aria-hidden="true" />;
+  if (messages.length === 0 || settling) return <div className={framed ? 'min-h-[46px] min-w-0 flex-1 rounded-xl border border-gray-200' : 'min-h-11 min-w-0 flex-1'} aria-hidden="true" />;
 
   const k = look.keyword ? currentMessage.indexOf(look.keyword) : -1;
   const text = k < 0 ? currentMessage : <>{currentMessage.slice(0, k)}<span className="font-bold underline decoration-1 underline-offset-2" style={{ color: look.color }}>{look.keyword}</span>{currentMessage.slice(k + look.keyword!.length)}</>;
 
   return (
-    <div className="flex min-h-11 min-w-0 flex-1 touch-pan-y items-center"
+    <div className={`flex min-h-11 min-w-0 flex-1 touch-pan-y items-center${framed ? ' rounded-xl border border-gray-200 bg-card pe-2' : ''}`}
       onTouchStart={(e) => { touch.current = { x: e.touches[0].clientX, y: e.touches[0].clientY }; swiped.current = false; }}
       onTouchEnd={(e) => { const s = touch.current; touch.current = null; if (!s) return; const dx = e.changedTouches[0].clientX - s.x; const dy = e.changedTouches[0].clientY - s.y; if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy)) { swiped.current = true; go(dx > 0 ? 1 : -1); } }}>
     <button

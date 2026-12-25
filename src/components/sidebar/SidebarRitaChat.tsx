@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { RitaAvatar } from '@/components/RitaAvatar';
-import { RitaUserAvatar } from '@/components/rita/RitaUserAvatar';
+import { RitaUserAvatar, useRitaUserAvatarUrl } from '@/components/rita/RitaUserAvatar';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { DictationStopButton } from '@/components/ui/dictation-stop';
 import { cn } from '@/lib/utils';
@@ -266,12 +266,13 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
 
   const actionButton = 'pointer-events-auto h-8 w-8 rounded-none bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground';
 
+  const userAvatarUrl = useRitaUserAvatarUrl();
   const composerForm = (
       <form className={cn('flex shrink-0 items-end gap-2', !composerOnly && 'mt-2')} onSubmit={(event) => { event.preventDefault(); send(); }}>
       {/* The user's photo sits inside the field, at its start. */}
       <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 pe-1 focus-within:border-primary/50" onBlur={(event) => { const next = event.relatedTarget as HTMLElement | null; if (next && (event.currentTarget.contains(next) || next.closest('[data-radix-popper-content-wrapper]'))) return; setInputFocused(false); }}>
-      {/* While typing the user's photo gives way to the emoji button. */}
-      {inputFocused
+      {/* While typing, or when there is no profile photo, the field shows the emoji button instead of the photo. */}
+      {inputFocused || !userAvatarUrl
         ? <span className="mb-1 shrink-0"><ChatEmojiPicker onSelect={(emoji) => { setText(current => current + emoji); window.setTimeout(() => textareaRef.current?.focus(), 0); }} /></span>
         : <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>}
       <textarea
@@ -299,7 +300,7 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       ) : (
         <span className="mb-1 flex shrink-0 items-center gap-1">
           {voiceButton('h-10 w-10', 'h-5 w-5')}
-          <Button type="button" size="icon" onClick={startRecording} className="h-10 w-10 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-5 w-5" /></Button>
+          <Button type="button" size="icon" onClick={startRecording} className="h-10 w-10 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-[22px] w-[22px]" /></Button>
         </span>
       )}
     </form>
