@@ -35,6 +35,7 @@ import { TutorialsAdmin } from '@/components/admin/TutorialsAdmin';
 import { DeployChecklist } from '@/components/admin/deploy/DeployChecklist';
 import { PlatformModeToggle } from '@/components/admin/PlatformModeToggle';
 import { formatAdminDateTime } from '@/lib/adminDateTime';
+import { shortAdminIdentifier } from '@/lib/adminIdentifier';
 
 const SuperAdmin = () => {
   const { isSuperAdmin, loading: roleLoading } = useUserRole();
@@ -187,7 +188,7 @@ const SuperAdmin = () => {
         <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><History className="h-4 w-4 text-primary" /> יומן פעולות מערכת</CardTitle><CardDescription>50 הפעולות האחרונות במערכת</CardDescription></CardHeader>
-            <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>זמן</TableHead><TableHead>משתמש</TableHead><TableHead>פעולה</TableHead><TableHead>יעד</TableHead></TableRow></TableHeader><TableBody>{(audit ?? []).map((a: any) => <TableRow key={a.id}><TableCell className="text-xs text-muted-foreground">{formatAdminDateTime(a.created_at)}</TableCell><TableCell className="font-mono text-xs">{a.actor_email || a.actor_id?.slice(0, 8)}</TableCell><TableCell><Badge variant="outline">{a.action}</Badge></TableCell><TableCell className="text-xs text-muted-foreground">{a.target_table ? `${a.target_table}/${(a.target_id || '').slice(0, 8)}` : '-'}</TableCell></TableRow>)}{(!audit || audit.length === 0) && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">אין רשומות</TableCell></TableRow>}</TableBody></Table></CardContent>
+            <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>זמן</TableHead><TableHead>משתמש</TableHead><TableHead>פעולה</TableHead><TableHead>יעד</TableHead></TableRow></TableHeader><TableBody>{(audit ?? []).map((a: any) => <TableRow key={a.id}><TableCell className="text-xs text-muted-foreground">{formatAdminDateTime(a.created_at)}</TableCell><TableCell className="font-mono text-xs">{a.actor_email || shortAdminIdentifier(a.actor_id)}</TableCell><TableCell><Badge variant="outline">{a.action}</Badge></TableCell><TableCell className="text-xs text-muted-foreground">{a.target_table ? `${a.target_table}/${shortAdminIdentifier(a.target_id)}` : '-'}</TableCell></TableRow>)}{(!audit || audit.length === 0) && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">אין רשומות</TableCell></TableRow>}</TableBody></Table></CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-primary" /> ניטור אינטראקציות</CardTitle><CardDescription>היסטוריית אינטראקציות מכל הערוצים</CardDescription></CardHeader>
@@ -251,7 +252,7 @@ const SuperAdmin = () => {
                         <TableCell className="text-xs text-muted-foreground">
                           {formatAdminDateTime(alert.created_at)}
                         </TableCell>
-                        <TableCell className="font-mono text-xs">{alert.user_email ?? alert.user_id.slice(0, 8)}</TableCell>
+                        <TableCell className="font-mono text-xs">{alert.user_email ?? shortAdminIdentifier(alert.user_id)}</TableCell>
                         <TableCell>
                           <Badge variant="outline">{alert.metadata?.platform ?? '-'}</Badge>
                           {alert.metadata?.display_name && (

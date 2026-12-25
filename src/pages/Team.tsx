@@ -24,6 +24,7 @@ import {
 } from '@/components/ui/table';
 import { UserPlus, Shield, Trash2, Users } from 'lucide-react';
 import { toast } from 'sonner';
+import { shortAdminIdentifier } from '@/lib/adminIdentifier';
 
 type TeamRole = Extract<AppRole, 'managing_broker' | 'lead_agent' | 'assistant' | 'junior_agent'>;
 
@@ -263,7 +264,7 @@ export default function Team() {
             <TableBody>
               {members.map((m) => (
                 <TableRow key={`${m.user_id}-${m.role}`}>
-                  <TableCell className="font-mono text-xs" dir="ltr">{m.user_id.slice(0, 8)}…</TableCell>
+                  <TableCell className="font-mono text-xs" dir="ltr">{shortAdminIdentifier(m.user_id)}{m.user_id ? '…' : ''}</TableCell>
                   <TableCell>
                     <Badge>{ROLE_LABEL[m.role as TeamRole] || m.role}</Badge>
                   </TableCell>

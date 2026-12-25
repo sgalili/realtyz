@@ -57,6 +57,7 @@ import {
 } from '@/components/ui/select';
 import { Tabs, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
+import { shortAdminIdentifier } from '@/lib/adminIdentifier';
 
 type LeadStage = 'new_lead' | 'listing_outreach' | 'negotiation' | 'awaiting_signature' | 'closed';
 
@@ -697,7 +698,7 @@ export default function DealRoom() {
                   <SelectItem value="unassigned">ללא הקצאה</SelectItem>
                   {teamMembers.map((m) => (
                     <SelectItem key={m.user_id} value={m.user_id}>
-                      {m.user_id.slice(0, 8)} · {m.role}
+                      {shortAdminIdentifier(m.user_id)} · {m.role}
                     </SelectItem>
                   ))}
                 </SelectContent>
