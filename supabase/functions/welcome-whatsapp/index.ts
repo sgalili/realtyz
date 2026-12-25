@@ -10,9 +10,10 @@ import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELCOME_TEMPLATE_LANGUAGE, WELCOME_TEMPLATE_NAME, firstNameOf, intlPhone, personalWelcomeText, welcomeText } from '../_shared/welcomeWhatsApp.ts';
 
+import { FIRST_CONTACT_WHATSAPP_V4, FIRST_CONTACT_V2_BUTTONS, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-25b');
+reportDeployed('welcome-whatsapp', '2026-12-25c');
 
 /** Brokers who said yes and never signed in: an image of Rita with the house, their property count ("12 נכסים" or "נכס אחד") and a tracked login button. */
 const ACCOUNT_READY_TEMPLATE = 'toraff_broker_account_ready_v1';
@@ -237,6 +238,27 @@ Deno.serve(async req => {
         ] });
       }
     } catch (e) { console.error('auto submit', ACCOUNT_READY_TEMPLATE, e instanceof Error ? e.message : e); }
+    // The personal first invitation (the broker's listing count, banner A as the example) is submitted here too, so it is
+    // approved before the next sending window. Its name must match admin-broker-invitation's v4 name exactly.
+    try {
+      const v4Name = await invitationTemplateName(`${FIRST_CONTACT_WHATSAPP_V4}|${FIRST_CONTACT_V2_BUTTONS.join('|')}|img:/wa/invite-a.jpg`);
+      if (await statusOf(v4Name) === 'NOT_REGISTERED') {
+        const img = await fetch(ACCOUNT_READY_BANNERS.A, { signal: AbortSignal.timeout(10000) });
+        if (!img.ok) throw new Error(`image [${img.status}]`);
+        const bytes = new Uint8Array(await img.arrayBuffer());
+        const start = await fetch(`https://graph.facebook.com/${version}/${META_APP_ID}/uploads?file_name=invite.jpg&file_length=${bytes.byteLength}&file_type=image/jpeg`, { method: 'POST', headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(10000) });
+        const session = await start.json() as { id?: string };
+        if (!start.ok || !session.id) throw new Error(`upload start [${start.status}]`);
+        const put = await fetch(`https://graph.facebook.com/${version}/${session.id}`, { method: 'POST', headers: { Authorization: `OAuth ${token}`, file_offset: '0' }, body: bytes, signal: AbortSignal.timeout(20000) });
+        const done = await put.json() as { h?: string };
+        if (!put.ok || !done.h) throw new Error(`upload [${put.status}]`);
+        await call(`${cfg!.waba_id}/message_templates`, { name: v4Name, language: 'he', category: 'MARKETING', components: [
+          { type: 'HEADER', format: 'IMAGE', example: { header_handle: [done.h] } },
+          { type: 'BODY', text: FIRST_CONTACT_WHATSAPP_V4, example: { body_text: [['ישראל', 'הרצל 10, תל אביב', '12 הנכסים שלך']] } },
+          { type: 'BUTTONS', buttons: FIRST_CONTACT_V2_BUTTONS.map(t => ({ type: 'QUICK_REPLY', text: t })) },
+        ] });
+      }
+    } catch (e) { console.error('auto submit invitation v4', e instanceof Error ? e.message : e); }
     for (const g of ['male', 'female'] as const) await submit(reminderName(g), { language: 'he', category: 'MARKETING', components: [
       { type: 'BODY', text: REMINDER_V2_BODY, example: { body_text: [[g === 'female' ? 'ישראלה' : 'ישראל']] } },
       { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'כניסה למערכת', url: 'https://toraff.co.il/l/{{1}}', example: ['https://toraff.co.il/l/abc123def'] }] },
