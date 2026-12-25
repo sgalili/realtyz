@@ -1,5 +1,5 @@
 import { useState, useSyncExternalStore } from 'react';
-import { Check, Info, X } from 'lucide-react';
+import { Check, Info, ListOrdered, X } from 'lucide-react';
 import { Slider } from '@/components/ui/slider';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
@@ -48,5 +48,6 @@ export function WalletPackageSelector({ value, onChange }: { value: string; onCh
       })}
     </div>
     <p className="flex items-start gap-2 text-sm text-muted-foreground"><Info className="mt-0.5 h-4 w-4 shrink-0" />תוקף הקרדיטים שנרכשים אינו פג.</p>
+    <p className="flex items-start gap-2 text-sm text-muted-foreground"><ListOrdered className="mt-0.5 h-4 w-4 shrink-0" />כל פעולה משתמשת קודם בבונוס היומי, אחר כך במתנת ההצטרפות ובקרדיטים מהזמנת חברים, ורק בסוף בקרדיטים בתשלום.</p>
   </section>;
 }
