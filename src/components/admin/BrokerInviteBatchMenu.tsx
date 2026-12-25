@@ -203,6 +203,7 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
     {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.mutate()}>
       {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : 'דוח והצעות לשיפור ההמרה'}
     </Button>}
+    {!!row && Number(row.sent) > 0 && <p className="text-center text-xs text-muted-foreground">הדוח מציג המלצות בלבד. שום דבר לא משתנה בלי האישור שלך בצ'אט עם ריטה</p>}
     {history.length > 0 && <div className="space-y-2"><p className="text-sm font-semibold">דוחות קודמים</p>
       {history.map((h, n) => <div key={h.at} className="rounded-lg border border-border">
         <button type="button" aria-expanded={openReport === n} onClick={() => setOpenReport(openReport === n ? null : n)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -227,7 +228,9 @@ function ReportRitaComposer({ report }: { report: FunnelReport }) {
   const send = () => {
     const t = text.trim(); if (!t || !scope) return;
     const when = new Date(report.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    const message = sentFor === report.at ? t : `לגבי דוח משפך ההזמנות (${report.label}, ${when}):\n${t}\n\nהדוח שנתת:\n${report.text.slice(0, 4000)}`;
+    // Rita only discusses and refines: nothing from the report is carried out until I say so explicitly in this chat.
+    const rule = 'חשוב: אל תבצעי שום שינוי, שליחה או הגדרה מההמלצות עד שאכתוב במפורש שאני מאשר לבצע. עד אז רק הסבר, דיוק ועריכה של ההמלצות. לפני ביצוע תסכמי בדיוק מה ייעשה ותחכי לאישור.';
+    const message = sentFor === report.at ? t : `לגבי דוח משפך ההזמנות (${report.label}, ${when}):\n${t}\n\n${rule}\n\nהדוח שנתת:\n${report.text.slice(0, 4000)}`;
     window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } }));
     window.setTimeout(() => window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: message, scope } })), 150);
     setSentFor(report.at); setText('');
