@@ -1,6 +1,5 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
 import { useReportHeroSearchEmpty } from '@/lib/heroSearchAvailability';
-import { ClientsAddButton } from '@/components/leads/ClientsAddButton';
 import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
 import { CardToolButton, CardToolPanel, cardToolButtonClass, FitToScreenBottom, ChatsIcon, HousePlusIcon, PersonPlusIcon, SignaturePlusIcon, WhatsAppScanIcon } from '@/components/leads/cardTools/CardTools';
 import { RitaAutomationIcon } from '@/components/RitaAutomationIcon';
@@ -9,7 +8,7 @@ import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
-import { ImportSourcesPanel } from '@/components/import/ImportSourcesPanel';
+import { ImportSourcesPanel, type ImportSource } from '@/components/import/ImportSourcesPanel';
 const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
 const EmbeddedClientChat = lazy(() => import('@/pages/OmnichannelInbox'));
@@ -760,6 +759,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   useEffect(() => { if (lockedKind) setImportLeadKind(lockedKind); }, [lockedKind]);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [addVoterOpen, setAddVoterOpen] = useState(false);
+  const [importRequest, setImportRequest] = useState<{ key: ImportSource; n: number } | null>(null);
   useEffect(() => { if (addVoterOpen) window.scrollTo({ top: 0, behavior: 'smooth' }); }, [addVoterOpen]);
   const nestedMenuAtRef = useRef(0);
   useEffect(() => {
@@ -837,15 +837,20 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   // Listen for hero-emitted add events (the '+' button lives in PageHero now).
   useEffect(() => {
     const handler = (e: Event) => {
-      const action = (e as CustomEvent<{ action: 'manual' | 'import' | 'homely' | 'avatars' }>).detail?.action;
+      const detail = (e as CustomEvent<{ action: 'manual' | 'import' | 'import-source' | 'homely' | 'avatars'; source?: ImportSource }>).detail;
+      const action = detail?.action;
       if (action === 'manual') setAddVoterOpen(true);
-      else if (action === 'import') fileInputRef.current?.click();
+      else if (action === 'import' || (action === 'import-source' && detail?.source === 'excel')) fileInputRef.current?.click();
+      else if (action === 'import-source' && detail?.source) setImportRequest({ key: detail.source, n: Date.now() });
       else if (action === 'homely' && homelyConnected) handleHomelySync();
       else if (action === 'avatars') handleSyncProfilePictures();
     };
     window.addEventListener('leads:add', handler);
     return () => window.removeEventListener('leads:add', handler);
   }, [homelyConnected]);
+  // Add and import, side by side: the same pair on the empty page and under the closed cards.
+  const clientActions = <ImportSourcesPanel label={typeCopy.importLabel} plural={typeCopy.plural} onPickFile={() => fileInputRef.current?.click()} openSource={importRequest}
+    addButton={<Button size="lg" className="h-12 w-full gap-1.5 px-2 text-[17px] font-semibold" style={{ backgroundColor: 'hsl(var(--success))', color: '#fff' }} onClick={() => setAddVoterOpen(true)}><Plus className="h-5 w-5 shrink-0" />{typeCopy.addLabel}</Button>} />;
 
 
   useRealtimeSubscription('messages', [['lead-messages', selectedVoterId ?? '']]);
@@ -2377,19 +2382,14 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           {listEmpty && (() => {
             const hasFilter = !!search || interestFilter !== 'all' || cityFilter !== 'all' || statusFilter !== 'all' || profileFilter !== 'all';
             const accountIsEmpty = !isDemoMode && realTotalCount === 0 && !hasFilter;
+            // The same look with or without clients: the page's entity icon, the line, and both buttons under it.
+            const key: EntityIconKey = lockedKind === 'seller' ? 'sellers' : lockedKind === 'buyer' ? 'buyers' : lockedKind === 'landlord' ? 'landlords' : lockedKind === 'renter' ? 'renters' : 'clients';
+            const E = ENTITY_ICONS[key];
             return <div role="status" className="mx-auto flex w-full max-w-sm flex-col items-center px-6 py-16 text-center animate-fade-in">
-              {accountIsEmpty ? (() => {
-                // The page's own entity icon with its badge, in its global colors, no disc behind it.
-                const key: EntityIconKey = lockedKind === 'seller' ? 'sellers' : lockedKind === 'buyer' ? 'buyers' : lockedKind === 'landlord' ? 'landlords' : lockedKind === 'renter' ? 'renters' : 'clients';
-                const E = ENTITY_ICONS[key];
-                return <E.icon className={cn('mb-3 h-14 w-14', E.color)} strokeWidth={1} aria-hidden="true" />;
-              })() : <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-muted/40"><Search className="h-7 w-7 text-muted-foreground/40" /></div>}
+              <E.icon className={cn('mb-3 h-14 w-14', E.color)} strokeWidth={1} aria-hidden="true" />
               <p className="mb-1 text-base font-semibold text-foreground">{accountIsEmpty ? typeCopy.emptyLabel : typeCopy.noResultsLabel}</p>
-              {!accountIsEmpty && <p className="mb-4 text-sm leading-6 text-muted-foreground">נסו לשנות את הסינון או את החיפוש</p>}
-              {accountIsEmpty ? <div className="mt-3 flex w-full justify-center">
-                <ImportSourcesPanel label={typeCopy.importLabel} plural={typeCopy.plural} onPickFile={() => fileInputRef.current?.click()}
-                  addButton={<Button size="lg" className="h-12 w-full gap-1.5 px-2 text-[17px] font-semibold" style={{ backgroundColor: 'hsl(var(--success))', color: '#fff' }} onClick={() => setAddVoterOpen(true)}><Plus className="h-5 w-5 shrink-0" />{typeCopy.addLabel}</Button>} />
-              </div> : hasFilter && <Button size="sm" variant="outline" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>ניקוי הסינון</Button>}
+              {!accountIsEmpty && hasFilter && <button type="button" className="text-sm text-muted-foreground underline underline-offset-2" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>ניקוי הסינון</button>}
+              <div className="mt-3 flex w-full justify-center">{clientActions}</div>
             </div>;
           })()}
           {/* Every client list (one type or all clients) shows the expandable cards; the old rows table is gone. */}
@@ -2418,9 +2418,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
               onToggle={toggleOne}
               onOpenCard={openLeadCard} onOpenChange={setClientCardOpen}
             />
+            {/* Under the closed cards: add and import, as on the empty page. Hidden while a card is open, unless the plus menu asked for an import. */}
+            {(!clientCardOpen || importRequest) && !selectMode && !hasNextPage && !isLoading && <div className="flex justify-center px-4 pb-4 pt-5">{clientActions}</div>}
             {isFetchingNextPage && <p className="py-4 text-center text-sm text-muted-foreground">טוען עוד...</p>}
             {/* Always at the end of the list, hidden while a client card is open. */}
-            {!isLoading && !clientCardOpen && !selectMode && !hasNextPage && <ClientsAddButton label={lockedKind === 'seller' ? 'הוספת מוכר' : lockedKind === 'landlord' ? 'הוספת משכיר' : lockedKind === 'buyer' ? 'הוספת קונה' : lockedKind === 'renter' ? 'הוספת שוכר' : 'הוספת לקוח'} />}
           </div>}
           {hasNextPage && (
             <div className="px-4 py-2 border-t flex justify-center">
@@ -2431,7 +2432,6 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
           )}
         </CardContent>
       </Card>}
-      {!embeddedLeadId && !managedLeadOpen && !selectedVoterId && !clientCardOpen && listEmpty && !(ownerKind && ownerView === 'properties') && !(lockedKind === 'buyer' || lockedKind === 'renter') && <ClientsAddButton label={lockedKind === 'seller' ? 'הוסף מוכרים' : lockedKind === 'landlord' ? 'הוסף משכירים' : 'הוסף לקוחות'} />}
 
       {/* Communication Status Info Dialog */}
       <Dialog open={statusInfoOpen} onOpenChange={setStatusInfoOpen}>
