@@ -17,6 +17,16 @@ export const FIRST_CONTACT_WHATSAPP_V2 = `היי {{1}},
 ההרשמה והשימוש חינם, בלי מנוי ובלי כרטיס אשראי. רוצה להציץ?
 
 ריטה | TORAFF`;
+/** Personal version: {{3}} names how many of the broker's own listings are already in the account ("12 הנכסים שלך" or "הנכס שלך"),
+ *  and the header shows the same rotating A/B banner as the earlier version. */
+export const FIRST_CONTACT_WHATSAPP_V4 = `היי {{1}},
+
+ראיתי את המודעה שלך ב{{2}} והכנתי לך חשבון מוכן במערכת AI למתווכים, עם {{3}} כבר בפנים.
+
+ההרשמה והשימוש חינם, בלי מנוי ובלי כרטיס אשראי. רוצה להציץ?
+
+ריטה | TORAFF`;
+export const listingsPhrase = (count: number) => count > 1 ? `${count} הנכסים שלך` : 'הנכס שלך';
 export const FIRST_CONTACT_V2_BUTTONS = ['כן, בטח', 'אולי בפעם אחרת', 'הסרה'] as const;
 /** Feminine variant, used only when the recipient's saved gender is female (never inferred from names). */
 export const FIRST_CONTACT_WHATSAPP_FEMALE = FIRST_CONTACT_WHATSAPP.replace('פשוט השב ״כן״', 'פשוט השיבי ״כן״');
