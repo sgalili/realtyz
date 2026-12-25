@@ -17,6 +17,8 @@ import { Table } from '@/components/ui/table';
 import PublicAdHeading from '@/components/public/PublicAdHeading';
 import { FixedTablePanel, HorizontalTableScroll } from '@/components/ui/horizontal-table-scroll';
 import { Fragment, useEffect, useMemo, useState, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
+import { labelsBottom } from '@/lib/stickyLabels';
 import { returnState } from "@/lib/returnNav";
 import { useExclusiveExpansion } from '@/hooks/useExclusiveExpansion';
 import StandardPropertyCard from '@/components/public/StandardPropertyCard';
@@ -788,11 +790,22 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   });
   useEffect(() => { if (!expandedCardKey) setEditingCardId(null); }, [expandedCardKey]);
   // An opened card's details start at the top of the screen, with nothing of the card row above them.
+  // Grid: the open card stands alone, its title and price right under the deal tabs; closing it returns to the same card in the grid.
+  const lastOpenedCard = useRef<string | null>(null);
   useEffect(() => {
-    if (!expandedCardKey) return;
-    const timer = window.setTimeout(() => document.querySelector<HTMLElement>('[data-expanded-card]')?.scrollIntoView({ block: 'start', behavior: 'smooth' }), 80);
-    return () => window.clearTimeout(timer);
+    if (!expandedCardKey) {
+      const key = lastOpenedCard.current; lastOpenedCard.current = null;
+      if (key) window.setTimeout(() => document.querySelector<HTMLElement>(`[data-grid-card="${CSS.escape(key)}"]`)?.scrollIntoView({ block: 'center' }), 60);
+      return;
+    }
+    lastOpenedCard.current = expandedCardKey;
+    const pin = () => { const el = document.querySelector<HTMLElement>('[data-expanded-card]'); if (!el) return; window.scrollTo({ top: Math.max(0, window.scrollY + el.getBoundingClientRect().top - Math.max(0, labelsBottom()) - 10) }); };
+    const timers = [40, 300].map(d => window.setTimeout(pin, d));
+    return () => timers.forEach(clearTimeout);
   }, [expandedCardKey]);
+  // The view switch sits in the deal tabs' row in both views, when the page has that row.
+  const [tabsToggleSlot, setTabsToggleSlot] = useState<Element | null>(null);
+  useEffect(() => { setTabsToggleSlot(document.querySelector('[data-sticky-labels] [data-view-toggle-slot]')); }, []);
   const handleSelect = async (r: UnifiedResult) => {
     if (r.localId) {
       navigate(`/properties/${r.localId}`, { state: { propertySnapshot: r, returnTo: '/properties' } });
@@ -1050,14 +1063,15 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
       <BrokerOnboardingCue key={activeWorkspaceId} workspaceId={activeWorkspaceId} />
 
       {/* Compact unified control bar */}
-      <div className="relative z-40 !mb-[-2px] shrink-0">
+      <div className={`relative z-40 !mb-[-2px] shrink-0 ${brokersOnly && !searchOpen && !demo && tabsToggleSlot ? 'hidden' : ''}`}>
 
 
 
         {/* Row 1 — [magnify][search field, collapsed by default] ⇢ [sort][select][count][view] */}
         <div data-testid="property-filter-row" className={`flex min-h-11 flex-nowrap items-center gap-1 ${brokersOnly && !searchOpen ? 'pb-[10px]' : demo ? 'pb-[5px]' : ''}`}>
             {/* The view switch sits on the right of the rotating tips' row; the table mode portals its switch here too. */}
-            <span data-view-toggle-slot className="order-1 flex min-w-9 shrink-0 justify-center">{results.length > 0 && viewMode === 'grid' && <ViewModeSwitch isGrid onToggle={() => setViewMode('table')} />}</span>
+            <span data-view-toggle-slot className="order-1 flex min-w-9 shrink-0 justify-center">{results.length > 0 && viewMode === 'grid' && !tabsToggleSlot && <ViewModeSwitch isGrid onToggle={() => setViewMode('table')} />}</span>
+            {results.length > 0 && viewMode === 'grid' && tabsToggleSlot && createPortal(<ViewModeSwitch isGrid onToggle={() => setViewMode('table')} />, tabsToggleSlot)}
             {/* Brokers-only: the rotating tips live on the dashboard only; this keeps the two icon buttons apart. */}
             {brokersOnly && !searchOpen && <div className="order-2 min-w-0 flex-1" />}
             {/* Commissions shortcut: every saved property still missing commissions. */}
@@ -1332,12 +1346,13 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
               />
             ) : (
               <div className="property-card-grid">
-                {pagedResults.map((r) => (
+                {pagedResults.map((r) => (expandedCardKey && expandedCardKey !== r.key) ? null : (
                   <Fragment key={r.key}>
-                  <StandardPropertyCard
+                  {expandedCardKey !== r.key && <div data-grid-card={r.key} className="min-w-0"><StandardPropertyCard
                     card={managedCard(r)}
                     signedIn
-                    isMine={!!r.localId}
+                    large
+                    isMine={false}
                     expanded={r.localId ? expandedCardKey === r.key : undefined}
                     onOpen={() => (multiSelectMode && r.localId ? toggleSelectedListing(r.localId) : r.localId ? setExpandedCardKey(k => k === r.key ? null : r.key) : handleSelect(r))}
                     showContact={!!r.localId}
@@ -1348,7 +1363,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                         {r.localId && !brokersOnly ? <QuickPublicPromotion ids={[r.localId]} compact onPublished={markPublished} /> : null}
                       </div>
                     ) : null}
-                  />
+                  /></div>}
                   {r.localId && (() => { const card = managedCard(r); const localId = r.localId; const title = card.title || 'נכס'; return (
                     <div id={`profile-property-${card.id}`} data-expanded-card={expandedCardKey === r.key || undefined} className="col-span-full min-w-0 scroll-mt-20">
                       <AnimatedExpansion natural open={expandedCardKey === r.key}>
