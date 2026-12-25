@@ -856,7 +856,7 @@ const buildFallbackFirstComment = (listing: CampaignListing | null) => {
   const keywordLine = buildFirstCommentKeywordLine(listing);
   const propertyPhrase = rooms ? `דירת ${rooms} ב${location}` : `נכס ב${location}`;
   const variants = [
-    `${propertyPhrase} — הזדמנות שכדאי לראות.`,
+    `${propertyPhrase}, הזדמנות שכדאי לראות.`,
     `${propertyPhrase} עם מיקום נכון ופוטנציאל אמיתי.`,
     `${propertyPhrase} שמשלב מיקום ואופי, שווה ביקור.`,
   ];
@@ -981,13 +981,13 @@ const InlineComposer = ({
   // Always in first-person ("דברו איתי") per brand voice.
   const WA_CTA_VARIANTS = [
     'דברו איתי בוואטסאפ 👇',
-    'לפרטים נוספים — דברו איתי כאן:',
+    'לפרטים נוספים, דברו איתי כאן:',
     'מוזמנים לפנות אליי ישירות בוואטסאפ:',
     'רוצה לשמוע עוד? דברו איתי:',
-    'לתיאום ביקור — דברו איתי בוואטסאפ:',
+    'לתיאום ביקור, דברו איתי בוואטסאפ:',
     'שולחים הודעה ומדברים איתי:',
     'קופצים לוואטסאפ ומדברים איתי:',
-    'הכי מהיר בוואטסאפ — דברו איתי:',
+    'הכי מהיר בוואטסאפ, דברו איתי:',
   ] as const;
   const pickWaCtaOpener = () => {
     try {
@@ -1082,13 +1082,13 @@ const InlineComposer = ({
       const pricingFrames = ['ציון מחיר ישיר', 'מחיר כיתרון יחס שכונתי', 'מחיר כסיפור הזדמנות', 'מחיר ללא קישוט עם הקשר שוק'];
       const pick = <T,>(arr: T[]) => arr[Math.floor(Math.random() * arr.length)];
       const hint = [
-        `וריאציה ${variant} מתוך ${variants} — כתוב גרסה אחרת לחלוטין בזווית, פתיחה, מבנה וניסוח. אסור לחזור על משפטי פתיחה או על אותה ה-CTA של הוריאציות הקודמות.`,
+        `וריאציה ${variant} מתוך ${variants}, כתוב גרסה אחרת לחלוטין בזווית, פתיחה, מבנה וניסוח. אסור לחזור על משפטי פתיחה או על אותה ה-CTA של הוריאציות הקודמות.`,
         `מבנה נדרש לוריאציה זו: ${pick(structures)}.`,
         `פתיחה: התחל ב"${pick(greetings)}…" (אל תחזור על פתיחה זהה בין וריאציות).`,
         `הצגת מחיר: ${pick(pricingFrames)}.`,
         `CTA לסיום: ${pick(ctas)}.`,
         'טון אנושי וגולמי של מתווך אמיתי: ללא ניסוחים גנריים, ללא הצפת אמוג׳ים, ללא חתימה מלאכותית. אסור להעתיק משפטים שלמים מוריאציות אחרות.',
-        'אקראיות מבנית: ערבב סדר פסקאות, אורכי משפט, ובחירת אמוג׳ים (0–3 לכל הקמפיין). אסור שתי וריאציות יחלקו מבנה פסקה זהה — חובה לעמוד במדיניות אנטי-ספאם של פייסבוק.',
+        'אקראיות מבנית: ערבב סדר פסקאות, אורכי משפט, ובחירת אמוג׳ים (0–3 לכל הקמפיין). אסור שתי וריאציות יחלקו מבנה פסקה זהה, חובה לעמוד במדיניות אנטי-ספאם של פייסבוק.',
       ].join('\n');
       setCustomInstructions((prev) => (prev && prev.includes('אנטי-ספאם') ? prev : (prev ? `${prev}\n\n${hint}` : hint)));
     }
@@ -1794,7 +1794,7 @@ const InlineComposer = ({
       }
     } catch (err: any) {
       console.error('[CampaignCenter] media upload failed', err);
-      toast.error('העלאת הקובץ נכשלה — לא יישמר בטיוטה');
+      toast.error('העלאת הקובץ נכשלה, לא יישמר בטיוטה');
     }
   };
 
@@ -1956,12 +1956,12 @@ const InlineComposer = ({
         const { data, error } = await supabase.functions.invoke('generate-content', {
           body: {
             purpose: 'first_comment',
-            topic: 'תגובה ראשונה לקמפיין שיווקי של פלטפורמת TORAFF — שתי שורות בלבד',
+            topic: 'תגובה ראשונה לקמפיין שיווקי של פלטפורמת TORAFF, שתי שורות בלבד',
             platform: channel.id,
             customInstructions: [
               'כתוב תגובה ראשונה (First Comment) בשתי שורות בלבד, בעברית, פונה ישירות לסוכן נדל"ן.',
               'שורה 1: משפט אחד קצר שממשיך את הכאב מהקמפיין ומזמין לשיחת זום של 15 דקות. מקסימום 14 מילים.',
-              'שורה 2: הזמנה להמשיך בוואטסאפ עם הצוות (בלי לכתוב קישור — המערכת מוסיפה אותו).',
+              'שורה 2: הזמנה להמשיך בוואטסאפ עם הצוות (בלי לכתוב קישור, המערכת מוסיפה אותו).',
               'אסור: אמוג\'י יותר מאחד בשורה, האשטגים, סוגריים מרובעים, מחירים שלא במאגר הידע, רישיון תיווך, חתימת מתווך.',
               postBody ? `גוף הקמפיין להקשר בלבד, אל תחזור עליו: """${postBody.slice(0, 600)}"""` : '',
             ].filter(Boolean).join('\n\n'),
@@ -1992,19 +1992,19 @@ const InlineComposer = ({
           ].filter(Boolean).join(' | ')
         : '';
       const styleInstructions = [
-        'כתוב את התגובה הראשונה (First Comment) לקמפיין נדל"ן — פורמט קצר וקפדני של שתי שורות בלבד.',
+        'כתוב את התגובה הראשונה (First Comment) לקמפיין נדל"ן, פורמט קצר וקפדני של שתי שורות בלבד.',
         'מבנה מחייב, בדיוק שתי שורות ותו לא:',
         'שורה 1: משפט אחד ישיר ופשוט על הנכס, מקסימום 10 מילים בסך הכל. בלי מילות מילוי, בלי הקדמות, בלי אימוג\'ים, בלי בולטים, בלי סוגריים מרובעים.',
         `שורה 2: שורת מילות מפתח בדיוק זו, מופרדת בקווים אנכיים (|), ללא שינוי סדר או תוכן: ${keywordLine}`,
         listingFacts ? `פרטים יבשים של הנכס להישען עליהם בלבד (אסור להמציא נתונים שלא מופיעים כאן): ${listingFacts}` : '',
         'אסור בהחלט: יותר משתי שורות, פסקאות תיאור ארוכות, בולטים (✅/📍/💰/📞), אימוג\'ים בכלל, כוכביות, האשטגים, em-dash, מקפים כפולים (--), סוגריים מרובעים, או placeholders.',
         'אסור בתכלית האיסור: חתימה, שם המתווך, טלפון, רישיון תיווך, או פרטי יצירת קשר. התגובה חייבת להסתיים בשורת מילות המפתח.',
-        postBody ? `לצורך הקשר בלבד, גוף הקמפיין הראשי שכבר נוצר — אל תחזור עליו: """${postBody.slice(0, 600)}"""` : '',
+        postBody ? `לצורך הקשר בלבד, גוף הקמפיין הראשי שכבר נוצר, אל תחזור עליו: """${postBody.slice(0, 600)}"""` : '',
       ].filter(Boolean).join('\n\n');
       const { data, error } = await supabase.functions.invoke('generate-content', {
         body: {
           purpose: 'first_comment',
-          topic: 'תגובה ראשונה קצרה לקמפיין נדל"ן — שתי שורות בלבד',
+          topic: 'תגובה ראשונה קצרה לקמפיין נדל"ן, שתי שורות בלבד',
           platform: channel.id,
           customInstructions: styleInstructions,
           selectedListingId: selectedListingId || undefined,
@@ -2634,7 +2634,7 @@ const InlineComposer = ({
                     key={att.url || att.name || i}
                     data-thumbnail-index={i}
                     className={cn('relative shrink-0 rounded-sm transition-transform motion-reduce:transition-none', isCover && 'z-10', thumbnailTarget === i && 'ring-2 ring-primary')}
-                    title={isCover ? 'תמונה ראשית — גרור תמונה לכאן כדי להחליף' : 'גרור לשינוי סדר'}
+                    title={isCover ? 'תמונה ראשית, גרור תמונה לכאן כדי להחליף' : 'גרור לשינוי סדר'}
                   >
                     {isImage ? (
                       <button
@@ -3896,7 +3896,7 @@ const ConfirmDispatchDialog = ({
           const when = new Date(scheduledAt).toLocaleString('he-IL');
           toast.success(`הקמפיין תוזמן ל-${when} · ${targets.length} יעד(ים) · ${Math.max(0, groupIds.length - queuedGroups)} קבוצות${reachNote}`);
         } else if (duplicateOnly) {
-          toast.info((results[0]?.data as any)?.message || 'הקמפיין הזה כבר פורסם — לא נשלח שוב.');
+          toast.info((results[0]?.data as any)?.message || 'הקמפיין הזה כבר פורסם, לא נשלח שוב.');
         } else if (groupIds.length > 0 && queuedGroups === 0 && groupFailures.length === 0) {
           toast.success(`הקמפיין שותף בהצלחה ב-${groupIds.length} קבוצות${reachNote}`);
         } else if (groupIds.length > 0 && queuedGroups === 0 && groupFailures.length > 0) {
@@ -4358,7 +4358,7 @@ const GlobalSocialFeed = ({
       <button
         type="button"
         onClick={handleClick}
-        title={isConnected ? label : `${label} — לחץ לחיבור`}
+        title={isConnected ? label : `${label}, לחץ לחיבור`}
         aria-label={isConnected ? label : `חבר ${label}`}
         className={cn(
           'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap transition-opacity min-w-0',
@@ -5709,7 +5709,7 @@ const PublishedFeed = ({
         console.warn('[campaign] manual facebook sync failed', err);
         // A raw network/edge crash while already connected is also transient.
         if (facebookIsLive()) {
-          toast.message('רענון הקמפיינים נדחה לרגע — החיבור נשמר', { id: toastId });
+          toast.message('רענון הקמפיינים נדחה לרגע, החיבור נשמר', { id: toastId });
         } else {
           setFacebookSyncWarning('רענון הקמפיינים לא הושלם כרגע. החיבור נשמר והקמפיינים הקיימים נשארו ללא שינוי.');
           toast.warning('החיבור נשמר. הרענון לא הושלם כרגע.', { id: toastId });
@@ -6360,10 +6360,10 @@ const PublishedFeed = ({
             <p className="min-w-0 truncate text-xs text-muted-foreground">
               {extSync.state === 'running' && 'מסנכרן קמפיינים מעמוד הפייסבוק…'}
               {extSync.state === 'done' && `סונכרנו ${extSync.count} קמפיינים בהצלחה`}
-              {extSync.state === 'no_extension' && 'סנכרון הקמפיינים אינו זמין כרגע — בדקו את חיבור הפייסבוק'}
-              {extSync.state === 'empty' && 'לא נמצאו קמפיינים — בדקו את החיבור והגישה לדף הפייסבוק'}
+              {extSync.state === 'no_extension' && 'סנכרון הקמפיינים אינו זמין כרגע, בדקו את חיבור הפייסבוק'}
+              {extSync.state === 'empty' && 'לא נמצאו קמפיינים, בדקו את החיבור והגישה לדף הפייסבוק'}
               {extSync.state === 'error' && 'הסנכרון לא הושלם, נסה שוב'}
-              {extSync.state === 'timeout' && 'הסנכרון ארך יותר מדי זמן — נסה שוב'}
+              {extSync.state === 'timeout' && 'הסנכרון ארך יותר מדי זמן, נסה שוב'}
             </p>
           </div>
           {extSync.state !== 'running' ? (
@@ -8808,7 +8808,7 @@ const CampaignCenter = () => {
               imageCount={media.length}
               groupIds={groupIds}
               groupMeta={historyGroupMeta}
-              groupEmptyLabel="ללא קבוצות — פרסום לעמוד בלבד"
+              groupEmptyLabel="פרסום לעמוד בלבד"
               status="scheduled"
               countdownIso={r.sent_at}
               details={r._seriesSlots && (

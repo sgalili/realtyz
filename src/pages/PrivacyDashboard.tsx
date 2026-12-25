@@ -101,7 +101,7 @@ export default function PrivacyDashboard() {
         targetId: lead.id,
         details: { full_name: lead.full_name, phone_last4: lead.phone_number?.slice(-4) },
       });
-      toast.success('הייצוא הושלם — הקובץ ירד למחשב');
+      toast.success('הייצוא הושלם, הקובץ ירד למחשב');
     } catch (e: any) {
       toast.error('שגיאה בייצוא: ' + (e?.message ?? 'שגיאה לא ידועה'));
     } finally {

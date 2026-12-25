@@ -84,7 +84,7 @@ export function MetaWhatsAppAuthCard() {
 
   const statusBadge = useMemo(() => {
     if (cfg?.authorized) return { label: 'מאושר ומחובר', className: 'bg-green-600 text-white' };
-    if (needsPinOnly) return { label: 'מאומת — נדרש PIN', className: 'bg-emerald-600 text-white' };
+    if (needsPinOnly) return { label: 'מאומת, נדרש PIN', className: 'bg-emerald-600 text-white' };
     if (cfg?.code_verification_status === 'PENDING') return { label: 'ממתין לקוד אימות', className: 'bg-amber-500 text-white' };
     if (cfg?.phone_number_id) return { label: 'ממתין לאישור', className: 'bg-slate-500 text-white' };
     return { label: 'לא מוגדר', className: 'bg-emerald-50 text-emerald-700 border border-emerald-200' };

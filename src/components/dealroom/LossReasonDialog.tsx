@@ -57,7 +57,7 @@ export function LossReasonDialog({ leadId, outcome, open, onOpenChange, onSaved 
       .eq('id', leadId);
     setSaving(false);
     if (error) { toast.error('שמירה נכשלה: ' + error.message); return; }
-    toast.success('נשמר. תודה — זה משפר את ההמלצות');
+    toast.success('נשמר. תודה, זה משפר את ההמלצות');
     qc.invalidateQueries({ queryKey: ['outcome-intelligence'] });
     qc.invalidateQueries({ queryKey: ['deal-room-leads'] });
     qc.invalidateQueries({ queryKey: ['leads'] });

@@ -247,7 +247,7 @@ export function CustomGroupsQuickShare({
     if (picked.size === 0 || !workspaceOwnerId) return;
     const text = ensureCanonicalFooter((body ?? '').trim());
     if (!text) {
-      toast.error('אין טקסט לפרסום — חולל קודם תוכן');
+      toast.error('אין טקסט לפרסום, חולל קודם תוכן');
       return;
     }
     const { data: { user } } = await supabase.auth.getUser();
@@ -273,7 +273,7 @@ export function CustomGroupsQuickShare({
           slotIndex: baseSlot++,
         });
       }
-      toast.success(`${toStage.length} קבוצות נוספו לתור — תיפתחנה אחת-אחת`);
+      toast.success(`${toStage.length} קבוצות נוספו לתור, תיפתחנה אחת-אחת`);
       setPicked(new Set());
     } catch (e: any) {
       toast.error(`שגיאה בהוספה לתור: ${e?.message ?? e}`);
@@ -302,7 +302,7 @@ export function CustomGroupsQuickShare({
       setTimeout(() => setJustCopiedId(null), 2500);
       toast.success('הטקסט והקישור הועתקו! הדבק בקבוצה, המתן 2 שניות לטעינת התמונות (Link Preview), ומחק את שורת הקישור מהטקסט למראה נקי לפני הלחיצה על פרסם.');
     } catch {
-      toast.error('העתקה נכשלה — העתק ידנית');
+      toast.error('העתקה נכשלה, העתק ידנית');
     }
     window.open(url, '_blank', 'width=1200,height=800,noopener,noreferrer');
     await (supabase as any)
@@ -367,7 +367,7 @@ export function CustomGroupsQuickShare({
 
   const handleRegenerate = async (g: CustomGroup, row: QueuedRow | null) => {
     if (!(body ?? '').trim()) {
-      toast.error('אין תוכן זמין לחידוש — חולל קודם קמפיין בסיסי');
+      toast.error('אין תוכן זמין לחידוש, חולל קודם קמפיין בסיסי');
       return;
     }
     setRegeneratingId(g.id);
@@ -375,7 +375,7 @@ export function CustomGroupsQuickShare({
       // Pass a fresh seed so the AI returns a different phrasing each click.
       const composed = await composeDraftForGroup(g, `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`);
       if (!composed) {
-        toast.error('חידוש נכשל — נסה שוב');
+        toast.error('חידוש נכשל, נסה שוב');
         return;
       }
       setDraftById((d) => ({ ...d, [g.id]: composed }));

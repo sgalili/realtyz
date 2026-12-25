@@ -83,7 +83,7 @@ export function CampaignHistoryList() {
                 meta={groupMeta}
                 results={results}
                 defaultState={failed ? 'failed' : 'published'}
-                emptyLabel="פורסם לעמוד בלבד (ללא קבוצות)"
+                emptyLabel="פורסם לעמוד בלבד"
               />
               <p className="mt-1 text-xs text-muted-foreground">
                 {new Date(r.sent_at || r.created_at).toLocaleString('he-IL')}

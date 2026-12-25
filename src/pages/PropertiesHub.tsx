@@ -257,8 +257,8 @@ export default function PropertiesHub() {
       <Tabs defaultValue="homely" className="w-full">
         <TabsList className="grid w-full sm:w-auto sm:inline-grid grid-cols-3 sm:grid-cols-3">
           <TabsTrigger value="homely">מאגר Homely חי</TabsTrigger>
-          <TabsTrigger value="yad2">Yad2 — דופק שוק</TabsTrigger>
-          <TabsTrigger value="nadlan">נדל״ן — אנליטיקה</TabsTrigger>
+          <TabsTrigger value="yad2">Yad2, דופק שוק</TabsTrigger>
+          <TabsTrigger value="nadlan">נדל״ן, אנליטיקה</TabsTrigger>
         </TabsList>
 
         <TabsContent value="homely" className="mt-6"><HomelyPanel /></TabsContent>

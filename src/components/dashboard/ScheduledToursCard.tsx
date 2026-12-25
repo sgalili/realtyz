@@ -341,7 +341,7 @@ export function ScheduledToursCard({
           message:
             `שלום ${tour.client_name || ''}, זו ריטה מהמשרד 🙂\n` +
             `הסיור ב${where} בתאריך ${formatWhen(tour.scheduled_at)} בוטל.\n` +
-            `נשמח לתאם מועד חדש — אפשר להשיב כאן.`,
+            `נשמח לתאם מועד חדש, אפשר להשיב כאן.`,
           ...(ownerId ? { tenant_id: ownerId } : {}),
         },
       });

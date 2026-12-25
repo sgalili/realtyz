@@ -34,7 +34,7 @@ export function DemoModeToggle({ className, variant = 'pill' }: DemoModeTogglePr
     // Intentionally no toast — silent toggle per UX request.
   };
 
-  const titleText = isDemoMode ? 'מצב דמו פעיל — נתוני הדגמה' : 'מצב דמו כבוי — נתונים אמיתיים';
+  const titleText = isDemoMode ? 'מצב דמו פעיל, נתוני הדגמה' : 'מצב דמו כבוי, נתונים אמיתיים';
 
   if (variant === 'hero') {
     return (

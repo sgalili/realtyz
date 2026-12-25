@@ -12,7 +12,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { sqlNull } from '@/lib/sqlNull';
 
 const STATUS: Record<string, string> = {
-  received: 'התקבלה', initial_review: 'בבדיקה ראשונית', upheld: 'התקבלה – הוחזר', rejected: 'נדחתה',
+  received: 'התקבלה', initial_review: 'בבדיקה ראשונית', upheld: 'התקבלה, הוחזר', rejected: 'נדחתה',
   appealed: 'בערעור', appeal_upheld: 'ערעור: התקבלה', appeal_rejected: 'ערעור: נדחתה',
 };
 const REASONS = ['פרטים שגויים / מספר לא תקין', 'פנייה כפולה', 'לא מתעניין אמיתי', 'ספאם או פנייה אוטומטית', 'אחר'];

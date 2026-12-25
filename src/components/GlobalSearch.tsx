@@ -281,8 +281,8 @@ export function GlobalSearch({ open: openProp, onOpenChange }: GlobalSearchProps
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder={listingsEnabled
-              ? 'חיפוש בכל המערכת — לקוחות, נכסים, פניות, פגישות, הודעות...'
-              : 'חיפוש בכל המערכת — לקוחות, פניות, פגישות, הודעות...'}
+              ? 'חיפוש בכל המערכת, לקוחות, נכסים, פניות, פגישות, הודעות...'
+              : 'חיפוש בכל המערכת, לקוחות, פניות, פגישות, הודעות...'}
             className="border-0 focus-visible:ring-0 h-12 text-base"
             autoFocus
            />
@@ -362,7 +362,7 @@ export function GlobalSearchTrigger({ className }: GlobalSearchTriggerProps) {
       >
         <Search className="h-4 w-4 text-muted-foreground" />
         <span className="flex-1 text-right">
-          {listingsEnabled ? 'חיפוש גלובלי — לקוחות, נכסים, שיחות' : 'חיפוש גלובלי — לקוחות, שיחות'}
+          {listingsEnabled ? 'חיפוש גלובלי, לקוחות, נכסים, שיחות' : 'חיפוש גלובלי, לקוחות, שיחות'}
         </span>
         <kbd className="hidden sm:inline-flex text-[10px] bg-muted px-1.5 py-0.5 rounded font-mono">⌘K</kbd>
       </button>

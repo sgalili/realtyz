@@ -79,7 +79,7 @@ export function UdiIntelligenceCard() {
     const body =
       s.interaction_outcome === 'Ghosted'
         ? `${firstName}, רק רציתי לוודא שלא פספסתי אותך. יש משהו ספציפי שאתה מחפש או שאשלח כמה אופציות חדשות שנכנסו השבוע?`
-        : `${firstName}, חשבתי עליך — רוצה שנקבע סיור קצר בנכס מתאים השבוע?`;
+        : `${firstName}, חשבתי עליך, רוצה שנקבע סיור קצר בנכס מתאים השבוע?`;
     const { error } = await (supabase as any).from('autopilot_queue').insert({
       user_id: user.id,
       lead_id: s.lead_id,

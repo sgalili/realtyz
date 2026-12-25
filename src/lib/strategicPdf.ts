@@ -179,7 +179,7 @@ export async function createStrategicPdf(data: StrategicPdfData) {
   roundedRect(ctx, 1090, 815, 70, 80, 14);
   ctx.fill();
   rtl('💡', 1140, 868, 32, '#ffffff', 800);
-  rtl('זוהתה מגמת עליה בשיח סביב יוקר המחיה — חיזוק מסרים חברתיים יכול להניב +2.4 עסקאות פוטנציאליים.', 1070, 862, 22, navy, 800);
+  rtl('זוהתה מגמת עליה בשיח סביב יוקר המחיה, חיזוק מסרים חברתיים יכול להניב +2.4 עסקאות פוטנציאליים.', 1070, 862, 22, navy, 800);
 
   // ===== AI STRATEGY =====
   rtl('המלצות אסטרטגיות מבוססות AI', 1160, 955, 32, navy, 900);
@@ -195,7 +195,7 @@ export async function createStrategicPdf(data: StrategicPdfData) {
   });
 
   // ===== FORECAST =====
-  rtl('תחזית 14 ימים — מסלול לעמידה ביעד', 1160, 1255, 28, navy, 900);
+  rtl('תחזית 14 ימים, מסלול לעמידה ביעד', 1160, 1255, 28, navy, 900);
   // Forecast box
   ctx.fillStyle = '#ffffff';
   ctx.strokeStyle = silver;

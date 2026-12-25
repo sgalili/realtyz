@@ -154,7 +154,7 @@ export function AgentPersonaPanel() {
                 id="vt-bio"
                 value={bio}
                 onChange={(e) => setBio(e.target.value)}
-                placeholder="קצת עליי כסוכן/ת — שנות ניסיון, אזורי התמחות, הסמכות..."
+                placeholder="קצת עליי כסוכן/ת, שנות ניסיון, אזורי התמחות, הסמכות..."
                 className="min-h-[100px] text-sm"
                 maxLength={1500}
               />

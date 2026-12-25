@@ -79,8 +79,8 @@ export function BrightDataHeroPill() {
         type="button"
         dir="rtl"
         onClick={() => setUsageOpen(true)}
-        title="יתרת ארנק Bright Data — לחצו לפירוט צריכה ועלויות"
-        aria-label="יתרת ארנק Bright Data — פתיחת פירוט צריכה ועלויות"
+        title="יתרת ארנק Bright Data, לחצו לפירוט צריכה ועלויות"
+        aria-label="יתרת ארנק Bright Data, פתיחת פירוט צריכה ועלויות"
         className={cn(
           'inline-flex items-center gap-1.5 rounded-md px-1.5 py-0.5 text-[12px] font-semibold text-white no-underline transition-opacity hover:opacity-80',
         )}

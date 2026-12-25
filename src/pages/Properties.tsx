@@ -618,7 +618,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
     setCompletedResults(null);
     setSearching(false);
     setSearchProgress(null);
-    toast.info('החיפוש בוטל — מוצגות התוצאות שנמצאו עד כה');
+    toast.info('החיפוש בוטל, מוצגות התוצאות שנמצאו עד כה');
   }, []);
 
 
@@ -731,13 +731,13 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
         }
         if (localId) {
           defaultPoolRef.current.clear();
-          setYad2Status({ step: 4, label: data?.cached ? 'הנכס נטען מהמאגר השמור' : 'הנכס יובא בהצלחה — פותח את כרטיס הנכס', tone: 'ok' });
+          setYad2Status({ step: 4, label: data?.cached ? 'הנכס נטען מהמאגר השמור' : 'הנכס יובא בהצלחה, פותח את כרטיס הנכס', tone: 'ok' });
           queryClient.invalidateQueries({ queryKey: ['properties-search'] });
           setQ('');
           navigate(`/properties/${localId}`, { state: { returnTo: '/properties' } });
           return;
         }
-        setYad2Status({ step: 3, label: 'הנכס נסרק אך לא נשמר במאגר — נסה שוב', tone: 'error' });
+        setYad2Status({ step: 3, label: 'הנכס נסרק אך לא נשמר במאגר, נסה שוב', tone: 'error' });
       } catch (e: any) {
         setYad2Status({ step: 0, label: 'ייבוא מיד2 נכשל: ' + String(e?.message ?? 'שגיאה'), tone: 'error' });
       } finally {

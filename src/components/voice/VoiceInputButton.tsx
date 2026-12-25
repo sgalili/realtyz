@@ -47,7 +47,7 @@ export function VoiceInputButton({
       onClick={() => { void rec.toggle(); }}
       disabled={disabled || rec.isTranscribing}
       aria-label={rec.isRecording ? 'עצור הקלטה ותמלל' : 'הקלטה קולית'}
-      title={title ?? (rec.isRecording ? `מקליט… ${rec.seconds}s — לחצו לסיום` : 'דיבור לטקסט')}
+      title={title ?? (rec.isRecording ? `מקליט… ${rec.seconds}s, לחצו לסיום` : 'דיבור לטקסט')}
       className={cn(
         'shrink-0 inline-flex items-center justify-center rounded-full transition-colors',
         dim,

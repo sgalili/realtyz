@@ -919,7 +919,7 @@ const ApiSettings = () => {
         </div>
       </SectionShell>
 
-      <SectionShell title="Virtual Twin · התאומה הדיגיטלית" subtitle="טון, ביו ופילוסופיית מכירה — ה-AI ינסח כמוך">
+      <SectionShell title="Virtual Twin · התאומה הדיגיטלית" subtitle="טון, ביו ופילוסופיית מכירה, ה-AI ינסח כמוך">
         <AgentPersonaPanel />
       </SectionShell>
 
@@ -1102,7 +1102,7 @@ const ApiSettings = () => {
               />
             </div>
             <div className="space-y-1">
-              <Label className="text-xs">סיסמה {homelyHasPassword && <span className="text-muted-foreground">(שמורה — מלאי רק כדי להחליף)</span>}</Label>
+              <Label className="text-xs">סיסמה {homelyHasPassword && <span className="text-muted-foreground">(שמורה, מלאי רק כדי להחליף)</span>}</Label>
               <Input
                 type="password"
                 dir="ltr"
