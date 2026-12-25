@@ -23,6 +23,8 @@ import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { detectActionSuggestion } from '@/lib/actionSuggestions';
 import { CalendarPlus } from 'lucide-react';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
+import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
+import { fetchRitaLiveHistory, mergeRitaHistory } from '@/lib/ritaLiveHistory';
 import { waMessageText } from '@/lib/waMessagePreview';
 import { useChatReceipts } from '@/hooks/useChatReceipts';
 import { providerDeliveryStatus, unreadIncoming } from '@/lib/chatReceipts';
@@ -290,6 +292,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   const attachmentInputRef = useRef<HTMLInputElement>(null);
   const queryClient = useQueryClient();
   const { user } = useAuth();
+  const ritaHistory = useSuperAdminGate();
   const activeWorkspaceOwnerId = useActiveWorkspaceOwnerId();
   const workspaceScope = activeWorkspaceOwnerId ?? user?.id ?? null;
   const navigate = useNavigate();
@@ -791,7 +794,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   };
 
   const { data: dbChatMessages } = useQuery({
-    queryKey: ['chat-messages', workspaceScope, selectedVoterId, selectedThread.ids.join(','), selectedThread.phones.join(',')],
+    queryKey: ['chat-messages', workspaceScope, ritaHistory.enabled, selectedVoterId, selectedThread.ids.join(','), selectedThread.phones.join(',')],
     enabled: !!selectedVoterId && !isDemoMode && !!workspaceScope,
     staleTime: 5000,
     refetchInterval: 15000,
@@ -816,6 +819,16 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
             selectedThread.phones.includes((m.metadata as any)?.sender_phone)
           )
         );
+      }
+      // Rita's own WhatsApp conversation with this person lives apart: a Super Admin in their own workspace sees it here too.
+      if (ritaHistory.enabled && workspaceScope === user?.id) {
+        let phones: string[] = [...selectedThread.phones];
+        if (selectedThread.ids.length) {
+          const { data: rows } = await (supabase.from('leads') as any).select('phone_number').in('id', selectedThread.ids);
+          phones = [...phones, ...((rows ?? []) as { phone_number: string | null }[]).map(r => r.phone_number ?? '')];
+        }
+        const rita = await fetchRitaLiveHistory(phones, selectedThread.ids[0] ?? null).catch(() => []);
+        if (rita.length) return mergeRitaHistory(out, rita);
       }
       return out.sort(
         (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime()
@@ -1597,16 +1610,15 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                             </>
                           );
                         })()}
-                        <p data-chat-timestamp className="mt-1 flex items-center justify-between gap-2 text-[10px] text-inherit">
-                          {/* The channel mark on the bubble's far side: blue WhatsApp for the official line, green for personal WhatsApp. */}
-                          <span className="inline-flex items-center">{(msg as any).channel === 'whatsapp' && (() => { const md = (msg.metadata ?? {}) as Record<string, unknown>; const official = !!(md['waba_id'] || md['phone_number_id'] || md['official'] || md['is_official']); return <WhatsAppIcon official={official} className={official ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5 text-[#25D366]'} aria-label={official ? 'הוואטסאפ של ריטה' : 'הוואטסאפ שלי'} />; })()}</span>
-                          {/* As in WhatsApp: the delivery ticks right of the time. */}
+                        <p data-chat-timestamp dir="ltr" className="mt-1 flex items-center justify-between gap-2 text-[10px] text-inherit">
+                          {/* As in WhatsApp: the time with the delivery ticks right of it; the channel mark at the bubble's bottom right corner. */}
                           <span className="inline-flex items-center gap-1">
+                            <span>{msg.created_at ? format(new Date(msg.created_at), 'HH:mm') : ''}</span>
                             {isOutbound && (
                               <WhatsAppTicks status={deliveryStatus} onFailureClick={() => setExpandedFailureId(current => current === String(msg.id) ? null : String(msg.id))} failureExpanded={failureOpen} failureControls={failureId} />
                             )}
-                            <span>{msg.created_at ? format(new Date(msg.created_at), 'HH:mm') : ''}</span>
                           </span>
+                          <span className="inline-flex items-center">{(msg as any).channel === 'whatsapp' && (() => { const md = (msg.metadata ?? {}) as Record<string, unknown>; const official = !!(md['waba_id'] || md['phone_number_id'] || md['official'] || md['is_official']); return <WhatsAppIcon official={official} className={official ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5 text-[#25D366]'} aria-label={official ? 'הוואטסאפ של ריטה' : 'הוואטסאפ שלי'} />; })()}</span>
                         </p>
                         {failureOpen && <div id={failureId} role="note" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-right text-xs leading-relaxed text-destructive">{messageFailureReason(msg.metadata)}</div>}
                       </div>

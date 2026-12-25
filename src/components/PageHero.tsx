@@ -741,6 +741,8 @@ export function PageHero() {
           {/* Chats: the search and the saved favorites (their count inside the star) sit on the right side of the hero. */}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && !inboxListEmpty && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-6 !w-6" strokeWidth={1.8} /><span aria-hidden className="absolute -right-2 -top-1.5 text-[12px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
+          {/* The open client chat's menu, on the hero's right. */}
+          {inboxLeadChatSlots && <div id="inbox-chat-hero-actions" className="flex items-center text-primary-foreground" />}
           {/* Wallet: the price list button on the hero's right. */}
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {/^\/(command-center|tasks)/.test(location.pathname) && <div id="tasks-hero-actions" className="flex items-center text-primary-foreground [&_button]:text-primary-foreground [&_button:hover]:bg-primary-foreground/15" />}
@@ -993,7 +995,6 @@ export function PageHero() {
           ) : null}
           {/* The open chat's menu, on the left of the band. */}
           {clientChatMode && <div id="client-chat-hero-actions" className="flex items-center text-primary-foreground" />}
-          {inboxLeadChatSlots && <div id="inbox-chat-hero-actions" className="flex items-center text-primary-foreground" />}
           {access.properties && location.pathname === "/properties" && <PropertiesHeroAddButton />}
           {location.pathname.startsWith('/campaigns') && searchParams.get('view') === 'campaigns' && searchParams.get('channel') === 'whatsapp' && searchParams.get('wa') !== 'official' && (
             <Button size="icon" variant="ghost" aria-label="חזרה ליצירת קמפיין" title="חזרה ליצירת קמפיין"

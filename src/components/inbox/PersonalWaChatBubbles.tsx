@@ -46,10 +46,9 @@ export function PersonalWaChatBubbles({ messages, me, contact, onContact, onOrig
           <div className="relative">
             {message.media && <MediaMessage media={message.media} />}
             <p className="whitespace-pre-wrap break-words">{message.body || (!message.media ? 'הודעת מדיה' : '')}</p>
-            <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
+            <div dir="ltr" className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+              <span className="inline-flex items-center gap-1"><span>{chatTime(message.time)}</span>{out && <Ticks status={message.status} />}</span>
               {message.initiated && <Button variant="ghost" size="icon" className="h-5 w-5 text-social-whatsapp" aria-label="מקור הודעה אישית יזומה" onClick={onOrigin}><Send className="h-3 w-3" /></Button>}
-              <span>{chatTime(message.time)}</span>
-              {out && <Ticks status={message.status} />}
             </div>
           </div>
         </article>

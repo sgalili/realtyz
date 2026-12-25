@@ -4,6 +4,8 @@ import { he } from 'date-fns/locale';
 import { useEffect, useRef, useState } from 'react';
 import { ArrowLeft, ChevronLeft, Loader2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
+import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
+import { fetchRitaLiveHistory, mergeRitaHistory } from '@/lib/ritaLiveHistory';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
 import type { DeliveryStatus } from '@/lib/chatReceipts';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
@@ -40,14 +42,15 @@ export function DashboardChatsPanel() {
       const { data } = await (supabase.from('leads') as any)
         .select('id, full_name, phone_number, profile_picture_url, last_interaction_at')
         .eq('workspace_owner_id', owner).not('last_interaction_at', 'is', null)
-        .order('last_interaction_at', { ascending: false }).limit(6);
+        .order('last_interaction_at', { ascending: false }).limit(40);
       const leads = (data ?? []) as { id: string; full_name: string | null; phone_number: string; profile_picture_url: string | null; last_interaction_at: string | null }[];
       const last: Record<string, LastMsg> = {};
       if (leads.length) {
         const { data: rows } = await (supabase.rpc as any)('leads_last_message', { _lead_ids: leads.map(l => l.id) });
         for (const r of (rows ?? []) as LastMsg[]) last[r.lead_id] = r;
       }
-      return leads.map(l => ({ ...l, last: last[l.id] ?? null }));
+      // Only clients with a real conversation (an import alone sets a contact time without any message).
+      return leads.filter(l => last[l.id]).slice(0, 6).map(l => ({ ...l, last: last[l.id] ?? null }));
     },
   });
   if (isLoading) return <Loading />;
@@ -85,13 +88,19 @@ export function DashboardChatsPanel() {
 
 /** One client's whole conversation, from the first message, inside the dashboard card. */
 function DashboardChatHistory({ lead, onBack, onFull }: { lead: { id: string; full_name: string | null; phone_number: string; profile_picture_url: string | null }; onBack: () => void; onFull: () => void }) {
+  const owner = useActiveWorkspaceOwnerId();
+  const gate = useSuperAdminGate();
+  const ownWorkspace = gate.enabled && owner === gate.uid;
   const { data, isLoading } = useQuery({
-    queryKey: ['dashboard-chat-history', lead.id],
+    queryKey: ['dashboard-chat-history', lead.id, ownWorkspace],
     staleTime: 15_000,
     queryFn: async () => {
       const { data } = await (supabase as any).from('messages').select('id, content, direction, created_at, metadata')
         .eq('lead_id', lead.id).order('created_at', { ascending: true }).limit(1000);
-      return (data ?? []) as { id: string; content: string | null; direction: string | null; created_at: string; metadata: Record<string, any> | null }[];
+      const base = (data ?? []) as { id: string; content: string | null; direction: string | null; created_at: string; metadata: Record<string, any> | null }[];
+      // Rita's own WhatsApp conversation with this person, for a Super Admin in their own workspace.
+      const rita = ownWorkspace ? await fetchRitaLiveHistory([lead.phone_number], lead.id).catch(() => []) : [];
+      return rita.length ? mergeRitaHistory(base, rita) : base;
     },
   });
   const name = lead.full_name?.trim() || formatPhoneDisplay(lead.phone_number);
@@ -110,7 +119,7 @@ function DashboardChatHistory({ lead, onBack, onFull }: { lead: { id: string; fu
           return <div key={msg.id} className={cn('flex', inbound ? 'justify-start' : 'justify-end')}>
             <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-[13px] leading-5" style={{ backgroundColor: inbound ? '#fff' : '#d9fdd3' }}>
               {msg.content || 'הודעה'}
-              <span className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
+              <span dir="ltr" className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
                 {new Date(msg.created_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 {!inbound && <WhatsAppTicks status={tickStatus(msg.metadata?.status ?? msg.metadata?.delivery_status)} />}
               </span>
