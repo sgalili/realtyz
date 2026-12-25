@@ -7,7 +7,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Input } from '@/components/ui/input';
-import { RefreshCw, MapPin, Phone, Mail, Home, Filter, Loader2, CheckCircle2, Building2, Users, Search } from 'lucide-react';
+import { RefreshCw, MapPin, Phone, Mail, Home, Filter, Loader2, CheckCircle2, Users, Search } from 'lucide-react';
 import { toast } from 'sonner';
 import { normalizeImageUrls, useVisibleImageUrls } from '@/lib/imageHealth';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
@@ -504,7 +504,7 @@ export function HomelyBulkSyncDialog({ open, onOpenChange, onImported, mode = 'p
         <div dir="rtl" className="mt-4 space-y-3 text-right">
           {mode === 'properties' ? (
             <div className="flex items-center gap-3 rounded-lg border bg-muted/30 p-3">
-              <Building2 className="h-5 w-5 text-primary shrink-0" />
+              <Home className="h-5 w-5 text-primary shrink-0" />
               <div className="flex-1 text-sm">נכסים שנקלטו במערכת</div>
               <div className="text-lg font-bold tabular-nums">{summary?.properties ?? 0}</div>
             </div>

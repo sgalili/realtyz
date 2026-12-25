@@ -2641,7 +2641,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                         {/* One order in every tools row: activity first on the right, then tasks, matching, signature, scan; deleting, then Rita at the far left. */}
                         <CardToolButton tone="task" active={cardPanel === 'task'} label={clientTasks?.open.length ? `${clientTasks.open.length} מטלות פתוחות` : 'הוספת מטלה ללקוח'} onClick={() => setCardPanel(p => p === 'task' ? null : 'task')}><TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={clientTasks?.open.length ?? 0} /></CardToolButton>
                         {selectedOwnerSide && <ClientMatchButton leadId={selectedVoter.id} inline open={cardPanel === 'clientMatching'} onOpenChange={open => setCardPanel(open ? 'clientMatching' : null)} />}
-                        {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => setCardPanel(p => p === 'matching' ? null : 'matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={matchToolCount} /></CardToolButton>}
+                        {selectedMatchKind && <CardToolButton tone="matching" active={cardPanel === 'matching'} label="איתור נכסים" title="איתור נכסים: יד2 ואז המאגר הפנימי" onClick={() => { const opening = cardPanel !== 'matching'; setCardPanel(p => p === 'matching' ? null : 'matching'); if (opening && matchedForCount > 0 && selectedVoter?.id) jumpToMatchedProperties(selectedVoter.id); }}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={matchToolCount} /></CardToolButton>}
                         {listingsEnabled && (
                           <CardToolButton tone="signature" active={cardPanel === 'signature'} label="חתימה דיגיטלית" onClick={() => setCardPanel(p => p === 'signature' ? null : 'signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={clientSignatures?.open.length ?? 0} /></CardToolButton>
                         )}
@@ -3156,6 +3156,23 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
 export function InboxLeadDetails({ leadId, onClose }: { leadId: string; onClose: () => void }) {
   return <LeadCRM key={leadId} embeddedLeadId={leadId} onEmbeddedClose={onClose} />;
+}
+
+/**
+ * On the client's own CRM page, the matched properties button lands straight on "נכסים מותאמים",
+ * just under the sticky toolbar, with no visible scroll (it waits for the list to render).
+ */
+function jumpToMatchedProperties(leadId: string, tries = 0) {
+  const section = document.getElementById(`buyer-matching-${leadId}`);
+  const heading = section?.querySelector('p.font-bold') as HTMLElement | null;
+  const target = heading ?? (section?.querySelector('[data-match-card], .space-y-2 > *') as HTMLElement | null);
+  if (!target) { if (tries < 40) window.setTimeout(() => jumpToMatchedProperties(leadId, tries + 1), 50); return; }
+  const bar = document.querySelector('[role=toolbar][aria-label^="פעולות"]') as HTMLElement | null;
+  const limit = (bar?.getBoundingClientRect().bottom ?? 0) + 8;
+  const main = target.closest('main') as HTMLElement | null;
+  const delta = target.getBoundingClientRect().top - limit;
+  const scroller = main && main.scrollHeight > main.clientHeight ? main : window;
+  scroller.scrollBy({ top: delta, behavior: 'instant' as ScrollBehavior });
 }
 
 export default function LeadCRMPage({ activityOnly = false, lockedKind, allClients = false }: { activityOnly?: boolean; lockedKind?: LeadKind; allClients?: boolean } = {}) {

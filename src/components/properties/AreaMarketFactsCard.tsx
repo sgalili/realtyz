@@ -2,10 +2,7 @@ import { useEffect } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@/lib/router-compat';
 import { Card } from '@/components/ui/card';
-import {
-  TrendingUp, TrendingDown, BarChart3, GraduationCap, Trees, HeartPulse,
-  Car, TrainFront, Waves, MapPin, Building2,
-} from 'lucide-react';
+import { TrendingUp, TrendingDown, BarChart3, GraduationCap, Trees, HeartPulse, Car, TrainFront, Waves, MapPin, Home } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { getAreaMarketFacts } from '@/lib/areaMarketFacts';
 
@@ -159,7 +156,7 @@ export function AreaMarketFactsCard({ city, neighborhood, dealType, listingId }:
                     <img src={c.photo} alt={c.address ?? 'נכס'} loading="lazy" className="h-full w-full object-cover" />
                   ) : (
                     <div className="flex h-full w-full items-center justify-center">
-                      <Building2 className="h-4 w-4 text-muted-foreground/50" />
+                      <Home className="h-4 w-4 text-muted-foreground/50" />
                     </div>
                   )}
                 </div>

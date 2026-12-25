@@ -46,12 +46,7 @@ import LeadTypeFilterButton from '@/components/affiliate/LeadTypeFilterButton';
 import { EMPTY_LEAD_FILTER, EMPTY_PROPERTY_FILTER, matchesPropertyFilter, matchesLeadFilter, leadTierAmounts, type PropertyFilterState } from '@/lib/leadTypeFilter';
 import { FullPageLoading } from '@/components/ui/full-page-loading';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Megaphone, BedDouble, Ruler, MapPin, Building2, List, LayoutGrid,
-  ArrowRight, Loader2, Search as SearchIcon, Filter,
-   Database, ChevronLeft, ChevronRight, X, ChevronUp, Images as ImageIcon, ChevronDown,
-   RefreshCw, Handshake, Pencil, Trash2,
-  Send, Check, Settings2 } from 'lucide-react';
+import { Megaphone, BedDouble, Ruler, MapPin, List, LayoutGrid, ArrowRight, Loader2, Search as SearchIcon, Filter, Database, ChevronLeft, ChevronRight, X, ChevronUp, Images as ImageIcon, ChevronDown, RefreshCw, Handshake, Pencil, Trash2, Send, Check, Settings2, Home } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { readRecentYad2Listing } from '@/lib/yad2LocalCache';
@@ -1303,7 +1298,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
           <FullPageLoading />
         ) : sortedResults.length === 0 ? (
           <div role="status" className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-            <Building2 className="h-12 w-12 text-muted-foreground" strokeWidth={1.25} aria-hidden="true" />
+            <Home className="h-12 w-12 text-muted-foreground" strokeWidth={1.25} aria-hidden="true" />
             <div className="space-y-1">
               <p className="text-lg font-semibold text-foreground">אין עדיין נכסים להצגה</p>
               <p className="text-sm text-muted-foreground">הוסיפו נכס חדש למאגר כדי להתחיל לשווק אותו.</p>
@@ -1861,7 +1856,7 @@ export function ResultTable({
                       />
                     ) : (
                       <div className="h-full w-full flex items-center justify-center">
-                        <Building2 className="h-4 w-4 text-muted-foreground/50" />
+                        <Home className="h-4 w-4 text-muted-foreground/50" />
                       </div>
                     )}
                     {/* Total images available on the SOURCE page, even if not imported. */}

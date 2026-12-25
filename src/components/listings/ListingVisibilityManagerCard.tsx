@@ -4,7 +4,7 @@ import { useAuth } from '@/hooks/useAuth';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
-import { Building2, Star } from 'lucide-react';
+import { Star, Home } from 'lucide-react';
 import { useUserRole } from '@/hooks/useUserRole';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
@@ -93,7 +93,7 @@ export function ListingVisibilityManagerCard() {
                 className="flex items-center gap-3 p-2.5 rounded-lg border bg-background hover:bg-muted/30 transition"
               >
                 <div className="h-9 w-9 rounded bg-primary/10 text-primary flex items-center justify-center shrink-0">
-                  <Building2 className="h-4 w-4" />
+                  <Home className="h-4 w-4" />
                 </div>
                 <div className="flex-1 min-w-0">
                   <div className="text-sm font-medium truncate">{l.property_title}</div>

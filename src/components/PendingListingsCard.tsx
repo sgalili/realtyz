@@ -14,7 +14,7 @@ import { Label } from '@/components/ui/label';
 import {
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
 } from '@/components/ui/sheet';
-import { Sparkles, Building2, Check, Trash2, Pencil, Loader2, FileQuestion, Zap } from 'lucide-react';
+import { Sparkles, Check, Trash2, Pencil, Loader2, FileQuestion, Zap, Home } from 'lucide-react';
 import { toast } from 'sonner';
 import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
@@ -171,7 +171,7 @@ function LegacyPendingListingsCard() {
               >
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-start gap-2 min-w-0">
-                    <Building2 className="h-4 w-4 text-primary shrink-0 mt-0.5" />
+                    <Home className="h-4 w-4 text-primary shrink-0 mt-0.5" />
                     <div className="min-w-0">
                       <p className="break-words text-sm font-semibold">{l.property_title}</p>
                       <div className="flex flex-wrap gap-1 mt-1">

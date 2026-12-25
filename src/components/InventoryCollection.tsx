@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react';
-import { Building2, Clock3, X } from 'lucide-react';
+import { Clock3, X, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { inventoryBrokersOnly, INVENTORY_COLLECTION_PHASE, INVENTORY_NOTICE_KEY, INVENTORY_TOOL_EVENT, inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCollection';
@@ -10,7 +10,7 @@ export function InventoryCollectionBanner() {
   });
   if (!INVENTORY_COLLECTION_PHASE || dismissed || inventoryBrokersOnly()) return null;
   return <aside aria-label="שלב אגירת נכסים" dir="rtl" className="flex items-start gap-3 border-b border-border bg-muted/40 px-3 py-3 text-foreground sm:items-center">
-    <Building2 className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
+    <Home className="mt-0.5 h-5 w-5 shrink-0 text-primary" aria-hidden="true" />
     <div className="min-w-0 flex-1 text-sm leading-relaxed">
       <p className="font-semibold">שלב אגירת נכסים</p>
       <p className="text-muted-foreground">אנחנו נמצאים כרגע בתהליך של אגירת נכסים בפריסה רחבה ומגוונת, עם מתווכים מובילים ובעלי נכסים. בקרוב מאוד נפתח את הברז גם לשותפים.</p>

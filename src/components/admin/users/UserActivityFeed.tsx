@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import type { LucideIcon } from 'lucide-react';
-import { Activity, Bell, Bot, Building2, CalendarDays, CreditCard, Download, FileCheck2, LogIn, Megaphone, MessageCircle, Phone, Send, Share2, Smartphone, StickyNote, UserPlus, Users } from 'lucide-react';
+import { Activity, Bell, Bot, CalendarDays, CreditCard, Download, FileCheck2, LogIn, Megaphone, MessageCircle, Phone, Send, Share2, Smartphone, StickyNote, UserPlus, Users, Home } from 'lucide-react';
 import { HandSignature } from '@/components/icons/HandSignature';
 import { supabase } from '@/integrations/supabase/client';
 import { chatDayKey, formatChatDayLabel, formatChatTime } from '@/lib/chatDateDividers';
@@ -15,7 +15,7 @@ const LINES: Record<string, Line> = {
   signup: { icon: UserPlus, one: ['נרשם למערכת', 'נרשמה למערכת'] },
   first_login: { icon: LogIn, one: ['נכנס לראשונה', 'נכנסה לראשונה'] },
   login: { icon: LogIn, one: ['התחבר למערכת', 'התחברה למערכת'] },
-  listing_manual: { icon: Building2, one: ['הוסיף נכס', 'הוסיפה נכס'], many: n => [`הוסיף ${n} נכסים`, `הוסיפה ${n} נכסים`] },
+  listing_manual: { icon: Home, one: ['הוסיף נכס', 'הוסיפה נכס'], many: n => [`הוסיף ${n} נכסים`, `הוסיפה ${n} נכסים`] },
   listing_yad2: { icon: Download, one: ['ייבא נכס מיד2', 'ייבאה נכס מיד2'], many: n => [`ייבא ${n} נכסים מיד2`, `ייבאה ${n} נכסים מיד2`] },
   listing_import: { icon: Download, one: ['ייבא נכס', 'ייבאה נכס'], many: n => [`ייבא ${n} נכסים`, `ייבאה ${n} נכסים`] },
   lead: { icon: Users, one: ['הוסיף לקוח', 'הוסיפה לקוח'], many: n => [`הוסיף ${n} לקוחות`, `הוסיפה ${n} לקוחות`] },

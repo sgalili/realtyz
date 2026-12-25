@@ -3,14 +3,7 @@ import { useParams } from "@/lib/router-compat";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import {
-  Building2,
-  CheckCircle2,
-  Mail,
-  MapPin,
-  MessageCircle,
-  Sparkles,
-} from "lucide-react";
+import { CheckCircle2, Mail, MapPin, MessageCircle, Sparkles, Home } from "lucide-react";
 import { FullPageLoading as RealtyzLoader } from '@/components/ui/full-page-loading';
 import { officialWaLink, OFFICIAL_WABA_PHONE } from "@/lib/officialWa";
 import { formatPhoneDisplay } from "@/lib/formatPhone";
@@ -273,7 +266,7 @@ export default function ClientPortal() {
                 <Card key={l.id} className="p-4 space-y-2">
                   <div className="flex items-start justify-between gap-2">
                     <div className="flex items-start gap-2 min-w-0">
-                      <Building2 className="h-4 w-4 text-primary mt-0.5 shrink-0" />
+                      <Home className="h-4 w-4 text-primary mt-0.5 shrink-0" />
                       <div className="min-w-0">
                         <p className="text-sm font-medium truncate">
                           {l.property_title ?? "נכס"}

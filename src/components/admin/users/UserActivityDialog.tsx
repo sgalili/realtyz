@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { FlaskConical, Activity, Building2, CreditCard, Megaphone, UserPlus, Users, Zap } from 'lucide-react';
+import { FlaskConical, Activity, CreditCard, Megaphone, UserPlus, Users, Zap, Home } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Button } from '@/components/ui/button';
@@ -44,7 +44,7 @@ const TITLE_HE: Record<string, string> = { note: 'הערה', crm_import_task: '�
 export const titleHe = (title: string) => TITLE_HE[title] ?? title;
 
 const KIND_ICON: Record<string, typeof Activity> = {
-  signup: UserPlus, listing: Building2, lead: Users, campaign: Megaphone, credit: CreditCard, action: Zap,
+  signup: UserPlus, listing: Home, lead: Users, campaign: Megaphone, credit: CreditCard, action: Zap,
 };
 
 const FILTERS: [string, string, string[]][] = [

@@ -17,7 +17,7 @@ import { supabase } from '@/lib/supabaseClient';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Loader2, Building2 } from 'lucide-react';
+import { Loader2, Home } from 'lucide-react';
 import { toast } from 'sonner';
 import { format } from 'date-fns';
 
@@ -125,7 +125,7 @@ export default function OwnerPropertyGrid({ lead }: { lead: Lead & Record<string
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2 text-xs font-semibold text-slate-800">
-        <Building2 className="h-3.5 w-3.5 text-primary" />
+        <Home className="h-3.5 w-3.5 text-primary" />
         פרטי הנכס (בעלים)
       </div>
       <div className="grid grid-cols-2 md:grid-cols-3 gap-2">

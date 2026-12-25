@@ -1,5 +1,5 @@
 import { Button } from '@/components/ui/button';
-import { AudioLines, Building2, CircleDashed, Contact, MessageSquareText, NotebookPen, PhoneCall, Send, UserRound, UsersRound, type LucideIcon } from 'lucide-react';
+import { AudioLines, CircleDashed, Contact, MessageSquareText, NotebookPen, PhoneCall, Send, UserRound, UsersRound, type LucideIcon, Home } from 'lucide-react';
 
 /** One line icon and one color per WhatsApp campaign feature, shared by every screen that shows the same feature. */
 export const WA_FEATURES = {
@@ -8,7 +8,7 @@ export const WA_FEATURES = {
   story: { label: 'סטורי', icon: CircleDashed, token: '--social-whatsapp' },
   clients: { label: 'לקוחות', icon: Contact, token: '--wa-clients' },
   free: { label: 'הודעה חופשית', icon: MessageSquareText, token: '--wa-free' },
-  property: { label: 'קידום נכס', icon: Building2, token: '--wa-property' },
+  property: { label: 'קידום נכס', icon: Home, token: '--wa-property' },
   precall: { label: 'הזמנה לשיחה עם ריטה', icon: PhoneCall, token: '--wa-call' },
   recorded: { label: 'הודעה מוקלטת', icon: AudioLines, token: '--wa-recorded' },
   drafts: { label: 'טיוטות', icon: NotebookPen, token: '--wa-drafts' },

@@ -1,0 +1,30 @@
+import type { ComponentType } from 'react';
+import { Home, KeySquare, Tag, UserRound } from 'lucide-react';
+import { cn } from '@/lib/utils';
+
+type IconProps = { className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' };
+type Glyph = ComponentType<{ className?: string; strokeWidth?: number }>;
+
+/**
+ * A main line icon with a small second icon in one corner (physical right, so it sits the same in RTL and LTR).
+ * The badge sits on a background-coloured disc so the lines underneath never cross it.
+ */
+function badged(Main: Glyph, Badge: Glyph, corner: 'top' | 'bottom', badgeColor?: string) {
+  const Icon = ({ className, strokeWidth = 1.8, ...rest }: IconProps) => (
+    <span {...rest} className={cn('relative inline-block shrink-0', className)}>
+      <Main className="absolute inset-0 h-full w-full" strokeWidth={strokeWidth} />
+      <span className={cn('absolute right-[-12%] flex h-[56%] w-[56%] items-center justify-center rounded-full bg-background', corner === 'top' ? 'top-[-12%]' : 'bottom-[-12%]')}>
+        <Badge className="h-[82%] w-[82%]" strokeWidth={Math.max(2, strokeWidth + 0.2)} {...(badgeColor ? { style: { color: badgeColor } } as object : {})} />
+      </span>
+    </span>
+  );
+  return Icon;
+}
+
+const YELLOW = '#eab308';
+/** Properties for sale: a house with the sale tag in its top right corner. */
+export const SalePropertyIcon = badged(Home, Tag, 'top');
+/** Properties for rent: a house with the landlords' yellow key in its top right corner. */
+export const RentPropertyIcon = badged(Home, KeySquare, 'top', YELLOW);
+/** Renters: the client figure with the landlords' yellow key in its bottom right corner. */
+export const RenterIcon = badged(UserRound, KeySquare, 'bottom', YELLOW);

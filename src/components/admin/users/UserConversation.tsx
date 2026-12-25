@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hand, Activity, Building2, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap, Phone, Play, FileText, ListChecks, Smartphone } from 'lucide-react';
+import { Hand, Activity, CreditCard, Loader2, Mail, Megaphone, MessageCircle, Mic, Paperclip, UserPlus, Users, X, Zap, Phone, Play, FileText, ListChecks, Smartphone, Home } from 'lucide-react';
 import { toast } from 'sonner';
 import { useWorkspace } from '@/hooks/useWorkspace';
 import { LeadRitaModeBadge } from '@/components/inbox/LeadRitaModeBadge';
@@ -384,7 +384,7 @@ export function noteToRow(n: SentNote, i: number): ConvRow | null {
   return { id: `n:${i}:${n.created_at}`, at: n.created_at, source: /הרשמי|של ריטה/.test(via) ? 'official' : 'personal', direction: 'out', sender: /ריטה/.test(via) ? 'rita' : 'admin', mode: 'semi', content: text, media: null, meta: null, delivery: null };
 }
 
-const KIND_ICON: Record<string, typeof Activity> = { signup: UserPlus, listing: Building2, lead: Users, campaign: Megaphone, credit: CreditCard, action: Zap };
+const KIND_ICON: Record<string, typeof Activity> = { signup: UserPlus, listing: Home, lead: Users, campaign: Megaphone, credit: CreditCard, action: Zap };
 const FILTERS: [string, string, (k: string) => boolean][] = [
   ['all', 'הכל', () => true],
   ['msg', 'הודעות', k => k === 'msg'],

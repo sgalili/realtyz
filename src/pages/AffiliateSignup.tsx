@@ -12,14 +12,14 @@ import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { toast } from 'sonner';
-import { Building2, Handshake, Sparkles, TrendingUp } from 'lucide-react';
+import { Handshake, Sparkles, TrendingUp, Home } from 'lucide-react';
 import { publicUrl } from '@/lib/publicUrl';
 import { Checkbox } from '@/components/ui/checkbox';
 import { AFFILIATE_TERMS_VERSION } from '@/hooks/useAffiliateLicense';
 import { sqlNull } from '@/lib/sqlNull';
 
 const PERKS = [
-  { icon: Building2, title: 'מאגר נכסים משותף', text: 'נכסים למכירה ולהשכרה שמתווכים פתחו לשיווק דיגיטלי על ידכם.' },
+  { icon: Home, title: 'מאגר נכסים משותף', text: 'נכסים למכירה ולהשכרה שמתווכים פתחו לשיווק דיגיטלי על ידכם.' },
   { icon: Handshake, title: 'שיתוף קישורים אישיים', text: 'בחרו נכס ושתפו את הקישור האישי שלכם בוואטסאפ, בהודעה או באימייל.' },
   { icon: TrendingUp, title: 'מעקב אישי', text: 'עקבו אחרי השיתופים, הפניות והתגמולים שלכם.' },
 ];

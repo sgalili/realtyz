@@ -2,7 +2,7 @@ import { useMemo, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { supabase } from '@/integrations/supabase/client';
 import { fmtILS } from '@/lib/formatCurrency';
-import { Building2, Check, Plus, X } from 'lucide-react';
+import { Check, Plus, X, Home } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Badge } from '@/components/ui/badge';
@@ -122,7 +122,7 @@ export function PropertyThumb({ p, size = 44 }: { p: PropertyOption; size?: numb
           onError={(e) => { (e.currentTarget as HTMLImageElement).style.display = 'none'; }}
         />
       ) : (
-        <Building2 className="h-4 w-4 text-slate-400" />
+        <Home className="h-4 w-4 text-slate-400" />
       )}
     </div>
   );
@@ -229,7 +229,7 @@ export default function LinkedPropertiesField({ leadId, value, onChange, label =
     <div className="space-y-2" dir="rtl">
       <div className="flex items-center justify-between">
         <p className="text-xs font-bold text-slate-900 flex items-center gap-1.5">
-          <Building2 className="h-3.5 w-3.5 text-slate-700" />
+          <Home className="h-3.5 w-3.5 text-slate-700" />
           {label}
         </p>
         <Button type="button" size="sm" variant="outline" className="h-7 text-xs" onClick={() => setOpen((o) => !o)}>
