@@ -33,7 +33,7 @@ import { applyCustomTemplateStatus } from '../_shared/templateApprovalDelivery.t
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
 import { handlePushPrefsMessage } from '../_shared/ritaPushPrefs.ts';
-reportDeployed('meta-wa-webhook', '2026-12-24l');
+reportDeployed('meta-wa-webhook', '2026-12-25a');
 
 
 const json = (body: Record<string, unknown>, status = 200) =>
@@ -437,7 +437,13 @@ Deno.serve(async (req) => {
                   ? "[מסמך]"
                   : type === "location"
                   ? "[מיקום]"
-                  : "[הודעת WhatsApp]");
+                  : type === "reaction"
+                  ? (m?.reaction?.emoji ? `הגיב ${m.reaction.emoji}` : "הסיר תגובה")
+                  : type === "contacts"
+                  ? `איש קשר: ${(Array.isArray(m?.contacts) ? m.contacts : []).map((c: any) => c?.name?.formatted_name).filter(Boolean).join(", ") || "ללא שם"}`
+                  : type === "sticker"
+                  ? "סטיקר"
+                  : "הודעה שאינה נתמכת בוואטסאפ");
 
               // ── Inbound voice note → Hebrew text ────────────────────────
               // Audio/voice messages carry no text, so the AI leg would skip

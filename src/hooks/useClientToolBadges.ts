@@ -105,3 +105,17 @@ export function useClientMessageCount(leadId?: string | null) {
     },
   });
 }
+
+/** Only the WhatsApp messages with the client (official and personal), for the green WhatsApp button. */
+export function useClientWhatsAppMessageCount(leadId?: string | null) {
+  return useQuery({
+    queryKey: ['client-whatsapp-message-count', leadId],
+    enabled: enabledFor(leadId),
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { count } = await (supabase as any).from('messages').select('id', { count: 'exact', head: true }).eq('lead_id', leadId)
+        .or('channel.eq.whatsapp,platform.eq.whatsapp,channel.eq.whatsapp_personal');
+      return Number(count ?? 0);
+    },
+  });
+}

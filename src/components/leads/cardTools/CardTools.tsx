@@ -143,8 +143,13 @@ export function FitToScreenBottom({ children }: { children: ReactNode }) {
     let scroller: HTMLElement | null = el.parentElement;
     while (scroller && !/(auto|scroll)/.test(getComputedStyle(scroller).overflowY)) scroller = scroller.parentElement;
     const fit = () => {
-      const bottom = scroller ? scroller.getBoundingClientRect().bottom : window.innerHeight;
+      // The lowest visible line: the scrolling card, the screen, or the top of the keyboard, whichever is higher.
+      const screen = window.visualViewport ? window.visualViewport.height + window.visualViewport.offsetTop : window.innerHeight;
+      const bottom = Math.min(scroller ? scroller.getBoundingClientRect().bottom : screen, screen) - 8;
       el.style.height = `${Math.max(320, Math.round(bottom - el.getBoundingClientRect().top - 2))}px`;
+      // The composer at its foot always stays on screen: bring the panel's bottom up to the visible bottom.
+      const over = el.getBoundingClientRect().bottom - bottom;
+      if (over > 1 && scroller) scroller.scrollTop += over;
     };
     fit();
     // The panel scrolls itself under the toolbar on the next frames: measure again once it settled.
@@ -152,7 +157,8 @@ export function FitToScreenBottom({ children }: { children: ReactNode }) {
     const first = requestAnimationFrame(() => { second = requestAnimationFrame(fit); });
     const late = window.setTimeout(fit, 950);
     window.addEventListener('resize', fit);
-    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); window.clearTimeout(late); window.removeEventListener('resize', fit); };
+    window.visualViewport?.addEventListener('resize', fit);
+    return () => { cancelAnimationFrame(first); cancelAnimationFrame(second); window.clearTimeout(late); window.removeEventListener('resize', fit); window.visualViewport?.removeEventListener('resize', fit); };
   }, []);
   return <div ref={ref} className="min-h-80">{children}</div>;
 }

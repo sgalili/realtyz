@@ -102,6 +102,11 @@ export function simulationRpc(store: PublicWorkspaceData, name: string, args: De
     community_profile_cards: store.leads.map(l => ({ id: l.id, full_name: l.full_name, avatar_url: l.avatar_url, category: 'broker' })),
     get_my_ads_stats: store.listings.map(l => ({ listing_id: l.id, relation: 'owned', listings_count: store.listings.length, views: 3450, clicks: 284, contacts: 18 })), get_my_favorites: store.listings.slice(0, 2), get_my_listing_favorites: store.listings.slice(0, 2),
     get_market_pool_info: { count: store.listings.length, total: store.listings.length, cities: ['הרצליה', 'רמת גן'] }, get_workspace_inventory_counts: store.workspaces.map(w => ({ workspace_owner_id: w.workspace_owner_id, inventory_count: store.listings.length })),
+    // The folded client cards' last message line, from the same demo chats the card opens.
+    leads_last_message: (Array.isArray(args._lead_ids) ? args._lead_ids : []).flatMap((id: string) => {
+      const m = ((store.tables.messages ?? []) as DemoRow[]).filter(r => r.lead_id === id).sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))[0];
+      return m ? [{ lead_id: id, content: m.content, direction: m.direction, channel: m.channel ?? m.platform ?? 'whatsapp', created_at: m.created_at, status: (m.metadata as DemoRow | undefined)?.status ?? 'read' }] : [];
+    }),
     partner_terms_status: true, has_partner_consent: true, get_partner_consent: true,
     partner_can_view_closing: store.role === 'broker', can_view_closing_prices: store.role === 'broker',
     get_broker_entitlement: { eligible: store.role === 'broker', verified: store.role === 'broker', license_verified: store.role === 'broker', is_eligible: store.role === 'broker', can_view_closing: store.role === 'broker', status: 'verified' },

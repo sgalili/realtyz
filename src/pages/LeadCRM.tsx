@@ -3229,6 +3229,8 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
     ...(matchKind ? [{ key: 'matching', node: <CardToolButton tone="matching" active={panel === 'matching'} label="איתור נכסים" onClick={() => toggle('matching')}><HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={linked.length + matched} /></CardToolButton> }] : []),
     ...(listingsEnabled ? [{ key: 'signature', node: <CardToolButton tone="signature" active={panel === 'signature'} label="חתימה דיגיטלית" onClick={() => toggle('signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={signatures?.open.length ?? 0} /></CardToolButton> }] : []),
     { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
+    // The client's chats in every channel, with their count; sits between the WhatsApp scan and the delete.
+    { key: 'chats', node: <CardToolButton tone="chats" active={panel === 'whatsapp'} label={totalMessages ? `${totalMessages} הודעות בצ׳אטים` : 'צ׳אטים'} onClick={() => toggle('whatsapp')}><span className="relative inline-flex"><MessageSquare className="h-[23px] w-[23px]" strokeWidth={1.8} />{totalMessages > 0 && <ToolCountBadge count={totalMessages} />}</span></CardToolButton> },
   ];
   const deleteButton = <button type="button" aria-label={`מחיקת ${name}`} title="מחיקת הלקוח" onClick={() => onDelete(lead.id)} className="inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>;
 
@@ -3239,7 +3241,8 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
       {deleteButton}
     </div>
     {panel === 'whatsapp' && <CardToolPanel tone="chats" icon={<MessageSquare className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`צ׳אטים עם ${name}`} onClose={close} stickyTop={toolbarH}>
-      <div className="h-[70dvh]"><Suspense fallback={<div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}><EmbeddedClientChat embeddedLeadId={lead.id} embeddedName={name} /></Suspense></div>
+      {/* Fills exactly to the bottom of the screen, so the message field is always visible without scrolling. */}
+      <FitToScreenBottom><Suspense fallback={<div className="flex h-full items-center justify-center"><Loader2 className="h-6 w-6 animate-spin text-muted-foreground" /></div>}><EmbeddedClientChat embeddedLeadId={lead.id} embeddedName={name} /></Suspense></FitToScreenBottom>
     </CardToolPanel>}
     {panel === 'task' && <CardToolPanel tone="task" icon={<TaskBellIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={taskType ? (TASK_TYPE_NEW_TITLE[taskType] ?? 'מטלה חדשה') : tasks?.open.length ? 'מטלות' : 'מטלה חדשה'} onClose={close} stickyTop={toolbarH}><ClientTaskPanelBody leadId={lead.id} form={<TaskFormDialog inline lockLead onTypeChange={setTaskType} open onOpenChange={(v) => { if (!v) close(); }} title={`משימה חדשה: ${name}`} submitLabel="שמור משימה" initial={{ lead: clientCard }} onSubmit={saveTask} />} /></CardToolPanel>}
     {panel === 'matching' && <CardToolPanel tone="matching" icon={<HousePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} />} title={`איתור נכסים עבור ${name}`} onClose={close} stickyTop={toolbarH}><BrokerBuyerDetails lead={lead} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} linked={<ClientLinkedProperties leadId={lead.id} kind={matchKind ?? 'buyer'} />} /></CardToolPanel>}
