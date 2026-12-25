@@ -8,7 +8,7 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@/com
 import { Skeleton } from '@/components/ui/skeleton';
 import { Button } from '@/components/ui/button';
 import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
-import { Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet, UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig, MessageSquare } from 'lucide-react';
+import { Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet, UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig, MessageSquare, BellRing, UserPlus, CalendarCheck } from 'lucide-react';
 import { HandSignature } from '@/components/icons/HandSignature';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { DashboardHomeTiles } from '@/components/dashboard/DashboardHomeTiles';
@@ -28,6 +28,7 @@ import { CollapsibleSection } from '@/components/dashboard/CollapsibleSection';
 
 
 import { MatchProgressCard } from '@/components/dashboard/MatchProgressCard';
+import { AutoMatchesCard } from '@/components/dashboard/AutoMatchesCard';
 import { ListingVisibilityManagerCard } from '@/components/listings/ListingVisibilityManagerCard';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
@@ -40,7 +41,11 @@ import { activityAudience } from '@/lib/activityAudience';
 import MyAds from '@/pages/MyAds';
 import PartnerActivityProperties from '@/components/public/PartnerActivityProperties';
 import { CRM_IMPORT_TASK, CRM_PLATFORM_LABEL, type CrmImportRow } from '@/lib/crmImport';
-import { summarizeWorkspaceTasks } from '@/lib/workspaceTaskSummary';
+import { summarizeWorkspaceTasks, type WorkspaceTaskSummary } from '@/lib/workspaceTaskSummary';
+import { isClosedTaskStatus } from '@/lib/crmImport';
+import { useScheduledToursCountQuery } from '@/components/dashboard/ScheduledToursCard';
+import { useIncomingLeadsCountQuery } from '@/components/tasks/IncomingLeadsPanel';
+import { DashboardChatsPanel, DashboardCampaignsPanel, DashboardCreditsPanel } from '@/components/dashboard/DashboardActivityPanels';
 
 
 /* ────────────────────────────────────────────────────────────────────
@@ -343,11 +348,15 @@ const RealEstateDashboard = () => {
         db.from('scheduled_items').select('status, scheduled_for, item_type').eq('workspace_owner_id', ownerId).limit(1000),
         db.from('interaction_activity_log').select('id, action_type, platform, content, metadata, created_at').eq('workspace_owner_id', ownerId).eq('action_type', CRM_IMPORT_TASK).limit(1000),
       ]);
-      return summarizeWorkspaceTasks(scheduled.data ?? [], (imported.data ?? []) as CrmImportRow[]);
+      const reminders = (scheduled.data ?? []).filter((item: any) => ['reminder', 'follow_up'].includes(String(item.item_type ?? '')) && !isClosedTaskStatus(String(item.status ?? 'pending'))).length;
+      return { ...summarizeWorkspaceTasks(scheduled.data ?? [], (imported.data ?? []) as CrmImportRow[]), reminders };
     },
     staleTime: 30_000,
     refetchInterval: 60_000,
   });
+
+  const toursCount = useScheduledToursCountQuery();
+  const newClients = useIncomingLeadsCountQuery();
 
   const dealProgressPct = Math.min(
     100,
@@ -359,194 +368,20 @@ const RealEstateDashboard = () => {
       {/* Clean, light card like the rest of the app: a barely there silver diagonal, no dark gradient. */}
       <div className="dashboard-hero relative overflow-hidden rounded-2xl border border-border/70 px-3 pb-4 pt-3 text-center text-foreground shadow-sm sm:px-5 sm:pb-5 sm:pt-4">
         <h1 className="sr-only">לוח בקרה</h1>
-        <DashboardHomeTiles tasks={tasksTotal} credits={walletCredits} />
-      </div>
-
-
-      {/* Scheduled tours now live in the Tasks page (משימות → סיורים). */}
-
-      <CollapsibleSection
-        id="workspace-task-summary"
-        title="מטלות ומעקבים"
-        description="סיכום חי של המשימות באותו מרחב עבודה"
-        icon={<Bell />}
-        tone="tasks-purple"
-        badge={tasksTotal}
-      >
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-          {([
-            ['today', 'משימות להיום', 'המשימות שמועד היעד שלהן הוא היום.'],
-            ['upcoming', '7 הימים הקרובים', 'משימות פתוחות מהיום ועד שבוע קדימה.'],
-            ['overdue', 'משימות באיחור', 'משימות פתוחות שתאריך היעד שלהן עבר.'],
-            ['missing_date', 'ללא תאריך', 'משימות פתוחות שבהן תאריך היעד חסר ודורש השלמה.'],
-            ['completed', 'הושלמו וסגורו', 'משימות שסומנו כבוצעו, הושלמו, סגורו או בוטלו.'],
-          ] as const).map(([filter, label, tooltip]) => (
-            <KpiCard
-              key={filter}
-              icon={TASK_SUMMARY_ICONS[filter]}
-              label={label}
-              value={taskSummary?.[filter] ?? 0}
-              loading={!taskSummary}
-              tooltip={tooltip}
-              accent={TASK_SUMMARY_ACCENTS[filter]}
-              to={`/command-center?tab=tasks&filter=${filter}`}
-            />
-          ))}
-        </div>
-        {!!taskSummary?.missingDate && <p className="mt-3 text-center text-sm text-warning">{taskSummary.missingDate} משימות ללא תאריך יעד דורשות השלמה.</p>}
-      </CollapsibleSection>
-
-      {/* 4 KPI widgets */}
-      <CollapsibleSection
-        id="kpis"
-        title="מדדים מרכזיים"
-        description="נכסים, לקוחות, פגישות ועסקאות"
-        icon={<Trophy />}
-        tone="primary"
-        badge={sidebarCounts?.listings}
-      >
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-4 animate-fade-in">
-        <KpiCard
-          icon={Building2}
-          label="נכסים בטיפול"
-          value={sidebarCounts?.listings ?? activeListings ?? 0}
-          loading={!sidebarCounts && loadingListings}
-          tooltip={brokersOnly ? 'כמות הנכסים הפעילים במאגר שלך.' : 'כמות הנכסים שמשווקים כרגע ופורסמו לציבור.'}
-          accent="success"
-          to={access.properties || brokersOnly ? '/properties' : '/my-ads'}
-        />
-        <KpiCard
-          icon={Flame}
-          label="לקוחות חמים"
-          value={hotLeads ?? 0}
-          loading={loadingHot}
-          tooltip="לקוחות שיצרו אינטראקציה ב-24 השעות האחרונות."
-          accent="warning"
-          to="/clients/buyers"
-        />
-        <KpiCard
-          icon={CalendarCheck2}
-          label="פגישות שנקבעו"
-          value={scheduledMeetings ?? 0}
-          loading={loadingMeetings}
-          tooltip="פגישות והצגות נכס עתידיות במצב 'מתוכננת'."
-          to="/calendar"
-        />
-        <KpiCard
-          icon={Trophy}
-          label="עסקאות שנסגרו"
-          value={closedDeals ?? 0}
-          loading={loadingDeals}
-          tooltip={`התקדמות לעבר יעד חודשי של ${MONTHLY_DEAL_GOAL} עסקאות.`}
-          accent="danger"
-          to="/deal-room"
+        <DashboardHomeTiles
+          tasks={taskSummary ? taskSummary.open + (toursCount.data ?? 0) : undefined}
+          credits={walletCredits}
+          panels={{ tasks: <TaskCubes summary={taskSummary} tours={toursCount.data} newClients={newClients.data} />, chats: <DashboardChatsPanel />, campaigns: <DashboardCampaignsPanel />, credits: <DashboardCreditsPanel /> }}
         />
       </div>
-      </CollapsibleSection>
-
-
-      {/* Real-Estate Activity Feed + Neighborhood Pie */}
-      <CollapsibleSection
-        id="activity-and-neighborhoods"
-        title="פעילות נדל״ן והתפלגות שכונות"
-        description="פניות, סיורים, חוזים ותגובות לקוחות"
-        icon={<Home />}
-        tone="nav-chats"
-        badge={activityFeed?.length}
-      >
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-
-        <Card>
-          <CardHeader>
-            <CardTitle className="text-base flex items-center gap-2">
-              <Home className="h-4 w-4 text-primary" />
-              פעילות נדל״ן בזמן אמת
-            </CardTitle>
-            <CardDescription>פניות, סיורים, חוזים ותגובות לקוחות</CardDescription>
-          </CardHeader>
-          <CardContent>
-            {!activityFeed ? (
-              <Skeleton className="h-[260px] w-full" />
-            ) : activityFeed.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-10">
-                עדיין אין פעילות. ברגע שתתקבל פנייה או תיקבע פגישה, היא תופיע כאן.
-              </p>
-            ) : (
-              <div className="space-y-2 max-h-[320px] overflow-y-auto pe-1">
-                {activityFeed.map((item) => (
-                  <ActivityRow key={item.id} item={item} onOpen={(leadId) => navigate(`/lead-crm/${leadId}`)} />
-                ))}
-              </div>
-            )}
-          </CardContent>
-        </Card>
-
-        <Card>
-          <CardHeader>
-            <div className="flex items-center justify-between gap-3">
-              <CardTitle className="text-base flex items-center gap-2">
-                <MapPin className="h-4 w-4 text-primary" />
-                לקוחות לפי שכונה
-              </CardTitle>
-              <CardDescription className="text-xs">6 שכונות מובילות</CardDescription>
-            </div>
-          </CardHeader>
-          <CardContent>
-            {!neighborhoodData ? (
-              <Skeleton className="h-[260px] w-full" />
-            ) : neighborhoodData.length === 0 ? (
-              <p className="text-sm text-muted-foreground text-center py-10">
-                אין מספיק נתוני שכונה כדי לצייר התפלגות.
-              </p>
-            ) : (
-              <ResponsiveContainer width="100%" height={260}>
-                <PieChart>
-                  <Pie
-                    data={neighborhoodData}
-                    dataKey="value"
-                    nameKey="name"
-                    cx="50%"
-                    cy="44%"
-                    outerRadius={80}
-                    labelLine={false}
-                  >
-                    {neighborhoodData.map((_, i) => (
-                      <Cell key={i} fill={PIE_COLORS[i % PIE_COLORS.length]} />
-                    ))}
-                  </Pie>
-                  <Legend
-                    verticalAlign="bottom"
-                    height={48}
-                    iconSize={10}
-                    formatter={(value) => (
-                      <span className="px-[2px] text-xs font-medium text-foreground">{value}</span>
-                    )}
-                  />
-                  <Tooltip
-                    contentStyle={{
-                      background: 'hsl(var(--card))',
-                      border: '1px solid hsl(var(--border))',
-                      borderRadius: 8,
-                      fontSize: 12,
-                    }}
-                  />
-                </PieChart>
-              </ResponsiveContainer>
-            )}
-          </CardContent>
-        </Card>
-      </div>
-      </CollapsibleSection>
 
 
       {/* Listing management is hidden in broker-recruitment mode */}
       {listingsEnabled && (
         <>
-          <CollapsibleSection id="pending-listings" title="נכסים שזוהו אוטומטית" description={brokersOnly ? undefined : "אישור, עריכה או מחיקה של נכסים שהופקו על ידי ה-AI"} icon={<Sparkles />} tone="nav-properties">
-            <PendingListingsCard />
-          </CollapsibleSection>
-          <CollapsibleSection id="match-progress" title="התאמות לקוחות ונכסים" description={brokersOnly ? undefined : "מצב ההתאמות בין לקוחות לנכסים"} icon={<Users />} tone="success">
-            <MatchProgressCard />
+          {/* One card for every automatic match (clients and properties), replacing the two older cards. */}
+          <CollapsibleSection id="auto-matches" title="התאמות אוטומטיות" icon={<Sparkles />} tone="nav-properties">
+            {brokersOnly ? <AutoMatchesCard /> : <div className="space-y-4"><PendingListingsCard /><MatchProgressCard /></div>}
           </CollapsibleSection>
           {!brokersOnly && <CollapsibleSection id="listing-visibility" title="ניהול חשיפת נכסים" description="נכסים מקודמים ומודגשים">
             <ListingVisibilityManagerCard />
@@ -652,8 +487,27 @@ function ActivityRow({ item, onOpen }: { item: ActivityFeedItem; onOpen: (leadId
 }
 
 /** Every task summary cube has its own icon and color; the purple bell stays reserved for tasks themselves. */
-const TASK_SUMMARY_ICONS = { today: Sun, upcoming: CalendarRange, overdue: Hourglass, missing_date: CalendarX2, completed: CircleCheckBig } as const;
-const TASK_SUMMARY_ACCENTS = { today: 'info', upcoming: 'teal', overdue: 'danger', missing_date: 'warning', completed: 'success' } as const;
+/**
+ * The tasks panel under the מטלות tile: eight cubes, two per row on a phone, in working order
+ * (today, the week, late, undated, tours, reminders, new clients, done). Each cube shows its own count.
+ */
+function TaskCubes({ summary, tours, newClients }: { summary?: WorkspaceTaskSummary & { reminders: number }; tours?: number; newClients?: number }) {
+  const cubes: { key: string; icon: typeof Building2; label: string; value?: number; tooltip: string; accent: NonNullable<Parameters<typeof KpiCard>[0]['accent']>; to: string }[] = [
+    { key: 'today', icon: Sun, label: 'משימות להיום', value: summary?.today, tooltip: 'המשימות שמועד היעד שלהן הוא היום.', accent: 'info', to: '/command-center?tab=tasks&filter=today' },
+    { key: 'upcoming', icon: CalendarRange, label: '7 הימים הקרובים', value: summary?.upcoming, tooltip: 'משימות פתוחות מהיום ועד שבוע קדימה.', accent: 'teal', to: '/command-center?tab=tasks&filter=upcoming' },
+    { key: 'overdue', icon: Hourglass, label: 'משימות באיחור', value: summary?.overdue, tooltip: 'משימות פתוחות שתאריך היעד שלהן עבר.', accent: 'danger', to: '/command-center?tab=tasks&filter=overdue' },
+    { key: 'missing_date', icon: CalendarX2, label: 'ללא תאריך', value: summary?.missing_date, tooltip: 'משימות פתוחות שבהן תאריך היעד חסר ודורש השלמה.', accent: 'warning', to: '/command-center?tab=tasks&filter=missing_date' },
+    { key: 'tours', icon: CalendarCheck, label: 'סיורים', value: tours, tooltip: 'סיורים בנכסים שנקבעו מהיום והלאה.', accent: 'orange', to: '/command-center?tab=tours' },
+    { key: 'reminders', icon: BellRing, label: 'תזכורות', value: summary?.reminders, tooltip: 'תזכורות ומעקבים פתוחים ללקוחות.', accent: 'pink', to: '/command-center?tab=tasks&filter=open' },
+    { key: 'new_clients', icon: UserPlus, label: 'לקוחות חדשים', value: newClients, tooltip: 'לקוחות שנכנסו ב30 הימים האחרונים ומחכים לטיפול ראשון.', accent: 'purple', to: '/clients/all' },
+    { key: 'completed', icon: CircleCheckBig, label: 'הושלמו', value: summary?.completed, tooltip: 'משימות שסומנו כבוצעו או הושלמו.', accent: 'success', to: '/command-center?tab=tasks&filter=completed' },
+  ];
+  return (
+    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+      {cubes.map((cube) => <KpiCard key={cube.key} icon={cube.icon} label={cube.label} value={cube.value ?? 0} loading={cube.value === undefined} tooltip={cube.tooltip} accent={cube.accent} to={cube.to} />)}
+    </div>
+  );
+}
 
 function KpiCard({
   icon: Icon,
@@ -670,7 +524,7 @@ function KpiCard({
   value: number;
   loading?: boolean;
   tooltip: string;
-  accent?: 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'teal';
+  accent?: 'primary' | 'success' | 'warning' | 'danger' | 'info' | 'teal' | 'orange' | 'pink' | 'purple';
   suffix?: string;
   to?: string;
 }) {
@@ -682,6 +536,9 @@ function KpiCard({
     danger: 'text-destructive',
     info: 'text-[#0284c7]',
     teal: 'text-[#0d9488]',
+    orange: 'text-sale',
+    pink: 'text-[#ff5fa8]',
+    purple: 'text-[hsl(var(--tasks-purple))]',
   }[accent];
   const accentStripe = {
     primary: 'before:bg-primary',
@@ -690,6 +547,9 @@ function KpiCard({
     danger: 'before:bg-destructive',
     info: 'before:bg-[#0284c7]',
     teal: 'before:bg-[#0d9488]',
+    orange: 'before:bg-sale',
+    pink: 'before:bg-[#ff5fa8]',
+    purple: 'before:bg-[hsl(var(--tasks-purple))]',
   }[accent];
 
   return (

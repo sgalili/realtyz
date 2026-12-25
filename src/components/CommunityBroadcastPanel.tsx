@@ -12,7 +12,7 @@ import {
   AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent,
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Loader2, Users, Send, Sparkles, MessageSquare, Building2, TrendingUp, Lightbulb, Eye } from 'lucide-react';
+import { Loader2, Users, Send, Sparkles, MessageSquare, TrendingUp, Lightbulb, Eye, Home } from 'lucide-react';
 import { toast } from 'sonner';
 
 type Channel = 'whatsapp' | 'sms';
@@ -39,7 +39,7 @@ interface PreviewResp {
 
 const UPDATE_TYPES: { value: UpdateType; label: string; icon: React.ComponentType<any>; hint: string }[] = [
   { value: 'market_insight', label: 'תובנת שוק', icon: TrendingUp, hint: 'נתון או מגמה רלוונטיים לאזור' },
-  { value: 'new_listing',    label: 'נכס חדש',   icon: Building2,  hint: 'הצגה קצרה של נכס שנכנס לשוק' },
+  { value: 'new_listing',    label: 'נכס חדש',   icon: Home,  hint: 'הצגה קצרה של נכס שנכנס לשוק' },
   { value: 'opportunity',    label: 'הזדמנות',   icon: Lightbulb,  hint: 'מצב מיוחד שכדאי לפעול בו עכשיו' },
 ];
 

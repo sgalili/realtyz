@@ -10,7 +10,7 @@ import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { PriceTag } from '@/components/PriceTag';
-import { Building2, MapPin, ExternalLink, TrendingUp, AlertCircle } from 'lucide-react';
+import { MapPin, ExternalLink, TrendingUp, AlertCircle, Home } from 'lucide-react';
 import { ResponsiveContainer, LineChart, Line, XAxis, YAxis, Tooltip as RTooltip } from 'recharts';
 
 const CORE_CITIES = ['הרצליה', 'רמת השרון', 'כפר שמריהו'] as const;
@@ -46,7 +46,7 @@ function HomelyPanel() {
   if (error || !data || data.length === 0) {
     return (
       <Card className="p-10 text-center space-y-4 border-dashed">
-        <Building2 className="mx-auto h-10 w-10 text-muted-foreground" />
+        <Home className="mx-auto h-10 w-10 text-muted-foreground" />
         <div>
           <p className="text-lg font-semibold">חבר את Homely כדי לראות את המאגר שלך</p>
           <p className="text-sm text-muted-foreground mt-1">
@@ -70,7 +70,7 @@ function HomelyPanel() {
             </div>
           ) : (
             <div className="aspect-[4/3] bg-muted flex items-center justify-center">
-              <Building2 className="h-10 w-10 text-muted-foreground" />
+              <Home className="h-10 w-10 text-muted-foreground" />
             </div>
           )}
           <div className="p-4 space-y-2">
