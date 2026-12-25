@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { ArrowLeft, CalendarCheck, ChevronDown, ListChecks, MessagesSquare, NotebookPen } from 'lucide-react';
+import { ArrowLeft, BellRing, CalendarCheck, ChevronDown, MessagesSquare, NotebookPen } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useNavigate } from '@/lib/router-compat';
@@ -26,7 +26,7 @@ type HubRow = {
 
 const ROW_ICON: Partial<Record<SectionTab, JSX.Element>> = {
   tours: <CalendarCheck className="h-5 w-5 text-sale" />,
-  tasks: <ListChecks className="h-5 w-5 text-[hsl(270_70%_55%)]" />,
+  tasks: <BellRing className="h-5 w-5 text-[hsl(270_70%_55%)]" />,
   calls: <MessagesSquare className="h-5 w-5 text-lead-phone" />,
   notes: <NotebookPen className="h-5 w-5 text-[#0b3982]" />,
 };
@@ -134,8 +134,9 @@ export function TasksHubList({ tasks, tabs, loading }: { tasks: CommandTask[]; t
   if (!rows.length) return null;
 
   return (
-    <section dir="rtl" aria-label="כל המטלות" className="mx-auto mt-5 w-full max-w-3xl">
-      <ul className="overflow-hidden rounded-lg border bg-card">
+    <section dir="rtl" aria-label="כל המטלות" className="-mx-2 mt-5 sm:mx-auto sm:w-full sm:max-w-3xl">
+      {/* No frame around the list: the rows use the screen's whole width. */}
+      <ul className="overflow-hidden bg-card">
         {rows.slice(0, limit).map((row, index, shown) => {
           const isOpen = openKey === row.key;
           const day = dayLine(row.at);

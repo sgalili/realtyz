@@ -20,7 +20,7 @@ import { useBrokersOnly } from '@/hooks/usePlatformMode';
  */
 import * as React from "react";
 import { Link, useLocation, useNavigate, useSearchParams } from "@/lib/router-compat";
-import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as TasksListIcon, NotebookPen as NotesIcon, MessagesSquare as CallsIcon,
+import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, BellRing as TasksListIcon, NotebookPen as NotesIcon, MessagesSquare as CallsIcon,
   FileSpreadsheet,
   User,
   Check,

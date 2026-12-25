@@ -1,6 +1,6 @@
 import { useEffect, useRef } from 'react';
 import { useInfiniteQuery } from '@tanstack/react-query';
-import { Bell, BellRing, CalendarCheck, FileSignature, Home, Loader2, MessageCircle, MessageSquare, PauseCircle, UserPlus, type LucideIcon } from 'lucide-react';
+import { AlarmClock, BellRing, CalendarCheck, FileSignature, Home, Loader2, MessageCircle, MessageSquare, PauseCircle, UserPlus, type LucideIcon } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useNavigate } from '@/lib/router-compat';
@@ -10,6 +10,7 @@ import { CAMPAIGN_CHANNELS, campaignChannelOf } from '@/lib/campaignChannels';
 type FeedItem = { key: string; at: string; text: string; color: string; icon?: LucideIcon; channel?: string; to?: string };
 
 const PAGE = 25;
+const FEED_RETURN_KEY = 'dashboard-feed-return';
 const PER_SOURCE = 14;
 
 const time = (iso: string) => {
@@ -50,7 +51,7 @@ async function fetchFeed(ws: string, before: string): Promise<FeedItem[]> {
       const kind = String(i.item_type ?? '');
       const reminder = kind === 'reminder' || kind === 'follow_up';
       const tour = kind === 'tour';
-      return { key: `item:${i.id}`, at: i.created_at, text: `${reminder ? 'נוספה תזכורת' : tour ? 'נקבע סיור' : 'נוספה משימה'}${i.title ? `: ${i.title}` : ''}`, color: reminder ? '#db2777' : tour ? '#ea580c' : '#7c3aed', icon: reminder ? BellRing : tour ? CalendarCheck : Bell, to: '/command-center' };
+      return { key: `item:${i.id}`, at: i.created_at, text: `${reminder ? 'נוספה תזכורת' : tour ? 'נקבע סיור' : 'נוספה משימה'}${i.title ? `: ${i.title}` : ''}`, color: reminder ? '#db2777' : tour ? '#ea580c' : '#7c3aed', icon: reminder ? AlarmClock : tour ? CalendarCheck : BellRing, to: tour ? `/command-center?tab=tours&focus=${encodeURIComponent(i.id)}` : `/command-center?tab=tasks&focus=${encodeURIComponent(`task-${i.id}`)}` };
     }),
     ...campaigns.map((c) => {
       const ch = campaignChannelOf(c.channel);
@@ -96,6 +97,25 @@ export function DashboardLiveFeed() {
 
   const seen = new Set<string>();
   const items = (feed.data?.pages ?? []).flat().filter((item) => (seen.has(item.key) ? false : (seen.add(item.key), true)));
+  // Back from a line's page: return to that same line, loading more of the log until it is there.
+  const restoredRef = useRef(false);
+  useEffect(() => {
+    if (restoredRef.current || feed.isLoading) return;
+    let saved: { key: string; y: number } | null = null;
+    try { saved = JSON.parse(window.sessionStorage.getItem(FEED_RETURN_KEY) ?? 'null'); } catch { /* storage unavailable */ }
+    if (!saved) { restoredRef.current = true; return; }
+    const node = document.querySelector(`[data-feed-key="${CSS.escape(saved.key)}"]`);
+    if (!node && hasNextPage && (feed.data?.pages.length ?? 0) < 20) { if (!isFetchingNextPage) void fetchNextPage(); return; }
+    restoredRef.current = true;
+    try { window.sessionStorage.removeItem(FEED_RETURN_KEY); } catch { /* storage unavailable */ }
+    const y = saved.y;
+    [60, 300, 700].forEach(d => window.setTimeout(() => { if (node) node.scrollIntoView({ block: 'center' }); else window.scrollTo({ top: y }); }, d));
+  }, [feed.isLoading, feed.data?.pages.length, hasNextPage, isFetchingNextPage, fetchNextPage]);
+  const open = (item: FeedItem) => {
+    if (!item.to) return;
+    try { window.sessionStorage.setItem(FEED_RETURN_KEY, JSON.stringify({ key: item.key, y: window.scrollY })); } catch { /* storage unavailable */ }
+    navigate(item.to);
+  };
   if (feed.isLoading) return <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
   if (!items.length) return null;
   return (
@@ -105,8 +125,8 @@ export function DashboardLiveFeed() {
         {items.map((item) => {
           const Icon = item.icon;
           return (
-            <li key={item.key}>
-              <button type="button" disabled={!item.to} onClick={() => item.to && navigate(item.to)} className="flex w-full items-center gap-2.5 py-2.5 text-start disabled:cursor-default">
+            <li key={item.key} data-feed-key={item.key}>
+              <button type="button" disabled={!item.to} onClick={() => open(item)} className="flex w-full items-center gap-2.5 py-2.5 text-start disabled:cursor-default">
                 {item.channel && !Icon ? <CampaignServiceIcon channel={item.channel as never} className="h-4 w-4 shrink-0" /> : Icon ? <Icon className="h-4 w-4 shrink-0" style={{ color: item.color }} aria-hidden /> : null}
                 <span className="min-w-0 flex-1 truncate text-sm font-medium" style={{ color: item.color }}>{item.text}</span>
                 <span className="shrink-0 whitespace-nowrap text-xs tabular-nums text-muted-foreground">{time(item.at)}</span>

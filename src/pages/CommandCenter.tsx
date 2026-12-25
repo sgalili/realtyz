@@ -1,4 +1,4 @@
-import { CalendarCheck, ListChecks, ListFilter, NotebookPen, MessagesSquare } from 'lucide-react';
+import { BellRing, CalendarCheck, ListChecks, ListFilter, NotebookPen, MessagesSquare } from 'lucide-react';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { createPortal } from 'react-dom';
 import { useEffect, useMemo, useRef, useState } from 'react';
@@ -89,7 +89,7 @@ const TAB_LABEL: Record<SectionTab, string> = {
 };
 
 const TAB_ICON: Record<SectionTab, JSX.Element> = {
-  tours: <CalendarCheck />, tasks: <ListChecks />, leads: <ListChecks />, demos: <CalendarCheck />, notes: <NotebookPen />, calls: <MessagesSquare />,
+  tours: <CalendarCheck />, tasks: <BellRing />, leads: <ListChecks />, demos: <CalendarCheck />, notes: <NotebookPen />, calls: <MessagesSquare />,
 };
 const TAB_TONE: Record<SectionTab, string> = {
   tours: 'text-sale', tasks: 'text-[hsl(270_70%_55%)]', leads: 'text-primary', demos: 'text-primary', notes: 'text-[#0b3982]', calls: 'text-lead-phone',
