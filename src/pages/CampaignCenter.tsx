@@ -65,7 +65,7 @@ import {
   ArrowRight, Plus, Bot, Mail, Phone, MessageSquare, Heart, Share2,
   ChevronDown, ChevronUp, ChevronLeft, ChevronRight, Send, Mic, Image as ImageIcon, Paperclip,
   ChevronDown as ChevronDownIcon, Plug, Square, Users,
-  Trash2, ExternalLink, CheckCircle2, Play, RefreshCw, Calendar as CalendarIcon, Loader2, AlertTriangle, Pencil, Megaphone, History, Save, XCircle } from 'lucide-react';
+  Trash2, ExternalLink, CheckCircle2, Play, RefreshCw, Calendar as CalendarIcon, Loader2, AlertTriangle, Pencil, Megaphone, History, Save, XCircle, PhoneCall, CheckCheck } from 'lucide-react';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
@@ -4279,6 +4279,20 @@ const FEED_PLATFORMS: { id: string; label: string; brand?: string; icon?: typeof
   
 ];
 
+/** Channels that reach people one by one (calls, messages, mail): their cards count recipients, not likes. */
+const isDirectChannel = (channel?: string | null) => /^(ivr|ai[_-]?call|voice|sms|email|whatsapp([_-](personal|official))?)$/.test(String(channel || '').toLowerCase());
+/** The service icon of a direct channel card; social channels keep their own icon. */
+const cardServiceIcon = (channel?: string | null): string | null => {
+  const c = String(channel || '').toLowerCase();
+  if (c === 'ivr' || c === 'voice') return 'ivr';
+  if (/^ai[_-]?call$/.test(c)) return 'ai-call';
+  if (c === 'sms') return 'sms';
+  if (c === 'email') return 'gmail';
+  if (c === 'whatsapp_personal' || c === 'whatsapp-personal') return 'whatsapp';
+  if (c === 'whatsapp' || c === 'whatsapp-official' || c === 'whatsapp_official') return 'whatsapp_official';
+  return null;
+};
+
 const GlobalSocialFeed = ({
   rows, activeChannel, onChannelChange,
   connectedChannels, onConnectChannel,
@@ -6624,7 +6638,7 @@ const PublishedFeed = ({
                   );
                 })() : (
                 <span className="inline-flex shrink-0 items-center justify-center">
-                  {platformMeta?.brand ? (
+                  {cardServiceIcon(r.channel) ? <CampaignServiceIcon channel={cardServiceIcon(r.channel)!} className="h-4 w-4 sm:h-5 sm:w-5" /> : platformMeta?.brand ? (
                     <BrandIcon name={platformMeta.brand} className={cn('h-4 w-4 sm:h-5 sm:w-5', BRAND_COLOR[platformMeta.brand] ?? 'text-muted-foreground')} />
                   ) : platformMeta?.icon ? (
                     <platformMeta.icon className="h-4 w-4 text-muted-foreground" />
@@ -6638,7 +6652,10 @@ const PublishedFeed = ({
                   dir="ltr">
                   {(() => {
                     const p = (n: number) => String(n).padStart(2, '0');
-                    return `${p(dt.getDate())}.${p(dt.getMonth() + 1)}.${dt.getFullYear()} ${p(dt.getHours())}:${p(dt.getMinutes())}`;
+                    const time = `${p(dt.getHours())}:${p(dt.getMinutes())}`;
+                    // The demo reads like a live account: today and yesterday in words.
+                    if (publicDemo) { const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime(); const diff = Math.round((day(new Date()) - day(dt)) / 86400000); if (diff === 0) return `היום ${time}`; if (diff === 1) return `אתמול ${time}`; if (diff === -1) return `מחר ${time}`; }
+                    return `${p(dt.getDate())}.${p(dt.getMonth() + 1)}.${dt.getFullYear()} ${time}`;
                   })()}
                 </span>
                 {hasGroupTargets && !publicDemo && (
@@ -6664,7 +6681,20 @@ const PublishedFeed = ({
                 {hasGroupTargets && inGroupOverlay !== true && <ResumePostingButton campaignLogId={r._parentCampaignId || (matchingJobs.length === 1 ? matchingJobs[0]?.cloudId : null) || r.id} fallbackProgress={fallbackProgress} />}
                 <div className="ms-auto flex shrink-0 flex-nowrap items-center justify-end gap-1 sm:gap-2"
                   title={r.metrics_updated_at ? `עודכן: ${new Date(r.metrics_updated_at).toLocaleString('he-IL')}` : undefined}>
-                  {!scheduled && (
+                  {!scheduled && isDirectChannel(r.channel) && (() => {
+                    const call = /ivr|ai[_-]?call|voice/.test(String(r.channel));
+                    const row = r as any;
+                    const total = Number(row.total_targets ?? row.target_count ?? 0);
+                    const reached = Number(row.answered_count ?? row.delivered_count ?? row.sent_count ?? total);
+                    const replies = Number(row.reply_count ?? r.comment_count ?? 0);
+                    const chip = 'inline-flex shrink-0 items-center gap-0.5 text-[10px] text-muted-foreground sm:gap-1 sm:text-xs';
+                    return <>
+                      <span className={chip} title="נמענים"><Users className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" /><span className="tabular-nums">{total}</span></span>
+                      <span className={chip} title={call ? 'ענו לשיחה' : 'נמסרו'}>{call ? <PhoneCall className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" /> : <CheckCheck className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />}<span className="tabular-nums">{reached}</span></span>
+                      <span className={chip} title={call ? 'התעניינו' : 'השיבו'}><MessageSquare className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" /><span className="tabular-nums">{replies}</span></span>
+                    </>;
+                  })()}
+                  {!scheduled && !isDirectChannel(r.channel) && (
                     <>
                       <span className="inline-flex shrink-0 items-center gap-0.5 text-[10px] text-muted-foreground sm:gap-1 sm:text-xs" title="תגובות">
                         <MessageSquare className="h-3 w-3 shrink-0 sm:h-3.5 sm:w-3.5" />

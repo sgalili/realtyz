@@ -1,3 +1,6 @@
+import { usePublicWorkspace } from "@/components/demo/PublicWorkspaceProvider";
+import { demoPersonalWaCards } from "@/lib/demoPersonalWaCards";
+import { demoContactIdentities } from "@/lib/demoIdentities";
 import { rememberCampaignChatReturn, takeCampaignChatRestore } from "@/lib/campaignChatReturn";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -101,10 +104,11 @@ export function PersonalWaCampaignList({
   const hide = useServerFn(hidePersonalWaBatches);
   const saveFollowup = useServerFn(setPersonalWaBatchFollowup);
   const client = useQueryClient();
+  const demo = usePublicWorkspace();
   const query = useQuery({
-    queryKey: ["personal-wa-campaign-cards", workspace],
-    queryFn: () => read({ data: { workspace } }),
-    refetchInterval: (state) =>
+    queryKey: ["personal-wa-campaign-cards", workspace, demo ? "demo" : "live"],
+    queryFn: () => demo ? Promise.resolve(demoPersonalWaCards()) : read({ data: { workspace } }),
+    refetchInterval: (state) => demo ? false :
       (state.state.data ?? []).some((card) => card.section !== "sent")
         ? 5000
         : 30000,
@@ -113,9 +117,10 @@ export function PersonalWaCampaignList({
   // Replies waiting for approval show on the card; a reply the webhook missed is picked up here too.
   const readDrafts = useServerFn(listCampaignDrafts);
   const syncReplies = useServerFn(syncMyCampaignReplies);
-  const drafts = useQuery({ queryKey: ["campaign-reply-drafts", workspace], queryFn: async () => (await readDrafts()) ?? [], refetchInterval: 8000, retry: false });
+  const drafts = useQuery({ queryKey: ["campaign-reply-drafts", workspace], enabled: !demo, queryFn: async () => (await readDrafts()) ?? [], refetchInterval: 8000, retry: false });
   useQuery({
     queryKey: ["campaign-reply-sync", workspace],
+    enabled: !demo,
     queryFn: async () => { const result = await syncReplies(); if (result?.handled) await client.invalidateQueries({ queryKey: ["campaign-reply-drafts", workspace] }); return result ?? null; },
     refetchInterval: 30000,
     retry: false,
@@ -343,6 +348,7 @@ function useRecipientPhotos(
   const readAccounts = useServerFn(getPersonalWaAccounts);
   const readContacts = useServerFn(getPersonalWaContactDetails);
   const readGroups = useServerFn(getPersonalWaGroupDetails);
+  const demo = usePublicWorkspace();
   const accounts = useQuery({
     queryKey: ["personal-wa-accounts"],
     queryFn: () => readAccounts(),
@@ -402,8 +408,11 @@ function useRecipientPhotos(
       return { photos, invites };
     },
   });
+  // The demo shows each fictional client's own portrait.
+  if (demo) return DEMO_DETAILS;
   return query.data ?? EMPTY_DETAILS;
 }
+const DEMO_DETAILS = { photos: new Map<string, string | null>(demoContactIdentities.map(c => [`demo-instance:${c.phone}@c.us`, c.avatar as string])), invites: new Map<string, string>() };
 const EMPTY_DETAILS = { photos: new Map<string, string | null>(), invites: new Map<string, string>() };
 
 function Avatar({

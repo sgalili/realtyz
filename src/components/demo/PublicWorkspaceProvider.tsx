@@ -1,3 +1,4 @@
+import { DemoDeleteGuard } from './DemoDeleteGuard';
 import { createContext, useContext, useEffect, type ReactNode } from 'react';
 import { isDemoType, type DemoType } from '@/pages/demo/demoData';
 import type { PublicWorkspaceData } from '@/lib/publicWorkspaceData';
@@ -19,7 +20,7 @@ export const switchPublicWorkspace = (owner: string) => {
   if (type) { window.history.pushState(null, '', `/demo/${type}`); window.dispatchEvent(new Event('toraff:public-demo-role')); }
 };
 export function PublicWorkspaceProvider({ store, children }: { store: PublicWorkspaceData | null; children: ReactNode }) {
-  return <PublicWorkspaceContext.Provider value={store}>{children}</PublicWorkspaceContext.Provider>;
+  return <PublicWorkspaceContext.Provider value={store}>{children}{store && <DemoDeleteGuard />}</PublicWorkspaceContext.Provider>;
 }
 export function InitialDemoWorkspaceChoice({ enabled }: { enabled: boolean }) {
   const { openSelector } = useWorkspace();
