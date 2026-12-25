@@ -223,7 +223,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
   return (
     <BoardColumnDragArea controls={columns}>
       {headerStart && (toggleSlot ? createPortal(headerStart, toggleSlot) : <div className="mb-2 flex justify-start">{headerStart}</div>)}
-      <HorizontalTableScroll ref={wrapRef} aria-label="טבלת נכסים" className="board-head-sticky properties-doc-scroll flex-1 rounded-lg border bg-card">
+      <HorizontalTableScroll ref={wrapRef} aria-label="טבלת נכסים" className="board-head-sticky board-cards properties-doc-scroll flex-1">
         <table data-column-managed="true" className="text-sm" style={{ marginRight: -STRIP, width: `calc(100% + ${STRIP}px)` }}>
           <tbody>
             {columns.sorted.map(({ card, result }, rowIndex) => {
@@ -268,7 +268,7 @@ export default function ManagedBoardTable({ results, toCard, selectionMode, sele
                   </td>)}
                   <td aria-hidden="true" className="w-0 p-0" />
                 </tr>,
-                <tr key={`${result.key}-x`} className="bg-muted/10">
+                <tr key={`${result.key}-x`} data-expand-row>
                   <td colSpan={visible.length + 2} className="p-0">
                     <FixedTablePanel>
                     <AnimatedExpansion open={open} autoReveal={false} natural>

@@ -58,7 +58,7 @@ export function useBulkListingActions(ids: string[], deal?: 'sale' | 'rent'): Bu
 
   return [
     {
-      key: 'campaign', label: 'קמפיין לנבחרים', icon: <Megaphone className="text-primary" />, confirmLabel: '', summary: () => '', run: () => {},
+      key: 'campaign', label: 'יצירה ופרסום קמפיינים', icon: <Megaphone className="text-primary" />, confirmLabel: '', summary: () => '', run: () => {},
       sub: PROPERTY_CAMPAIGN_OPTIONS.map(o => ({
         key: `campaign-${o.key}`, label: o.label, icon: <CampaignServiceIcon channel={o.icon} />,
         summary: (c: number) => `נפתח קמפיין ${o.label} עם ${n(c)}. שום דבר לא נשלח לפני האישור שלך בקמפיין.`,

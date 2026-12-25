@@ -45,7 +45,7 @@ import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as Task
 } from "lucide-react";
 import { SuperAdminSectionSelect } from "@/components/admin/SuperAdminSectionSelect";
 import { useHeroBackTarget } from "@/lib/heroBackStack";
-import { ADD_PROPERTY_BACK_EVENT, useAddingProperty } from "@/lib/addPropertyState";
+import { ADD_PROPERTY_BACK_EVENT, useAddingProperty, useAddingPropertyTitle } from "@/lib/addPropertyState";
 import { CampaignServiceIcon } from "@/components/campaigns/CampaignServiceIcon";
 import { adminSectionFromParams } from "@/lib/superAdminViewState";
 import { useRitaChatHero } from "@/lib/ritaChatHero";
@@ -175,9 +175,9 @@ function PropertiesHeroAddButton() {
   if (adding) return <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.2} /></Button>;
   const dispatch = (action: "manual" | "yad2" | "import" | "homely") =>
     window.dispatchEvent(new CustomEvent("properties:add", { detail: { action } }));
-  // Brokers: one tap opens the add property panel straight on the Yad2 link.
+  // Brokers: one tap opens manual entry; Yad2 lives under "ייבוא נכסים".
   if (brokersOnly) return (
-    <Button size="icon" variant="ghost" onClick={() => dispatch("yad2")} className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="הוספת נכס" title="הוספת נכס">
+    <Button size="icon" variant="ghost" onClick={() => dispatch("manual")} className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="הוספת נכס" title="הוספת נכס">
       <Plus className="!h-5 !w-5" strokeWidth={2.5} />
     </Button>
   );
@@ -431,7 +431,8 @@ export function PageHero() {
   const automationAnyOn = Boolean(affiliatePrefs.rita_auto_mode || affiliatePrefs.auto_funnel_enabled);
   const access = usePropertyPageAccess();
   const addingProperty = useAddingProperty();
-  const title = addingProperty && /\/properties\/?$/.test(location.pathname) ? 'הוספת נכס חדש' : resolvePageTitle(location.pathname);
+  const addingPropertyTitle = useAddingPropertyTitle();
+  const title = addingProperty && /\/properties\/?$/.test(location.pathname) ? addingPropertyTitle : resolvePageTitle(location.pathname);
   const isFaqPage = location.pathname === '/faq';
   const isProfilePage = location.pathname.startsWith('/profile');
   const isPostsPage = location.pathname.startsWith("/campaigns") || location.pathname.startsWith("/posts");
@@ -830,7 +831,10 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            {clientHeroIdentity ? null : location.pathname.startsWith('/feedback') ? (
+            {clientHeroIdentity ? null : addingProperty && !/\/properties\/?$/.test(location.pathname) ? (
+              // The add property panel open on any page: the header names what is on screen.
+              <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">{addingPropertyTitle}</h1>
+            ) : location.pathname.startsWith('/feedback') ? (
               <DropdownMenu>
                 <DropdownMenuTrigger asChild>
                   <h1 className="whitespace-nowrap text-center tracking-tight text-primary-foreground">
@@ -1003,7 +1007,9 @@ export function PageHero() {
           {!dashboardDestination && origin && location.pathname === '/developer-dashboard' && (
             <Button size="icon" variant="ghost" onClick={() => void goBackToOrigin()} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>
           )}
-          {isCrmPage && !clientCardOpen && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
+          {/* The add property panel open outside /properties: the plus becomes the way back through its steps. */}
+          {addingProperty && location.pathname !== '/properties' && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
+          {isCrmPage && !clientCardOpen && !addingProperty && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}
           {ritaChatHero?.onBack && location.pathname.startsWith('/super-admin') && <Button size="icon" variant="ghost" onClick={ritaChatHero.onBack} aria-label={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} title={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-6 !w-6" strokeWidth={2.5} /></Button>}

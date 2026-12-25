@@ -1,3 +1,4 @@
+import { RITA_COMPETITOR_KNOWLEDGE } from './ritaPlatformKnowledge.ts';
 import { RITA_PRICING_KNOWLEDGE } from './ritaPlatformKnowledge.ts';
 /** Presentation only: never an identity, entitlement or authorization decision. */
 export type RitaPlatformMode = 'brokers_only' | 'full_marketplace';
@@ -45,6 +46,7 @@ export const RITA_BROKER_KNOWLEDGE = `את ריטה מTORAFF, סביבת העב�
 ${RITA_BROKER_BENEFITS.join('\n')}
 כלים נוספים: נכסים (בלקוחות, לשונית נכסים) וייבוא מיד2 כטיוטות, מטלות וסיורים, חתימות דיגיטליות וחיבורים לערוצי המשרד.
 קמפיינים בכל הערוצים: וואטסאפ אישי (חיבור המספר האישי של המתווך), וואטסאפ רשמי, SMS, אימייל (כולל שליחה מחשבון Gmail) ושיחות טלפון AI שריטה מבצעת.
+${RITA_COMPETITOR_KNOWLEDGE}
 ניטור והתערבות בקבוצות וואטסאפ ופייסבוק: בעמוד בחירת הערוצים לקמפיין מגדירים מילות מפתח, ריטה סורקת את הקבוצות שהמתווך חבר בהן, מזהה פוסטים של אנשים שמחפשים או מציעים נכס, מציגה כל ממצא ומנסחת תשובה. אפשר לאשר כל תשובה ידנית או להפעיל מענה אוטומטי. ניטור קבוצות וואטסאפ דורש חיבור וואטסאפ אישי.
 איתור קונים לנכס והתאמת נכסים ללקוח, CRM ללקוחות מוכרים, משכירים וקונים, וצ׳אט וואטסאפ בתוך המערכת.
 ${RITA_PRICING_KNOWLEDGE}

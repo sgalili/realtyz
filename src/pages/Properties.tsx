@@ -1305,12 +1305,12 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
               // The page's own entity icon with its badge, in its global colors, no disc behind it.
               const key: EntityIconKey = found ? 'foundProperties' : lockedDeal === 'sale' ? 'saleProperties' : lockedDeal === 'rent' ? 'rentProperties' : 'properties';
               const E = ENTITY_ICONS[key];
-              return <E.icon className={cn('h-14 w-14', E.color)} strokeWidth={1.8} aria-hidden="true" />;
+              return <E.icon className={cn('h-14 w-14', E.color)} strokeWidth={1} aria-hidden="true" />;
             })()}
             <p className="text-lg font-semibold text-foreground">{found ? 'עדיין אין נכסים שמצאתי' : lockedDeal === 'sale' ? 'עדיין אין נכסים למכירה' : lockedDeal === 'rent' ? 'עדיין אין נכסים להשכרה' : 'עדיין אין נכסים'}</p>
-            <div className="flex w-full flex-col items-center gap-2.5">
-              <PublicListingPublisher label="הוספת נכס" triggerClassName="!h-11 !w-full !max-w-xs !rounded-md !px-8 !text-base !font-semibold" />
-              <ImportSourcesPanel label="ייבוא נכסים" plural={found ? 'נכסים שמצאתי' : lockedDeal === 'sale' ? 'נכסים למכירה' : lockedDeal === 'rent' ? 'נכסים להשכרה' : 'נכסים'} properties onPickFile={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { target: found ? 'found' : lockedDeal ?? 'sale' } }))} />
+            <div className="flex w-full justify-center">
+              <ImportSourcesPanel importFirst label="ייבוא נכסים אוטומטית" plural={found ? 'נכסים שמצאתי' : lockedDeal === 'sale' ? 'נכסים למכירה' : lockedDeal === 'rent' ? 'נכסים להשכרה' : 'נכסים'} properties onPickFile={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { target: found ? 'found' : lockedDeal ?? 'sale' } }))}
+                addButton={<PublicListingPublisher label="הוספת נכס ידנית" triggerClassName="!h-12 !w-full !rounded-md !border !border-border !bg-background !px-2 !text-[17px] !font-semibold !text-foreground hover:!bg-muted" />} />
             </div>
           </div>
         ) : (

@@ -2863,3 +2863,17 @@ body:has(tr[data-open-row]) [data-yad2-more] { display: none; }
 .text-white [data-entity-badge-disc], .text-primary-foreground [data-entity-badge-disc] { background: transparent !important; right: -22% !important; }
 .text-white [data-entity-badge-disc].top-\[-12\%\], .text-primary-foreground [data-entity-badge-disc].top-\[-12\%\] { top: -22% !important; }
 .text-white [data-entity-badge], .text-primary-foreground [data-entity-badge] { color: currentColor !important; }
+
+/* App wide: a long press never selects text or opens the copy menu, on buttons, cards and every other text.
+   Only places where text is typed (and text the user is editing) stay selectable. */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data-selectable] { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+
+/* Property rows as separate cards: rounded, bordered, a few pixels apart. */
+.board-cards { overflow-y: visible; }
+.board-cards > table { border-collapse: separate; border-spacing: 0; }
+.board-cards tbody > tr[data-row-id] > td { border-top: 1px solid hsl(var(--border)); border-bottom: 1px solid hsl(var(--border)); background-color: hsl(var(--card)); }
+.board-cards tbody > tr[data-row-id][data-selected] > td { background-color: hsl(var(--primary) / 0.1); }
+.board-cards tbody > tr[data-row-id] > td:nth-child(2) { border-right: 1px solid hsl(var(--border)); border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+.board-cards tbody > tr[data-row-id] > td:last-child { border-left: 1px solid hsl(var(--border)); border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+.board-cards tbody > tr[data-expand-row] > td { padding-bottom: 6px !important; background: transparent; }
