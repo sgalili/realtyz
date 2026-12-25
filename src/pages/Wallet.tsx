@@ -235,21 +235,17 @@ export default function Wallet() {
         </div>
       )}
 
-      {wallet && <section aria-label="יתרת הקרדיטים" className="grid grid-cols-3 gap-2 text-center">
+      {wallet && !pricesOpen && <section aria-label="יתרת הקרדיטים" className="grid grid-cols-3 gap-2 text-center">
         {(() => {
-          // The daily bonus is renewed at midnight, Israel time: show when, with "מחר" only when that is another day.
-          const nowIl = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
-          const next = new Date(nowIl); next.setHours(24, 0, 0, 0);
-          const time = `${String(next.getHours()).padStart(2, '0')}:${String(next.getMinutes()).padStart(2, '0')}`;
-          const renewAt = next.getDate() !== nowIl.getDate() ? `מחר ${time}` : time;
+          // The daily bonus is renewed at midnight, Israel time: a live countdown to it.
           const dailyEmpty = wallet.dailyBonus <= 0;
           // Once the welcome gift is used up, the tile shows the credits earned by inviting friends.
           const referral = ledger.filter(r => r.type === 'referral_reward' && r.amount_ils > 0).reduce((sum, r) => sum + r.amount_ils, 0);
-          const tiles: { label: string; value: ReactNode; hint: string; tone: string; to?: string }[] = [
-            { label: 'בונוס יומי', value: dailyEmpty ? <DailyRenewCountdown /> : fmtCredits(ilsToCredits(wallet.dailyBonus)), hint: dailyEmpty ? 'חידוש הבונוס' : `מתחדש ${renewAt}`, tone: 'text-primary' },
+          const tiles: { label: string; value: ReactNode; hint: ReactNode; tone: string; to?: string }[] = [
+            { label: 'בונוס יומי', value: dailyEmpty ? <DailyRenewCountdown /> : fmtCredits(ilsToCredits(wallet.dailyBonus)), hint: dailyEmpty ? 'חידוש הבונוס' : <span className="whitespace-nowrap">מתחדש בעוד <DailyRenewCountdown /></span>, tone: 'text-primary' },
             wallet.welcomeBonus > 0
               ? { label: 'מתנת הצטרפות', value: fmtCredits(ilsToCredits(wallet.welcomeBonus)), hint: 'מתנה חד פעמית', tone: 'text-[#f97316]' }
-              : { label: 'הזמנת חברים', value: fmtCredits(ilsToCredits(referral)), hint: referral > 0 ? 'התקבלו מחברים' : '20 קרדיטים על כל חבר', tone: 'text-[#ff5fa8]', to: '/referral' },
+              : { label: 'הזמנת חברים', value: referral > 0 ? fmtCredits(ilsToCredits(referral)) : '20 קרדיטים', hint: referral > 0 ? 'התקבלו מחברים' : 'על כל חבר', tone: 'text-[#ff5fa8]', to: '/referral' },
             { label: 'קרדיטים בתשלום', value: fmtCredits(ilsToCredits(wallet.paid)), hint: 'נצברים ולא פגים', tone: 'text-success' },
           ];
           return tiles.map(t => { const body = <>

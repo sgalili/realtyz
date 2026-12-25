@@ -50,7 +50,7 @@ export function GrowSubscriptionPurchase() {
     } catch { toast.error('יצירת קישור התשלום נכשלה; לא הופעל מנוי'); } finally { setBusy(false); }
   }
   return <section className="space-y-3 border-t pt-4">
-    {entitlements.data?.map((e, index) => <div key={index}>
+    {entitlements.data?.filter(e => e.plan_code !== 'personal_whatsapp_monthly').map((e, index) => <div key={index}>
       <p className="text-sm"><span className="font-semibold">{e.title}</span> · {e.cancelled_at ? 'בוטל, ' : ''}פעיל עד {new Date(e.expires_at).toLocaleDateString('he-IL')}
         {e.plan_code === 'personal_whatsapp_monthly' && !e.cancelled_at && <button type="button" className="ms-2 text-sm font-bold underline underline-offset-2" style={{ color: '#2563eb' }} onClick={() => setCancelOpen(v => !v)}>ביטול</button>}</p>
       {e.plan_code === 'personal_whatsapp_monthly' && !e.cancelled_at && cancelOpen && <PersonalWaCancel onDone={() => { setCancelOpen(false); void entitlements.refetch(); }} onClose={() => setCancelOpen(false)} />}
@@ -81,7 +81,7 @@ async function cancelCall(body: Record<string, unknown>) {
 }
 
 /** Inline cancel of the personal WhatsApp: explains what stops, then allows it only after an SMS code to the account's phone. */
-function PersonalWaCancel({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
+export function PersonalWaCancel({ onDone, onClose }: { onDone: () => void; onClose: () => void }) {
   const workspace = useActiveWorkspaceOwnerId();
   const disconnect = useServerFn(disconnectPersonalWa);
   const queryClient = useQueryClient();
