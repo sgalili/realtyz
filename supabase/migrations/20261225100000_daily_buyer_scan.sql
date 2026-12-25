@@ -1,7 +1,7 @@
 -- Daily scan for matching properties: per client (buyer or renter), twice a day (08:00 and 20:00 Israel time),
 -- charged once a day from the price list (action_pricing 'daily_buyer_scan', editable by Super Admin).
 INSERT INTO public.action_pricing(action_key, label_he, unit_he, price_agorot, sort_order)
-SELECT 'daily_buyer_scan', 'סריקה יומית לאיתור נכסים מותאמים (פעמיים ביום)', 'לקוח ליום', 50,
+SELECT 'daily_buyer_scan', 'סריקה יומית לאיתור נכסים מיד 2', 'לקוח ליום', 50,
   coalesce((SELECT max(sort_order) FROM public.action_pricing), 0) + 1
 WHERE NOT EXISTS (SELECT 1 FROM public.action_pricing WHERE action_key = 'daily_buyer_scan');
 

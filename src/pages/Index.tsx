@@ -366,9 +366,9 @@ const RealEstateDashboard = () => {
       <DashboardLiveFeed />
 
       {/* Rita's contact row, the same one as at the bottom of the side menu, stuck to the bottom of the screen on phones. */}
-      <div className="h-24 md:hidden" aria-hidden="true" />
+      <div className="h-20 md:hidden" aria-hidden="true" />
       <div data-dashboard-rita-dock className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_rgba(15,23,42,0.06)] md:hidden">
-        <SidebarRitaChat />
+        <SidebarRitaChat composerOnly />
       </div>
     </div>
   );

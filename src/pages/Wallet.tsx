@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Link } from '@/lib/router-compat';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -245,17 +245,17 @@ export default function Wallet() {
           const dailyEmpty = wallet.dailyBonus <= 0;
           // Once the welcome gift is used up, the tile shows the credits earned by inviting friends.
           const referral = ledger.filter(r => r.type === 'referral_reward' && r.amount_ils > 0).reduce((sum, r) => sum + r.amount_ils, 0);
-          const tiles: { label: string; value: string; hint: string; tone: string; to?: string }[] = [
-            { label: 'בונוס יומי', value: dailyEmpty ? renewAt : fmtCredits(ilsToCredits(wallet.dailyBonus)), hint: dailyEmpty ? 'חידוש הבונוס' : `מתחדש ${renewAt}`, tone: 'text-primary' },
+          const tiles: { label: string; value: ReactNode; hint: string; tone: string; to?: string }[] = [
+            { label: 'בונוס יומי', value: dailyEmpty ? <DailyRenewCountdown /> : fmtCredits(ilsToCredits(wallet.dailyBonus)), hint: dailyEmpty ? 'חידוש הבונוס' : `מתחדש ${renewAt}`, tone: 'text-primary' },
             wallet.welcomeBonus > 0
               ? { label: 'מתנת הצטרפות', value: fmtCredits(ilsToCredits(wallet.welcomeBonus)), hint: 'מתנה חד פעמית', tone: 'text-[#f97316]' }
-              : { label: 'הזמנת חברים', value: fmtCredits(ilsToCredits(referral)), hint: 'על כל חבר', tone: 'text-[#ff5fa8]', to: '/referral' },
+              : { label: 'הזמנת חברים', value: fmtCredits(ilsToCredits(referral)), hint: referral > 0 ? 'התקבלו מחברים' : '20 קרדיטים על כל חבר', tone: 'text-[#ff5fa8]', to: '/referral' },
             { label: 'קרדיטים בתשלום', value: fmtCredits(ilsToCredits(wallet.paid)), hint: 'נצברים ולא פגים', tone: 'text-success' },
           ];
           return tiles.map(t => { const body = <>
             <p className="text-xs text-muted-foreground">{t.label}</p>
             <p className={`whitespace-nowrap text-base font-bold tabular-nums sm:text-xl ${t.tone}`}>{t.value}</p>
-            <p className="whitespace-nowrap text-[11px] text-muted-foreground">{t.hint}</p>
+            <p className="text-[11px] leading-tight text-muted-foreground">{t.hint}</p>
           </>; return t.to
             ? <Link key={t.label} to={t.to} className="block rounded-xl border bg-card px-2 py-3 hover:bg-muted/40">{body}</Link>
             : <div key={t.label} className="rounded-xl border bg-card px-2 py-3">{body}</div>; });
@@ -296,4 +296,17 @@ export default function Wallet() {
 
     </div>
   );
+}
+
+/** Live countdown, ticking every second, to the next midnight in Israel, when the daily bonus comes back. */
+function DailyRenewCountdown() {
+  const left = () => {
+    const nowIl = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Jerusalem' }));
+    const next = new Date(nowIl); next.setHours(24, 0, 0, 0);
+    return Math.max(0, Math.floor((next.getTime() - nowIl.getTime()) / 1000));
+  };
+  const [secs, setSecs] = useState(left);
+  useEffect(() => { const t = window.setInterval(() => setSecs(left()), 1000); return () => window.clearInterval(t); }, []);
+  const pad = (n: number) => String(n).padStart(2, '0');
+  return <span dir="ltr">{pad(Math.floor(secs / 3600))}:{pad(Math.floor(secs / 60) % 60)}:{pad(secs % 60)}</span>;
 }

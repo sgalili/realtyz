@@ -831,7 +831,7 @@ export function PageHero() {
           </div>
         ) : !isFaqPage ? (
           // The wallet balance sits on the right of the band, clear of the price list and the back arrow.
-          <div className={location.pathname.startsWith('/wallet') ? "absolute right-4 top-1/2 -translate-y-1/2" : "absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2"}>
+          <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             {clientHeroIdentity ? null : addingProperty && !/\/properties\/?$/.test(location.pathname) ? (
               // The add property panel open on any page: the header names what is on screen.
               <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">{addingPropertyTitle}</h1>
@@ -1107,18 +1107,13 @@ export function PageHero() {
 export default PageHero;
 
 
-/** Live wallet balance as the wallet page title, on one line: "יתרה:", the credits and the daily bonus. */
+/** Live wallet balance as the wallet page title: the credits centred, "יתרתך:" beside them. */
 function WalletHeroBalance({ fallback }: { fallback: string }) {
   const { data: wallet, isLoading } = useCreditWallet();
   if (isLoading || !wallet) return <>{fallback}</>;
-  const balance = wallet.balance ?? 0;
-  // The daily bonus is spent first: it shows beside the rest, and the shekel value of the rest sits under it.
-  const daily = Math.max(0, Math.min(balance, wallet.dailyBonus ?? 0));
-  const main = balance - daily;
-  // One line, right to left: a small "יתרה:", the credits, then the daily bonus. No shekel line.
-  return <span dir="rtl" className="inline-flex items-baseline gap-1.5 whitespace-nowrap leading-tight">
-    <span className="text-sm font-normal text-primary-foreground/80">יתרה:</span>
-    <span>{fmtCompactCredits(ilsToCredits(main), 2)}</span>
-    {daily > 0 && <span className="text-sm font-semibold text-primary-foreground/80">+{fmtCompactCredits(ilsToCredits(daily), 2).replace(' קרדיטים', '')} ק׳ בונוס יומי</span>}
+  // The whole balance, daily bonus included. The credits sit in the exact middle of the screen, "יתרתך:" just to their right.
+  return <span dir="rtl" className="relative inline-block whitespace-nowrap leading-tight">
+    <span>{fmtCompactCredits(ilsToCredits(wallet.balance ?? 0), 2)}</span>
+    <span className="absolute left-full top-1/2 ms-0 -translate-y-1/2 pl-1.5 text-sm font-normal text-primary-foreground/80">יתרתך:</span>
   </span>;
 }

@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { DragGrip } from '@/components/ui/drag-grip';
-import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle, Eraser, Speech } from 'lucide-react';
+import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle, Eraser, Speech, Paperclip } from 'lucide-react';
+import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
-import { RitaCallMeButton, RitaCallMeConfirm, useRitaCallMe } from '@/components/sidebar/RitaCallMeButton';
 import { RitaCostConfirm, RitaVoiceLiveBar } from '@/components/rita/RitaCostConfirm';
 import { useRitaAppVoice } from '@/hooks/useRitaAppVoice';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
@@ -55,13 +55,13 @@ function readDock(): { closed: boolean; height: number | null } {
   return { closed: false, height: null };
 }
 
-export function SidebarRitaChat() {
+export function SidebarRitaChat({ composerOnly = false }: { composerOnly?: boolean } = {}) {
   const identity = useRitaWorkspaceIdentity();
   const demo = !!usePublicWorkspace();
-  return <ScopedSidebarRitaChat key={demo ? 'demo' : identity.scope} identity={demo ? { ...identity, scope: 'demo', ready: true } : identity} demo={demo} />;
+  return <ScopedSidebarRitaChat key={demo ? 'demo' : identity.scope} identity={demo ? { ...identity, scope: 'demo', ready: true } : identity} demo={demo} composerOnly={composerOnly} />;
 }
 
-function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnType<typeof useRitaWorkspaceIdentity>; demo?: boolean }) {
+function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }: { identity: ReturnType<typeof useRitaWorkspaceIdentity>; demo?: boolean; composerOnly?: boolean }) {
   const { scope, firstName, ready } = identity;
   const cache = useQueryClient();
   const navigate = useNavigate();
@@ -78,6 +78,7 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
   const listRef = useRef<HTMLDivElement>(null);
   const conversationRef = useRef<HTMLDivElement>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
+  const fileRef = useRef<HTMLInputElement>(null);
   const baseTextRef = useRef('');
   const join = (base: string, add: string) => [base.trim(), add.trim()].filter(Boolean).join(' ');
   const rec = useVoiceRecorder({
@@ -90,18 +91,15 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
   const startRecording = () => { baseTextRef.current = text; void rec.start(); };
   const [confirmClear, setConfirmClear] = useState(false);
   const voice = useRitaAppVoice(scope, { inline: true, demo });
-  const callMe = useRitaCallMe();
-  const askVoice = () => { callMe.cancel(); if (voice.state === 'idle') void voice.ask(); else if (voice.state === 'live') void voice.end(); };
-  const askCall = () => { voice.cancel(); callMe.ask(); };
-  const voiceButton = (size: string, icon: string) => <Button type="button" variant="ghost" size="icon" className={cn(size, 'rounded-full text-primary hover:bg-muted', voice.state === 'live' && 'bg-primary text-primary-foreground hover:bg-primary/90')} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} /></Button>;
+  const askVoice = () => { if (voice.state === 'idle') void voice.ask(); else if (voice.state === 'live') void voice.end(); };
+  const voiceButton = (size: string, icon: string) => <button type="button" className={cn(size, 'inline-flex shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95')} style={{ backgroundColor: voice.state === 'live' ? '#dc2626' : 'hsl(var(--deal-blue))', boxShadow: voice.state === 'live' ? '0 0 0 3px rgba(220,38,38,0.25)' : '0 0 12px hsl(var(--deal-blue) / 0.55)' }} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} strokeWidth={2.2} /></button>;
   // Inline approvals and the live voice strip, shown above the controls instead of a popup.
   const barsRef = useRef<HTMLDivElement>(null);
-  const showingBars = voice.state !== 'idle' || callMe.open;
+  const showingBars = voice.state !== 'idle';
   useEffect(() => { if (showingBars) window.setTimeout(() => barsRef.current?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }), 60); }, [showingBars, voice.state]);
   const inlineBars = <>
     {voice.state === 'confirm' && <RitaCostConfirm icon={<Speech className="h-4 w-4" />} title="שיחה קולית עם ריטה" detail="מדברים ישירות כאן, כל עוד השיחה פתוחה" pricePerMinute={voice.pricePerMinute} actionLabel="אישור והתחלה" onConfirm={() => { void voice.begin(); }} onCancel={voice.cancel} />}
     {(voice.state === 'connecting' || voice.state === 'live' || voice.state === 'ending') && <RitaVoiceLiveBar state={voice.state} speaking={voice.speaking} muted={voice.muted} seconds={voice.seconds} pricePerMinute={voice.pricePerMinute} onMute={voice.toggleMute} onEnd={() => { void voice.end(); }} />}
-    <RitaCallMeConfirm callMe={callMe} />
   </>;
   const discardRecording = () => { rec.cancel(); setText(baseTextRef.current); };
 
@@ -179,6 +177,7 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
       return;
     }
     window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: value, scope } }));
+    if (composerOnly) window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } }));
     setText('');
     if (textareaRef.current) textareaRef.current.style.height = '';
   };
@@ -267,12 +266,57 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
 
   const actionButton = 'pointer-events-auto h-8 w-8 rounded-none bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground';
 
+  const composerForm = (
+      <form className={cn('flex shrink-0 items-end gap-2', !composerOnly && 'mt-2')} onSubmit={(event) => { event.preventDefault(); send(); }}>
+      {/* The user's photo sits inside the field, at its start. */}
+      <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 pe-1 focus-within:border-primary/50" onBlur={(event) => { const next = event.relatedTarget as HTMLElement | null; if (next && (event.currentTarget.contains(next) || next.closest('[data-radix-popper-content-wrapper]'))) return; setInputFocused(false); }}>
+      {/* While typing the user's photo gives way to the emoji button. */}
+      {inputFocused
+        ? <span className="mb-1 shrink-0"><ChatEmojiPicker onSelect={(emoji) => { setText(current => current + emoji); window.setTimeout(() => textareaRef.current?.focus(), 0); }} /></span>
+        : <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>}
+      <textarea
+        ref={textareaRef}
+        value={text}
+        onChange={(event) => setText(event.target.value)}
+        readOnly={rec.isBusy}
+        onInput={(event) => resizeRitaTextarea(event.currentTarget)}
+        onKeyDown={handleKeyDown}
+        onFocus={(event) => { setInputFocused(true); const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
+        aria-label="הודעה לריטה"
+        rows={1}
+        className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden [field-sizing:fixed] focus:ring-0"
+      />
+      {/* Any file goes to Rita through her full window, where it is sent with the next message. */}
+      <input ref={fileRef} type="file" multiple className="hidden" onChange={(event) => { const files = event.target.files; if (files?.length) window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true, files: Array.from(files) } })); event.target.value = ''; }} />
+      <button type="button" onClick={() => fileRef.current?.click()} aria-label="צירוף קובץ" title="צירוף קובץ" className="mb-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Paperclip className="h-5 w-5" /></button>
+      </div>
+      {rec.isRecording || rec.isStarting ? (
+        <DictationStopButton className="mb-1" starting={rec.isStarting} onStop={() => { void rec.stop(); }} />
+      ) : rec.isTranscribing ? (
+        <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
+      ) : text.trim() ? (
+        <span className="mb-1 flex shrink-0 items-center gap-1"><Button type="button" variant="ghost" size="icon" onClick={startRecording} className="h-9 w-9 rounded-full text-muted-foreground hover:bg-muted" aria-label="הוספה בדיבור לטקסט" title="דיבור"><Mic className="h-5 w-5" /></Button><ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="h-10 w-10 shrink-0" aria-label="שליחה" /></span>
+      ) : (
+        <span className="mb-1 flex shrink-0 items-center gap-1">
+          {voiceButton('h-10 w-10', 'h-6 w-6')}
+          <Button type="button" size="icon" onClick={startRecording} className="h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
+        </span>
+      )}
+    </form>
+  );
+  if (composerOnly) return (
+    <div ref={rootRef} dir="rtl" className="px-2 py-2" style={{ paddingBottom: 8 + (inputFocused ? keyboardInset : 0) }}>
+      {demo && messages.length > 0 && <div className="max-h-40 space-y-1.5 overflow-y-auto px-1 pb-2 text-xs">{messages.slice(-4).map((m, i) => <p key={i} className={cn('w-fit max-w-[85%] whitespace-pre-wrap break-words rounded-lg px-3 py-2', m.role === 'user' ? 'mr-auto bg-[#d9fdd3] text-[#111b21]' : 'ml-auto bg-muted')}>{m.content || 'ריטה חושבת…'}</p>)}</div>}
+      {voice.state !== 'idle' && <div ref={barsRef} className="space-y-1.5 pb-2">{inlineBars}</div>}
+      {composerForm}
+    </div>
+  );
   return (
     <div ref={rootRef} dir="rtl" className="relative px-2 pb-2 pt-2" style={{ paddingBottom: closed ? 0 : 8 + (inputFocused ? keyboardInset : 0), paddingTop: closed ? 0 : undefined }}>
       {closed ? (
         /* Closed: the handle sits on the footer's divider line; Rita's photo at one edge, chat, call and dictation at the other. */
         <>
-        {(voice.state !== 'idle' || callMe.open) && <div className="space-y-1.5 pb-1 pt-3">{inlineBars}</div>}
+        {(voice.state !== 'idle') && <div className="space-y-1.5 pb-1 pt-3">{inlineBars}</div>}
         <div className="relative flex h-12 items-center justify-between px-1">
           <div
             role="separator"
@@ -290,7 +334,6 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
             {voiceButton('h-10 w-10', 'h-6 w-6')}
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="הקלטה ושליחה לריטה בדיבור" title="דיבור" onClick={() => { setClosed(false); startRecording(); }}><Mic className="h-5 w-5" /></Button>
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="פתיחת שיחה עם ריטה" title="פתיחת שיחה" onClick={openDefault}><MessageCircle className="h-5 w-5" /></Button>
-            {!demo && <span className="flex h-9 w-9 items-center justify-center"><RitaCallMeButton className="text-destructive" onClick={askCall} /></span>}
           </div>
         </div>
         </>
@@ -327,7 +370,6 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
               <Eraser className="h-4 w-4" />
             </Button>
           )}
-          {!demo && <span className="flex h-8 w-8 items-center justify-center"><RitaCallMeButton className="text-destructive" onClick={askCall} /></span>}
         </div>
       </div>
 
@@ -352,39 +394,9 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
           {loading && <div className="flex items-center gap-2"><RitaAvatar className="h-7 w-7" /><p className="animate-pulse text-muted-foreground">ריטה חושבת…</p></div>}
         </div>
         {/* Inside the measured chat area: the transcript gives up room, so the card is never pushed below the screen. */}
-        {(voice.state !== 'idle' || callMe.open) && <div ref={barsRef} className="shrink-0 space-y-1.5 pt-1">{inlineBars}</div>}
+        {(voice.state !== 'idle') && <div ref={barsRef} className="shrink-0 space-y-1.5 pt-1">{inlineBars}</div>}
       </div>
-      <form className="mt-2 flex shrink-0 items-end gap-2" onSubmit={(event) => { event.preventDefault(); send(); }}>
-        {/* The user's photo sits inside the field, at its start. */}
-        <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 focus-within:border-primary/50">
-        <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>
-        <textarea
-          ref={textareaRef}
-          value={text}
-          onChange={(event) => setText(event.target.value)}
-          readOnly={rec.isBusy}
-          onInput={(event) => resizeRitaTextarea(event.currentTarget)}
-          onKeyDown={handleKeyDown}
-          onBlur={() => setInputFocused(false)}
-          onFocus={(event) => { setInputFocused(true); const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
-          aria-label="הודעה לריטה"
-          rows={1}
-          className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden [field-sizing:fixed] focus:ring-0"
-        />
-        </div>
-        {rec.isRecording || rec.isStarting ? (
-          <DictationStopButton className="mb-1" starting={rec.isStarting} onStop={() => { void rec.stop(); }} />
-        ) : rec.isTranscribing ? (
-          <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
-        ) : text.trim() ? (
-          <span className="mb-1 flex shrink-0 items-center gap-1"><Button type="button" variant="ghost" size="icon" onClick={startRecording} className="h-9 w-9 rounded-full text-muted-foreground hover:bg-muted" aria-label="הוספה בדיבור לטקסט" title="דיבור"><Mic className="h-5 w-5" /></Button><ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="h-10 w-10 shrink-0" aria-label="שליחה" /></span>
-        ) : (
-          <span className="mb-1 flex shrink-0 items-center gap-1">
-            {voiceButton('h-10 w-10', 'h-6 w-6')}
-            <Button type="button" size="icon" onClick={startRecording} className="h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
-          </span>
-        )}
-      </form>
+      {composerForm}
       </>}
     </div>
   );

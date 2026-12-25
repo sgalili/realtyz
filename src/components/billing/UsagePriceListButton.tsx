@@ -4,6 +4,8 @@ import { supabase } from '@/integrations/supabase/client';
 import { ACTION_META, agorotToCredits, fmtCreditsShort } from '@/lib/credits';
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { Button } from '@/components/ui/button';
+import { RitaAvatar } from '@/components/RitaAvatar';
+import yad2Symbol from '@/assets/yad2-source-symbol.png.asset.json';
 
 type PriceRow = { action_key: string; label_he: string; unit_he: string; price_agorot: number };
 
@@ -13,7 +15,10 @@ const ROW_OVERRIDES: Record<string, { label?: string; unit?: string }> = {
   sms: { unit: 'להודעה עד 210 תווים' },
   ai_heavy: { label: 'ניתוח נכס וחילוץ נתונים חכם ב-AI' },
   social_post: { label: 'יצירה ופרסום פוסט Facebook בקבוצה', unit: 'לפוסט, כולל כתיבה ופרסום' },
-  instagram_post: { label: 'יצירת פוסט Instagram', unit: '(עד שלוש גרסאות)' },
+  instagram_post: { label: 'יצירה ופרסום פוסט Instagram', unit: '(עד שלוש גרסאות)' },
+  rita_chat: { label: 'צ׳אט עם ריטה באפליקציה' },
+  ivr_minute: { label: 'הודעה טלפונית מוקלטת' },
+  daily_buyer_scan: { label: 'סריקה יומית לאיתור נכסים מיד 2', unit: 'שתי סריקות ללקוח ביום' },
 };
 
 /** The usage price list itself, shown inside the wallet page (never in a window). */
@@ -38,16 +43,19 @@ export function UsagePriceList() {
     const label = override?.label ?? row.label_he;
     const unit = override?.unit ?? `ל${row.unit_he}`;
     return (
-      <div key={row.action_key} className="flex items-center gap-3 py-3">
-        {Icon && (
-          <span className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full ${meta.tone}`} aria-hidden="true">
-            {row.action_key === 'social_post' || row.action_key === 'instagram_post'
-              ? <BrandLogo platform={row.action_key === 'social_post' ? 'facebook' : 'instagram'} className="h-4 w-4" />
-              : <Icon className="h-4 w-4" />}
-          </span>
-        )}
+      <div key={row.action_key} className="flex items-start gap-3 py-3">
+        {/* Bare icon, no circle, lined up with the row's first text line. */}
+        <span className={`mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center ${(meta?.tone ?? '').split(' ').filter(c => c.startsWith('text-')).join(' ')}`} aria-hidden="true">
+          {row.action_key === 'rita_chat'
+            ? <RitaAvatar className="h-6 w-6" />
+            : row.action_key === 'daily_buyer_scan'
+            ? <img src={yad2Symbol.url} alt="" className="h-6 w-6 rounded object-contain" />
+            : row.action_key === 'social_post' || row.action_key === 'instagram_post'
+              ? <BrandLogo platform={row.action_key === 'social_post' ? 'facebook' : 'instagram'} className="h-6 w-6" />
+              : Icon ? <Icon className="h-6 w-6" /> : null}
+        </span>
         <dt className="min-w-0 flex-1 text-base font-medium">
-          {label}
+          <span className={row.action_key === 'social_post' || row.action_key === 'instagram_post' ? 'block whitespace-nowrap text-[clamp(11px,3.4vw,16px)]' : undefined}>{label}</span>
           <span className="block text-sm font-normal text-muted-foreground">{unit}</span>
         </dt>
         <dd className="shrink-0 text-base font-bold tabular-nums">{fmtCreditsShort(agorotToCredits(Number(row.price_agorot)))}</dd>

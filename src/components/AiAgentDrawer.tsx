@@ -1,3 +1,4 @@
+import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
 import { shortShareUrl } from '@/lib/shortShareLink';
 import { Table } from '@/components/ui/table';
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
@@ -284,12 +285,16 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputWrapRef = useRef<HTMLFormElement>(null);
+  const filePickRef = useRef<(files: FileList | null) => void>(() => {});
+  const [composerFocused, setComposerFocused] = useState(false);
 
   // Allow opening from header button
   useEffect(() => {
     const handler = (event: Event) => {
-      setExpanded((event as CustomEvent<{ expanded?: boolean }>).detail?.expanded === true);
+      const detail = (event as CustomEvent<{ expanded?: boolean; files?: File[] }>).detail;
+      setExpanded(detail?.expanded === true);
       setOpen(true);
+      if (detail?.files?.length) { const dt = new DataTransfer(); detail.files.forEach(f => dt.items.add(f)); window.setTimeout(() => filePickRef.current(dt.files), 0); }
     };
     window.addEventListener('open-ai-drawer', handler);
     return () => window.removeEventListener('open-ai-drawer', handler);
@@ -320,6 +325,7 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
     });
     if (fileInputRef.current) fileInputRef.current.value = '';
   }, []);
+  filePickRef.current = onFilePick;
 
   // Only known-provenance turns from this account AND authorized workspace.
   useEffect(() => {
@@ -1102,21 +1108,15 @@ ${shareUrl}
             ref={fileInputRef}
             type="file"
             multiple
-            accept="image/*,audio/*,video/*,application/pdf,application/json,.json,.txt,.csv,.tsv,.md,.vcf,.xlsx,.xls,.ods,text/plain,text/csv"
             className="hidden"
             onChange={(e) => onFilePick(e.target.files)}
           />
           {/* The same composer as the side menu chat: the user's photo inside a thin field, then the microphone or the send button. */}
           <form ref={inputWrapRef} className="flex shrink-0 items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (!input.trim() && !pendingAttachments.length) return; void sendMessage(input); const textarea = inputWrapRef.current?.querySelector('textarea'); if (textarea) textarea.style.height = ''; }}>
-            <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 focus-within:border-primary/50">
-              <DropdownMenu dir="rtl">
-                <DropdownMenuTrigger asChild>
-                  <button type="button" aria-label="צירוף ואפשרויות" title="צירוף ואפשרויות" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start" className="min-w-52">
-                  <DropdownMenuItem className="gap-2 text-base" onSelect={() => fileInputRef.current?.click()}><Paperclip className="h-4 w-4" />צירוף קובץ או תמונה</DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
+            <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 pe-1 focus-within:border-primary/50" onFocus={() => setComposerFocused(true)} onBlur={(event) => { const next = event.relatedTarget as HTMLElement | null; if (next && (event.currentTarget.contains(next) || next.closest('[data-radix-popper-content-wrapper]'))) return; setComposerFocused(false); }}>
+              {composerFocused
+                ? <span className="mb-1 shrink-0"><ChatEmojiPicker onSelect={(emoji) => { setInput(current => current + emoji); window.setTimeout(() => (document.getElementById('rita-chat-input') as HTMLTextAreaElement | null)?.focus(), 0); }} /></span>
+                : <span className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></span>}
               <textarea
                 id="rita-chat-input"
                 rows={1}
@@ -1134,6 +1134,7 @@ ${shareUrl}
                 className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden [field-sizing:fixed] focus:ring-0"
                 disabled={isLoading}
               />
+              <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="צירוף קובץ" title="צירוף קובץ" className="mb-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Paperclip className="h-5 w-5" /></button>
             </div>
             {rec.isRecording || rec.isStarting ? (
               <DictationStopButton className="mb-1" starting={rec.isStarting} onStop={() => { void rec.stop(); }} />

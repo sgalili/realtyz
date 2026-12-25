@@ -7,6 +7,7 @@ import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { resolveBuyerLeadKind } from '@/lib/buyerLeadKind';
 import { ilsToCredits } from '@/lib/credits';
 import { Link } from '@/lib/router-compat';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 const GREEN = '#16a34a';
 const TURQUOISE = '#06b6c4';
@@ -46,6 +47,7 @@ export function DailyScanControl({ leadId, kind }: { leadId: string; kind: 'buye
   const { data: price = 2 } = useDailyScanPrice();
   const [choosing, setChoosing] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [confirmStop, setConfirmStop] = useState(false);
   const row = useQuery({
     queryKey: ['lead-daily-scan', leadId],
     enabled: !!workspaceId,
@@ -92,7 +94,7 @@ export function DailyScanControl({ leadId, kind }: { leadId: string; kind: 'buye
         <p className="text-xs text-muted-foreground">08:00 ו 20:00 · {price} קרדיטים ליום</p>
       </div>
       {on
-        ? <button type="button" disabled={busy} onClick={turnOff} aria-label="עצירת הסריקה היומית" title="עצירה" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
+        ? <button type="button" disabled={busy} onClick={() => setConfirmStop(true)} aria-label="עצירת הסריקה היומית" title="עצירה" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>
         : !choosing && <button type="button" onClick={() => setChoosing(true)} className="h-9 shrink-0 rounded-lg px-4 text-sm font-bold" style={{ backgroundColor: GREEN, color: '#fff' }}>הפעלה</button>}
     </div>
     {noCredits && <p className="text-xs text-destructive">נעצרה, אין מספיק קרדיטים. <Link to="/wallet?topup=1" className="font-bold underline" style={{ color: '#2563eb' }}>טעינה</Link></p>}
@@ -101,5 +103,11 @@ export function DailyScanControl({ leadId, kind }: { leadId: string; kind: 'buye
       {all.length > 1 && <button type="button" disabled={busy} onClick={() => turnOn(all)} className="h-10 rounded-lg border border-border text-sm font-semibold hover:bg-muted">לכל {plural} ({all.length.toLocaleString('he-IL')}) · {(price * all.length).toLocaleString('he-IL')} קרדיטים ליום</button>}
       <button type="button" onClick={() => setChoosing(false)} className="text-xs text-muted-foreground underline">לא עכשיו</button>
     </div>}
+    <AlertDialog open={confirmStop} onOpenChange={setConfirmStop}>
+      <AlertDialogContent dir="rtl">
+        <AlertDialogHeader><AlertDialogTitle>לעצור את הסריקה היומית?</AlertDialogTitle><AlertDialogDescription>לא יחפשו יותר נכסים חדשים ללקוח הזה, והחיוב היומי ייפסק.</AlertDialogDescription></AlertDialogHeader>
+        <AlertDialogFooter className="gap-2"><AlertDialogAction onClick={() => { void turnOff(); }} style={{ backgroundColor: '#dc2626', color: '#fff' }}>עצירה</AlertDialogAction><AlertDialogCancel>ביטול</AlertDialogCancel></AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   </div>;
 }
