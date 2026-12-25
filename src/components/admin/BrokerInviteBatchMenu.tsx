@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { AlertTriangle, Bot, Check, CheckCheck, Filter, Layers, Link2, ListChecks, Loader2, LogIn, Mail, MessageCircle, Phone, Sparkles, ThumbsDown, ThumbsUp, UserX, X } from 'lucide-react';
+import { AlertTriangle, Bot, Check, CheckCheck, Filter, Layers, Link2, ListChecks, Loader2, LogIn, Mail, MessageCircle, Phone, SendHorizontal, Sparkles, ThumbsDown, ThumbsUp, UserX, X } from 'lucide-react';
 import { useServerFn } from '@tanstack/react-start';
 import { cn } from '@/lib/utils';
 import { inviteFunnelReport } from '@/lib/inviteFunnelReport.functions';
@@ -12,6 +12,8 @@ import { Input } from '@/components/ui/input';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
+import { RitaAvatar } from '@/components/RitaAvatar';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
@@ -211,6 +213,28 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
           return <p key={i} className={cn('whitespace-pre-wrap', /^[•*-]\s/.test(t) && 'ps-3')}>{t.replace(/^[*-]\s/, '• ')}</p>;
         })}</div>}
       </div>)}</div>}
+    {/* While a report is open, Rita's chat row stays pinned at the bottom: approve, refine or correct the suggestions with her right here. */}
+    {openReport !== null && history[openReport] && <ReportRitaComposer report={history[openReport]!} />}
   </section>;
   return target ? createPortal(panel, target) : panel;
+}
+
+/** Rita's chat row under an open funnel report: the first message carries the report, so she answers about it. */
+function ReportRitaComposer({ report }: { report: FunnelReport }) {
+  const { scope } = useRitaWorkspaceIdentity();
+  const [text, setText] = useState('');
+  const [sentFor, setSentFor] = useState<string | null>(null);
+  const send = () => {
+    const t = text.trim(); if (!t || !scope) return;
+    const when = new Date(report.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
+    const message = sentFor === report.at ? t : `לגבי דוח משפך ההזמנות (${report.label}, ${when}):\n${t}\n\nהדוח שנתת:\n${report.text.slice(0, 4000)}`;
+    window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } }));
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: message, scope } })), 150);
+    setSentFor(report.at); setText('');
+  };
+  return <form className="sticky bottom-0 z-10 -mx-3 -mb-3 flex items-center gap-2 border-t border-border bg-background px-3 py-2" onSubmit={e => { e.preventDefault(); send(); }}>
+    <RitaAvatar className="h-8 w-8 shrink-0" />
+    <Input value={text} onChange={e => setText(e.target.value)} placeholder="ממשיכים עם ריטה על ההמלצות" aria-label="הודעה לריטה על הדוח" className="h-10 flex-1 rounded-full" />
+    <Button type="submit" size="icon" disabled={!text.trim()} aria-label="שליחה לריטה" className="h-10 w-10 shrink-0 rounded-full text-white" style={{ backgroundColor: '#16a34a' }}><SendHorizontal className="h-5 w-5 rotate-180" /></Button>
+  </form>;
 }
