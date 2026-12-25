@@ -22,7 +22,7 @@ export function demoPersonalWaAccounts() {
 export function demoWaMonitorData(workspace: string) {
   const rule = (id: string, name: string, keywords: string[], groups: string[], found: number, minutes: number) => ({
     id, name, keywords, group_ids: groups, ai_terms: [], enabled: true, instance_id: DEMO_INSTANCE, scan_days: 7, treatment: 'semi', last_found_count: found,
-    last_run_at: ago(minutes), last_run_error: null, event_activation_at: null, created_at: ago(60 * 24 * 6), created_by: null, updated_at: ago(minutes), workspace_owner_id: workspace,
+    last_run_at: ago(minutes), last_run_error: null, event_activation_at: ago(60 * 24 * 6), created_at: ago(60 * 24 * 6), created_by: null, updated_at: ago(minutes), workspace_owner_id: workspace,
   });
   const finding = (id: string, ruleId: string, group: typeof DEMO_WA_GROUPS[number], sender: string, content: string, keywords: string[], minutes: number, draft: string) => ({
     id, rule_ids: [ruleId], group_id: group.id, group_name: group.name, sender_name: sender, sender_chat_id: null, content, matched_keywords: keywords, message_at: ago(minutes), message_id: `demo-msg-${id}`,
