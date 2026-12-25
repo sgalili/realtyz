@@ -18807,6 +18807,20 @@ export type Database = {
           sent: number
         }[]
       }
+      super_admin_invite_funnel_variants: {
+        Args: { _from?: string; _to?: string }
+        Returns: {
+          banner: string
+          delivered: number
+          logged_in: number
+          opted_out: number
+          positive: number
+          read: number
+          replied: number
+          sent: number
+          template_name: string
+        }[]
+      }
       super_admin_mark_functions_deployed: {
         Args: { _names: string[]; _rev: string }
         Returns: number

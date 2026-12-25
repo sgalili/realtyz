@@ -4649,6 +4649,13 @@
       "when": 1798166605325,
       "tag": "0662_daily_buyer_scan",
       "breakpoints": true
+    },
+    {
+      "idx": 663,
+      "version": "7",
+      "when": 1798172147668,
+      "tag": "0663_invite_funnel_variants",
+      "breakpoints": true
     }
   ]
 }
