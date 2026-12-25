@@ -14,7 +14,7 @@ import { getStateInstance } from "../_shared/greenApi.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { handlePushPrefsMessage } from "../_shared/ritaPushPrefs.ts";
 import { resolveGreenCreds, safeGreenBase } from "../_shared/greenApiCreds.ts";
-reportDeployed("greenapi-webhook", "2026-12-20a");
+reportDeployed("greenapi-webhook", "2026-12-25a");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -198,6 +198,21 @@ Deno.serve(async (req) => {
       if (!instance || !received || !safeEqual(received, await greenWebhookToken(instance))) return json({ ok: false }, 401);
       const logged = await logPersonalMessage(admin, instance, type, payload);
       if (logged === 'failed') return json({ ok: false, error: 'personal_log_failed' }, 500);
+      // What the broker types from the phone ("נתראה מחר ב 10 בנכס") is prepared as a task for approval too.
+      // Messages sent through the API are ours (campaigns, Rita) and are not read here.
+      if (type === 'outgoingMessageReceived' && logged === 'stored') {
+        const data = payload?.messageData ?? {};
+        const text = String(data?.textMessageData?.textMessage ?? data?.extendedTextMessageData?.text ?? '').trim();
+        const chat = String(payload?.senderData?.chatId ?? payload?.chatId ?? '');
+        const owner = text && /@c\.us$/.test(chat) ? await personalOwner(admin, instance) : null;
+        if (owner && owner !== 'failed') {
+          const job = fetch(`${Deno.env.get('SUPABASE_URL')}/functions/v1/task-suggest`, {
+            method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
+            body: JSON.stringify({ owner, phone: chat.replace(/@c\.us$/, ''), text, source: 'whatsapp_personal', from_broker: true, source_key: `green:${instance}:${String(payload?.idMessage ?? '')}` }),
+          }).catch((error) => console.error('[greenapi-webhook] task_suggest_out_failed', String(error)));
+          (globalThis as any).EdgeRuntime?.waitUntil?.(job);
+        }
+      }
       if (logged === 'stored') return json({ ok: true, logged: true });
     }
     // Any message-shaped notification is rejected by design.

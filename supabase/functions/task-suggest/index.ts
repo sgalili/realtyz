@@ -3,7 +3,7 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { normalizeIlPhone } from "../_shared/crmActions.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("task-suggest", "2026-12-19a");
+reportDeployed("task-suggest", "2026-12-25a");
 
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { "Content-Type": "application/json" } });
@@ -13,7 +13,7 @@ const HINT = /מחר|מחרתיים|היום|בערב|בבוקר|בצהריים|
 
 Deno.serve(async (req) => {
   if ((req.headers.get("Authorization") ?? "").replace(/^Bearer\s+/i, "").trim() !== SERVICE_KEY) return json({ error: "unauthorized" }, 401);
-  const body = await req.json().catch(() => ({})) as { owner?: string; phone?: string; text?: string; source?: string; source_key?: string; lead_id?: string };
+  const body = await req.json().catch(() => ({})) as { owner?: string; phone?: string; text?: string; source?: string; source_key?: string; lead_id?: string; from_broker?: boolean };
   const owner = String(body.owner ?? ""); const text = String(body.text ?? "").trim().slice(0, 1500);
   const sourceKey = String(body.source_key ?? ""); const source = body.source === "whatsapp_official" || body.source === "call_summary" ? body.source : "whatsapp_personal";
   const isCall = source === "call_summary";
@@ -39,7 +39,7 @@ Deno.serve(async (req) => {
   if (!key) return json({ ok: true, skipped: "no_ai_key" });
   const now = new Date();
   const system = [
-    isCall ? "את עוזרת למתווך נדל״ן. קיבלת סיכום של שיחת טלפון עם לקוח (ייתכן באנגלית)." : "את עוזרת למתווך נדל״ן. קיבלת הודעת וואטסאפ אחת מלקוח.",
+    isCall ? "את עוזרת למתווך נדל״ן. קיבלת סיכום של שיחת טלפון עם לקוח (ייתכן באנגלית)." : body.from_broker ? "את עוזרת למתווך נדל״ן. קיבלת הודעת וואטסאפ אחת שהמתווך עצמו שלח ללקוח. מטלה היא מה שהמתווך התחייב או קבע בה (סיור, שיחה, שליחת נכס או מסמך)." : "את עוזרת למתווך נדל״ן. קיבלת הודעת וואטסאפ אחת מלקוח.",
     "החזירי JSON בלבד: {\"tasks\":[{\"title\":\"...\",\"action_type\":\"...\",\"due_at\":\"ISO או null\",\"evidence\":\"ציטוט קצר\"}]}",
     "action_type אחד מאלה: meeting (סיור או פגישה), call (שיחה חוזרת), reminder (תזכורת), follow_up (מעקב), property_search (חיפוש נכס), status_check, signature (חתימה על מסמך).",
     "רק מטלה שההודעה באמת מרמזת עליה. אם אין, החזירי tasks ריק. עד 2 מטלות. כותרת קצרה בעברית, בלי מקפים, עם שם הלקוח.",
@@ -49,7 +49,7 @@ Deno.serve(async (req) => {
   try {
     const res = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
       method: "POST", headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
-      body: JSON.stringify({ model: "google/gemini-2.5-flash", response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: `הלקוח: ${lead.full_name ?? "לקוח"}\nההודעה: ${text}` }] }),
+      body: JSON.stringify({ model: "google/gemini-2.5-flash", response_format: { type: "json_object" }, messages: [{ role: "system", content: system }, { role: "user", content: `הלקוח: ${lead.full_name ?? "לקוח"}\n${body.from_broker ? "הודעת המתווך" : "ההודעה"}: ${text}` }] }),
     });
     if (!res.ok) return json({ ok: false, error: `ai_${res.status}` });
     const raw = String((await res.json())?.choices?.[0]?.message?.content ?? "");
