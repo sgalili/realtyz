@@ -378,6 +378,9 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     const ro = new ResizeObserver(read); ro.observe(bar);
     return () => ro.disconnect();
   }, [allReady]);
+  // The scroll container's top padding: the pinned tabs sit flush under the hero, covering it, so nothing peeks above them.
+  const [padTop, setPadTop] = useState(8);
+  useLayoutEffect(() => { const parent = scrollParent(tabsRef.current); if (parent) setPadTop(parseFloat(getComputedStyle(parent).paddingTop) || 0); }, [allReady]);
   // The pinned tabs' full height (the search row folds inside them), for pinning an open card flush under them.
   const [tabsH, setTabsH] = useState(0);
   useLayoutEffect(() => {
@@ -1010,7 +1013,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   if (!allReady) return <UsersLoading />;
 
   return <section aria-label="מרכז שליטה במשתמשים" dir="rtl" className="space-y-3">
-    <div ref={tabsRef} className={`sticky z-30 bg-background pt-[9px] pb-0`} style={{ top: -(8 + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
+    <div ref={tabsRef} className={`sticky z-30 bg-background pt-[9px] pb-0`} style={{ top: -(padTop + (barHidden ? 0 : barH)), ...(lift ? { marginTop: -lift } : {}) }}>
     {/* Always above the tabs: the view switch on the left, and the search opens slowly beside it. */}
     {/* Folds at once (it is already out of sight); opens slowly from the top on the extra pull. */}
     <div className={`grid ${barHidden ? 'grid-rows-[0fr]' : 'grid-rows-[1fr] transition-[grid-template-rows] duration-300 ease-out'}`} inert={barHidden || undefined}>
@@ -1071,7 +1074,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
         return <li key={a.id} ref={el => { if (el) cardRefs.current.set(a.id, el); else cardRefs.current.delete(a.id); }} {...pressProps(a.id)} className={`select-none rounded-2xl border border-s-4 bg-card shadow-sm ${open ? '' : 'overflow-hidden'} [-webkit-touch-callout:none] ${st.edge} ${a.is_suspended ? 'opacity-60' : ''} ${selecting && selected.includes(a.id) ? 'ring-2 ring-primary' : ''}`}>
           {/* An open card keeps its head (face, name, counters and the first two lines with the time) pinned under the tabs;
               everything below it scrolls. */}
-          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card pb-1.5' : undefined} style={open ? { top: Math.max(0, (tabsH || fit.top) - 8 - (barHidden ? 0 : barH)) } : undefined}>
+          <div className={open ? 'sticky z-20 rounded-t-2xl bg-card pb-1.5' : undefined} style={open ? { top: Math.max(0, (tabsH || fit.top) - padTop - (barHidden ? 0 : barH)) } : undefined}>
           <div className="relative flex items-start gap-2 px-2.5 pt-2.5">
             {/* Rita's mode for this user's conversation (mine or Rita's face, or the robot), the leftmost item of the counters row. */}
             {/* Always shown: the workspace mode until this user has a client card of their own; the first change creates it. */}
