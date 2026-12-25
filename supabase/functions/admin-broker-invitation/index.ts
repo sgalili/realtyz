@@ -1,7 +1,7 @@
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
-import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, FIRST_CONTACT_WHATSAPP_V2, FIRST_CONTACT_V2_BUTTONS, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
+import { coldInvitationBody, firstContactBody, FIRST_CONTACT_WHATSAPP, FIRST_CONTACT_WHATSAPP_V2, FIRST_CONTACT_WHATSAPP_V4, listingsPhrase, FIRST_CONTACT_V2_BUTTONS, firstContactWhatsApp, invitationTextFor, invitationTargetPhone, BROKER_TEMPLATE_LANGUAGE, templateBody, templateHasLink, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
 import { loadAttachment, attachmentSignedUrl, recipientFileName, markAttachmentSent } from '../_shared/invitationAttachment.ts';
 import { publicSiteOrigin, shortInvitationLink, demoInvitationLink } from '../_shared/importInvitationPolicy.ts';
 import { firstInvitationBlock } from '../_shared/firstInvitationEligibility.ts';
@@ -12,7 +12,7 @@ import { existingInvitationSend } from '../_shared/brokerInvitationSendState.ts'
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 
-reportDeployed('admin-broker-invitation', '2026-12-24c');
+reportDeployed('admin-broker-invitation', '2026-12-25a');
 
 const schema = z.object({
   action: z.enum(['status', 'send_status', 'register', 'send', 'texts', 'save_text', 'save_email_text', 'whatsapp_eligibility']),
@@ -171,6 +171,7 @@ Deno.serve(async req => {
   }
   let text = savedFor(gender);
   let outreachAddress: string | null = null;
+  let listingCount = 0;
   if(input.outreach){
     if(!input.broker_id)return json({error:'נדרש מתווך למסלול הפנייה'},400);
     const {data:j,error:je}=await admin.from('broker_outreach_journeys').select('enabled,message_consent_at,opted_out_at').eq('broker_id',input.broker_id).maybeSingle();
@@ -185,6 +186,11 @@ Deno.serve(async req => {
   if(!input.outreach && input.action!=='save_text'){
     const {data:listing}=input.broker_id?await admin.from('listings').select('address,city').eq('workspace_owner_id',input.broker_id).eq('source','yad2').not('address','is',null).order('created_at',{ascending:false}).limit(1).maybeSingle():{data:null};
     outreachAddress=listing?.address?[listing.address,listing.city].filter(Boolean).join(', '):'יד2';
+    // The personal first message names how many of the broker's listings are already in the account.
+    if(input.broker_id){
+      const {count}=await admin.from('listings').select('id',{count:'exact',head:true}).eq('workspace_owner_id',input.broker_id).eq('source','yad2');
+      listingCount=count??0;
+    }
     text=firstContactWhatsApp(gender);
   }
   const firstContact = text===FIRST_CONTACT_WHATSAPP || text===firstContactWhatsApp('female');
@@ -237,8 +243,18 @@ Deno.serve(async req => {
         { type: 'BODY', text: FIRST_CONTACT_WHATSAPP_V2, example: { body_text: [['ישראל', 'הרצל 10, תל אביב']] } },
         { type: 'BUTTONS', buttons: FIRST_CONTACT_V2_BUTTONS.map(t => ({ type: 'QUICK_REPLY', text: t })) },
       ];
+      const v4Name = await invitationTemplateName(`${FIRST_CONTACT_WHATSAPP_V4}|${FIRST_CONTACT_V2_BUTTONS.join('|')}|img:${INVITE_HEADER_IMAGE}`);
       const lookup = async (n: string) => ((await call(`${cfg.waba_id}/message_templates?name=${n}&fields=name,status,language&limit=10`)).data ?? []).find((t: { name: string; language: string }) => t.name === n && t.language === BROKER_TEMPLATE_LANGUAGE) as { status?: string } | undefined;
+      // The personal version (how many of the broker's listings are in the account, with the A/B banner) wins once approved, for brokers with listings.
       try {
+        const v4 = await lookup(v4Name);
+        if (v4?.status === 'APPROVED' && listingCount > 0) { body = FIRST_CONTACT_WHATSAPP_V4; name = v4Name; text = FIRST_CONTACT_WHATSAPP_V4; headerImage = inviteHeaderImageUrl(input.broker_id); }
+        else if (!v4) {
+          const handle = await uploadHeaderImage(version, token);
+          await call(`${cfg.waba_id}/message_templates`, { name: v4Name, language: BROKER_TEMPLATE_LANGUAGE, category: 'MARKETING', components: [{ type: 'HEADER', format: 'IMAGE', example: { header_handle: [handle] } }, { type: 'BODY', text: FIRST_CONTACT_WHATSAPP_V4, example: { body_text: [['ישראל', 'הרצל 10, תל אביב', '12 הנכסים שלך']] } }, v2Components[1]] });
+        }
+      } catch (e) { console.error('[broker-invitation] personal template', e instanceof Error ? e.message : e); }
+      if (!headerImage) try {
         const v3 = await lookup(v3Name);
         if (v3?.status === 'APPROVED') { body = FIRST_CONTACT_WHATSAPP_V2; name = v3Name; text = FIRST_CONTACT_WHATSAPP_V2; headerImage = inviteHeaderImageUrl(input.broker_id); }
         else if (!v3) {
@@ -307,7 +323,7 @@ Deno.serve(async req => {
       if (site.protocol !== 'https:' || /lovable\./.test(site.hostname)) throw new Error('Invalid public site');
       const link = demo ? demoLink : shortInvitationLink(site.origin, onboarding.invitation_link_token);
       if (!link) throw new Error('Missing invitation link');
-      sent = await call(`${cfg.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name, language: { code: BROKER_TEMPLATE_LANGUAGE }, components: [...(headerImage ? [{ type: 'header', parameters: [{ type: 'image', image: { link: headerImage } }] }] : []), { type: 'body', parameters: [{ type: 'text', text: (contact?.name || broker.full_name)?.trim().split(/\s+/)[0] || 'מתווך' }, ...(firstContact ? [{type:'text',text:outreachAddress??''}] : templateHasLink(body) ? [{ type: 'text', text: link }] : [])] }] } });
+      sent = await call(`${cfg.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name, language: { code: BROKER_TEMPLATE_LANGUAGE }, components: [...(headerImage ? [{ type: 'header', parameters: [{ type: 'image', image: { link: headerImage } }] }] : []), { type: 'body', parameters: [{ type: 'text', text: (contact?.name || broker.full_name)?.trim().split(/\s+/)[0] || 'מתווך' }, ...(firstContact ? [{type:'text',text:outreachAddress??''}, ...(body === FIRST_CONTACT_WHATSAPP_V4 ? [{ type: 'text', text: listingsPhrase(listingCount) }] : [])] : templateHasLink(body) ? [{ type: 'text', text: link }] : [])] }] } });
     } catch (e) {
       await admin.from('broker_invitation_sends').update({ status: 'unknown' }).eq('request_id', input.request_id);
       throw e;
@@ -332,7 +348,7 @@ Deno.serve(async req => {
       }
     }
     { const first = (contact?.name || broker.full_name)?.trim().split(/\s+/)[0] || 'מתווך';
-      const shown = String(body ?? '').replace(/\{\{1\}\}/g, first).replace(/\{\{2\}\}/g, firstContact ? (outreachAddress ?? '') : '');
+      const shown = String(body ?? '').replace(/\{\{1\}\}/g, first).replace(/\{\{2\}\}/g, firstContact ? (outreachAddress ?? '') : '').replace(/\{\{3\}\}/g, listingsPhrase(listingCount));
       const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: shown || `[תבנית ${name}]`, _external_id: messageId, _kind: 'invitation', _user: broker.id });
       if (logError) console.error('[rita-transcript] invitation', logError.message); }
     if(input.outreach){
