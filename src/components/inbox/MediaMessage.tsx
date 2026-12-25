@@ -237,3 +237,27 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
     </div>
   );
 }
+
+/** A small rounded preview of a WhatsApp image (for the folded client card); nothing while it loads or when it cannot be shown. */
+export function ChatImageThumb({ mediaId, directUrl, className }: { mediaId: string | null; directUrl: string | null; className?: string }) {
+  const [src, setSrc] = useState<string | null>(directUrl);
+  useEffect(() => {
+    if (directUrl) { setSrc(directUrl); return; }
+    const raw = proxyUrl({ kind: 'image', mediaId });
+    if (!raw) return;
+    let objectUrl: string | null = null;
+    let cancelled = false;
+    const controller = new AbortController();
+    (async () => {
+      const { data } = await supabase.auth.getSession();
+      const token = data.session?.access_token;
+      if (!token) return;
+      const res = await fetch(raw, { signal: controller.signal, headers: { Authorization: `Bearer ${token}`, apikey: import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY } });
+      if (cancelled || !res.ok || !res.headers.get('content-type')?.startsWith('image/')) return;
+      objectUrl = URL.createObjectURL(await res.blob());
+      if (!cancelled) setSrc(objectUrl);
+    })().catch(() => {});
+    return () => { cancelled = true; controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [mediaId, directUrl]);
+  return src ? <img src={src} alt="תמונה מההודעה האחרונה" loading="lazy" className={`block object-cover ${className ?? ''}`} /> : null;
+}

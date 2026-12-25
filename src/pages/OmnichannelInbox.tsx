@@ -23,6 +23,7 @@ import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { detectActionSuggestion } from '@/lib/actionSuggestions';
 import { CalendarPlus } from 'lucide-react';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
+import { waMessageText } from '@/lib/waMessagePreview';
 import { useChatReceipts } from '@/hooks/useChatReceipts';
 import { providerDeliveryStatus, unreadIncoming } from '@/lib/chatReceipts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -1591,18 +1592,21 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                           const suggestion = selectedVoter && !String(selectedVoter.id).startsWith('demo-') ? detectActionSuggestion(msg.content) : null;
                           return (
                             <>
-                              <ChatMessageText content={msg.content} />
+                              <ChatMessageText content={waMessageText(msg.content, (msg.metadata as any)?.raw)} />
                               {suggestion && <button type="button" className="mt-1.5 inline-flex items-center gap-1 rounded-full border border-primary/30 bg-background/70 px-2.5 py-1 text-xs font-medium text-primary hover:bg-primary/10" onClick={() => window.dispatchEvent(new CustomEvent('open-quick-actions', { detail: { tab: 'reminder', lead: { id: selectedVoter.id, full_name: selectedVoter.full_name, phone_number: selectedVoter.phone_number, city: (selectedVoter as any).city ?? null, deal_type: (selectedVoter as any).deal_type ?? null, profile_picture_url: (selectedVoter as any).profile_picture_url ?? null }, task: { when: suggestion.when, text: suggestion.text, actionType: suggestion.actionType } } }))}><CalendarPlus className="h-3.5 w-3.5" />יצירת מטלת {suggestion.label}</button>}
                             </>
                           );
                         })()}
-                        <p data-chat-timestamp className="mt-1 flex items-center justify-end gap-1 text-[10px] text-inherit">
-                          <span>{msg.created_at ? format(new Date(msg.created_at), 'HH:mm') : ''}</span>
-                          {/* The channel mark: blue WhatsApp for the official line, green for personal WhatsApp. */}
-                          {(msg as any).channel === 'whatsapp' && (() => { const md = (msg.metadata ?? {}) as Record<string, unknown>; const official = !!(md['waba_id'] || md['phone_number_id'] || md['official'] || md['is_official']); return <WhatsAppIcon official={official} className={official ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5 text-[#25D366]'} aria-label={official ? 'הוואטסאפ של ריטה' : 'הוואטסאפ שלי'} />; })()}
-                          {isOutbound && (
-                            <WhatsAppTicks status={deliveryStatus} onFailureClick={() => setExpandedFailureId(current => current === String(msg.id) ? null : String(msg.id))} failureExpanded={failureOpen} failureControls={failureId} />
-                          )}
+                        <p data-chat-timestamp className="mt-1 flex items-center justify-between gap-2 text-[10px] text-inherit">
+                          {/* The channel mark on the bubble's far side: blue WhatsApp for the official line, green for personal WhatsApp. */}
+                          <span className="inline-flex items-center">{(msg as any).channel === 'whatsapp' && (() => { const md = (msg.metadata ?? {}) as Record<string, unknown>; const official = !!(md['waba_id'] || md['phone_number_id'] || md['official'] || md['is_official']); return <WhatsAppIcon official={official} className={official ? 'h-3.5 w-3.5' : 'h-3.5 w-3.5 text-[#25D366]'} aria-label={official ? 'הוואטסאפ של ריטה' : 'הוואטסאפ שלי'} />; })()}</span>
+                          {/* As in WhatsApp: the delivery ticks right of the time. */}
+                          <span className="inline-flex items-center gap-1">
+                            {isOutbound && (
+                              <WhatsAppTicks status={deliveryStatus} onFailureClick={() => setExpandedFailureId(current => current === String(msg.id) ? null : String(msg.id))} failureExpanded={failureOpen} failureControls={failureId} />
+                            )}
+                            <span>{msg.created_at ? format(new Date(msg.created_at), 'HH:mm') : ''}</span>
+                          </span>
                         </p>
                         {failureOpen && <div id={failureId} role="note" className="mt-2 rounded-md border border-destructive/20 bg-destructive/5 px-2.5 py-2 text-right text-xs leading-relaxed text-destructive">{messageFailureReason(msg.metadata)}</div>}
                       </div>
