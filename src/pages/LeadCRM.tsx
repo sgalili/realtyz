@@ -10,6 +10,7 @@ import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
+import { ImportSourcesPanel } from '@/components/import/ImportSourcesPanel';
 const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
 const EmbeddedClientChat = lazy(() => import('@/pages/OmnichannelInbox'));
@@ -2366,14 +2367,17 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             const hasFilter = !!search || interestFilter !== 'all' || cityFilter !== 'all' || statusFilter !== 'all' || profileFilter !== 'all';
             const accountIsEmpty = !isDemoMode && realTotalCount === 0 && !hasFilter;
             return <div role="status" className="mx-auto flex w-full max-w-sm flex-col items-center px-6 py-16 text-center animate-fade-in">
-              <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-muted/40">
-                {accountIsEmpty ? <Users className="h-7 w-7 text-muted-foreground/40" /> : <Search className="h-7 w-7 text-muted-foreground/40" />}
-              </div>
+              {accountIsEmpty ? (() => {
+                // The page's own entity icon with its badge, in its global colors, no disc behind it.
+                const key: EntityIconKey = lockedKind === 'seller' ? 'sellers' : lockedKind === 'buyer' ? 'buyers' : lockedKind === 'landlord' ? 'landlords' : lockedKind === 'renter' ? 'renters' : 'clients';
+                const E = ENTITY_ICONS[key];
+                return <E.icon className={cn('mb-3 h-14 w-14', E.color)} strokeWidth={1.8} aria-hidden="true" />;
+              })() : <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-muted/40"><Search className="h-7 w-7 text-muted-foreground/40" /></div>}
               <p className="mb-1 text-base font-semibold text-foreground">{accountIsEmpty ? typeCopy.emptyLabel : typeCopy.noResultsLabel}</p>
-              <p className="mb-4 text-sm leading-6 text-muted-foreground">{accountIsEmpty ? typeCopy.emptyHint : 'נסו לשנות את הסינון או את החיפוש'}</p>
-              {accountIsEmpty ? <div className="flex flex-wrap justify-center gap-2">
-                <Button size="sm" variant="success" className="gap-1.5" onClick={() => setAddVoterOpen(true)}><Plus className="h-4 w-4" />{typeCopy.addLabel}</Button>
-                <Button size="sm" variant="outline" className="gap-1.5 border-success text-success hover:bg-success/10 hover:text-success" onClick={() => fileInputRef.current?.click()}><Upload className="h-4 w-4" />{typeCopy.importLabel}</Button>
+              {!accountIsEmpty && <p className="mb-4 text-sm leading-6 text-muted-foreground">נסו לשנות את הסינון או את החיפוש</p>}
+              {accountIsEmpty ? <div className="mt-3 flex w-full flex-col items-center gap-2.5">
+                <Button size="lg" className="h-11 w-full max-w-xs gap-2 text-base font-semibold" style={{ backgroundColor: 'hsl(var(--success))', color: '#fff' }} onClick={() => setAddVoterOpen(true)}><Plus className="h-5 w-5" />{typeCopy.addLabel}</Button>
+                <ImportSourcesPanel label={typeCopy.importLabel} plural={typeCopy.plural} onPickFile={() => fileInputRef.current?.click()} />
               </div> : hasFilter && <Button size="sm" variant="outline" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>ניקוי הסינון</Button>}
             </div>;
           })()}

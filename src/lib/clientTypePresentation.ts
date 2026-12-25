@@ -12,29 +12,29 @@ const PRESENTATION = {
   seller: {
     singular: 'מוכר', plural: 'מוכרים', addLabel: 'הוספת מוכר', importLabel: 'ייבוא מוכרים',
     dialogTitle: 'מוכר חדש', searchPlaceholder: 'חיפוש מוכרים', loadingLabel: 'טוען מוכרים...',
-    emptyLabel: 'עדיין אין מוכרים', emptyHint: 'כאן יופיעו בעלי הנכסים שמוכרים דרכך. אפשר להוסיף מוכר או לייבא רשימה.', noResultsLabel: 'לא נמצאו מוכרים', detailsTitle: 'פרטי הנכס', moneyLabel: 'מחיר מבוקש ₪',
+    emptyLabel: 'עדיין אין מוכרים', emptyHint: '', noResultsLabel: 'לא נמצאו מוכרים', detailsTitle: 'פרטי הנכס', moneyLabel: 'מחיר מבוקש ₪',
   },
   buyer: {
     singular: 'קונה', plural: 'קונים', addLabel: 'הוספת קונה', importLabel: 'ייבוא קונים',
     dialogTitle: 'קונה חדש', searchPlaceholder: 'חיפוש קונים', loadingLabel: 'טוען קונים...',
-    emptyLabel: 'עדיין אין קונים', emptyHint: 'כאן יופיעו הלקוחות שמחפשים לקנות, וריטה תמצא להם נכסים מתאימים.', noResultsLabel: 'לא נמצאו קונים', detailsTitle: 'דרישות הקונה', moneyLabel: 'תקציב מבוקש ₪',
+    emptyLabel: 'עדיין אין קונים', emptyHint: '', noResultsLabel: 'לא נמצאו קונים', detailsTitle: 'דרישות הקונה', moneyLabel: 'תקציב מבוקש ₪',
   },
   landlord: {
     singular: 'משכיר', plural: 'משכירים', addLabel: 'הוספת משכיר', importLabel: 'ייבוא משכירים',
     dialogTitle: 'משכיר חדש', searchPlaceholder: 'חיפוש משכירים', loadingLabel: 'טוען משכירים...',
-    emptyLabel: 'עדיין אין משכירים', emptyHint: 'כאן יופיעו בעלי הנכסים שמשכירים דרכך. אפשר להוסיף משכיר או לייבא רשימה.', noResultsLabel: 'לא נמצאו משכירים', detailsTitle: 'פרטי הנכס', moneyLabel: 'שכר דירה מבוקש ₪',
+    emptyLabel: 'עדיין אין משכירים', emptyHint: '', noResultsLabel: 'לא נמצאו משכירים', detailsTitle: 'פרטי הנכס', moneyLabel: 'שכר דירה מבוקש ₪',
   },
   renter: {
     singular: 'שוכר', plural: 'שוכרים', addLabel: 'הוספת שוכר', importLabel: 'ייבוא שוכרים',
     dialogTitle: 'שוכר חדש', searchPlaceholder: 'חיפוש שוכרים', loadingLabel: 'טוען שוכרים...',
-    emptyLabel: 'עדיין אין שוכרים', emptyHint: 'כאן יופיעו הלקוחות שמחפשים לשכור, וריטה תמצא להם נכסים מתאימים.', noResultsLabel: 'לא נמצאו שוכרים', detailsTitle: 'דרישות השוכר', moneyLabel: 'שכר דירה מקסימלי ₪',
+    emptyLabel: 'עדיין אין שוכרים', emptyHint: '', noResultsLabel: 'לא נמצאו שוכרים', detailsTitle: 'דרישות השוכר', moneyLabel: 'שכר דירה מקסימלי ₪',
   },
 } as const;
 
 export const ALL_CLIENTS_PRESENTATION = {
   singular: 'לקוח', plural: 'לקוחות', addLabel: 'הוספת לקוח', importLabel: 'ייבוא לקוחות',
   dialogTitle: 'לקוח חדש', searchPlaceholder: 'חיפוש לקוחות', loadingLabel: 'טוען לקוחות...',
-  emptyLabel: 'עדיין אין לקוחות', emptyHint: 'כאן יופיעו כל הלקוחות שלך: מוכרים, קונים, משכירים ושוכרים.', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'פרטי הלקוח', moneyLabel: 'תקציב',
+  emptyLabel: 'עדיין אין לקוחות', emptyHint: '', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'פרטי הלקוח', moneyLabel: 'תקציב',
 } as const;
 
 export type ClientTypeCounts = {
@@ -80,7 +80,7 @@ export function clientTypeCount(kind: ClientPageKind, counts?: ClientTypeCounts)
 const GENERIC = {
   singular: 'לקוח', plural: 'לקוחות', addLabel: 'הוספת לקוח', importLabel: 'ייבוא לקוחות',
   dialogTitle: 'לקוח חדש', searchPlaceholder: 'חיפוש לקוחות ואנשי קשר', loadingLabel: 'טוען לקוחות...',
-  emptyLabel: 'עדיין אין לקוחות', emptyHint: 'כאן יופיעו כל הלקוחות שלך: מוכרים, קונים, משכירים ושוכרים.', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'דרישות', moneyLabel: 'תקציב',
+  emptyLabel: 'עדיין אין לקוחות', emptyHint: '', noResultsLabel: 'לא נמצאו לקוחות', detailsTitle: 'דרישות', moneyLabel: 'תקציב',
 } as const;
 
 export function isClientPageKind(value: unknown): value is ClientPageKind {

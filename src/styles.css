@@ -2858,3 +2858,8 @@ body:has(tr[data-open-row]) [data-yad2-more] { display: none; }
 @layer utilities {
   main.realtyz-main-surface .app-content-width > * { padding-top: 0 !important; margin-top: 0 !important; }
 }
+
+/* Entity icons with a corner badge, drawn white on a coloured surface (the blue hero): no disc, a white badge set a bit further out. */
+.text-white [data-entity-badge-disc], .text-primary-foreground [data-entity-badge-disc] { background: transparent !important; right: -22% !important; }
+.text-white [data-entity-badge-disc].top-\[-12\%\], .text-primary-foreground [data-entity-badge-disc].top-\[-12\%\] { top: -22% !important; }
+.text-white [data-entity-badge], .text-primary-foreground [data-entity-badge] { color: currentColor !important; }

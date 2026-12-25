@@ -905,18 +905,20 @@ export function PageHero() {
                         { title: 'נכסים שמצאתי', path: '/properties/found', entity: 'foundProperties', count: sidebarCounts?.foundListings },
                       ] },
                     ];
-                    return groups.map((g, gi) => {
+                    // Each page shows only its own family: properties pages the three property kinds, client pages the clients.
+                    const onProperties = view === 'properties' || location.pathname.startsWith('/properties/found');
+                    return groups.filter(g => (g.entity === 'properties') === onProperties).map((g, gi) => {
                       const total = g.count ?? g.subs.reduce((a, b) => a + (b.count ?? 0), 0);
                       const GE = ENTITY_ICONS[g.entity];
                       return <div key={g.title}>
                         {gi > 0 && <DropdownMenuSeparator />}
-                        <DropdownMenuItem onSelect={() => navigate(g.path)} className={cn('gap-2 text-base font-semibold', g.path === '/clients/all' && location.pathname === '/clients/all' && 'font-bold')}>
+                        {g.entity !== 'properties' && <DropdownMenuItem onSelect={() => navigate(g.path)} className={cn('gap-2 text-base font-semibold', g.path === '/clients/all' && location.pathname === '/clients/all' && 'font-bold')}>
                           <GE.icon className={cn('h-5 w-5 shrink-0', GE.color)} aria-hidden /><span>{g.title}</span>
                           <span dir="ltr" className="ms-auto tabular-nums text-muted-foreground">({total.toLocaleString('he-IL')})</span>
-                        </DropdownMenuItem>
+                        </DropdownMenuItem>}
                         {g.subs.map(sub => { const E = ENTITY_ICONS[sub.entity]; return (
-                          <DropdownMenuItem key={sub.path} onSelect={() => navigate(sub.path)} className={cn('gap-2 ps-7 text-base', here(sub.path) && 'font-bold')}>
-                            <E.icon className={cn('h-4 w-4 shrink-0', E.color)} aria-hidden /><span>{sub.title}</span>
+                          <DropdownMenuItem key={sub.path} onSelect={() => navigate(sub.path)} className={cn('gap-2 text-base', g.entity === 'properties' ? 'ps-2' : 'ps-7', here(sub.path) && 'font-bold')}>
+                            <E.icon className={cn('h-5 w-5 shrink-0', E.color)} aria-hidden /><span>{sub.title}</span>
                             <span dir="ltr" className="ms-auto tabular-nums text-muted-foreground">({(sub.count ?? 0).toLocaleString('he-IL')})</span>
                           </DropdownMenuItem>); })}
                       </div>;

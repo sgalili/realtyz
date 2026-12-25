@@ -1,3 +1,6 @@
+import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
+import { ImportSourcesPanel } from '@/components/import/ImportSourcesPanel';
+import { cn } from '@/lib/utils';
 import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
 import { useServerFn } from '@tanstack/react-start';
 import { interpretPropertySearch } from '@/lib/propertySearchInterpretation.functions';
@@ -1298,12 +1301,17 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
           <FullPageLoading />
         ) : sortedResults.length === 0 ? (
           <div role="status" className="flex flex-col items-center justify-center gap-4 rounded-2xl border border-dashed border-border bg-card px-6 py-12 text-center">
-            <Home className="h-12 w-12 text-muted-foreground" strokeWidth={1.25} aria-hidden="true" />
-            <div className="space-y-1">
-              <p className="text-lg font-semibold text-foreground">אין עדיין נכסים להצגה</p>
-              <p className="text-sm text-muted-foreground">הוסיפו נכס חדש למאגר כדי להתחיל לשווק אותו.</p>
+            {(() => {
+              // The page's own entity icon with its badge, in its global colors, no disc behind it.
+              const key: EntityIconKey = found ? 'foundProperties' : lockedDeal === 'sale' ? 'saleProperties' : lockedDeal === 'rent' ? 'rentProperties' : 'properties';
+              const E = ENTITY_ICONS[key];
+              return <E.icon className={cn('h-14 w-14', E.color)} strokeWidth={1.8} aria-hidden="true" />;
+            })()}
+            <p className="text-lg font-semibold text-foreground">{found ? 'עדיין אין נכסים שמצאתי' : lockedDeal === 'sale' ? 'עדיין אין נכסים למכירה' : lockedDeal === 'rent' ? 'עדיין אין נכסים להשכרה' : 'עדיין אין נכסים'}</p>
+            <div className="flex w-full flex-col items-center gap-2.5">
+              <PublicListingPublisher label="הוספת נכס" triggerClassName="!h-11 !w-full !max-w-xs !rounded-md !px-8 !text-base !font-semibold" />
+              <ImportSourcesPanel label="ייבוא נכסים" plural={found ? 'נכסים שמצאתי' : lockedDeal === 'sale' ? 'נכסים למכירה' : lockedDeal === 'rent' ? 'נכסים להשכרה' : 'נכסים'} properties onPickFile={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { target: found ? 'found' : lockedDeal ?? 'sale' } }))} />
             </div>
-            <PublicListingPublisher label="הוספת נכס" triggerClassName="!h-11 !min-w-[180px] !rounded-md !px-8 !text-[17px] !font-semibold" />
           </div>
         ) : (
           <>
