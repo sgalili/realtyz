@@ -34,7 +34,7 @@ import { VoiceProvidersTab } from '@/components/admin/VoiceProvidersTab';
 import { TutorialsAdmin } from '@/components/admin/TutorialsAdmin';
 import { DeployChecklist } from '@/components/admin/deploy/DeployChecklist';
 import { PlatformModeToggle } from '@/components/admin/PlatformModeToggle';
-import { format } from 'date-fns';
+import { formatAdminDateTime } from '@/lib/adminDateTime';
 
 const SuperAdmin = () => {
   const { isSuperAdmin, loading: roleLoading } = useUserRole();
@@ -187,11 +187,11 @@ const SuperAdmin = () => {
         <div className="grid gap-4 xl:grid-cols-2 xl:items-start">
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><History className="h-4 w-4 text-primary" /> יומן פעולות מערכת</CardTitle><CardDescription>50 הפעולות האחרונות במערכת</CardDescription></CardHeader>
-            <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>זמן</TableHead><TableHead>משתמש</TableHead><TableHead>פעולה</TableHead><TableHead>יעד</TableHead></TableRow></TableHeader><TableBody>{(audit ?? []).map((a: any) => <TableRow key={a.id}><TableCell className="text-xs text-muted-foreground">{format(new Date(a.created_at), 'dd/MM HH:mm')}</TableCell><TableCell className="font-mono text-xs">{a.actor_email || a.actor_id?.slice(0, 8)}</TableCell><TableCell><Badge variant="outline">{a.action}</Badge></TableCell><TableCell className="text-xs text-muted-foreground">{a.target_table ? `${a.target_table}/${(a.target_id || '').slice(0, 8)}` : '-'}</TableCell></TableRow>)}{(!audit || audit.length === 0) && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">אין רשומות</TableCell></TableRow>}</TableBody></Table></CardContent>
+            <CardContent className="overflow-x-auto"><Table><TableHeader><TableRow><TableHead>זמן</TableHead><TableHead>משתמש</TableHead><TableHead>פעולה</TableHead><TableHead>יעד</TableHead></TableRow></TableHeader><TableBody>{(audit ?? []).map((a: any) => <TableRow key={a.id}><TableCell className="text-xs text-muted-foreground">{formatAdminDateTime(a.created_at)}</TableCell><TableCell className="font-mono text-xs">{a.actor_email || a.actor_id?.slice(0, 8)}</TableCell><TableCell><Badge variant="outline">{a.action}</Badge></TableCell><TableCell className="text-xs text-muted-foreground">{a.target_table ? `${a.target_table}/${(a.target_id || '').slice(0, 8)}` : '-'}</TableCell></TableRow>)}{(!audit || audit.length === 0) && <TableRow><TableCell colSpan={4} className="py-8 text-center text-muted-foreground">אין רשומות</TableCell></TableRow>}</TableBody></Table></CardContent>
           </Card>
           <Card>
             <CardHeader><CardTitle className="flex items-center gap-2 text-base"><Bot className="h-4 w-4 text-primary" /> ניטור אינטראקציות</CardTitle><CardDescription>היסטוריית אינטראקציות מכל הערוצים</CardDescription></CardHeader>
-            <CardContent className="max-h-[70vh] space-y-3 overflow-y-auto">{(globalActivity ?? []).map((row: any) => <div key={row.id} className="rounded-md border border-border/60 bg-background p-3"><div className="mb-2 flex flex-wrap items-center gap-2"><Badge variant={row.actor_type === 'ai_agent' ? 'secondary' : 'default'}>{row.actor_type === 'ai_agent' ? 'סוכן AI' : 'נציג'}</Badge><Badge variant="outline">{row.platform}</Badge><span className="text-xs text-muted-foreground">{format(new Date(row.created_at), 'dd/MM HH:mm')}</span>{row.live_post_url && <Button asChild size="icon" variant="ghost" className="h-7 w-7"><a href={row.live_post_url} target="_blank" rel="noopener noreferrer" aria-label="צפייה בקמפיין החי" title="צפייה בקמפיין החי"><ExternalLink className="h-3.5 w-3.5" /></a></Button>}</div><p className="whitespace-pre-wrap text-sm">{row.content}</p></div>)}{(!globalActivity || globalActivity.length === 0) && <p className="py-8 text-center text-sm text-muted-foreground">אין עדיין פעילות</p>}</CardContent>
+            <CardContent className="max-h-[70vh] space-y-3 overflow-y-auto">{(globalActivity ?? []).map((row: any) => <div key={row.id} className="rounded-md border border-border/60 bg-background p-3"><div className="mb-2 flex flex-wrap items-center gap-2"><Badge variant={row.actor_type === 'ai_agent' ? 'secondary' : 'default'}>{row.actor_type === 'ai_agent' ? 'סוכן AI' : 'נציג'}</Badge><Badge variant="outline">{row.platform}</Badge><span className="text-xs text-muted-foreground">{formatAdminDateTime(row.created_at)}</span>{row.live_post_url && <Button asChild size="icon" variant="ghost" className="h-7 w-7"><a href={row.live_post_url} target="_blank" rel="noopener noreferrer" aria-label="צפייה בקמפיין החי" title="צפייה בקמפיין החי"><ExternalLink className="h-3.5 w-3.5" /></a></Button>}</div><p className="whitespace-pre-wrap text-sm">{row.content}</p></div>)}{(!globalActivity || globalActivity.length === 0) && <p className="py-8 text-center text-sm text-muted-foreground">אין עדיין פעילות</p>}</CardContent>
           </Card>
         </div>
       )}
@@ -249,7 +249,7 @@ const SuperAdmin = () => {
                     {(connectionHealth ?? []).map((alert) => (
                       <TableRow key={alert.id}>
                         <TableCell className="text-xs text-muted-foreground">
-                          {format(new Date(alert.created_at), 'dd/MM HH:mm')}
+                          {formatAdminDateTime(alert.created_at)}
                         </TableCell>
                         <TableCell className="font-mono text-xs">{alert.user_email ?? alert.user_id.slice(0, 8)}</TableCell>
                         <TableCell>
