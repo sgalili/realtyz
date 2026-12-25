@@ -2852,3 +2852,9 @@ body:has(tr[data-open-row]) [data-yad2-more] { display: none; }
 .client-linked-props [data-linked-head] { top: calc(var(--client-sticky-top, 0px) + var(--crm-tools-h, 0px)); }
 .client-linked-props [role="toolbar"][aria-label="כלי הנכס"] { top: calc(var(--client-sticky-top, 0px) + var(--crm-tools-h, 0px) + 64px); background: hsl(var(--card)); backdrop-filter: none; }
 .client-linked-props .crm-tool-panel > header { top: calc(var(--client-sticky-top, 0px) + var(--crm-tools-h, 0px) + 116px) !important; }
+
+/* One gap under the blue hero on every page: the content area brings exactly 10px (AppLayout), so a page's own
+   root container never adds top padding or margin of its own. Layered !important outranks the utilities. */
+@layer utilities {
+  main.realtyz-main-surface .app-content-width > * { padding-top: 0 !important; margin-top: 0 !important; }
+}

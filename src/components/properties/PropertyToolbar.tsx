@@ -227,7 +227,7 @@ export function PropertyToolbar({ listingId, onOpenNewPage, onPanelChange, close
           <p className="text-sm font-semibold">{`קמפיינים לנכס (${campaignCount})`}</p>
           <ul className="divide-y">
             {(badges?.logRows ?? []).map(log => <li key={log.id}><button type="button" onClick={() => navigate(`/campaigns?tab=published&feed=${log.channel || 'facebook'}&listing=${listingId}`, { state: { returnTo: `${window.location.pathname}${window.location.search}` } })} className="flex w-full items-center gap-2.5 py-2.5 text-start hover:bg-muted/50">
-              <CampaignServiceIcon channel={log.channel.startsWith('whatsapp') ? 'whatsapp' : (log.channel || 'facebook')} className="h-6 w-6 shrink-0" />
+              <CampaignServiceIcon channel={/official|wba/.test(log.channel) ? 'whatsapp_official' : log.channel.startsWith('whatsapp') ? 'whatsapp' : (log.channel || 'facebook')} className="h-6 w-6 shrink-0" />
               <span className="min-w-0 flex-1"><span className="block truncate text-[15px] font-medium">{`קמפיין ב${CAMPAIGN_CHANNELS.find(c => c.id === log.channel)?.label ?? 'פייסבוק'}`}</span>
                 <span className="block text-xs text-muted-foreground">{new Date(log.created_at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' })}</span></span>
               <span className="shrink-0 text-xs font-semibold text-success">{/fail|error/i.test(String(log.status ?? '')) ? 'נכשל' : /schedul|pending|queued/i.test(String(log.status ?? '')) ? 'מתוזמן' : 'פורסם'}</span>

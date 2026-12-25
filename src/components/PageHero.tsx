@@ -25,6 +25,7 @@ import { Plus, Bell as TasksBell, CalendarCheck as ToursIcon, ListChecks as Task
   Check,
   ArrowLeft,
   History,
+  CalendarDays,
   ArrowRight,
   ArrowUpDown,
   ChevronLeft,
@@ -641,7 +642,7 @@ export function PageHero() {
   const composeChannel = isPostsPage && location.pathname.startsWith("/campaigns") && !campaignChannel ? (searchParams.get("channel") ?? new URLSearchParams(liveSearch).get("channel")) : null;
   const composeTitle = composeChannel === "email" ? "קמפיינים בדואר אלקטרוני" : composeChannel === "sms" ? "קמפיינים במסרונים" : null;
   // Rita's WhatsApp is the official Meta line, so its icon is Meta's.
-  const heroChannelIcon = campaignChannel ? (campaignChannel === "whatsapp-official" ? "meta" : campaignChannel.startsWith("whatsapp") ? "whatsapp" : campaignChannel) : composeTitle ? composeChannel : null;
+  const heroChannelIcon = campaignChannel ? (campaignChannel === "whatsapp-official" ? "whatsapp_official" : campaignChannel.startsWith("whatsapp") ? "whatsapp" : campaignChannel) : composeTitle ? composeChannel : null;
   const displayTitle = campaignChannel ? campaignChannelTitle(campaignChannel) : composeTitle ? composeTitle : isCampaignsCreate ? "קמפיינים" : isPostsPage && location.pathname.startsWith("/campaigns") && campaignsTab === "published" ? "כל הקמפיינים" : isCampaignsCalendar ? "פרסומים מתוזמנים" : brokersOnly && (title === "מנגנון העמלות" || location.pathname === '/pricing') ? "מחירים וקרדיטים" : brokersOnly && location.pathname === '/contact' ? 'צרו קשר' : location.pathname.startsWith('/clients/all') ? 'לקוחות' : title;
   const clientPageKind = clientPageKindFromPath(location.pathname);
   const tasksTotal = useTasksTotal();
@@ -737,6 +738,13 @@ export function PageHero() {
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && !inboxListEmpty && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-[30px] !w-[30px]" strokeWidth={1.8} /><span aria-hidden className="absolute inset-0 flex items-center justify-center pt-[2px] text-[10px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
           {/^\/(command-center|tasks)/.test(location.pathname) && <div id="tasks-hero-actions" className="flex items-center text-primary-foreground [&_button]:text-primary-foreground [&_button:hover]:bg-primary-foreground/15" />}
+          {/* All campaigns: the schedule calendar sits in the hero's right side. */}
+          {isPostsPage && location.pathname.startsWith("/campaigns") && campaignsTab === "published" && !campaignChannel && !composeTitle && (
+            <Button size="icon" variant="ghost" aria-label="תצוגת לוח שנה" title="תצוגת לוח שנה" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
+              onClick={() => window.dispatchEvent(new Event('rz:open-schedule-calendar'))}>
+              <CalendarDays className="!h-6 !w-6" strokeWidth={2.2} />
+            </Button>
+          )}
           {/* Super Admin users: one automation button with the current state; it opens all the users automations together. */}
           {isAdminUsers && <UsersAutomationButton />}
           {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}

@@ -65,7 +65,7 @@ export function BrokerInviteBatchMenu() {
       <DropdownMenuItem onSelect={() => setTracking(true)}><ListChecks className="me-2 h-4 w-4" />מעקב שליחות ({items.filter(i => i.status !== 'returned').length})</DropdownMenuItem>
       <DropdownMenuItem onSelect={() => setFunnel(true)}><Filter className="me-2 h-4 w-4" />משפך הזמנות</DropdownMenuItem>
     </DropdownMenuContent></DropdownMenu>
-    {funnelData.data && <button type="button" onClick={() => setFunnel(true)} className="shrink-0 px-1 text-sm font-semibold tabular-nums" title={`הזמנות שנשלחו: ${FUNNEL_RANGES.find(r => r[0] === funnelRange)?.[1]}`} aria-label={`${funnelData.data.sent} הזמנות נשלחו, פתיחת משפך ההזמנות`}>{funnelData.data.sent}</button>}
+    {funnelData.data && <button type="button" onClick={() => setFunnel(true)} style={{ marginInlineStart: -7 }} className="shrink-0 px-1 text-sm font-semibold tabular-nums" title={`הזמנות שנשלחו: ${FUNNEL_RANGES.find(r => r[0] === funnelRange)?.[1]}`} aria-label={`${funnelData.data.sent} הזמנות נשלחו, פתיחת משפך ההזמנות`}>{funnelData.data.sent}</button>}
     <Dialog inline open={channel !== null} onOpenChange={v => { if (!v) setChannel(null); }}><DialogContent dir="rtl" className="text-right">
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
@@ -109,7 +109,7 @@ const FUNNEL_STEPS: [keyof FunnelRow, string, StepIcon][] = [
   ['auto_reply', 'מענה אוטומטי', p => <Bot {...p} className={cn(p.className, 'text-slate-500')} />],
   ['failed', 'לא נמסרו', p => <AlertTriangle {...p} className={cn(p.className, 'text-[#ef4444]')} />],
 ];
-const FUNNEL_RANGES = [['custom', 'בחירה'], ['today', 'היום'], ['yesterday', 'אתמול'], ['week', 'שבוע'], ['month', 'חודש'], ['all', 'הכול']] as const;
+const FUNNEL_RANGES = [['all', 'הכול'], ['today', 'היום'], ['yesterday', 'אתמול'], ['thisweek', 'השבוע'], ['week', '7 ימים'], ['thismonth', 'החודש'], ['month', '30 ימים'], ['custom', 'בחירה']] as const;
 type FunnelRange = typeof FUNNEL_RANGES[number][0];
 type FunnelSpan = { from: string | null; to: string | null };
 const CUSTOM_KEY = 'toraff:invite-funnel-custom';
@@ -121,6 +121,9 @@ const rangeSpan = (r: FunnelRange, custom = readCustom()): FunnelSpan => {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   if (r === 'today') return { from: today.toISOString(), to: null };
   if (r === 'yesterday') { const y = new Date(today); y.setDate(y.getDate() - 1); return { from: y.toISOString(), to: today.toISOString() }; }
+  // This week starts on the last Sunday; this month on its first day.
+  if (r === 'thisweek') { const w = new Date(today); w.setDate(w.getDate() - w.getDay()); return { from: w.toISOString(), to: null }; }
+  if (r === 'thismonth') { const m = new Date(today); m.setDate(1); return { from: m.toISOString(), to: null }; }
   if (r === 'custom') { const end = dayStart(custom.to); end.setDate(end.getDate() + 1); return { from: dayStart(custom.from).toISOString(), to: end.toISOString() }; }
   const d = new Date(); d.setDate(d.getDate() - (r === 'week' ? 7 : 30)); return { from: d.toISOString(), to: null };
 };
@@ -167,7 +170,7 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
     <table className="w-full text-sm tabular-nums">
       <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => <tr key={k} className="border-b last:border-0">
         <td className="py-2"><span className="flex items-center gap-2"><Icon className="h-4 w-4 shrink-0" />{label}</span></td>
-        <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: 17 }}>{Number(row[k] ?? 0).toLocaleString('en-US')}</b>{k !== 'sent' && <span style={{ fontSize: 12 }} className="text-muted-foreground">&nbsp;{pct(Number(row[k] ?? 0), Number(row.sent ?? 0))}</span>}</span></td>
+        <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: 17 }}>{Number(row[k] ?? 0).toLocaleString('en-US')}</b>{k !== 'sent' && <span style={{ fontSize: 14 }} className="text-muted-foreground">&nbsp;{pct(Number(row[k] ?? 0), Number(row.sent ?? 0))}</span>}</span></td>
       </tr>)}</tbody>
     </table>}
     {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.mutate()}>

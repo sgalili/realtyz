@@ -296,7 +296,7 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
                 {m.role === 'admin' && <span>מענה ידני ·</span>}
                 <span>{formatChatTime(m.created_at)}</span>
                 {!mine && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}
-                {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon className="h-3.5 w-3.5 text-sky-600" aria-label="הוואטסאפ של ריטה" /> : null}
+                {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon official className="h-3.5 w-3.5" aria-label="הוואטסאפ של ריטה" /> : null}
               </div>
             </div>
           </article>

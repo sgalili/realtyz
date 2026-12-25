@@ -120,7 +120,7 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
                   )}
                 >
                   <span className="flex min-w-0 items-center gap-2">
-                    <BrandLogo platform={opt.value === 'official_meta' ? 'meta' : 'whatsapp'} size={20} className="shrink-0" />
+                    <BrandLogo platform={opt.value === 'official_meta' ? 'whatsapp_official' : 'whatsapp'} size={20} className="shrink-0" />
                     <span className="min-w-0">
                       <span className={cn('block text-sm', active ? 'font-bold' : 'font-medium')}>{opt.title}</span>
                       {opt.hint && <span dir="ltr" className="block text-right text-xs text-muted-foreground">{opt.hint}</span>}
@@ -142,7 +142,7 @@ export function WhatsAppConnectionModeCard({ memberView = false }: { memberView?
               <div className="space-y-3 text-base leading-relaxed text-foreground">
                 <p>שני המספרים עובדים במקביל. הבחירה כאן קובעת רק מאיזה מספר יוצאות הודעות רגילות מהמערכת, כמו הודעה מכרטיס לקוח. בכל קמפיין בוחרים בנפרד מאיזה מספר לשלוח.</p>
                 <div className="rounded-lg border p-3">
-                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="meta" size={18} />הוואטסאפ של ריטה (Meta): תמיד מחובר וחובה</p>
+                  <p className="flex items-center gap-2 font-semibold"><BrandLogo platform="whatsapp_official" size={18} />הוואטסאפ של ריטה (Meta): תמיד מחובר וחובה</p>
                   <p className="mt-1 text-sm text-muted-foreground">קודי אימות, התראות מהמערכת, תבניות וקמפיינים רשמיים, ושיחות של ריטה מהמספר הרשמי. ממשיך לעבוד גם כשבוחרים במספר האישי.</p>
                 </div>
                 <div className="rounded-lg border p-3">
