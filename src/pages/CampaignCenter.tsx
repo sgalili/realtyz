@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
 import { CampaignFollowupControls } from '@/components/campaigns/CampaignFollowupControls';
 import { saveCampaignFollowup } from '@/lib/campaignFollowup.functions';
@@ -4309,6 +4310,9 @@ const GlobalSocialFeed = ({
   onToggleSelectAll?: (on: boolean) => void;
   onDeleteSelected?: () => void;
 }) => {
+  // The chips row is portaled above the tabs; its slot exists only after the first paint.
+  const [, setSlotReady] = useState(false);
+  useEffect(() => { setSlotReady(true); }, []);
   const counts = useMemo(() => {
     const m: Record<string, number> = { all: rows.length };
     FEED_PLATFORMS.forEach((p) => { m[p.id] = 0; });
@@ -4380,8 +4384,21 @@ const GlobalSocialFeed = ({
   const channelTabs = campaignChannelTabs(rows, channelTab).filter((tab) => (tab.count ?? 0) > 0);
   const channelRows = channelTab === 'all' ? [] : filterCampaignRows(rows, channelTab, 'all');
   const statusClasses = presentStatusClasses(channelRows);
+  const chipsSlot = typeof document !== 'undefined' ? document.getElementById('campaign-channel-chips') : null;
+  const chipsRow = (
+<div className="flex min-w-0 items-center justify-center gap-1 overflow-x-auto pb-2" role="tablist" aria-label="ערוצי קמפיינים">
+        {/* Shown only when the list mixes platforms: every one starts on, a tap hides it. */}
+        {channelTab === 'all' && channelTabs.length > 1 && channelTabs.map((tab) => { const on = !hiddenChannels?.has(tab.id); return <Button key={tab.id} type="button" aria-pressed={on} aria-label={`${on ? 'הסתרת' : 'הצגת'} ${tab.label} (${tab.count})`} title={tab.label} variant="ghost" size="sm"
+            className={cn('h-8 shrink-0 gap-1 px-2 text-xs', on ? 'font-semibold text-foreground' : 'text-muted-foreground opacity-40 grayscale')} onClick={() => onToggleChannel?.(tab.id)}>
+            <CampaignServiceIcon channel={tab.icon} className="h-6 w-6" />
+            <span className="hidden sm:inline">{tab.label}</span>
+            <span className="tabular-nums">{tab.count}</span>
+          </Button>; })}
+      </div>
+  );
   return (
     <div className="w-full min-w-0 space-y-1" dir="rtl">
+    {chipsSlot ? createPortal(chipsRow, chipsSlot) : chipsRow}
     <div className="grid w-full min-w-0 grid-cols-[4.5rem_minmax(0,1fr)_2rem] items-center gap-1 sm:gap-2" dir="rtl">
       {totalSelectable > 0 ? (
         <div className="flex min-w-0 shrink-0 items-center gap-1.5 justify-self-start">
@@ -4396,15 +4413,7 @@ const GlobalSocialFeed = ({
       ) : (
         <div aria-hidden className="min-w-0" />
       )}
-      <div className="flex min-w-0 items-center justify-center gap-1 overflow-x-auto" role="tablist" aria-label="ערוצי קמפיינים">
-        {/* Shown only when the list mixes platforms: every one starts on, a tap hides it. */}
-        {channelTab === 'all' && channelTabs.length > 1 && channelTabs.map((tab) => { const on = !hiddenChannels?.has(tab.id); return <Button key={tab.id} type="button" aria-pressed={on} aria-label={`${on ? 'הסתרת' : 'הצגת'} ${tab.label} (${tab.count})`} title={tab.label} variant="ghost" size="sm"
-            className={cn('h-8 shrink-0 gap-1 px-2 text-xs', on ? 'font-semibold text-foreground' : 'text-muted-foreground opacity-40 grayscale')} onClick={() => onToggleChannel?.(tab.id)}>
-            <CampaignServiceIcon channel={tab.icon} className="h-[18px] w-[18px]" />
-            <span className="hidden sm:inline">{tab.label}</span>
-            <span className="tabular-nums">{tab.count}</span>
-          </Button>; })}
-      </div>
+      <div aria-hidden className="min-w-0" />
       {(feedSelectMode && selectedCount > 0) ? (
         <div className="flex justify-self-end">
           <Button
@@ -4719,6 +4728,11 @@ const PublishedFeed = ({
   const [feedSelectMode, setFeedSelectMode] = useState(false);
   const [selectedFeedIds, setSelectedFeedIds] = useState<string[]>([]);
   const [bulkDeletingFeed, setBulkDeletingFeed] = useState(false);
+  // Multi-select starts only by a long press on a card (not in the public demo).
+  const longPressTimer = useRef<number | null>(null);
+  const longPressFired = useRef(false);
+  const startCardPress = (id: string) => { if (publicDemo) return; longPressFired.current = false; if (longPressTimer.current) window.clearTimeout(longPressTimer.current); longPressTimer.current = window.setTimeout(() => { longPressFired.current = true; setFeedSelectMode(true); setSelectedFeedIds(current => current.includes(id) ? current : [...current, id]); navigator.vibrate?.(30); }, 550); };
+  const cancelCardPress = () => { if (longPressTimer.current) { window.clearTimeout(longPressTimer.current); longPressTimer.current = null; } };
   // Optimistic rows for immediate publish — prepended to the feed with a
   // countdown pill while Meta finishes verifying the FB publish.
   // Deletion tombstones: hidden instantly and never resurrected by refetches.
@@ -6288,15 +6302,9 @@ const PublishedFeed = ({
       />
 
       {/* Inline queue tabs — published / future / drafts, all managed on this page. */}
-      <div className="relative -top-[25px] flex h-[44px] items-center gap-2" dir="rtl">
-        <SelectModeToggle
-          total={filteredRows?.length ?? 0}
-          active={feedSelectMode}
-          count={selectedFeedIds.length}
-          onToggle={() => { setFeedSelectMode((v) => !v); setSelectedFeedIds([]); }}
-          onSelectAll={() => { setFeedSelectMode(true); setSelectedFeedIds((filteredRows || []).map((x) => x.id)); }}
-          className="h-7 w-7 shrink-0"
-        />
+      {/* The platforms and their counts sit above the tabs (filled by the feed below). */}
+      <div id="campaign-channel-chips" className="empty:hidden" />
+      <div className="flex h-[44px] items-center gap-2" dir="rtl">
         <div className="grid h-[44px] flex-1 grid-cols-3 gap-1 rounded-xl border border-border/60 bg-muted/40 p-1">
           {([
             { v: 'published' as FeedSubTab, label: 'פורסמו', count: filteredRows?.length ?? 0 },
@@ -6319,17 +6327,6 @@ const PublishedFeed = ({
             </button>
           ))}
         </div>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          title="תצוגת לוח שנה"
-          aria-label="תצוגת לוח שנה"
-          className="shrink-0 border-0 bg-transparent shadow-none"
-          onClick={() => window.dispatchEvent(new Event('rz:open-schedule-calendar'))}
-        >
-          <CalendarIcon className="h-4 w-4" />
-        </Button>
       </div>
 
       {!isRitaWorkspace && extSync.state !== 'idle' ? (
@@ -6543,12 +6540,14 @@ const PublishedFeed = ({
             dir={dirAttr}
           >
             <header
-              className="p-4 space-y-2 cursor-pointer"
-              onClick={() => setExpanded((s) => {
+              className="p-4 space-y-2 cursor-pointer select-none"
+              onPointerDown={() => startCardPress(r.id)} onPointerUp={cancelCardPress} onPointerLeave={cancelCardPress} onPointerCancel={cancelCardPress}
+              onContextMenu={(e) => { if (!publicDemo) e.preventDefault(); }}
+              onClick={() => { if (longPressFired.current) { longPressFired.current = false; return; } if (feedSelectMode) { toggleFeedSelected(r.id); return; } setExpanded((s) => {
                 if (inGroupOverlay !== true) return !isOpen ? { [r.id]: true } : {};
                 const parents = Object.fromEntries(Object.entries(s).filter(([key]) => key.startsWith('series:')));
                 return !isOpen ? { ...parents, [r.id]: true } : parents;
-              })}
+              }); }}
             >
 
               {/* Row 1: thumbnail + post title */}
@@ -8886,10 +8885,10 @@ const CampaignCenter = () => {
         </TabsList>
 
 
-        <TabsContent value="broadcast" className={wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'}>
+        <TabsContent value="broadcast" className="mt-0">
           {wizardChannel && wizardChannel !== 'facebook' && wizardChannel !== 'instagram' && <div className="motion-safe:animate-in motion-safe:fade-in duration-200">{wizardChannel === 'ai-call' ? <AiCallCampaignPanel key={`${user?.id}:${workspaceOwnerId}`} /> : wizardChannel === 'ivr' ? <IvrBroadcastPanel /> : wizardChannel === 'whatsapp' && workspaceOwnerId ? <PersonalWhatsAppCampaign key={`${user?.id}:${workspaceOwnerId}`} workspace={workspaceOwnerId} newCampaignEntry={whatsappFreshEntry > 0} onSourceChange={handleWhatsappSource} onLaunched={(batch) => setSearchParams(new URLSearchParams({ channel: 'whatsapp', wa: 'personal', view: 'campaigns', highlight: batch }))} backRequest={whatsappBackRequest} onStepChange={setWhatsappCampaignStep} direct={<SmsBlastSimulator dedicatedChannel="whatsapp" />} /> : <SmsBlastSimulator dedicatedChannel={wizardChannel} />}</div>}
         </TabsContent>
-        <TabsContent value="create" className={`${wizardChannel === 'whatsapp' ? 'mt-0' : 'mt-6'} space-y-4`}>
+        <TabsContent value="create" className="mt-0 space-y-4">
           <InventoryToolSoftLock tool={wizardChannel ?? ''}>
           {wizardChannel === 'facebook' && <FacebookCloudConnectGate connectionOnly onStatusChange={setFbReady} />}
           {wizardChannel === 'facebook' && isOwnSuperAdmin && <FacebookE2ETestPanel />}
@@ -9256,7 +9255,7 @@ const CampaignCenter = () => {
 
           </InventoryToolSoftLock>
         </TabsContent>
-        <TabsContent value="published" className="mt-6">
+        <TabsContent value="published" className="mt-0">
           {workspaceOwnerId && !demoView.type && <PendingSocialPosts key={workspaceOwnerId} workspace={workspaceOwnerId} onRelease={post => {
             setPendingEdit(post); setWizardChannel(post.channel);
             const card = CHANNEL_CARDS.find(item => item.id === post.channel);
@@ -9277,7 +9276,7 @@ const CampaignCenter = () => {
             }}
           />}
         </TabsContent>
-        <TabsContent value="calendar" className="mt-6">
+        <TabsContent value="calendar" className="mt-0">
           <ScheduledCampaignCalendar
             onCreateAt={(iso, extras) => {
               const next = new URLSearchParams(searchParams);

@@ -67,7 +67,8 @@ export function DashboardHomeTiles({ tasks, credits }: { tasks: number | undefin
 
   // Until the counts arrive every tile shows, so nothing jumps in later.
   const loaded = !!c;
-  const rentQuiet = loaded && !c.landlords && !c.renters && !c.landlordClients;
+  // Rent properties, renters and landlords always show as full tiles, even at zero (no folded labels).
+  const rentQuiet = false;
   // Found listings appear only when there are some, and never in the demo workspace.
   const inDemo = !!usePublicWorkspace() || (typeof window !== 'undefined' && window.location.pathname.startsWith('/demo'));
   const foundQuiet = inDemo || (loaded && found === 0);

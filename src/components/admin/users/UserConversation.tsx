@@ -41,7 +41,7 @@ export const SOURCE_LABEL: Record<ConvSource, { short: string; full: string }> =
 
 export function SourceGlyph({ source, className = 'h-3 w-3' }: { source: ConvSource; className?: string }) {
   const label = SOURCE_LABEL[source].full;
-  if (source === 'official') return <WhatsAppIcon className={cn(className, 'text-sky-600')} aria-label={label} />;
+  if (source === 'official') return <WhatsAppIcon official className={className} aria-label={label} />;
   if (source === 'personal') return <WhatsAppIcon className={cn(className, 'text-[#25D366]')} aria-label={label} />;
   if (source === 'voice') return <Mic className={cn(className, 'text-violet-600')} aria-label={label} />;
   if (source === 'email') return <Mail className={className} aria-label={label} />;

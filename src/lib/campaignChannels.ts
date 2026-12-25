@@ -20,7 +20,7 @@ export const CAMPAIGN_CHANNELS: readonly {
   { id: "ai-call", label: "שיחת טלפון", icon: "ai-call" },
   { id: "ivr", label: "הודעה מוקלטת", icon: "ivr" },
   { id: "whatsapp-personal", label: "הוואטסאפ שלי", icon: "whatsapp" },
-  { id: "whatsapp-official", label: "הוואטסאפ של ריטה", icon: "whatsapp" },
+  { id: "whatsapp-official", label: "הוואטסאפ של ריטה", icon: "whatsapp_official" },
 ];
 
 const ALIASES: Record<string, CampaignChannelId> = {

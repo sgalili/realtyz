@@ -18,7 +18,8 @@ export function PendingSocialPosts({ workspace, onRelease }: { workspace: string
     onSuccess: () => client.invalidateQueries({ queryKey: ['pending-social-posts', workspace] }),
     onError: () => toast.error('מחיקת הפוסט הממתין נכשלה'),
   });
-  if (page === 0 && posts.data?.length === 0) return null;
+  // Nothing waiting (or nothing readable, as in the demo) leaves no empty gap above the list.
+  if (page === 0 && !posts.isPending && !posts.data?.length) return null;
   return <section dir="rtl" aria-label="פוסטים ממתינים" className="space-y-3 pb-4">
     {posts.isPending && <p role="status" className="text-sm text-muted-foreground">טוען פוסטים ממתינים…</p>}
 

@@ -1053,8 +1053,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
       <BrokerOnboardingCue key={activeWorkspaceId} workspaceId={activeWorkspaceId} />
 
       {/* Compact unified control bar */}
-      {/* 10px closer to the blue hero. */}
-      <div className="relative z-40 !-mt-[10px] !mb-[-2px] shrink-0">
+      <div className="relative z-40 !mb-[-2px] shrink-0">
 
 
 

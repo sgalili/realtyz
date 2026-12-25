@@ -12,7 +12,7 @@ import { GuestHomeMore } from './GuestHomeMore';
 type Pose = 'standing' | 'reclining';
 /** The WhatsApp logo in its own green, wherever a slide or a card shows its icon. */
 const WhatsappMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="whatsapp" size={28} className={className} />) as unknown as LucideIcon;
-const MetaMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="meta" size={28} className={className} />) as unknown as LucideIcon;
+const MetaMark = (({ className = '' }: { className?: string }) => <BrandLogo platform="whatsapp_official" size={28} className={className} />) as unknown as LucideIcon;
 type Slide = { icon?: LucideIcon; kicker?: string; title: string; accent: string; text: string; chips?: string[]; finale?: boolean; accentColor?: string; badges?: ('whatsapp' | 'meta' | 'facebook')[]; whiteLogo?: boolean; noMark?: boolean; oneLine?: boolean; oneLineAccent?: boolean; titleColor?: string; lift?: number; textGap?: number; googleNote?: string; inline?: boolean; markColor?: string; fitFull?: boolean; dense?: boolean; light?: boolean; hot?: string; chipItems?: { label: string; icon: LucideIcon; color: string }[]; rita?: 'pointing'; art?: { src: string; shape?: string; pose: Pose; alt: string; side?: 'right'; w?: number; shift?: number } };
 
 // Short enough to read in six seconds; prices are named once, on the last slide.
