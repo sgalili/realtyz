@@ -2371,13 +2371,13 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                 // The page's own entity icon with its badge, in its global colors, no disc behind it.
                 const key: EntityIconKey = lockedKind === 'seller' ? 'sellers' : lockedKind === 'buyer' ? 'buyers' : lockedKind === 'landlord' ? 'landlords' : lockedKind === 'renter' ? 'renters' : 'clients';
                 const E = ENTITY_ICONS[key];
-                return <E.icon className={cn('mb-3 h-14 w-14', E.color)} strokeWidth={1.8} aria-hidden="true" />;
+                return <E.icon className={cn('mb-3 h-14 w-14', E.color)} strokeWidth={1} aria-hidden="true" />;
               })() : <div className="mb-3 flex h-16 w-16 items-center justify-center rounded-full bg-muted/40"><Search className="h-7 w-7 text-muted-foreground/40" /></div>}
               <p className="mb-1 text-base font-semibold text-foreground">{accountIsEmpty ? typeCopy.emptyLabel : typeCopy.noResultsLabel}</p>
               {!accountIsEmpty && <p className="mb-4 text-sm leading-6 text-muted-foreground">נסו לשנות את הסינון או את החיפוש</p>}
-              {accountIsEmpty ? <div className="mt-3 flex w-full flex-col items-center gap-2.5">
-                <Button size="lg" className="h-11 w-full max-w-xs gap-2 text-base font-semibold" style={{ backgroundColor: 'hsl(var(--success))', color: '#fff' }} onClick={() => setAddVoterOpen(true)}><Plus className="h-5 w-5" />{typeCopy.addLabel}</Button>
-                <ImportSourcesPanel label={typeCopy.importLabel} plural={typeCopy.plural} onPickFile={() => fileInputRef.current?.click()} />
+              {accountIsEmpty ? <div className="mt-3 flex w-full justify-center">
+                <ImportSourcesPanel label={typeCopy.importLabel} plural={typeCopy.plural} onPickFile={() => fileInputRef.current?.click()}
+                  addButton={<Button size="lg" className="h-12 w-full gap-1.5 px-2 text-[17px] font-semibold" style={{ backgroundColor: 'hsl(var(--success))', color: '#fff' }} onClick={() => setAddVoterOpen(true)}><Plus className="h-5 w-5 shrink-0" />{typeCopy.addLabel}</Button>} />
               </div> : hasFilter && <Button size="sm" variant="outline" onClick={() => { setInterestFilter('all'); setCityFilter('all'); setStatusFilter('all'); setProfileFilter('all'); setSearch(''); }}>ניקוי הסינון</Button>}
             </div>;
           })()}

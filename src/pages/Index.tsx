@@ -30,7 +30,6 @@ import { CollapsibleSection } from '@/components/dashboard/CollapsibleSection';
 
 
 import { MatchProgressCard } from '@/components/dashboard/MatchProgressCard';
-import { AutoMatchesCard } from '@/components/dashboard/AutoMatchesCard';
 import { ListingVisibilityManagerCard } from '@/components/listings/ListingVisibilityManagerCard';
 import { useWorkspaceFeatures } from '@/hooks/useWorkspaceFeatures';
 import { usePropertyPageAccess } from '@/hooks/usePropertyPageAccess';
@@ -353,10 +352,7 @@ const RealEstateDashboard = () => {
       {/* Listing management is hidden in broker-recruitment mode */}
       {listingsEnabled && (
         <>
-          {/* One card for every automatic match (clients and properties), replacing the two older cards. */}
-          <CollapsibleSection id="auto-matches" title="התאמות אוטומטיות">
-            <AutoMatchesCard />
-          </CollapsibleSection>
+          {/* Automatic matching runs quietly in the background; its controls live in each client card. */}
           {!brokersOnly && <CollapsibleSection id="listing-visibility" title="ניהול חשיפת נכסים" description="נכסים מקודמים ומודגשים">
             <ListingVisibilityManagerCard />
           </CollapsibleSection>}

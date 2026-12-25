@@ -1,7 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { ChevronDown, Loader2, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { cn } from '@/lib/utils';
 import { Checkbox } from '@/components/ui/checkbox';
 
@@ -39,13 +39,16 @@ export function BulkClientActions({ count, names, actions, onExit, children, tot
     setRunning(true);
     try { await pending.run(); setPending(null); } finally { setRunning(false); }
   };
-  const item = (action: BulkClientAction) => action.sub?.length
-    ? <DropdownMenuSub key={action.key}>
-      <DropdownMenuSubTrigger disabled={action.disabled} className="gap-2.5 py-2 text-base">
+  // A submenu opens in place under its item: a side menu runs off narrow screens.
+  const [openSub, setOpenSub] = useState<string | null>(null);
+  const item = (action: BulkClientAction): ReactNode => action.sub?.length
+    ? <div key={action.key}>
+      <DropdownMenuItem disabled={action.disabled} aria-expanded={openSub === action.key} onSelect={e => { e.preventDefault(); setOpenSub(v => v === action.key ? null : action.key); }} className="gap-2.5 py-2 text-base">
         <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center [&_svg]:h-5 [&_svg]:w-5">{action.icon}</span>{action.label}
-      </DropdownMenuSubTrigger>
-      <DropdownMenuSubContent className="min-w-44">{action.sub.map(item)}</DropdownMenuSubContent>
-    </DropdownMenuSub>
+        <ChevronDown className={cn('ms-auto h-4 w-4 transition-transform', openSub === action.key && 'rotate-180')} />
+      </DropdownMenuItem>
+      {openSub === action.key && <div className="ms-7 border-s border-border ps-1">{action.sub.map(item)}</div>}
+    </div>
     : <DropdownMenuItem key={action.key} disabled={action.disabled} onSelect={() => pick(action)} className={cn('gap-2.5 py-2 text-base', action.danger && 'text-destructive focus:text-destructive')}>
       {action.icon && <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center [&_svg]:h-5 [&_svg]:w-5">{action.icon}</span>}
       {action.label}

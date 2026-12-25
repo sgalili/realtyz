@@ -8,7 +8,8 @@ import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { toast } from 'sonner';
 
 /** The real estate CRMs brokers move from: their export file goes in through the Excel step. */
-export const COMPETITOR_CRMS = ['Fireberry', 'Monday', 'HubSpot', 'Salesforce', 'Zoho CRM', 'Pipedrive', 'גוגל אנשי קשר', 'תוכנה אחרת'] as const;
+// The brokerage CRMs Israeli brokers use most (research, December 2026): Homely / Webtiv first.
+export const COMPETITOR_CRMS = ['הומלי (וובטיב)', "ארצ'י (ARCH)", 'במבי (BMBY)', "מאצ'י", 'BrokerCRM', 'WEBOT', 'גוגל אנשי קשר', 'תוכנה אחרת'] as const;
 
 type Source = 'whatsapp' | 'excel' | 'crm' | 'yad2' | 'paste' | 'other';
 
@@ -19,8 +20,12 @@ const GREEN = 'hsl(var(--success))';
  * under that, never a popup or another page. Excel opens the page's own file picker, Yad2 the property publisher,
  * and paste, WhatsApp contacts and "other" go to Rita, who imports or passes the request on to the team.
  */
-export function ImportSourcesPanel({ label, plural, properties = false, onPickFile }: {
+export function ImportSourcesPanel({ label, plural, properties = false, onPickFile, addButton, importFirst = false }: {
+  /** Properties: the import is the main green button on top, its sources open under it, and the manual add follows below. */
+  importFirst?: boolean;
   label: string;
+  /** The page's add button: it sits beside the import button, and the sources open full width under both. */
+  addButton?: React.ReactNode;
   /** What is imported, for Rita's request: "שוכרים", "נכסים להשכרה". */
   plural: string;
   /** Property pages: Yad2 is offered and the CRM export holds properties. */
@@ -53,7 +58,7 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
 
   const choose = (key: Source) => {
     setSource(key); setCrm(null); setText('');
-    if (key === 'yad2') { window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'yad2' } })); setOpen(false); setSource(null); }
+    if (key === 'yad2') { window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'yad2', yad2Only: true } })); setOpen(false); setSource(null); }
   };
 
   const fileButton = (title: string) => (
@@ -63,10 +68,14 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
   );
 
   return (
-    <div className="w-full max-w-xs">
-      <Button type="button" size="lg" variant="outline" aria-expanded={open} className="h-11 w-full gap-2 border-success text-base font-semibold text-success hover:bg-success/10 hover:text-success" onClick={() => { setOpen(v => !v); setSource(null); }}>
-        <Upload className="h-5 w-5" />{label}<ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} />
-      </Button>
+    <div className="w-full max-w-sm">
+      <div className={cn('grid gap-2', addButton && !importFirst ? 'grid-cols-2' : 'grid-cols-1')}>
+        {!importFirst && addButton}
+        <Button type="button" size="lg" variant="outline" aria-expanded={open} className={cn('h-12 w-full gap-1.5 px-2 text-[17px] font-semibold', importFirst ? 'border-0' : 'border-success text-success hover:bg-success/10 hover:text-success')}
+          style={importFirst ? { backgroundColor: GREEN, color: '#fff' } : undefined} onClick={() => { setOpen(v => !v); setSource(null); }}>
+          <Upload className="h-5 w-5 shrink-0" />{label}<ChevronDown className={cn('h-4 w-4 shrink-0 transition-transform', open && 'rotate-180')} />
+        </Button>
+      </div>
       {open && (
         <div className="mt-2 overflow-hidden rounded-xl border border-border bg-card text-start shadow-sm animate-fade-in">
           {sources.map(s => (
@@ -111,6 +120,7 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
           ))}
         </div>
       )}
+      {importFirst && addButton && <div className="mt-2.5">{addButton}</div>}
     </div>
   );
 }
