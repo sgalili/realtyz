@@ -339,8 +339,6 @@ const RealEstateDashboard = () => {
 
   return (
     <div className="realtyz-dashboard-scale space-y-6" dir="rtl">
-      {/* Rotating tips, on the dashboard only: a sentence every 10 seconds, swipe to move on, each opening its page. */}
-      <div className="-mb-2 flex min-w-0"><TypewriterBanner brokersOnly={brokersOnly} /></div>
       {/* Clean, light card like the rest of the app: a barely there silver diagonal, no dark gradient. */}
       <div className="dashboard-hero relative overflow-hidden rounded-2xl border border-border/70 px-3 pb-4 pt-3 text-center text-foreground shadow-sm sm:px-5 sm:pb-5 sm:pt-4">
         <h1 className="sr-only">לוח בקרה</h1>
@@ -350,6 +348,8 @@ const RealEstateDashboard = () => {
           panels={{ tasks: <TaskCubes summary={taskSummary} tours={toursCount.data} newClients={newClients.data} />, chats: <DashboardChatsPanel />, campaigns: <DashboardCampaignsPanel />, credits: <DashboardCreditsPanel /> }}
         />
       </div>
+      {/* Rotating tips under the buttons and above the activity list, in a thin light frame; X hides it until the next sign in. */}
+      <div className="flex min-w-0"><TypewriterBanner brokersOnly={brokersOnly} framed /></div>
 
 
       {/* Listing management is hidden in broker-recruitment mode */}
