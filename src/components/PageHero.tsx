@@ -738,6 +738,8 @@ export function PageHero() {
           {/* Chats: the search and the saved favorites (their count inside the star) sit on the right side of the hero. */}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && !inboxListEmpty && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={inboxSearchOpen ? 'סגירת חיפוש שיחות' : 'חיפוש שיחות'} title={inboxSearchOpen ? 'סגירת חיפוש' : 'חיפוש שיחות'} onClick={() => window.dispatchEvent(new Event('inbox:toggle-search'))}>{inboxSearchOpen ? <X className="!h-6 !w-6" /> : <Search className="!h-6 !w-6" />}</Button>}
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-[30px] !w-[30px]" strokeWidth={1.8} /><span aria-hidden className="absolute inset-0 flex items-center justify-center pt-[2px] text-[10px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
+          {/* Wallet: the price list button on the hero's right. */}
+          {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {/^\/(command-center|tasks)/.test(location.pathname) && <div id="tasks-hero-actions" className="flex items-center text-primary-foreground [&_button]:text-primary-foreground [&_button:hover]:bg-primary-foreground/15" />}
           {/* All campaigns: the schedule calendar sits in the hero's right side. */}
           {isPostsPage && location.pathname.startsWith("/campaigns") && campaignsTab === "published" && !campaignChannel && !composeTitle && (
@@ -952,7 +954,6 @@ export function PageHero() {
             </Button>
           )}
           {location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !searchParams.get('session') && !searchParams.get('user') && <RitaChatsHeroSortButton />}
-          {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}

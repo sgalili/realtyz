@@ -92,7 +92,7 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
   const [confirmClear, setConfirmClear] = useState(false);
   const voice = useRitaAppVoice(scope, { inline: true, demo });
   const askVoice = () => { if (voice.state === 'idle') void voice.ask(); else if (voice.state === 'live') void voice.end(); };
-  const voiceButton = (size: string, icon: string) => <button type="button" className={cn(size, 'inline-flex shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95')} style={{ backgroundColor: voice.state === 'live' ? '#dc2626' : 'hsl(var(--deal-blue))', boxShadow: voice.state === 'live' ? '0 0 0 3px rgba(220,38,38,0.25)' : '0 0 12px hsl(var(--deal-blue) / 0.55)' }} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} strokeWidth={2.2} /></button>;
+  const voiceButton = (size: string, icon: string) => <button type="button" className={cn(size, 'inline-flex shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95')} style={{ backgroundColor: voice.state === 'live' ? '#dc2626' : 'hsl(var(--deal-blue))' }} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} strokeWidth={2.2} /></button>;
   // Inline approvals and the live voice strip, shown above the controls instead of a popup.
   const barsRef = useRef<HTMLDivElement>(null);
   const showingBars = voice.state !== 'idle';
@@ -298,8 +298,8 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
         <span className="mb-1 flex shrink-0 items-center gap-1"><Button type="button" variant="ghost" size="icon" onClick={startRecording} className="h-9 w-9 rounded-full text-muted-foreground hover:bg-muted" aria-label="הוספה בדיבור לטקסט" title="דיבור"><Mic className="h-5 w-5" /></Button><ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="h-10 w-10 shrink-0" aria-label="שליחה" /></span>
       ) : (
         <span className="mb-1 flex shrink-0 items-center gap-1">
-          {voiceButton('h-10 w-10', 'h-6 w-6')}
-          <Button type="button" size="icon" onClick={startRecording} className="h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
+          {voiceButton('h-10 w-10', 'h-5 w-5')}
+          <Button type="button" size="icon" onClick={startRecording} className="h-10 w-10 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-5 w-5" /></Button>
         </span>
       )}
     </form>
@@ -331,7 +331,7 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
           </div>
           <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="relative z-10 rounded-full bg-background p-0.5"><RitaAvatar className="h-9 w-9" /></button>
           <div className="relative z-10 flex items-center gap-1.5 bg-background px-1">
-            {voiceButton('h-10 w-10', 'h-6 w-6')}
+            {voiceButton('h-10 w-10', 'h-5 w-5')}
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="הקלטה ושליחה לריטה בדיבור" title="דיבור" onClick={() => { setClosed(false); startRecording(); }}><Mic className="h-5 w-5" /></Button>
             <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="פתיחת שיחה עם ריטה" title="פתיחת שיחה" onClick={openDefault}><MessageCircle className="h-5 w-5" /></Button>
           </div>
