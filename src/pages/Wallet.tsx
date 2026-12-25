@@ -66,7 +66,8 @@ export default function Wallet() {
   const { data: wallet } = useCreditWallet();
   const [openRow, setOpenRow] = useState<string | null>(null);
   const [openGroup, setOpenGroup] = useState<string | null>(null);
-  const [topupOpen, setTopupOpen] = useState(false);
+  // Arriving from the dashboard credits (?topup=1) opens the top up section at once.
+  const [topupOpen, setTopupOpen] = useState(() => typeof window !== 'undefined' && new URLSearchParams(window.location.search).get('topup') === '1');
   const [pricesOpen, setPricesOpen] = useState(false);
   // The hero "טעינת ארנק" button toggles the inline top-up section.
   useEffect(() => {
@@ -261,11 +262,11 @@ export default function Wallet() {
           <h2 className="flex items-center gap-2 text-lg font-bold"><WalletIcon className="h-5 w-5" />טעינת ארנק</h2>
           <Button variant="ghost" size="icon" aria-label="סגירת טעינת ארנק" onClick={() => setTopupOpen(false)}><X className="h-4 w-4" /></Button>
         </div>
-        <WalletTopUp onCancel={() => setTopupOpen(false)} />
+        <WalletTopUp />
       </section>}
 
-      {/* While topping up or reading the price list, the movements stay out of the way. */}
-      {!topupOpen && !pricesOpen && <Tabs defaultValue="payments">
+      {/* The movements stay visible while topping up; only the price list takes their place. */}
+      {!pricesOpen && <Tabs defaultValue="payments">
         <TabsList className="w-full">
           <TabsTrigger value="payments" className="flex-1">תשלומים ותנועות</TabsTrigger>
           <TabsTrigger value="deposits" className="flex-1">היסטוריית הפקדות</TabsTrigger>
