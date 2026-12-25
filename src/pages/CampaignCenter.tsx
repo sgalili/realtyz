@@ -6343,7 +6343,7 @@ const PublishedFeed = ({
         </div>
       </div>
 
-      {!isRitaWorkspace && extSync.state !== 'idle' ? (
+      {!isRitaWorkspace && !publicDemo && extSync.state !== 'idle' ? (
         <div
           role="status"
           aria-live="polite"
@@ -6755,7 +6755,7 @@ const PublishedFeed = ({
             )}
 
 
-            <AnimatedExpansion open={isOpen}>
+            <AnimatedExpansion open={isOpen} duration={0.65}>
               <>
                 {isSeries && seriesSlots && !hasGroupTargets && (
                   <div className="mx-4 mb-3" dir="rtl">
@@ -6836,7 +6836,7 @@ const PublishedFeed = ({
                     commentCount={typeof liveCount === 'number' ? liveCount : dbComments}
                     onLiveCountResolved={updateLiveCount}
                     refreshSignal={refreshSignals[r.id] ?? 0}
-                    headerActions={(() => {
+                    headerActions={publicDemo ? undefined : (() => {
                       const isRefreshing = !!refreshingIds[r.id];
                       const cooldownSecs = getCooldownSeconds(r.id);
                       const onCooldown = !isRefreshing && cooldownSecs > 0;

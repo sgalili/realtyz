@@ -1,3 +1,4 @@
+import { DictationStopButton } from '@/components/ui/dictation-stop';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { invalidateLiveData } from '@/lib/liveSync';
@@ -326,7 +327,7 @@ export function SidebarIntelInput() {
         </div>
 
         {/* Circular send/mic button (left side in RTL) - WhatsApp green */}
-        <button
+        {isListening && !hasInput ? <DictationStopButton onStop={toggleVoice} /> : <button
           type="button"
           onClick={hasInput ? sendMessage : toggleVoice}
           disabled={isLoading}
@@ -346,7 +347,7 @@ export function SidebarIntelInput() {
           ) : (
             <Mic className="h-[20px] w-[20px]" />
           )}
-        </button>
+        </button>}
       </div>
     </div>
   );

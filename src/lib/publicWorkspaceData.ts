@@ -156,6 +156,18 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
         provider_message_id: null, provider_response: { listing_id: listing.id, simulated: true }, response_data: { views: 180 + i * 40 }, failure_reason: null });
     }
   });
+  // Instagram posts carry real looking comment threads too: three people ask, Rita answers, and one follows up.
+  const igThreads = [
+    ['noa.levi.home', 'כמה חדרים יש בדירה? 😍', 'היי נועה, הדירה כוללת 4 חדרים ומרפסת שמש. שלחתי לך פרטים מלאים בהודעה פרטית.'],
+    ['itay_barkan', 'יש חניה?', 'היי איתי, כן. חניה צמודה ומחסן. רוצה לתאם ביקור?'],
+    ['michal.shaked', 'מה המחיר?', 'היי מיכל, המחיר נמסר בהודעה פרטית. שלחתי לך עכשיו את כל הפרטים.'],
+    ['noa.levi.home', 'תודה! אפשר לראות ביום חמישי?', 'בשמחה נועה, קבעתי לך ביום חמישי ב17:00. אשלח תזכורת יום לפני.'],
+  ];
+  tables.campaign_logs.filter(post => post.channel === 'instagram' && post.status !== 'scheduled').forEach((post, i) => {
+    const postId = `demo-ig-${i}`;
+    Object.assign(post, { provider_message_id: postId, comment_count: igThreads.length });
+    tables.engagement_events.push(...igThreads.map(([name, text, reply], j) => ({ id: `demo-ig-eng-${i}-${j}`, user_id: owner, workspace_owner_id: owner, platform: 'instagram', sender_handle: name, inbound_text: text, ai_reply_text: reply, status: 'replied', sentiment: 'positive', external_id: `demo-ig-c-${i}-${j}`, external_post_id: postId, metadata: { from_name: name, simulated: true, ...(j === 3 ? { parent_id: `demo-ig-eng-${i}-0` } : {}) }, created_at: new Date(Date.now() - (6 - j) * 900000).toISOString(), is_archived: false })));
+  });
   tables.fb_user_groups = groups.map(g => ({ workspace_owner_id: owner, group_id: g.id, group_name: g.name, group_icon: null, member_count: g.member_count }));
   tables.community_group_messages = messages.slice(0, 4).map((m, i) => ({ ...m, group_id: groups[0].id, sender_id: i % 2 ? owner : leads[0].id, sender_name: i % 2 ? 'ריטה' : 'נועה לוי' }));
   tables.community_chat_messages = messages.slice(0, 4).map((m, i) => ({ ...m, sender_id: i % 2 ? owner : leads[0].id, recipient_id: i % 2 ? leads[0].id : owner }));

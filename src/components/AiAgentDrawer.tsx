@@ -29,6 +29,7 @@ import { RitaUserAvatar } from '@/components/rita/RitaUserAvatar';
 import { MessageContent, MessageResponse } from '@/components/ai-elements/message';
 import { PromptInput, PromptInputTextarea, PromptInputButton, PromptInputSubmit } from '@/components/ai-elements/prompt-input';
 import { InputGroupAddon } from '@/components/ui/input-group';
+import { DictationStopButton } from '@/components/ui/dictation-stop';
 import { cn } from '@/lib/utils';
 import { ritaChatKeyAction } from '@/lib/ritaChatKeys';
 import { RITA_CHAT_GREETING, resizeRitaTextarea } from '@/lib/ritaChatPresentation';
@@ -383,7 +384,6 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   });
   const startRecording = () => { voiceBaseRef.current = input; void rec.start(); };
   const discardRecording = () => { rec.cancel(); setInput(voiceBaseRef.current); };
-  const recClock = `${Math.floor(rec.seconds / 60)}:${String(rec.seconds % 60).padStart(2, '0')}`;
   void handleVoiceResult;
 
   useEffect(() => {
@@ -1136,19 +1136,11 @@ ${shareUrl}
               />
             </div>
             {rec.isRecording || rec.isStarting ? (
-              <div className="mb-1 flex shrink-0 items-center gap-1" aria-live="polite">
-                <button type="button" onClick={discardRecording} aria-label="מחיקת ההקלטה" title="מחיקה" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
-                <span className="flex min-w-[3.25rem] items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-                  <span className={cn('h-2 w-2 rounded-full', rec.isStarting ? 'bg-muted-foreground/50' : rec.isPaused ? 'bg-amber-500' : 'animate-pulse bg-red-500')} />
-                  {rec.isStarting ? 'רגע…' : recClock}
-                </span>
-                <button type="button" disabled={rec.isStarting} onClick={() => (rec.isPaused ? rec.resume() : rec.pause())} aria-label={rec.isPaused ? 'המשך הקלטה' : 'השהיית הקלטה'} title={rec.isPaused ? 'המשך' : 'השהיה'} className="flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted disabled:opacity-40">{rec.isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
-                <Button type="button" size="icon" disabled={rec.isStarting} onClick={() => { void rec.stop(); }} className="h-9 w-9 rounded-full" aria-label="סיום ההקלטה והעברה לתיבה" title="סיום"><Check className="h-4 w-4" /></Button>
-              </div>
+              <DictationStopButton className="mb-1" starting={rec.isStarting} onStop={() => { void rec.stop(); }} />
             ) : rec.isTranscribing ? (
               <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
             ) : input.trim() || pendingAttachments.length > 0 ? (
-              <ChatSendButton type="submit" disabled={isLoading} pending={isLoading} className="mb-1 h-10 w-10 shrink-0" aria-label="שליחה" />
+              <span className="mb-1 flex shrink-0 items-center gap-1"><Button type="button" variant="ghost" size="icon" onClick={startRecording} disabled={isLoading} className="h-9 w-9 rounded-full text-muted-foreground hover:bg-muted" aria-label="הוספה בדיבור לטקסט" title="דיבור"><Mic className="h-5 w-5" /></Button><ChatSendButton type="submit" disabled={isLoading} pending={isLoading} className="h-10 w-10 shrink-0" aria-label="שליחה" /></span>
             ) : (
               <Button type="button" size="icon" onClick={startRecording} disabled={isLoading} className="mb-1 h-9 w-9 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-4 w-4" /></Button>
             )}

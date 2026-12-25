@@ -100,9 +100,9 @@ export function DashboardHomeTiles({ tasks, credits, panels }: { tasks: number |
   const loaded = !!c;
   // Rent properties, renters and landlords always show as full tiles, even at zero (no folded labels).
   const rentQuiet = false;
-  // Found listings appear only when there are some, and never in the demo workspace.
+  // Found listings always sit beside the sale and rent tiles.
   const inDemo = !!usePublicWorkspace() || (typeof window !== 'undefined' && window.location.pathname.startsWith('/demo'));
-  const foundQuiet = inDemo || platformView || (loaded && found === 0);
+  const foundQuiet = false;
 
   const propertyTiles = [saleProps, ...(rentQuiet ? [] : [rentProps]), ...(foundQuiet ? [] : [foundProps])];
   const propertyQuiet = [...(rentQuiet ? [{ label: 'נכסים להשכרה', tiles: [rentProps] }] : []), ];

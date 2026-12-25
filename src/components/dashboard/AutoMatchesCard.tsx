@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Loader2, Sparkles, Home } from 'lucide-react';
+import { Loader2, Home } from 'lucide-react';
 import { useBuyerSearch } from '@/hooks/useBuyerSearch';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useNavigate } from '@/lib/router-compat';
@@ -19,7 +19,8 @@ export function AutoMatchesCard() {
   const workspace = useActiveWorkspaceOwnerId();
   const { data = [], isLoading } = useBuyerSearch();
   const latest = data.filter((job, index) => data.findIndex((other) => other.lead_id === job.lead_id) === index);
-  const entries = latest.flatMap((job) => ((Array.isArray(job.matches) ? job.matches : []) as unknown as BuyerProperty[]).slice(0, 2).map((property) => ({ job, property }))).slice(0, 8);
+  // Only clients whose search really found properties.
+  const entries = latest.filter((job) => Array.isArray(job.matches) && job.matches.length > 0).flatMap((job) => ((Array.isArray(job.matches) ? job.matches : []) as unknown as BuyerProperty[]).slice(0, 2).map((property) => ({ job, property }))).slice(0, 8);
   const leadIds = [...new Set(entries.map((e) => e.job.lead_id).filter(Boolean))] as string[];
   const leads = useQuery({
     queryKey: ['auto-matches-leads', workspace, leadIds.join(',')],
@@ -52,7 +53,6 @@ export function AutoMatchesCard() {
         return (
           <button key={`${job.id}:${index}`} type="button" onClick={() => navigate(`/lead-crm/${job.lead_id}`)} className="flex w-full items-center gap-2.5 py-2.5 text-start">
             <Avatar className="h-11 w-11 shrink-0"><AvatarImage src={lead?.profile_picture_url ?? undefined} alt="" /><AvatarFallback>{name.slice(0, 1)}</AvatarFallback></Avatar>
-            <Sparkles className="h-4 w-4 shrink-0" style={{ color: '#d97706' }} aria-hidden />
             {photo ? <img src={photo} alt="" loading="lazy" className="h-11 w-11 shrink-0 rounded-lg object-cover" /> : <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-muted"><Home className="h-5 w-5 text-muted-foreground" /></span>}
             <span className="min-w-0 flex-1">
               <span className="block truncate text-sm font-bold">{name}</span>

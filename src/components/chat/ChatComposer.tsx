@@ -10,7 +10,7 @@ export function ChatComposerForm({ onSubmit, children, className }: { onSubmit: 
   return (
     <form
       data-chat-composer
-      className={cn('flex shrink-0 items-center gap-2 border-t border-border/50 bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3', className)}
+      className={cn('relative flex shrink-0 items-center gap-2 border-t border-border/50 bg-card p-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] sm:p-3', className)}
       onSubmit={(event) => { event.preventDefault(); onSubmit(); }}
     >
       {children}

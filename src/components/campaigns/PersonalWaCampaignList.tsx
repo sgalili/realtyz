@@ -1,3 +1,4 @@
+import { AnimatedExpansion } from '@/components/ui/animated-expansion';
 import { usePublicWorkspace } from "@/components/demo/PublicWorkspaceProvider";
 import { demoPersonalWaCards } from "@/lib/demoPersonalWaCards";
 import { demoContactIdentities } from "@/lib/demoIdentities";
@@ -860,7 +861,7 @@ function CampaignCard({
           <CampaignReplyDrafts instance={draftChat.instance} chat={draftChat.chat} />
         </div>
       )}
-      {open && hasDetails && (
+      <AnimatedExpansion open={open && hasDetails} duration={0.65}>
         <div className="space-y-3 border-t border-border px-4 pb-4 pt-3">
           {extraBody && (
             <p className="whitespace-pre-wrap break-words text-sm text-muted-foreground">
@@ -965,7 +966,7 @@ function CampaignCard({
             </div>
           )}
         </div>
-      )}
+      </AnimatedExpansion>
     </article>
   );
 }

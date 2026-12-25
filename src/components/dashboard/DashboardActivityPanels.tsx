@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
 import { ChevronLeft, Loader2 } from 'lucide-react';
+import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 import { useNavigate } from '@/lib/router-compat';
@@ -68,6 +69,7 @@ const statusText = (status: string) => {
 export function DashboardCampaignsPanel() {
   const owner = useActiveWorkspaceOwnerId();
   const navigate = useNavigate();
+  const counts = useSidebarCounts();
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-recent-campaigns', owner],
     enabled: !!owner,
@@ -77,23 +79,40 @@ export function DashboardCampaignsPanel() {
         .select('id, campaign_name, name, channel, status, created_at')
         .eq('workspace_owner_id', owner).eq('is_archived', false)
         .order('created_at', { ascending: false }).limit(200);
-      return (data ?? []) as { id: string; campaign_name: string | null; name: string | null; channel: string | null; status: string | null; created_at: string }[];
+      type Row = { id: string; campaign_name: string | null; name: string | null; channel: string | null; status: string | null; created_at: string };
+      // Personal WhatsApp launches live in the queue, one card per batch, like the campaigns page.
+      const { data: queue } = await (supabase.from('campaign_activity_queue') as any)
+        .select('wa_batch:payload->>wa_batch, status, created_at')
+        .eq('workspace_owner_id', owner).not('wa_instance_id', 'is', null)
+        .order('created_at', { ascending: false }).limit(500);
+      const batches = new Map<string, Row>();
+      for (const q of (queue ?? []) as { wa_batch: string | null; status: string | null; created_at: string }[]) {
+        if (!q.wa_batch) continue;
+        const current = batches.get(q.wa_batch);
+        const live = ['pending', 'queued', 'processing'].includes(String(q.status ?? ''));
+        if (!current) batches.set(q.wa_batch, { id: `wa:${q.wa_batch}`, campaign_name: null, name: null, channel: 'whatsapp_personal', status: live ? 'running' : 'sent', created_at: q.created_at });
+        else if (live) current.status = 'running';
+      }
+      return [...((data ?? []) as Row[]), ...batches.values()].sort((a, b) => b.created_at.localeCompare(a.created_at));
     },
   });
   if (isLoading) return <Loading />;
   const rows = data ?? [];
-  const counts = new Map<string, number>();
-  for (const row of rows) { const ch = campaignChannelOf(row.channel); if (ch) counts.set(ch, (counts.get(ch) ?? 0) + 1); }
-  const channels = CAMPAIGN_CHANNELS.filter((c) => counts.get(c.id));
+  // The same counts as the tile and the campaigns page.
+  const totals = counts.data?.campaignChannels as Record<string, number> | undefined;
+  const local = new Map<string, number>();
+  for (const row of rows) { const ch = campaignChannelOf(row.channel); if (ch) local.set(ch, (local.get(ch) ?? 0) + 1); }
+  const countOf = (id: string) => totals?.[id] ?? local.get(id) ?? 0;
+  const channels = CAMPAIGN_CHANNELS.filter((c) => countOf(c.id) > 0);
   const latest = [...rows].sort((a, b) => Number(RUNNING.includes(String(b.status ?? '').toLowerCase())) - Number(RUNNING.includes(String(a.status ?? '').toLowerCase()))).slice(0, 6);
-  if (!rows.length) return <Empty text="עדיין אין קמפיינים" />;
+  if (!rows.length && !channels.length) return <Empty text="עדיין אין קמפיינים" />;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap justify-center gap-2">
         {channels.map((c) => (
           <button key={c.id} type="button" onClick={() => navigate(`/campaigns?tab=published&feed=${c.id}`)} title={c.label}
             className="inline-flex h-9 items-center gap-1.5 rounded-full border border-border/70 bg-background px-3 text-sm font-bold tabular-nums">
-            <CampaignServiceIcon channel={c.icon} className="h-5 w-5" />{counts.get(c.id)}
+            <CampaignServiceIcon channel={c.icon} className="h-5 w-5" />{countOf(c.id)}
           </button>
         ))}
       </div>

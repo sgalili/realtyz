@@ -1,5 +1,6 @@
 import { Loader2, Mic, Square } from 'lucide-react';
 import { toast } from 'sonner';
+import { DictationStopButton } from '@/components/ui/dictation-stop';
 import { cn } from '@/lib/utils';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
 import { Button } from '@/components/ui/button';
@@ -35,6 +36,8 @@ export function VoiceInputButton({
 
   const dim = size === 'sm' ? 'h-8 w-8' : 'h-9 w-9';
   const icon = size === 'sm' ? 'h-3.5 w-3.5' : 'h-4 w-4';
+
+  if (rec.isRecording) return <DictationStopButton className={cn(dim, className)} onStop={() => { void rec.stop(); }} />;
 
   return (
     <Button
