@@ -8262,6 +8262,54 @@ export type Database = {
           },
         ]
       }
+      lead_daily_scans: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          enabled: boolean
+          kind: string
+          last_charged_day: string | null
+          last_run_at: string | null
+          lead_id: string
+          paused_reason: string | null
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          kind: string
+          last_charged_day?: string | null
+          last_run_at?: string | null
+          lead_id: string
+          paused_reason?: string | null
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          enabled?: boolean
+          kind?: string
+          last_charged_day?: string | null
+          last_run_at?: string | null
+          lead_id?: string
+          paused_reason?: string | null
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_daily_scans_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: true
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lead_disputes: {
         Row: {
           affiliate_id: string | null
@@ -15996,6 +16044,14 @@ export type Database = {
           isOneToOne: false
           isSetofReturn: true
         }
+      }
+      claim_daily_buyer_scans: {
+        Args: { _limit?: number }
+        Returns: {
+          kind: string
+          lead_id: string
+          workspace_owner_id: string
+        }[]
       }
       claim_developer_import_identity: {
         Args: { _key: string; _token: string }
