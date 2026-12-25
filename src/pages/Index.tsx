@@ -343,7 +343,7 @@ const RealEstateDashboard = () => {
       <div className="dashboard-hero relative overflow-hidden rounded-2xl border border-border/70 px-3 pb-4 pt-3 text-center text-foreground shadow-sm sm:px-5 sm:pb-5 sm:pt-4">
         <h1 className="sr-only">לוח בקרה</h1>
         <DashboardHomeTiles
-          tasks={taskSummary ? taskSummary.open + (toursCount.data ?? 0) : undefined}
+          tasks={tasksTotal ?? (taskSummary ? taskSummary.open + (toursCount.data ?? 0) : undefined)}
           credits={walletCredits}
           panels={{ tasks: <TaskCubes summary={taskSummary} tours={toursCount.data} newClients={newClients.data} />, chats: <DashboardChatsPanel />, campaigns: <DashboardCampaignsPanel />, credits: <DashboardCreditsPanel /> }}
         />
