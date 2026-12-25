@@ -292,10 +292,8 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
               {m.media && <RitaChatAttachment messageId={m.id} media={m.media} />}
               {!isMediaPlaceholder(m.content, m.media) && <Linkified text={shownText(m.content)} />}
               {/* The channel mark hugs the time, with the same small gap as the ticks on its other side. */}
-              <div className="mt-0.5 flex items-center justify-end gap-1 text-[11px] text-muted-foreground">
-                {m.role === 'admin' && <span>מענה ידני ·</span>}
-                <span>{formatChatTime(m.created_at)}</span>
-                {!mine && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}
+              <div dir="ltr" className="mt-0.5 flex items-center justify-between gap-2 text-[11px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1"><span>{formatChatTime(m.created_at)}</span>{!mine && m.channel !== 'email' && <WhatsAppTicks status={tickStatus(m.delivery_status)} />}{m.role === 'admin' && <span dir="rtl">· מענה ידני</span>}</span>
                 {m.channel === 'email' ? <Mail className="h-3.5 w-3.5" aria-label="מייל" /> : wa ? <WhatsAppIcon official className="h-3.5 w-3.5" aria-label="הוואטסאפ של ריטה" /> : null}
               </div>
             </div>

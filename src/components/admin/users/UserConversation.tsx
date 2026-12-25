@@ -126,10 +126,9 @@ export function ConversationBubble({ row, contact, me, compact = false, seen = f
       {row.media && <RitaChatAttachment messageId={row.id.replace(/^r:/, '')} media={row.media} />}
       {metaMedia && <MediaMessage media={metaMedia} />}
       {!hideText && <p className="whitespace-pre-wrap break-words [overflow-wrap:anywhere]"><LinkedText text={text} onLink={contact.onLink} /></p>}
-      <div className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground" title={SOURCE_LABEL[row.source].full}>
-        {/* Time, then the status right beside the channel mark: blue WhatsApp for official, green for personal. */}
-        <span className="tabular-nums">{formatChatTime(row.at)}</span>
-        {!inbound && <WhatsAppTicks status={row.delivery ? tickStatus(row.delivery) : seen ? 'read' : 'sent'} />}
+      {/* Same in every chat: the time with the status right of it, and the channel mark at the bubble's bottom right corner. */}
+      <div dir="ltr" className="mt-0.5 flex items-center justify-between gap-2 text-[10px] text-muted-foreground" title={SOURCE_LABEL[row.source].full}>
+        <span className="inline-flex items-center gap-1"><span className="tabular-nums">{formatChatTime(row.at)}</span>{!inbound && <WhatsAppTicks status={row.delivery ? tickStatus(row.delivery) : seen ? 'read' : 'sent'} />}</span>
         <SourceGlyph source={row.source} className="h-3.5 w-3.5" />
       </div>
     </article>

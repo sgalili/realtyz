@@ -37,6 +37,12 @@ async function fetchFeed(ws: string, before: string): Promise<FeedItem[]> {
     rows<{ id: string; full_name: string | null; last_interaction_at: string }>(db.from('leads').select('id, full_name, last_interaction_at').eq('workspace_owner_id', ws).not('last_interaction_at', 'is', null).lt('last_interaction_at', before).order('last_interaction_at', { ascending: false }).limit(PER_SOURCE)),
     rows<{ id: string; phone: string | null; last_message_at: string }>(db.from('rita_live_sessions').select('id, phone, last_message_at').eq('user_id', ws).not('last_message_at', 'is', null).lt('last_message_at', before).order('last_message_at', { ascending: false }).limit(PER_SOURCE)),
   ]);
+  // A "conversation" line only for a client with real messages, ending with how many the conversation holds.
+  const talkCounts = new Map<string, number>();
+  if (talks.length) {
+    const msgs = await rows<{ lead_id: string }>(db.from('messages').select('lead_id').in('lead_id', talks.map(t => t.id)).limit(10000));
+    for (const m of msgs) talkCounts.set(m.lead_id, (talkCounts.get(m.lead_id) ?? 0) + 1);
+  }
   const name = (value: string | null | undefined) => value?.trim() || 'לקוח';
   const out: FeedItem[] = [
     ...leads.map((l) => ({ key: `lead:${l.id}`, at: l.created_at, text: `נכנס לקוח חדש: ${name(l.full_name)}`, color: '#ea580c', icon: UserPlus, to: `/lead-crm/${l.id}` })),
@@ -56,7 +62,7 @@ async function fetchFeed(ws: string, before: string): Promise<FeedItem[]> {
     }),
     ...docs.map((d) => ({ key: `doc:${d.id}`, at: d.created_at, text: `נשלח מסמך לחתימה${d.title ? `: ${d.title}` : ''}`, color: '#0d9488', icon: FileSignature, to: '/signatures' })),
     ...listings.map((l) => ({ key: `listing:${l.id}`, at: l.created_at, text: `נוסף נכס: ${[l.property_title, l.city].filter(Boolean).join(', ') || 'נכס חדש'}`, color: '#16a34a', icon: Home, to: `/properties/${l.id}` })),
-    ...talks.map((t) => ({ key: `talk:${t.id}:${t.last_interaction_at}`, at: t.last_interaction_at, text: `שיחה עם ${name(t.full_name)}`, color: '#2563eb', icon: MessageSquare, to: `/inbox?chat=${t.id}` })),
+    ...talks.filter((t) => (talkCounts.get(t.id) ?? 0) > 0).map((t) => ({ key: `talk:${t.id}:${t.last_interaction_at}`, at: t.last_interaction_at, text: `שיחה עם ${name(t.full_name)} (${talkCounts.get(t.id)})`, color: '#2563eb', icon: MessageSquare, to: `/inbox?chat=${t.id}` })),
     ...rita.map((r) => ({ key: `rita:${r.id}:${r.last_message_at}`, at: r.last_message_at, text: 'צ׳אט עם ריטה', color: '#06b6c4', icon: MessageCircle })),
   ];
   return out.sort((a, b) => b.at.localeCompare(a.at)).slice(0, PAGE);
