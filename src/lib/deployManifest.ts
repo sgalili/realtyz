@@ -120,6 +120,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261224600000_join_phone_status', what: 'דף ההצטרפות מזהה לפי מספר טלפון אם כבר יש למתווך חשבון' },
   { name: '20261224700000_invite_funnel_to', what: 'משפך ההזמנות: אתמול ובחירת טווח תאריכים' },
   { name: '20261225100000_daily_buyer_scan', what: 'סריקה יומית לאיתור נכסים מותאמים: טבלה, מחיר במחירון וחיוב יומי' },
+  { name: '20261225200000_invite_funnel_variants', what: 'משפך ההזמנות: השוואת גרסאות (תבנית ובאנר)' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
