@@ -107,6 +107,23 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
     ['ai_heavy', 'ניתוח נכס חכם ב-AI', 'ניתוח', 50], ['rita_chat', 'שיחה עם ריטה', 'שיחה', 25], ['ai_call_minute', 'שיחת טלפון עם ריטה', 'דקה', 150], ['ai_voice_app_minute', 'שיחה קולית עם ריטה באפליקציה', 'דקה', 50], ['ivr_minute', 'הודעה קולית מוקלטת', 'דקה', 40],
   ] as const).map(([action_key, label_he, unit_he, price_agorot], sort_order) => ({ id: action_key, action_key, label_he, unit_he, price_agorot, sort_order }));
   tables.rotating_messages = ['ריטה מסננת פניות בזמן שאתם מתמקדים בלקוחות', 'הנכסים, השיחות והמשימות במקום אחד', 'נרשמים ומתחילים לנהל את המשרד עם ריטה'].map((message_text,i) => ({ id: demoId(1500+i), role_key: 'guest', message_text, action_path: '/auth', sort_order: i, is_active: true }));
+  // "נכסים שמצאתי": Yad2 ads of other offices that Rita found for this broker's buyers and renters. Not published, owned by no client.
+  ([
+    ['דירה', 4, 'כפר סבא', 'רחוב הבנים', 'sale', 2650000, 102, 3],
+    ['דירת גן', 5, 'רעננה', 'רחוב אחוזה', 'sale', 3890000, 135, 0],
+    ['פנטהאוז', 5, 'הרצליה', 'רחוב סוקולוב', 'sale', 4750000, 160, 9],
+    ['דירה', 3, 'הוד השרון', 'רחוב הגפן', 'rent', 6400, 78, 2],
+    ['דירה', 4, 'נתניה', 'רחוב ויצמן', 'rent', 7200, 98, 6],
+    ['קוטג׳', 6, 'רמת השרון', 'רחוב הנרקיסים', 'sale', 6900000, 210, 0],
+  ] as const).forEach(([type, rooms, city, address, deal, price, sqm, floor], i) => {
+    const photos = demoPropertyPhotos(i + 3);
+    const title = `${type} ${rooms} חדרים ${deal === 'rent' ? 'להשכרה' : 'למכירה'} ב${city}`;
+    listings.push({ ...listings[0]!, extracted_from_lead_id: null, id: demoId(160 + i), slug: `demo-found-${i + 1}`, city, street: address, address, property_title: title, title,
+      description: 'מודעה שריטה מצאה ביד2 ומתאימה לקונים ולשוכרים שלך.', property_type: type, deal_type: deal, asking_price: price, rooms,
+      area_sqm: sqm, size_sqm: sqm, sqm, floor, is_public: false, published: false, is_published: false, source: 'yad2',
+      photos, images: photos, features: { property_type: type, elevator: floor > 0, parking: true, balcony: true },
+      created_at: new Date(Date.now() - (i + 1) * 3600_000).toISOString() } as typeof listings[number]);
+  });
   listings.forEach((listing,i) => Object.assign(listing, { media_photos: listing.photos, image_url: listing.photos[0] }));
   tables.campaign_logs.forEach((post,i) => Object.assign(post, { media_urls: listings[i]?.photos ?? demoPropertyPhotos(i), target_count: 12, published_count: 12, total_targets: 12, total_sent: 12 }));
   tables.campaign_logs.forEach((post, i) => Object.assign(post, { campaign_name: post.name, message_body: `${listings[i].property_type} ${listings[i].rooms} חדרים ברחוב ${listings[i].address}, ${listings[i].city}. הפרסום והפעילות הם להדגמה בלבד. ריטה מסננת פניות ומתאמת ביקורים.`, status: 'published', is_archived: false, sent_at: now, media_urls: listings[i]?.photos ?? demoPropertyPhotos(i), group_ids: [demoId(900)], like_count: 34 + i * 5, comment_count: 2, share_count: 5 + i, view_count: 620 + i * 160, provider_response: { listing_id: listings[i].id, simulated: true, group_results: [{ group_id: demoId(900), ok: true, state: 'published' }], comments: [{ id: `demo-comment-${i}`, from: { name: 'נועה לוי' }, message: 'אפשר לקבל פרטים נוספים?' }] } }));
