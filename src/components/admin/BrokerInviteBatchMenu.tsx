@@ -200,6 +200,7 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
         <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: part ? 15 : 17 }}>{v.toLocaleString('en-US')}</b>{k !== 'sent' && <span style={{ fontSize: 14 }} className="text-muted-foreground">&nbsp;{pct(v, part ? Number(row.replied ?? 0) : Number(row.sent ?? 0))}</span>}</span></td>
       </tr>; })}</tbody>
     </table>}
+    {!!row && Number(row.sent) > 0 && <FunnelVariants from={from} to={to} />}
     {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.mutate()}>
       {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : 'דוח והצעות לשיפור ההמרה'}
     </Button>}
@@ -240,4 +241,32 @@ function ReportRitaComposer({ report }: { report: FunnelReport }) {
     <Input value={text} onChange={e => setText(e.target.value)} placeholder="ממשיכים עם ריטה על ההמלצות" aria-label="הודעה לריטה על הדוח" className="h-10 flex-1 rounded-full" />
     <Button type="submit" size="icon" disabled={!text.trim()} aria-label="שליחה לריטה" className="h-10 w-10 shrink-0 rounded-full text-white" style={{ backgroundColor: '#16a34a' }}><SendHorizontal className="h-5 w-5 rotate-180" /></Button>
   </form>;
+}
+
+type VariantRow = { template_name: string; banner: string; sent: number; delivered: number; read: number; replied: number; positive: number; opted_out: number; logged_in: number };
+/** The same range split by version (the template and the A/B banner), to see which wording and picture convert better. */
+function FunnelVariants({ from, to }: { from: string | null; to: string | null }) {
+  const q = useQuery({ queryKey: ['invite-funnel-variants', from, to], staleTime: 60_000, queryFn: async () => {
+    const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel_variants', to ? { _from: from, _to: to } : { _from: from });
+    if (error) throw error; return (data ?? []) as VariantRow[];
+  } });
+  const rows = (q.data ?? []).filter(r => Number(r.sent) > 0);
+  if (q.isError || rows.length < 2) return null;
+  const pct = (n: number, of: number) => of > 0 ? `${Math.round((Number(n) / Number(of)) * 100)}%` : '';
+  const short = (t: string) => t.replace(/^toraff_/, '').replace(/_[0-9a-f]{8,}$/, '') || 'ללא שם';
+  return <div className="space-y-1.5">
+    <p className="text-sm font-semibold">השוואת גרסאות</p>
+    <div className="overflow-x-auto"><table className="w-full text-xs tabular-nums">
+      <thead><tr className="border-b text-muted-foreground"><th className="py-1.5 text-right font-medium">גרסה</th><th className="py-1.5 font-medium">נשלחו</th><th className="py-1.5 font-medium">נקראו</th><th className="py-1.5 font-medium">ענו</th><th className="py-1.5 font-medium">בחיוב</th><th className="py-1.5 font-medium">נכנסו</th><th className="py-1.5 font-medium">הסרה</th></tr></thead>
+      <tbody>{rows.map(r => <tr key={`${r.template_name}-${r.banner}`} className="border-b last:border-0 text-center">
+        <td className="py-1.5 text-right"><span className="font-semibold">באנר {r.banner}</span> <span className="text-muted-foreground" dir="ltr">{short(r.template_name)}</span></td>
+        <td className="py-1.5 font-bold">{Number(r.sent)}</td>
+        <td className="py-1.5">{pct(r.read, r.sent)}</td>
+        <td className="py-1.5">{pct(r.replied, r.sent)}</td>
+        <td className="py-1.5" style={{ color: '#16a34a' }}>{pct(r.positive, r.sent)}</td>
+        <td className="py-1.5 font-semibold" style={{ color: '#16a34a' }}>{pct(r.logged_in, r.sent)}</td>
+        <td className="py-1.5" style={{ color: '#ea580c' }}>{pct(r.opted_out, r.sent)}</td>
+      </tr>)}</tbody>
+    </table></div>
+  </div>;
 }
