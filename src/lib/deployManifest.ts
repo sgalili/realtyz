@@ -121,6 +121,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261224700000_invite_funnel_to', what: 'משפך ההזמנות: אתמול ובחירת טווח תאריכים' },
   { name: '20261225100000_daily_buyer_scan', what: 'סריקה יומית לאיתור נכסים מותאמים: טבלה, מחיר במחירון וחיוב יומי' },
   { name: '20261225200000_invite_funnel_variants', what: 'משפך ההזמנות: השוואת גרסאות (תבנית ובאנר)' },
+  { name: '20261225300000_account_ready_variants', what: 'החשבון שלך מוכן: השוואת באנרים A/B/C' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -129,7 +130,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
-  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-25a' })),
+  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-25b' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-20a' },
   { name: 'rita-window-nudge', rev: '2026-12-25a' },
   { name: 'ai-agent', rev: '2026-12-25c' },

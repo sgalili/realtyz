@@ -12,12 +12,16 @@ import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELC
 
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-25a');
+reportDeployed('welcome-whatsapp', '2026-12-25b');
 
 /** Brokers who said yes and never signed in: an image of Rita with the house, their property count ("12 נכסים" or "נכס אחד") and a tracked login button. */
 const ACCOUNT_READY_TEMPLATE = 'toraff_broker_account_ready_v1';
 const ACCOUNT_READY_BODY = 'היי {{1}}, כאן ריטה מTORAFF 👋\n\nהחשבון שלך מוכן, וכבר מחכים בו {{2}} שלך.\n\nהכול חינם, בלי מנוי ובלי כרטיס אשראי. נכנסים בלחיצה על הכפתור למטה.';
-const ACCOUNT_READY_IMAGE = 'https://toraff.co.il/wa/account-ready.jpg';
+// One template, three banners: Meta approves it with banner A, and each send attaches the broker's own banner (A/B/C by id).
+const ACCOUNT_READY_BANNERS = { A: 'https://toraff.co.il/wa/invite-a.jpg', B: 'https://toraff.co.il/wa/invite-b.jpg', C: 'https://toraff.co.il/wa/invite-c.jpg' } as const;
+const ACCOUNT_READY_IMAGE = ACCOUNT_READY_BANNERS.A;
+const accountReadyVariant = (id: string): keyof typeof ACCOUNT_READY_BANNERS => (['A', 'B', 'C'] as const)[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % 3];
+const listingsPhrase = (n: number) => n === 1 ? 'נכס אחד' : n > 1 ? `${n} נכסים` : 'כל הנכסים';
 const META_APP_ID = Deno.env.get('META_APP_ID') || '2885631568443536';
 
 /** Rita's general check in template: the name and one line, used on the official number until the welcome template itself is approved. */
@@ -25,7 +29,9 @@ const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
 const CHECKIN_LINE = 'שמחה שהצטרפת! אני עונה ללקוחות שלך בוואטסאפ, מנטרת קבוצות, מפרסמת לפייסבוק ומתאימה נכסים ללידים. הכי מהיר להתחיל: לכתוב לי כאן "תעלי את הנכסים שלי".';
 
 const schema = z.object({
-  action: z.enum(['run', 'kick', 'status', 'register', 'register_reminder', 'settings']),
+  action: z.enum(['run', 'kick', 'status', 'register', 'register_reminder', 'settings', 'account_ready']),
+  broker_ids: z.array(z.string().uuid()).max(100).optional(),
+  dry_run: z.boolean().optional(),
   enabled: z.boolean().optional(),
   delay_minutes: z.number().int().min(0).max(1440).optional(),
   via: z.enum(['personal', 'official']).optional(),
@@ -112,6 +118,47 @@ Deno.serve(async req => {
       }
       return json({ status: out.male, statuses: out });
     } catch (e) { return json({ error: e instanceof Error ? e.message : 'הרישום נכשל' }, 502); }
+  }
+
+  // "Your account is ready" to an explicit list of brokers the Super Admin approved: never a broker who signed in,
+  // asked to stop, is blocked, or already got it. dry_run returns what would go out (banner, wording) and sends nothing.
+  if (input.action === 'account_ready') {
+    const ids = [...new Set(input.broker_ids ?? [])];
+    if (!ids.length) return json({ error: 'broker_ids required' }, 400);
+    const approved = input.dry_run ? 'SKIPPED' : await statusOf(ACCOUNT_READY_TEMPLATE);
+    if (!input.dry_run && approved !== 'APPROVED') return json({ error: 'template_not_approved', status: approved }, 409);
+    const out: Record<string, unknown>[] = [];
+    for (const id of ids) {
+      const [{ data: p }, { data: j }, { count: listings }, { count: had }] = await Promise.all([
+        admin.from('profiles').select('full_name,phone').eq('id', id).maybeSingle(),
+        admin.from('broker_outreach_journeys').select('first_otp_login_at,opted_out_at').eq('broker_id', id).maybeSingle(),
+        admin.from('listings').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', id),
+        admin.from('broker_outreach_events').select('id', { count: 'exact', head: true }).eq('broker_id', id).in('kind', ['account_ready_sent', 'first_otp_login', 'opt_out', 'decline_farewell_sent']),
+      ]);
+      const phone = intlPhone(p?.phone);
+      const variant = accountReadyVariant(id);
+      const name = firstNameOf(p?.full_name) || 'שוב';
+      const count = listingsPhrase(listings ?? 0);
+      const text = ACCOUNT_READY_BODY.replace('{{1}}', name).replace('{{2}}', count);
+      if (!phone || j?.first_otp_login_at || j?.opted_out_at || (had ?? 0) > 0 || await contactBlocked(admin, phone, { userId: id })) { out.push({ id, skipped: true }); continue; }
+      if (input.dry_run) { out.push({ id, variant, text }); continue; }
+      try {
+        const code = (await createTrackedLink(admin as never, { path: '/auth', source: `account_ready_${variant}`, userId: id })).split('/l/')[1] ?? '';
+        if (!code) throw new Error('login link');
+        const sent = await call(`${cfg!.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: ACCOUNT_READY_TEMPLATE, language: { code: 'he' }, components: [
+          { type: 'header', parameters: [{ type: 'image', image: { link: ACCOUNT_READY_BANNERS[variant] } }] },
+          { type: 'body', parameters: [{ type: 'text', text: name }, { type: 'text', text: count }] },
+          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+        ] } });
+        const messageId = String(sent?.messages?.[0]?.id ?? '');
+        if (!messageId) throw new Error('no message id');
+        await admin.from('broker_outreach_events').insert({ broker_id: id, workspace_owner_id: id, event_key: `account_ready_sent:${id}`, kind: 'account_ready_sent', detail: { variant, message_id: messageId, listings: listings ?? 0 } });
+        const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: text, _external_id: messageId, _kind: 'reminder' });
+        if (logError) console.error('[account-ready] transcript', logError.message);
+        out.push({ id, variant, sent: true });
+      } catch (e) { out.push({ id, variant, error: (e instanceof Error ? e.message : String(e)).slice(0, 200) }); }
+    }
+    return json({ results: out, sent: out.filter(r => r.sent).length, skipped: out.filter(r => r.skipped).length });
   }
 
   // On the official number: the welcome template once Meta approves it, until then Rita's approved check in template.
