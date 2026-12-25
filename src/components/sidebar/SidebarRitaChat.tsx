@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { DragGrip } from '@/components/ui/drag-grip';
-import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, MessageCircle, Eraser, Speech, Paperclip } from 'lucide-react';
+import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, Eraser, Speech, Paperclip } from 'lucide-react';
 import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
@@ -11,6 +11,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Button } from '@/components/ui/button';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { RitaAvatar } from '@/components/RitaAvatar';
+import { useRitaHintPlaceholder } from '@/hooks/useRitaHintPlaceholder';
 import { RitaUserAvatar, useRitaUserAvatarUrl } from '@/components/rita/RitaUserAvatar';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { DictationStopButton } from '@/components/ui/dictation-stop';
@@ -267,8 +268,12 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
   const actionButton = 'pointer-events-auto h-8 w-8 rounded-none bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground';
 
   const userAvatarUrl = useRitaUserAvatarUrl();
+  // Ideas typed into the empty field: what Rita can do now for this broker's account.
+  const hint = useRitaHintPlaceholder(!inputFocused && !text);
   const composerForm = (
-      <form className={cn('flex shrink-0 items-end gap-2', !composerOnly && 'mt-2')} onSubmit={(event) => { event.preventDefault(); send(); }}>
+      <form className={cn('flex shrink-0 items-end gap-2', !composerOnly && !closed && 'mt-2')} onSubmit={(event) => { event.preventDefault(); if (closed && text.trim()) setClosed(false); send(); }}>
+      {/* Rita's face outside the field; while typing it steps aside so the field takes the whole width. */}
+      {!composerOnly && !inputFocused && <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="mb-1.5 shrink-0 rounded-full"><RitaAvatar className="h-8 w-8" /></button>}
       {/* The user's photo sits inside the field, at its start. */}
       <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 pe-1 focus-within:border-primary/50" onBlur={(event) => { const next = event.relatedTarget as HTMLElement | null; if (next && (event.currentTarget.contains(next) || next.closest('[data-radix-popper-content-wrapper]'))) return; setInputFocused(false); }}>
       {/* While typing, or when there is no profile photo, the field shows the emoji button instead of the photo. */}
@@ -284,8 +289,9 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
         onKeyDown={handleKeyDown}
         onFocus={(event) => { setInputFocused(true); const textarea = event.currentTarget; window.setTimeout(() => textarea.scrollIntoView({ block: 'nearest' }), 300); }}
         aria-label="הודעה לריטה"
+        placeholder={hint}
         rows={1}
-        className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden [field-sizing:fixed] focus:ring-0"
+        className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden placeholder:text-[hsl(var(--muted-foreground)/0.85)] [field-sizing:fixed] focus:ring-0"
       />
       {/* Any file goes to Rita through her full window, where it is sent with the next message. */}
       <input ref={fileRef} type="file" multiple className="hidden" onChange={(event) => { const files = event.target.files; if (files?.length) window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true, files: Array.from(files) } })); event.target.value = ''; }} />
@@ -300,7 +306,7 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       ) : (
         <span className="mb-1 flex shrink-0 items-center gap-1">
           {voiceButton('h-10 w-10', 'h-5 w-5')}
-          <Button type="button" size="icon" onClick={startRecording} className="h-10 w-10 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="הקלטה קולית" title="הקלטה קולית"><Mic className="h-[22px] w-[22px]" /></Button>
+          <Button type="button" size="icon" onClick={startRecording} className="h-10 w-10 shrink-0 rounded-full !bg-[#25d366] text-white hover:!bg-[#1ebe5b]" aria-label="דיבור לטקסט" title="דיבור לטקסט"><Mic className="h-[22px] w-[22px]" /></Button>
         </span>
       )}
     </form>
@@ -313,12 +319,12 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
     </div>
   );
   return (
-    <div ref={rootRef} dir="rtl" className="relative px-2 pb-2 pt-2" style={{ paddingBottom: closed ? 0 : 8 + (inputFocused ? keyboardInset : 0), paddingTop: closed ? 0 : undefined }}>
+    <div ref={rootRef} dir="rtl" className="relative px-2 pb-2 pt-2" style={{ paddingBottom: 8 + (inputFocused ? keyboardInset : 0), paddingTop: closed ? 6 : undefined }}>
       {closed ? (
-        /* Closed: the handle sits on the footer's divider line; Rita's photo at one edge, chat, call and dictation at the other. */
+        /* Closed: the handle on the footer's divider line, then the open text field with Rita's face, dictation and the voice call. */
         <>
         {(voice.state !== 'idle') && <div className="space-y-1.5 pb-1 pt-3">{inlineBars}</div>}
-        <div className="relative flex h-12 items-center justify-between px-1">
+        <div className="relative h-1">
           <div
             role="separator"
             aria-orientation="horizontal"
@@ -330,13 +336,8 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
           >
             <DragGrip />
           </div>
-          <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="relative z-10 rounded-full bg-background p-0.5"><RitaAvatar className="h-9 w-9" /></button>
-          <div className="relative z-10 flex items-center gap-1.5 bg-background px-1">
-            {voiceButton('h-10 w-10', 'h-5 w-5')}
-            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="הקלטה ושליחה לריטה בדיבור" title="דיבור" onClick={() => { setClosed(false); startRecording(); }}><Mic className="h-5 w-5" /></Button>
-            <Button type="button" variant="ghost" size="icon" className="h-9 w-9 rounded-full text-primary hover:bg-muted" aria-label="פתיחת שיחה עם ריטה" title="פתיחת שיחה" onClick={openDefault}><MessageCircle className="h-5 w-5" /></Button>
-          </div>
         </div>
+        {composerForm}
         </>
       ) : <>
       <div
