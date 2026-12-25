@@ -43,7 +43,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-25a');
+reportDeployed('scheduled-post-dispatcher', '2026-12-25b');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -333,7 +333,12 @@ Deno.serve(async (req) => {
   }
   // The invitation stack runs here every minute, whether or not any screen is open, until every queued item is sent.
   // Each item goes through the same official invitation functions and checks, in the name of the Super Admin who queued it.
-  {
+  // Invitations go out only Sunday to Thursday, 09:00 to 10:59 Israel time; outside that window the queue simply waits.
+  const ilParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: '2-digit', hour12: false }).formatToParts(new Date());
+  const ilInviteHour = Number(ilParts.find(p => p.type === 'hour')?.value ?? 0) % 24;
+  const ilInviteDay = ilParts.find(p => p.type === 'weekday')?.value ?? '';
+  const inviteWindow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(ilInviteDay) && ilInviteHour >= 9 && ilInviteHour < 11;
+  if (inviteWindow) {
     const { error: prepError } = await admin.rpc('prepare_broker_invite_queue' as never);
     if (prepError) console.error('[invite-queue-prepare]', prepError.message);
     const started = Date.now();
