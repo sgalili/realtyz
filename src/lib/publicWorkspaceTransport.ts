@@ -105,7 +105,7 @@ export function simulationRpc(store: PublicWorkspaceData, name: string, args: De
     partner_terms_status: true, has_partner_consent: true, get_partner_consent: true,
     partner_can_view_closing: store.role === 'broker', can_view_closing_prices: store.role === 'broker',
     get_broker_entitlement: { eligible: store.role === 'broker', verified: store.role === 'broker', license_verified: store.role === 'broker', is_eligible: store.role === 'broker', can_view_closing: store.role === 'broker', status: 'verified' },
-    get_group_posting_progress: (args._campaign_log_ids ?? []).map((id: string) => ({ campaign_log_id: id, total: 3, completed: 2, pending: 0, processing: 1, stalled: 0, failed: 0 })),
+    get_group_posting_progress: (args._campaign_log_ids ?? []).map((id: string) => { const pairs = [[78, 100], [42, 60], [91, 100], [55, 80], [87, 100], [64, 70]]; const [completed, total] = pairs[[...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % pairs.length]!; return { campaign_log_id: id, total, completed, pending: total - completed - 1, processing: 1, stalled: 0, failed: 0 }; }),
   };
   if (Object.prototype.hasOwnProperty.call(rpc, name)) return result(rpc[name]);
   if (/(^|_)(send|save|update|insert|delete|create|publish|approve|charge|cancel|set|add|accept|join|remove)(_|$)/.test(name)) return denied(true);

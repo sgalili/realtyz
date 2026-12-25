@@ -154,7 +154,7 @@ export function ResumePostingButton({ campaignLogId, fallbackProgress }: { campa
             title={title}
             className="inline-flex h-7 shrink-0 cursor-pointer items-center gap-1 bg-transparent px-0.5 py-0 text-[13px] font-medium text-muted-foreground hover:bg-transparent hover:text-foreground focus-visible:ring-0">
             {busy && <Loader2 className="h-3 w-3 animate-spin" />}
-            <span aria-live="polite">פורסם ב{data.completed} מתוך {data.total} קבוצות</span>
+            <span aria-live="polite">פורסם ב {data.completed}/{data.total} קבוצות</span>
           </Button>
       </PopoverTrigger>
       <PopoverContent align="start" dir="rtl" className="w-72 p-2" onClick={(e) => e.stopPropagation()}>

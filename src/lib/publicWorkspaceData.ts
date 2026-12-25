@@ -118,7 +118,13 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
   ];
   tables.campaign_logs.forEach((post, i) => { const postId = `demo-post-${i}`; post.provider_message_id = postId; Object.assign(post.provider_response as Record<string, unknown>, { postIds: [postId] }); post.comment_count = 3 + (i % 2); });
   tables.engagement_events = tables.campaign_logs.flatMap((post, i) => demoThreads.slice(0, 3 + (i % 2)).map(([name, text, reply], j) => ({ id: `demo-eng-${i}-${j}`, user_id: owner, workspace_owner_id: owner, platform: 'facebook', sender_handle: name, inbound_text: text, ai_reply_text: reply, status: 'replied', sentiment: 'positive', external_id: `demo-c-${i}-${j}`, external_post_id: `demo-post-${i}`, metadata: { from_name: name, simulated: true }, created_at: new Date(Date.now() - (5 - j) * 600000).toISOString(), is_archived: false })));
-  tables.campaign_activity_queue = tables.campaign_logs.flatMap(post => groups.map((group,i) => ({ id: `${post.id}:job:${i}`, user_id: owner, workspace_owner_id: owner, status: i === 2 ? 'processing' : 'completed', publication_status: i === 2 ? 'publishing' : 'published', last_error: null, scheduled_for: now, 'payload->>campaign_log_id': post.id, payload: { campaign_log_id: post.id }, group_url: `https://facebook.com/groups/demo-${i}`, group_name: group.name })));
+  // Each demo post went out to many groups (at most 100 a day), with its own count.
+  const DEMO_GROUP_COUNTS = [78, 100, 42, 64, 91, 55, 87, 70];
+  const groupNames = ['נדל״ן השרון', 'דירות למכירה במרכז', 'דירות להשכרה כפר סבא', 'נדל״ן רעננה', 'דירות בנתניה', 'משקיעי נדל״ן', 'נדל״ן הוד השרון', 'דירות יוקרה במרכז'];
+  tables.campaign_activity_queue = tables.campaign_logs.flatMap((post, p) => Array.from({ length: DEMO_GROUP_COUNTS[p % DEMO_GROUP_COUNTS.length]! }, (_, i) => ({ id: `${post.id}:job:${i}`, user_id: owner, workspace_owner_id: owner, status: 'completed', publication_status: 'published', last_error: null, scheduled_for: now, 'payload->>campaign_log_id': post.id, payload: { campaign_log_id: post.id }, group_url: `https://facebook.com/groups/demo-${i}`, group_name: `${groupNames[i % groupNames.length]} ${Math.floor(i / groupNames.length) + 1}` })));
+  // The newest posts went out today, the next ones yesterday, so the list reads like a live account.
+  const DEMO_POST_AGES_MIN = [25, 140, 290, 60 * 26, 60 * 29, 60 * 50, 60 * 75, 60 * 99];
+  tables.campaign_logs.forEach((post, p) => { if (p >= DEMO_POST_AGES_MIN.length) return; const at = new Date(Date.now() - DEMO_POST_AGES_MIN[p]! * 60000).toISOString(); Object.assign(post, { created_at: at, sent_at: at, scheduled_at: at, published_at: at }); });
   // Every demo property carries 3 to 8 campaigns across the channels, the same ones its toolbar, its campaigns list and its activity show.
   const moreChannels = [['instagram', 'אינסטגרם'], ['whatsapp', 'הוואטסאפ של ריטה'], ['whatsapp_personal', 'הוואטסאפ האישי'], ['ivr', 'הודעה מוקלטת'], ['ai_call', 'שיחת טלפון של ריטה'], ['facebook', 'פייסבוק'], ['email', 'דואר אלקטרוני'], ['sms', 'מסרונים'], ['instagram', 'אינסטגרם'], ['whatsapp', 'הוואטסאפ של ריטה']] as const;
   listings.slice(0, 8).forEach((listing, i) => {
@@ -129,10 +135,22 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
       const at = new Date(Date.now() - (k + 1) * (2 + i) * 86400000).toISOString();
       const audience = channel === 'instagram' || channel === 'facebook' ? 0 : 18 + ((i * 7 + k * 3) % 40);
       const scheduled = k === 0 && i % 3 === 1;
+      // A scheduled campaign is set for a coming day, never a date in the past.
+      const when = scheduled ? new Date(new Date(Date.now() + (i + 1) * 86400000).setHours(10, 30, 0, 0)).toISOString() : at;
+      // Each channel carries its own message and counters, never a social post look.
+      const place = `${listing.property_type} ${listing.rooms} חדרים ב${listing.address}, ${listing.city}`;
+      const body = channel === 'ivr' ? `הודעה מוקלטת: שלום, כאן יואב כהן מ־TORAFF נדל״ן. נכנסה ${place}. להשארת פרטים הקישו 1, להסרה הקישו 9.`
+        : channel === 'ai_call' ? `שיחת ריטה: ריטה מתקשרת לקונים מתאימים, מציגה את ה${place} ומתאמת סיור למי שמתעניין.`
+        : channel === 'email' ? `נושא: ${place}\nשלום [שם_פרטי], מצרף פרטים ותמונות של נכס חדש שמתאים לחיפוש שלך. אשמח לתאם סיור.`
+        : channel === 'sms' ? `היי [שם_פרטי], נכנסה ${place}. לפרטים ותמונות השיבו כן. להסרה השיבו הסר.`
+        : channel.startsWith('whatsapp') ? `היי [שם_פרטי], נכנסה ${place} שמתאימה למה שחיפשת. רוצה שאשלח תמונות ונקבע סיור?`
+        : `${place}. הפרסום להדגמה בלבד.`;
+      const reached = scheduled ? 0 : Math.round(audience * (channel === 'ivr' || channel === 'ai_call' ? 0.62 : 0.94));
+      const replies = scheduled ? 0 : Math.max(1, Math.round(audience * (channel === 'ai_call' ? 0.18 : 0.11)));
       tables.campaign_logs.push({ id: demoId(2000 + i * 10 + k), user_id: owner, workspace_owner_id: owner, campaign_id: demoId(2000 + i * 10 + k), listing_id: listing.id,
         name: `${label}: ${listing.address}`, campaign_name: `${label}: ${listing.address}`, title: `${label}: ${listing.address}`, channel, platform: channel, action: 'publish',
-        status: scheduled ? 'scheduled' : 'published', is_archived: false, created_at: at, sent_at: scheduled ? null : at, scheduled_at: at,
-        message_body: `${listing.property_type} ${listing.rooms} חדרים ברחוב ${listing.address}, ${listing.city}. הפרסום להדגמה בלבד.`, media_urls: listing.photos,
+        status: scheduled ? 'scheduled' : 'published', is_archived: false, created_at: at, sent_at: scheduled ? null : at, scheduled_at: when, scheduled_for: when, answered_count: reached, delivered_count: reached, reply_count: replies,
+        message_body: body, media_urls: listing.photos,
         total_targets: audience, total_sent: scheduled ? 0 : audience, sent_count: scheduled ? 0 : audience, target_count: audience, published_count: scheduled ? 0 : audience,
         view_count: 180 + i * 40 + k * 25, like_count: 12 + i + k, comment_count: k % 3, share_count: 1 + (k % 4), total_clicks: 30 + i * 6 + k * 4, group_ids: [],
         provider_message_id: null, provider_response: { listing_id: listing.id, simulated: true }, response_data: { views: 180 + i * 40 }, failure_reason: null });
