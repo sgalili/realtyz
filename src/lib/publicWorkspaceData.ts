@@ -149,13 +149,18 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
       const replies = scheduled ? 0 : Math.max(1, Math.round(audience * (channel === 'ai_call' ? 0.18 : 0.11)));
       tables.campaign_logs.push({ id: demoId(2000 + i * 10 + k), user_id: owner, workspace_owner_id: owner, campaign_id: demoId(2000 + i * 10 + k), listing_id: listing.id,
         name: `${label}: ${listing.address}`, campaign_name: `${label}: ${listing.address}`, title: `${label}: ${listing.address}`, channel, platform: channel, action: 'publish',
-        status: scheduled ? 'scheduled' : 'published', is_archived: false, created_at: at, sent_at: scheduled ? null : at, scheduled_at: when, scheduled_for: when, answered_count: reached, delivered_count: reached, reply_count: replies,
+        status: scheduled ? 'scheduled' : 'published', is_archived: false, created_at: at, sent_at: scheduled ? null : at, published_at: scheduled ? null : at, scheduled_at: when, scheduled_for: when, answered_count: reached, delivered_count: reached, reply_count: replies,
         message_body: body, media_urls: listing.photos,
         total_targets: audience, total_sent: scheduled ? 0 : audience, sent_count: scheduled ? 0 : audience, target_count: audience, published_count: scheduled ? 0 : audience,
         view_count: 180 + i * 40 + k * 25, like_count: 12 + i + k, comment_count: k % 3, share_count: 1 + (k % 4), total_clicks: 30 + i * 6 + k * 4, group_ids: [],
         provider_message_id: null, provider_response: { listing_id: listing.id, simulated: true }, response_data: { views: 180 + i * 40 }, failure_reason: null });
     }
   });
+  // The newest Instagram posts went out today and yesterday too, like the Facebook ones.
+  const IG_AGES_MIN = [70, 60 * 27, 60 * 52];
+  tables.campaign_logs.filter(post => post.channel === 'instagram' && post.status !== 'scheduled')
+    .sort((a, b) => String(b.created_at).localeCompare(String(a.created_at)))
+    .slice(0, IG_AGES_MIN.length).forEach((post, i) => { const at = new Date(Date.now() - IG_AGES_MIN[i]! * 60000).toISOString(); Object.assign(post, { created_at: at, sent_at: at, published_at: at, scheduled_at: at, scheduled_for: at }); });
   // Instagram posts carry real looking comment threads too: three people ask, Rita answers, and one follows up.
   const igThreads = [
     ['noa.levi.home', 'כמה חדרים יש בדירה? 😍', 'היי נועה, הדירה כוללת 4 חדרים ומרפסת שמש. שלחתי לך פרטים מלאים בהודעה פרטית.'],
