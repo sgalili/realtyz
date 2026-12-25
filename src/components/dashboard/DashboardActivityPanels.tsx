@@ -1,7 +1,11 @@
 import { useQuery } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
-import { ChevronLeft, Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ChevronLeft, Loader2 } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
+import type { DeliveryStatus } from '@/lib/chatReceipts';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { supabase } from '@/integrations/supabase/client';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
@@ -17,10 +21,17 @@ const ago = (iso?: string | null) => (iso ? formatDistanceToNow(new Date(iso), {
 const Empty = ({ text }: { text: string }) => <p className="py-6 text-center text-sm text-muted-foreground">{text}</p>;
 const Loading = () => <div className="flex justify-center py-6"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /></div>;
 
-/** The latest client conversations, each opening its chat in one tap. */
+type LastMsg = { lead_id: string; content: string | null; direction: string | null; created_at: string; status: string | null };
+const firstLine = (text?: string | null) => (text ?? '').split('\n').map(l => l.trim()).find(Boolean) ?? '';
+const tickStatus = (s?: string | null): DeliveryStatus => (s === 'read' || s === 'delivered' || s === 'failed' || s === 'pending' ? s : 'sent');
+const CLIENT_BLUE = '#1d4ed8';
+
+/** The latest client conversations: name with the time and status on its line, the last message's first line under it.
+ *  A tap shows the whole conversation in the same card, with a way to the full chat page. */
 export function DashboardChatsPanel() {
   const owner = useActiveWorkspaceOwnerId();
   const navigate = useNavigate();
+  const [openId, setOpenId] = useState<string | null>(null);
   const { data, isLoading } = useQuery({
     queryKey: ['dashboard-recent-chats', owner],
     enabled: !!owner,
@@ -30,27 +41,85 @@ export function DashboardChatsPanel() {
         .select('id, full_name, phone_number, profile_picture_url, last_interaction_at')
         .eq('workspace_owner_id', owner).not('last_interaction_at', 'is', null)
         .order('last_interaction_at', { ascending: false }).limit(6);
-      return (data ?? []) as { id: string; full_name: string | null; phone_number: string; profile_picture_url: string | null; last_interaction_at: string | null }[];
+      const leads = (data ?? []) as { id: string; full_name: string | null; phone_number: string; profile_picture_url: string | null; last_interaction_at: string | null }[];
+      const last: Record<string, LastMsg> = {};
+      if (leads.length) {
+        const { data: rows } = await (supabase.rpc as any)('leads_last_message', { _lead_ids: leads.map(l => l.id) });
+        for (const r of (rows ?? []) as LastMsg[]) last[r.lead_id] = r;
+      }
+      return leads.map(l => ({ ...l, last: last[l.id] ?? null }));
     },
   });
   if (isLoading) return <Loading />;
   if (!data?.length) return <Empty text="עדיין אין שיחות" />;
+  const open = openId ? data.find(l => l.id === openId) : null;
+  if (open) return <DashboardChatHistory lead={open} onBack={() => setOpenId(null)} onFull={() => navigate(`/inbox?chat=${open.id}`)} />;
   return (
     <div className="divide-y divide-border/60">
       {data.map((lead) => {
         const name = lead.full_name?.trim() || formatPhoneDisplay(lead.phone_number);
+        const m = lead.last;
+        const inbound = m?.direction === 'inbound';
+        const line = firstLine(m?.content);
         return (
-          <button key={lead.id} type="button" onClick={() => navigate(`/inbox?chat=${lead.id}`)} className="flex w-full items-center gap-3 py-2.5 text-start">
+          <button key={lead.id} type="button" onClick={() => setOpenId(lead.id)} className="flex w-full items-center gap-3 py-2.5 text-start">
             <Avatar className="h-10 w-10 shrink-0"><AvatarImage src={lead.profile_picture_url ?? undefined} alt="" /><AvatarFallback>{name.slice(0, 1)}</AvatarFallback></Avatar>
             <span className="min-w-0 flex-1">
-              <span className="block truncate text-sm font-bold">{name}</span>
-              {lead.full_name && <span className="block truncate text-xs text-muted-foreground" dir="ltr" style={{ textAlign: 'right' }}>{formatPhoneDisplay(lead.phone_number)}</span>}
+              <span className="flex items-center gap-2">
+                <span className="min-w-0 flex-1 truncate text-sm font-bold">{name}</span>
+                <span className="flex shrink-0 items-center gap-1 whitespace-nowrap text-xs text-muted-foreground">
+                  {m && !inbound && <WhatsAppTicks status={tickStatus(m.status)} />}{ago(m?.created_at ?? lead.last_interaction_at)}
+                </span>
+              </span>
+              {line
+                ? <span className="block truncate text-xs" style={{ color: inbound ? CLIENT_BLUE : undefined }}>{line}</span>
+                : <span className="block truncate text-xs text-muted-foreground" dir="ltr" style={{ textAlign: 'right' }}>{formatPhoneDisplay(lead.phone_number)}</span>}
             </span>
-            <span className="shrink-0 whitespace-nowrap text-xs text-muted-foreground">{ago(lead.last_interaction_at)}</span>
           </button>
         );
       })}
       <button type="button" onClick={() => navigate('/inbox')} className="flex w-full items-center justify-center gap-1 pt-2.5 text-sm font-semibold text-primary">לכל הצ׳אטים<ChevronLeft className="h-4 w-4" /></button>
+    </div>
+  );
+}
+
+/** One client's whole conversation, from the first message, inside the dashboard card. */
+function DashboardChatHistory({ lead, onBack, onFull }: { lead: { id: string; full_name: string | null; phone_number: string; profile_picture_url: string | null }; onBack: () => void; onFull: () => void }) {
+  const { data, isLoading } = useQuery({
+    queryKey: ['dashboard-chat-history', lead.id],
+    staleTime: 15_000,
+    queryFn: async () => {
+      const { data } = await (supabase as any).from('messages').select('id, content, direction, created_at, metadata')
+        .eq('lead_id', lead.id).order('created_at', { ascending: true }).limit(1000);
+      return (data ?? []) as { id: string; content: string | null; direction: string | null; created_at: string; metadata: Record<string, any> | null }[];
+    },
+  });
+  const name = lead.full_name?.trim() || formatPhoneDisplay(lead.phone_number);
+  const endRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [data?.length]);
+  return (
+    <div className="space-y-2">
+      <div className="flex items-center gap-2">
+        <Avatar className="h-8 w-8 shrink-0"><AvatarImage src={lead.profile_picture_url ?? undefined} alt="" /><AvatarFallback>{name.slice(0, 1)}</AvatarFallback></Avatar>
+        <span className="min-w-0 flex-1 truncate text-sm font-bold">{name}</span>
+        <button type="button" onClick={onBack} aria-label="חזרה לרשימת הצ'אטים" title="חזרה" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><ArrowLeft className="h-4 w-4" /></button>
+      </div>
+      <div className="max-h-80 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl bg-muted/30 p-2">
+        {isLoading ? <Loading /> : !data?.length ? <Empty text="עדיין אין הודעות" /> : data.map(msg => {
+          const inbound = msg.direction === 'inbound';
+          return <div key={msg.id} className={cn('flex', inbound ? 'justify-start' : 'justify-end')}>
+            <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-[13px] leading-5" style={{ backgroundColor: inbound ? '#fff' : '#d9fdd3' }}>
+              {msg.content || 'הודעה'}
+              <span className="mt-0.5 flex items-center justify-end gap-1 text-[10px] text-muted-foreground">
+                {new Date(msg.created_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}
+                {!inbound && <WhatsAppTicks status={tickStatus(msg.metadata?.status ?? msg.metadata?.delivery_status)} />}
+              </span>
+            </div>
+          </div>;
+        })}
+        <div ref={endRef} />
+      </div>
+      <button type="button" onClick={onFull} className="h-10 w-full rounded-xl text-sm font-bold" style={{ backgroundColor: '#16a34a', color: '#fff' }}>מעבר לצ'אט המלא</button>
     </div>
   );
 }
