@@ -4656,6 +4656,13 @@
       "when": 1798172147668,
       "tag": "0663_invite_funnel_variants",
       "breakpoints": true
+    },
+    {
+      "idx": 664,
+      "version": "7",
+      "when": 1798174304999,
+      "tag": "0664_migration",
+      "breakpoints": true
     }
   ]
 }

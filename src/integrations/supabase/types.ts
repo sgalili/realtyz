@@ -18721,6 +18721,24 @@ export type Database = {
         }
       }
       subscribe_to_plan: { Args: { _plan_name: string }; Returns: Json }
+      super_admin_account_ready_candidates: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          broker_id: string
+          full_name: string
+          last_activity: string
+        }[]
+      }
+      super_admin_account_ready_variants: {
+        Args: Record<PropertyKey, never>
+        Returns: {
+          banner: string
+          logged_in: number
+          opted_out: number
+          replied: number
+          sent: number
+        }[]
+      }
       super_admin_agency_identities: {
         Args: { _user_ids: string[] }
         Returns: {
