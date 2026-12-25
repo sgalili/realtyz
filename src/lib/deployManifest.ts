@@ -122,6 +122,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261225100000_daily_buyer_scan', what: 'סריקה יומית לאיתור נכסים מותאמים: טבלה, מחיר במחירון וחיוב יומי' },
   { name: '20261225200000_invite_funnel_variants', what: 'משפך ההזמנות: השוואת גרסאות (תבנית ובאנר)' },
   { name: '20261225300000_account_ready_variants', what: 'החשבון שלך מוכן: השוואת באנרים A/B/C' },
+  { name: '20261225400000_demo_found_listings', what: 'דמו: 6 נכסים שמצאתי לדוגמה' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
