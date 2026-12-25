@@ -21,7 +21,7 @@ import { BuyerRequirements } from '@/components/leads/BuyerRequirements';
 import { BuyerMatchedProperties, useBuyerMatchCount } from '@/components/leads/BuyerMatchedProperties';
 import { ClientLinkedProperties, useClientLinkedProperties } from '@/components/leads/ClientLinkedProperties';
 import { ClientCardsList } from '@/components/leads/ClientCardsList';
-import { Activity } from 'lucide-react';
+import { Activity, CalendarClock } from 'lucide-react';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
 import { LeadsBulkRitaPanel } from '@/components/leads/LeadsBulkRitaPanel';
 import { cn } from '@/lib/utils';
@@ -54,6 +54,7 @@ import { leadProgressFloor } from '@/lib/leadProgress';
 import { useQuery, useInfiniteQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { requestBuyerSearch, startBuyerSearch } from '@/lib/buyerSearch.functions';
+import { enableDailyScans, useDailyScanPrice } from '@/components/leads/DailyScanControl';
 import { BulkClientActions, type BulkClientAction } from '@/components/leads/BulkClientActions';
 import { TemperatureGauge } from '@/components/leads/TemperatureGauge';
 import { Link, useParams, useNavigate, useLocation, useSearchParams } from '@/lib/router-compat';
@@ -1504,6 +1505,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
     }
   };
 
+  const { data: dailyScanPrice = 2 } = useDailyScanPrice();
   const requestSearch = useServerFn(requestBuyerSearch);
   const runSearch = useServerFn(startBuyerSearch);
   const selectedLeads = () => (leads ?? []).filter(v => selectedIds.has(v.id));
@@ -1522,6 +1524,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
         }
         toast.success(`איתור נכסים הופעל עבור ${picked.length} לקוחות`);
         void queryClient.invalidateQueries({ queryKey: ['buyer-search'] });
+      },
+    }] : []),
+    ...(buyerSide ? [{
+      key: 'daily-scan', label: 'סריקה יומית לנבחרים', icon: <CalendarClock className="h-5 w-5" style={{ color: '#06b6c4' }} strokeWidth={1.8} />, confirmLabel: 'אשר והפעל סריקה יומית',
+      summary: (n: number) => `סריקה יומית ב08:00 וב20:00 ל${n} לקוחות, ${dailyScanPrice} קרדיטים ליום לכל לקוח (${(dailyScanPrice * n).toLocaleString('he-IL')} ליום).`,
+      run: async () => {
+        if (!activeWorkspaceId) return;
+        const picked = selectedLeads();
+        try { await enableDailyScans(activeWorkspaceId, picked.map(v => ({ id: v.id, kind: lockedKind === 'renter' ? 'renter' as const : 'buyer' as const }))); toast.success(`סריקה יומית הופעלה ל${picked.length} לקוחות`); void queryClient.invalidateQueries({ queryKey: ['lead-daily-scan'] }); }
+        catch { toast.error('הפעלת הסריקה היומית נכשלה'); }
       },
     }] : []),
     {

@@ -153,6 +153,7 @@ import { Route as ApiPublicBrokerOutreachEmailReplyRouteImport } from './routes/
 import { Route as ApiPublicBrokerOutreachFollowupRouteImport } from './routes/api/public/broker-outreach/followup'
 import { Route as ApiPublicBrokerOutreachRecoveryRouteImport } from './routes/api/public/broker-outreach/recovery'
 import { Route as ApiPublicBrokerOutreachReplyRouteImport } from './routes/api/public/broker-outreach/reply'
+import { Route as ApiPublicBuyerSearchDailyRouteImport } from './routes/api/public/buyer-search/daily'
 import { Route as ApiPublicBuyerSearchRunRouteImport } from './routes/api/public/buyer-search/run'
 import { Route as ApiPublicCampaignsPersonalWhatsappTickRouteImport } from './routes/api/public/campaigns/personal-whatsapp-tick'
 import { Route as ApiPublicFacebookMonitorCallbackRouteImport } from './routes/api/public/facebook-monitor/callback'
@@ -895,6 +896,12 @@ const ApiPublicBrokerOutreachReplyRoute =
     path: '/api/public/broker-outreach/reply',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicBuyerSearchDailyRoute =
+  ApiPublicBuyerSearchDailyRouteImport.update({
+    id: '/api/public/buyer-search/daily',
+    path: '/api/public/buyer-search/daily',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicBuyerSearchRunRoute = ApiPublicBuyerSearchRunRouteImport.update({
   id: '/api/public/buyer-search/run',
   path: '/api/public/buyer-search/run',
@@ -1122,6 +1129,7 @@ export interface FileRoutesByFullPath {
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
+  '/api/public/buyer-search/daily': typeof ApiPublicBuyerSearchDailyRoute
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
@@ -1282,6 +1290,7 @@ export interface FileRoutesByTo {
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
+  '/api/public/buyer-search/daily': typeof ApiPublicBuyerSearchDailyRoute
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
@@ -1443,6 +1452,7 @@ export interface FileRoutesById {
   '/api/public/broker-outreach/followup': typeof ApiPublicBrokerOutreachFollowupRoute
   '/api/public/broker-outreach/recovery': typeof ApiPublicBrokerOutreachRecoveryRoute
   '/api/public/broker-outreach/reply': typeof ApiPublicBrokerOutreachReplyRoute
+  '/api/public/buyer-search/daily': typeof ApiPublicBuyerSearchDailyRoute
   '/api/public/buyer-search/run': typeof ApiPublicBuyerSearchRunRoute
   '/api/public/campaigns/personal-whatsapp-tick': typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   '/api/public/facebook-monitor/callback': typeof ApiPublicFacebookMonitorCallbackRoute
@@ -1605,6 +1615,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
     | '/api/public/broker-outreach/reply'
+    | '/api/public/buyer-search/daily'
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/facebook-monitor/callback'
@@ -1765,6 +1776,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
     | '/api/public/broker-outreach/reply'
+    | '/api/public/buyer-search/daily'
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/facebook-monitor/callback'
@@ -1925,6 +1937,7 @@ export interface FileRouteTypes {
     | '/api/public/broker-outreach/followup'
     | '/api/public/broker-outreach/recovery'
     | '/api/public/broker-outreach/reply'
+    | '/api/public/buyer-search/daily'
     | '/api/public/buyer-search/run'
     | '/api/public/campaigns/personal-whatsapp-tick'
     | '/api/public/facebook-monitor/callback'
@@ -2086,6 +2099,7 @@ export interface RootRouteChildren {
   ApiPublicBrokerOutreachFollowupRoute: typeof ApiPublicBrokerOutreachFollowupRoute
   ApiPublicBrokerOutreachRecoveryRoute: typeof ApiPublicBrokerOutreachRecoveryRoute
   ApiPublicBrokerOutreachReplyRoute: typeof ApiPublicBrokerOutreachReplyRoute
+  ApiPublicBuyerSearchDailyRoute: typeof ApiPublicBuyerSearchDailyRoute
   ApiPublicBuyerSearchRunRoute: typeof ApiPublicBuyerSearchRunRoute
   ApiPublicCampaignsPersonalWhatsappTickRoute: typeof ApiPublicCampaignsPersonalWhatsappTickRoute
   ApiPublicFacebookMonitorCallbackRoute: typeof ApiPublicFacebookMonitorCallbackRoute
@@ -3112,6 +3126,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPublicBrokerOutreachReplyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/public/buyer-search/daily': {
+      id: '/api/public/buyer-search/daily'
+      path: '/api/public/buyer-search/daily'
+      fullPath: '/api/public/buyer-search/daily'
+      preLoaderRoute: typeof ApiPublicBuyerSearchDailyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/public/buyer-search/run': {
       id: '/api/public/buyer-search/run'
       path: '/api/public/buyer-search/run'
@@ -3360,6 +3381,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiPublicBrokerOutreachFollowupRoute: ApiPublicBrokerOutreachFollowupRoute,
   ApiPublicBrokerOutreachRecoveryRoute: ApiPublicBrokerOutreachRecoveryRoute,
   ApiPublicBrokerOutreachReplyRoute: ApiPublicBrokerOutreachReplyRoute,
+  ApiPublicBuyerSearchDailyRoute: ApiPublicBuyerSearchDailyRoute,
   ApiPublicBuyerSearchRunRoute: ApiPublicBuyerSearchRunRoute,
   ApiPublicCampaignsPersonalWhatsappTickRoute:
     ApiPublicCampaignsPersonalWhatsappTickRoute,

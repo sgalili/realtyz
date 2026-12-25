@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient, useMutation } from '@tanstack/react-query';
 import { toast } from 'sonner';
@@ -17,6 +17,7 @@ import { BUYER_MATCH_PAGE_SIZE } from '@/lib/buyerSearchPagination';
 import { mergeBuyerSearchHistory } from '@/lib/buyerSearchHistory';
 import { Button } from '@/components/ui/button';
 import { SendPropertyToClient } from '@/components/leads/SendPropertyToClient';
+import { DailyScanControl } from '@/components/leads/DailyScanControl';
 
 const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
 const price = (value:number | null) => value === null ? '' : `₪${value.toLocaleString('he-IL')}`;
@@ -110,6 +111,13 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
     window.addEventListener('client-match:run',onRun);
     return () => window.removeEventListener('client-match:run',onRun);
   },[leadId,active,workspaceId,trigger]);
+  // A buyer or renter with no search yet is searched once at once; the daily scan is offered after it.
+  const autoStarted = useRef(false);
+  useEffect(() => {
+    if (autoStarted.current || isLoading || !data || data.length > 0 || !workspaceId || trigger.isPending) return;
+    autoStarted.current = true;
+    trigger.mutate();
+  }, [isLoading, data, workspaceId, trigger]);
   useEffect(() => { setExtraMatches([]);setExpanded(null); }, [job?.id]);
   const latestMatches = [...firstMatches,...extraMatches];
   // Matches kept from earlier searches pass today's requirements again (a safe room added later hides those without one).
@@ -157,6 +165,7 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4" aria-label="איתור נכסים להתאמה">
     {active && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-md border border-primary bg-primary/10 p-2 text-lg text-primary"><Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /><span className="min-w-0 break-words">{`${job?.step || 'איתור נכסים'} · ${duration}`}</span></p>}
     {lastChecked && <p className="text-sm text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('he-IL')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
+    {lastChecked && <DailyScanControl leadId={leadId} kind={kind} />}
     {/* Missing city or budget is not an error: the requirements box above asks for them, then searches. */}
     {!active && job?.status === 'failed' && job?.step !== 'חסרים נתונים קריטיים' && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-base text-destructive"><span className="min-w-0 break-words">{job.error || 'החיפוש נכשל'}</span><Button type="button" size="sm" variant="ghost" className="shrink-0 text-base text-destructive" onClick={() => trigger.mutate()}>ניסיון חוזר</Button></div>}
     {!active && job && (job.status === 'complete' || job.status === 'partial') && !matches.length && <p role="status" className="pb-16 text-base leading-7 text-muted-foreground">לא נמצאו נכסים מתאימים ביד2 או במאגר שלך לפי הדרישות בכרטיס.</p>}
