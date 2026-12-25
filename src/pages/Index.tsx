@@ -11,6 +11,8 @@ import { Tooltip as UiTooltip, TooltipContent, TooltipProvider, TooltipTrigger }
 import { Building2, Flame, CalendarCheck2, Trophy, MapPin, HelpCircle, Eye, MessageCircle, Home, AlertCircle, Sparkles, Users, Megaphone, Bell, Wallet, UserSearch, Sun, CalendarRange, Hourglass, CalendarX2, CircleCheckBig, MessageSquare, BellRing, UserPlus, CalendarCheck } from 'lucide-react';
 import { HandSignature } from '@/components/icons/HandSignature';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
+import { DashboardLiveFeed } from '@/components/dashboard/DashboardLiveFeed';
+import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
 import { DashboardHomeTiles } from '@/components/dashboard/DashboardHomeTiles';
 import { useTasksTotal } from '@/hooks/useTasksTotal';
 import { useCreditWallet } from '@/hooks/useSubscription';
@@ -305,34 +307,6 @@ const RealEstateDashboard = () => {
     refetchInterval: 60_000,
   });
 
-  /* ───── Market Alerts (replaces Security Events) ───── */
-  const { data: marketAlerts } = useQuery({
-    queryKey: ['market-alerts', user?.id, ownerId],
-    enabled: !!user?.id && !!ownerId,
-    queryFn: async () => {
-      const db = supabase as any;
-      const { data } = await db
-        .from('escalation_alerts')
-        .select('id, severity, lead_message, channel, trigger_category, lead_id, created_at, status')
-        .eq('user_id', user!.id)
-        .eq('status', 'open')
-        .order('created_at', { ascending: false })
-        .limit(30);
-      const rows = (data ?? []) as MarketAlertRow[];
-      // Alerts are stored per user; keep only those whose lead belongs to the active workspace.
-      const leadIds = [...new Set(rows.map((a) => a.lead_id).filter(Boolean))] as string[];
-      const leads = new Map<string, string | null>();
-      if (leadIds.length) {
-        const { data: leadRows } = await db.from('leads').select('id, full_name').in('id', leadIds).eq('workspace_owner_id', ownerId);
-        (leadRows ?? []).forEach((l: { id: string; full_name: string | null }) => leads.set(l.id, l.full_name));
-      }
-      return rows
-        .filter((a) => (a.lead_id ? leads.has(a.lead_id) : ownerId === user!.id))
-        .slice(0, 5)
-        .map((a) => ({ ...a, lead_name: a.lead_id ? leads.get(a.lead_id) ?? null : null }));
-    },
-    refetchInterval: 60_000,
-  });
 
   /* ───── Cockpit counters: the same sources as the sidebar, tasks page and wallet, so numbers always match. ───── */
   const { data: sidebarCounts } = useSidebarCounts();
@@ -380,8 +354,8 @@ const RealEstateDashboard = () => {
       {listingsEnabled && (
         <>
           {/* One card for every automatic match (clients and properties), replacing the two older cards. */}
-          <CollapsibleSection id="auto-matches" title="התאמות אוטומטיות" icon={<Sparkles />} tone="nav-properties">
-            {brokersOnly ? <AutoMatchesCard /> : <div className="space-y-4"><PendingListingsCard /><MatchProgressCard /></div>}
+          <CollapsibleSection id="auto-matches" title="התאמות אוטומטיות">
+            <AutoMatchesCard />
           </CollapsibleSection>
           {!brokersOnly && <CollapsibleSection id="listing-visibility" title="ניהול חשיפת נכסים" description="נכסים מקודמים ומודגשים">
             <ListingVisibilityManagerCard />
@@ -391,49 +365,15 @@ const RealEstateDashboard = () => {
 
 
 
-      {/* Market Alerts */}
-      <CollapsibleSection
-        id="market-alerts"
-        title="התראות שוק"
-        description="אירועים שדורשים את תשומת הלב שלך כעת"
-        icon={<AlertCircle />}
-        tone="warning"
-        badge={marketAlerts?.length}
-      >
-      <Card>
-        <CardContent className="pt-4">
-          {!marketAlerts ? (
-            <Skeleton className="h-24 w-full" />
-          ) : marketAlerts.length === 0 ? (
-            <p className="text-sm text-muted-foreground text-center py-6">
-              אין התראות פתוחות. השוק שקט.
-            </p>
-          ) : (
-            <div className="space-y-2">
-              {marketAlerts.map((alert) => (
-                <div
-                  key={alert.id}
-                  className="flex items-start gap-3 p-3 rounded-lg border border-warning/30 bg-warning/5"
-                >
-                  <AlertCircle className="h-4 w-4 text-warning shrink-0 mt-0.5" />
-                  <div className="flex-1 min-w-0">
-                    <p className="text-sm font-semibold text-foreground">{marketAlertTitle(alert)}</p>
-                    {alert.lead_message && <p className="text-sm text-muted-foreground line-clamp-2">״{alert.lead_message}״</p>}
-                    <p className="text-xs text-muted-foreground">
-                      {[alert.lead_name, channelLabel(alert.channel), format(new Date(alert.created_at), 'dd/MM HH:mm', { locale: he })].filter(Boolean).join(' · ')}
-                    </p>
-                  </div>
-                  <Button size="sm" variant="outline" className="shrink-0" onClick={() => navigate(alert.lead_id ? `/lead-crm/${alert.lead_id}` : '/inbox')}>
-                    {alert.lead_id ? 'לכרטיס הלקוח' : 'לצ׳אטים'}
-                  </Button>
-                </div>
-              ))}
-            </div>
-          )}
-        </CardContent>
-      </Card>
-      </CollapsibleSection>
 
+      {/* Everything happening in the account, live, loading more on scroll. */}
+      <DashboardLiveFeed />
+
+      {/* Rita's contact row, the same one as at the bottom of the side menu, stuck to the bottom of the screen on phones. */}
+      <div className="h-24 md:hidden" aria-hidden="true" />
+      <div data-dashboard-rita-dock className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-background pb-[env(safe-area-inset-bottom)] shadow-[0_-6px_18px_rgba(15,23,42,0.06)] md:hidden">
+        <SidebarRitaChat />
+      </div>
     </div>
   );
 };

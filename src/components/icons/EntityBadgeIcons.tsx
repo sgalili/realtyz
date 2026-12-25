@@ -21,9 +21,11 @@ function badged(Main: Glyph, Badge: Glyph, corner: 'top' | 'bottom', badgeColor?
   return Icon;
 }
 
+/** The buyers' blue, for the sale tag. */
+const BLUE = 'hsl(214 90% 48%)';
 const YELLOW = '#eab308';
 /** Properties for sale: a house with the sale tag in its top right corner. */
-export const SalePropertyIcon = badged(Home, Tag, 'top');
+export const SalePropertyIcon = badged(Home, Tag, 'top', BLUE);
 /** Properties for rent: a house with the landlords' yellow key in its top right corner. */
 export const RentPropertyIcon = badged(Home, KeySquare, 'top', YELLOW);
 /** Renters: the client figure with the landlords' yellow key in its bottom right corner. */

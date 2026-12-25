@@ -1670,7 +1670,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                   </div>
                 </div>}
                 {chatDraft && usingDraftId === chatDraft.id && <p className="mb-2 text-xs text-primary">התשובה של ריטה בתיבת הכתיבה. אפשר לערוך, לצרף קובץ ולשלוח לאחר אישור.</p>}
-                <div className="flex items-center gap-2">
+                <div className="relative flex items-center gap-2">
                   <input
                     ref={attachmentInputRef}
                     type="file"

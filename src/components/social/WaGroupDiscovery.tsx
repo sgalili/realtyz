@@ -1,3 +1,4 @@
+import { DictationStopButton } from '@/components/ui/dictation-stop';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Loader2, Mic, Plus, RefreshCw, Search, Send, Square, Trash2, Users, X } from 'lucide-react';
@@ -289,10 +290,10 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (query.trim().length >= 2 && !find.isPending && canSearch) find.mutate(undefined); } }}
           placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים"
           className="block min-h-12 w-full resize-none overflow-hidden rounded-md border border-input bg-background py-3 pe-11 ps-3 text-base leading-6 outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring" />
-        <button type="button" aria-label={voice.isRecording ? 'עצירת ההקלטה' : 'הקלטה לטקסט'} title={voice.isRecording ? 'עצירה' : 'דיבור לטקסט'} disabled={voice.isTranscribing || voice.isStarting}
+        {voice.isRecording ? <DictationStopButton className="absolute bottom-2 end-2 h-8 w-8" onStop={() => void voice.stop()} /> : <button type="button" aria-label={voice.isRecording ? 'עצירת ההקלטה' : 'הקלטה לטקסט'} title={voice.isRecording ? 'עצירה' : 'דיבור לטקסט'} disabled={voice.isTranscribing || voice.isStarting}
           onClick={() => void voice.toggle()} className={cn('absolute bottom-2 end-2 inline-flex h-8 w-8 items-center justify-center rounded-full', voice.isRecording ? 'bg-destructive/10 text-destructive' : 'text-slate-600 hover:bg-muted')}>
           {voice.isTranscribing || voice.isStarting ? <Loader2 className="h-5 w-5 animate-spin" /> : voice.isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
-        </button>
+        </button>}
       </div>
       <button type="button" aria-label={find.isPending ? 'מחפשת' : 'חיפוש קבוצות'} title="חיפוש" disabled={query.trim().length < 2 || find.isPending || !canSearch} onClick={() => find.mutate(undefined)}
         className={cn('inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-full transition', query.trim().length >= 2 ? '!bg-success !text-white hover:!bg-success/90' : '!bg-muted !text-muted-foreground')}>

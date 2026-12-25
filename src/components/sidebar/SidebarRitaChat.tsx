@@ -13,6 +13,7 @@ import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { RitaUserAvatar } from '@/components/rita/RitaUserAvatar';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
+import { DictationStopButton } from '@/components/ui/dictation-stop';
 import { cn } from '@/lib/utils';
 import { ritaChatKeyAction } from '@/lib/ritaChatKeys';
 import { RITA_CHAT_GREETING, extractRitaActionLinks, resizeRitaTextarea } from '@/lib/ritaChatPresentation';
@@ -103,7 +104,6 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
     <RitaCallMeConfirm callMe={callMe} />
   </>;
   const discardRecording = () => { rec.cancel(); setText(baseTextRef.current); };
-  const mm = `${Math.floor(rec.seconds / 60)}:${String(rec.seconds % 60).padStart(2, '0')}`;
 
   useEffect(() => {
     const refresh = () => { void cache.invalidateQueries({ queryKey: ['rita-workspace-identity'] }); };
@@ -373,19 +373,11 @@ function ScopedSidebarRitaChat({ identity, demo = false }: { identity: ReturnTyp
         />
         </div>
         {rec.isRecording || rec.isStarting ? (
-          <div className="mb-1 flex shrink-0 items-center gap-1" aria-live="polite">
-            <button type="button" onClick={discardRecording} aria-label="מחיקת ההקלטה" title="מחיקה" className="flex h-9 w-9 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Trash2 className="h-4 w-4" /></button>
-            <span className="flex min-w-[3.25rem] items-center gap-1 text-[11px] tabular-nums text-muted-foreground">
-              <span className={cn('h-2 w-2 rounded-full', rec.isStarting ? 'bg-muted-foreground/50' : rec.isPaused ? 'bg-amber-500' : 'animate-pulse bg-red-500')} />
-              {rec.isStarting ? 'רגע…' : mm}
-            </span>
-            <button type="button" disabled={rec.isStarting} onClick={() => (rec.isPaused ? rec.resume() : rec.pause())} aria-label={rec.isPaused ? 'המשך הקלטה' : 'השהיית הקלטה'} title={rec.isPaused ? 'המשך' : 'השהיה'} className="flex h-9 w-9 items-center justify-center rounded-full text-foreground hover:bg-muted disabled:opacity-40">{rec.isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}</button>
-            <Button type="button" size="icon" disabled={rec.isStarting} onClick={() => { void rec.stop(); }} className="h-9 w-9 rounded-full" aria-label="סיום ההקלטה והעברה לתיבה" title="סיום"><Check className="h-4 w-4" /></Button>
-          </div>
+          <DictationStopButton className="mb-1" starting={rec.isStarting} onStop={() => { void rec.stop(); }} />
         ) : rec.isTranscribing ? (
           <span className="mb-1 flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-muted" aria-label="מתמלל"><Loader2 className="h-4 w-4 animate-spin text-muted-foreground" /></span>
         ) : text.trim() ? (
-          <ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="mb-1 h-10 w-10 shrink-0" aria-label="שליחה" />
+          <span className="mb-1 flex shrink-0 items-center gap-1"><Button type="button" variant="ghost" size="icon" onClick={startRecording} className="h-9 w-9 rounded-full text-muted-foreground hover:bg-muted" aria-label="הוספה בדיבור לטקסט" title="דיבור"><Mic className="h-5 w-5" /></Button><ChatSendButton type="submit" disabled={loading || !ready} pending={loading} className="h-10 w-10 shrink-0" aria-label="שליחה" /></span>
         ) : (
           <span className="mb-1 flex shrink-0 items-center gap-1">
             {voiceButton('h-10 w-10', 'h-6 w-6')}
