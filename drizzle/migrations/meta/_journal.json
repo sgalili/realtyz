@@ -4677,6 +4677,13 @@
       "when": 1798300115966,
       "tag": "0666_sidebar_count_sources",
       "breakpoints": true
+    },
+    {
+      "idx": 667,
+      "version": "7",
+      "when": 1798317858324,
+      "tag": "0667_broker_call_tap_consent",
+      "breakpoints": true
     }
   ]
 }
