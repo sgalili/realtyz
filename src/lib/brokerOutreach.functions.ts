@@ -347,8 +347,9 @@ const handleBrokerOutreachReplyFlow=async(input:{phone:string;messageId:string;r
   if(!previousPositive&&acceptsInvitedBrokerCall(input.text,callAsked)){
     const {data:accepted,error:consentError}=await admin.rpc('accept_invited_broker_demo',{_broker:j.broker_id,_phone:input.phone,_message:input.messageId,_text:input.text,_reply_to:input.replyTo??offer?.provider_message_id??j.voice_message_id??''});
     if(consentError)throw consentError;
-    if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);}
-    return {handled:true};
+    if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);return {handled:true};}
+    // Not dialed (already called, window closed): never silence. Rita answers the message herself below.
+    return {handled:false,call_refused:true};
   }
   const openingMessageId=(opening?.detail as Record<string,unknown>|null)?.['message_id'];
   if(input.replyTo&&input.replyTo!==j.outreach_message_id&&input.replyTo!==j.voice_message_id&&input.replyTo!==openingMessageId&&input.replyTo!==linkPermission.questionDetail['message_id']&&input.replyTo!==loginLinkMessageId&&input.replyTo!==offer?.provider_message_id){
