@@ -122,7 +122,7 @@ export function createPublicWorkspaceData(requestedRole: DemoType, platformMode:
       description: 'מודעה שריטה מצאה ביד2 ומתאימה לקונים ולשוכרים שלך.', property_type: type, deal_type: deal, asking_price: price, rooms,
       area_sqm: sqm, size_sqm: sqm, sqm, floor, is_public: false, published: false, is_published: false, source: 'yad2',
       photos, images: photos, features: { property_type: type, elevator: floor > 0, parking: true, balcony: true },
-      created_at: new Date(Date.now() - (i + 1) * 3600_000).toISOString() } as typeof listings[number]);
+      created_at: new Date(Date.now() - (i + 1) * 3600_000).toISOString() } as unknown as typeof listings[number]);
   });
   listings.forEach((listing,i) => Object.assign(listing, { media_photos: listing.photos, image_url: listing.photos[0] }));
   tables.campaign_logs.forEach((post,i) => Object.assign(post, { media_urls: listings[i]?.photos ?? demoPropertyPhotos(i), target_count: 12, published_count: 12, total_targets: 12, total_sent: 12 }));

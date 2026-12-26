@@ -8,7 +8,9 @@ export type CampaignChannelId =
   | "ai-call"
   | "ivr"
   | "whatsapp-personal"
-  | "whatsapp-official";
+  | "whatsapp-official"
+  | "sms"
+  | "email";
 
 export const CAMPAIGN_CHANNELS: readonly {
   id: CampaignChannelId;
@@ -21,6 +23,8 @@ export const CAMPAIGN_CHANNELS: readonly {
   { id: "ivr", label: "הודעה מוקלטת", icon: "ivr" },
   { id: "whatsapp-personal", label: "הוואטסאפ שלי", icon: "whatsapp" },
   { id: "whatsapp-official", label: "הוואטסאפ של ריטה", icon: "whatsapp_official" },
+  { id: "sms", label: "מסרון", icon: "sms" },
+  { id: "email", label: "מייל", icon: "email" },
 ];
 
 const ALIASES: Record<string, CampaignChannelId> = {
@@ -47,6 +51,10 @@ const ALIASES: Record<string, CampaignChannelId> = {
   whatsapp_official: "whatsapp-official",
   "whatsapp-official": "whatsapp-official",
   waba: "whatsapp-official",
+  sms: "sms",
+  text_message: "sms",
+  email: "email",
+  mail: "email",
 };
 
 export function campaignChannelOf(
@@ -191,4 +199,21 @@ export function campaignChannelListUrl(
   if (channel === "whatsapp-personal")
     return "/campaigns?channel=whatsapp&wa=personal&view=campaigns";
   return `/campaigns?tab=published&feed=${channel}`;
+}
+
+/** Every channel with at least one campaign, for the row of channel filters in the mixed list. */
+export function campaignChannelFilters(rows: { channel?: string | null }[]) {
+  const counts = campaignChannelCounts(rows);
+  return CAMPAIGN_CHANNELS.filter((channel) => (counts[channel.id] ?? 0) > 0).map((channel) => ({ ...channel, count: counts[channel.id] ?? 0 }));
+}
+
+/**
+ * A tap on a channel filter: while every channel shows, the tapped one stays alone;
+ * after that each tap adds or hides one channel, and hiding the last one shows them all again.
+ */
+export function toggleCampaignChannel(hidden: Set<CampaignChannelId>, channel: CampaignChannelId, all: CampaignChannelId[]): Set<CampaignChannelId> {
+  if (hidden.size === 0) return new Set(all.filter((id) => id !== channel));
+  const next = new Set(hidden);
+  if (next.has(channel)) next.delete(channel); else next.add(channel);
+  return all.every((id) => next.has(id)) ? new Set() : next;
 }

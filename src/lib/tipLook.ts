@@ -1,4 +1,4 @@
-import { Gift, HelpCircle, Home, Lightbulb, Megaphone, MessageCircle, MessagesSquare, Sparkles, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, Gift, HelpCircle, Home, Lightbulb, Megaphone, MessageCircle, MessagesSquare, Sparkles, UserRound, Wallet, type LucideIcon } from 'lucide-react';
 import { HandSignature } from '@/components/icons/HandSignature';
 
 type Look = { icon: LucideIcon; color: string; words: string[] };
@@ -20,6 +20,9 @@ const LOOKS: { match: (path: string) => boolean; look: Look }[] = [
 export function tipLook(text: string, path?: string | null): { icon: LucideIcon; color: string; keyword: string | null } {
   // A sentence about signing always carries the signature pen, whatever page it opens.
   const signing = /חתימ|הסכמי תיווך/.test(text) ? LOOKS.find(l => l.match('/signatures'))?.look : undefined;
+  // Tours, tasks and call summaries carry the purple tasks bell.
+  const tasks = !signing && /משימ|סיור|מטל|תזכור/.test(text) ? { icon: Bell, color: 'hsl(268 78% 56%)', words: ['משימות', 'סיורים', 'מטלות'] } : undefined;
+  if (tasks) return { icon: tasks.icon, color: tasks.color, keyword: null };
   const found = signing ?? (path ? LOOKS.find(l => l.match(path))?.look : undefined);
   const look = found ?? { icon: Lightbulb, color: '#d97706', words: [] };
   return { icon: look.icon, color: look.color, keyword: path || signing ? look.words.find(w => text.includes(w)) ?? null : null };

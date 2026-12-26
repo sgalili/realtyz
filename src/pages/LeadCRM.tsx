@@ -567,6 +567,26 @@ function EditableInlineText({
 }
 
 
+/**
+ * The client cards scroll inside their own box. Its height is measured from where it starts down to the bottom of the
+ * screen, so the last card and the add and import buttons under it are always reachable whatever sits above the list.
+ */
+let fitListCleanup: (() => void) | null = null;
+function fitListToScreen(el: HTMLDivElement | null) {
+  fitListCleanup?.(); fitListCleanup = null;
+  if (!el || typeof window === 'undefined') return;
+  const fit = () => {
+    const top = el.getBoundingClientRect().top + window.scrollY;
+    const viewport = window.visualViewport?.height ?? window.innerHeight;
+    const footer = [...document.querySelectorAll<HTMLElement>('footer')].find(f => { const cs = getComputedStyle(f); return cs.position === 'fixed' || cs.position === 'sticky'; });
+    el.style.height = `${Math.max(240, Math.round(viewport - Math.min(top, viewport - 240) - (footer?.offsetHeight ?? 0) - 12))}px`;
+  };
+  fit();
+  const t = window.setTimeout(fit, 400);
+  window.addEventListener('resize', fit);
+  fitListCleanup = () => { window.clearTimeout(t); window.removeEventListener('resize', fit); };
+}
+
 const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, lockedKind, allClients = false }: { activityOnly?: boolean; embeddedLeadId?: string; onEmbeddedClose?: () => void; lockedKind?: LeadKind; allClients?: boolean } = {}) => {
   const { connected: homelyConnected } = useHomelyConnection();
   const { user } = useAuth();
@@ -2393,7 +2413,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             </div>;
           })()}
           {/* Every client list (one type or all clients) shows the expandable cards; the old rows table is gone. */}
-          {!listEmpty && <div className="h-[calc(100dvh-11rem)] min-h-[240px] overflow-y-auto overscroll-contain px-1 pb-4" onScroll={(e) => {
+          {!listEmpty && <div ref={fitListToScreen} className="h-[calc(100dvh-11rem)] min-h-[240px] overflow-y-auto overscroll-contain px-1 pb-4" onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 300 && hasNextPage && !isFetchingNextPage) fetchNextPage();
             }}>

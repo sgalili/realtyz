@@ -25,7 +25,7 @@ import { AiCallCampaignPanel } from '@/components/campaigns/AiCallCampaignPanel'
 import { CampaignServiceIcon } from '@/components/campaigns/CampaignServiceIcon';
 import { useCampaignPricing } from '@/hooks/useCampaignPricing';
 import { campaignServicePrice, formatCampaignCredits } from '@/lib/campaignServicePricing';
-import { campaignChannelTabs, campaignChannelOf, filterCampaignRows, presentStatusClasses, CAMPAIGN_STATUS_LABELS, type CampaignChannelId, type CampaignStatusClass } from '@/lib/campaignChannels';
+import { campaignChannelFilters, toggleCampaignChannel, campaignChannelTabs, campaignChannelOf, filterCampaignRows, presentStatusClasses, CAMPAIGN_STATUS_LABELS, type CampaignChannelId, type CampaignStatusClass } from '@/lib/campaignChannels';
 import { PersonalWaCampaignList } from '@/components/campaigns/PersonalWaCampaignList';
 import { FacebookCloudConnectGate } from '@/components/social/FacebookCloudConnectGate';
 import { FacebookE2ETestPanel } from '@/components/social/FacebookE2ETestPanel';
@@ -4395,7 +4395,7 @@ const GlobalSocialFeed = ({
   };
 
 
-  const channelTabs = campaignChannelTabs(rows, channelTab).filter((tab) => (tab.count ?? 0) > 0);
+  const channelTabs = campaignChannelFilters(rows);
   const channelRows = channelTab === 'all' ? [] : filterCampaignRows(rows, channelTab, 'all');
   const statusClasses = presentStatusClasses(channelRows);
   const chipsSlot = typeof document !== 'undefined' ? document.getElementById('campaign-channel-chips') : null;
@@ -6384,7 +6384,7 @@ const PublishedFeed = ({
         rows={networkRows}
         channelTab={channelTab}
         hiddenChannels={hiddenChannels}
-        onToggleChannel={(channel) => setHiddenChannels((current) => { const next = new Set(current); if (next.has(channel)) next.delete(channel); else next.add(channel); return next; })}
+        onToggleChannel={(channel) => setHiddenChannels((current) => toggleCampaignChannel(current, channel, campaignChannelFilters(networkRows).map((c) => c.id)))}
         onChannelTab={(channel) => { setChannelTab(channel); setStatusClass('all'); setSelectedFeedIds([]); }}
         statusClass={statusClass}
         onStatusClass={(status) => { setStatusClass(status); setSelectedFeedIds([]); }}

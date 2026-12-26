@@ -133,7 +133,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-25c' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-20a' },
-  { name: 'rita-window-nudge', rev: '2026-12-25a' },
+  { name: 'rita-window-nudge', rev: '2026-12-26a' },
   { name: 'ai-agent', rev: '2026-12-25c' },
   { name: 'rita-conversation', rev: '2026-12-25c' },
   { name: 'visitor-rita', rev: '2026-12-25c' },
@@ -172,7 +172,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-25a' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-25b' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-26a' },
   { name: 'wa-group-discovery', rev: '2026-12-20h' },
 );
 

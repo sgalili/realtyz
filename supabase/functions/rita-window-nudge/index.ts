@@ -9,12 +9,13 @@ import { z } from 'https://esm.sh/zod@3.25.76';
 import { adminClient, requireCaller, isSuperAdmin } from '../_shared/authz.ts';
 import { firstNameOf, intlPhone } from '../_shared/welcomeWhatsApp.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { inMotzeiShabbatWindow, withNewWeekGreeting } from '../_shared/motzeiShabbat.ts';
 import { contactBlocked, SUPPRESSED_ERROR } from '../_shared/contactSuppression.ts';
 import { stripStrayReplyPrefix } from '../_shared/ritaReplyClean.ts';
 import { RITA_APP_SCREENS, ritaAppUrl } from '../_shared/ritaAppMap.ts';
 import { resolveGreenCreds, safeGreenBase, type GreenCreds } from '../_shared/greenApiCreds.ts';
 import { consentQuestion, inSendingHours, officialSendFrom, type PushWindow } from '../_shared/ritaPushPrefs.ts';
-reportDeployed('rita-window-nudge', '2026-12-25a');
+reportDeployed('rita-window-nudge', '2026-12-26a');
 
 const schema = z.object({
   action: z.enum(['run', 'status', 'settings']),
@@ -116,7 +117,9 @@ Deno.serve(async req => {
   // Friday until 14:00, never Saturday); when that moment is at night, the latest in-hours moment before closing is used.
   // Personal: Rita's (or my) last message got no answer for afterHours, sent only inside our hours.
   const now = Date.now();
-  if (!inSendingHours(now)) return json({ checked: 0, skipped: 'outside_sending_hours' });
+  // These are the Super Admin's platform messages, so Saturday night (an hour after Shabbat ends, until midnight) counts as sending hours too.
+  const motzei = inMotzeiShabbatWindow(now);
+  if (!inSendingHours(now) && !motzei) return json({ checked: 0, skipped: 'outside_sending_hours' });
   const from = new Date(now - (via === 'personal' ? afterHours + 48 : 23) * HOUR).toISOString();
   const { data: sessions } = await admin.from('rita_live_sessions').select('id,user_id,phone,mode').eq('channel', 'whatsapp').not('user_id', 'is', null).neq('mode', 'human').gte('last_message_at', from).limit(500);
   if (!sessions?.length) return json({ checked: 0 });
@@ -136,7 +139,7 @@ Deno.serve(async req => {
   // What each user agreed to: no proactive messages after "stop", none in the middle of choosing, and only in the part of the day they picked.
   const { data: prefRows } = await admin.from('rita_push_prefs').select('user_id,status,topics,preferred_window').in('user_id', due.map(s => s.user_id as string));
   const prefsOf = new Map((prefRows ?? []).map(p => [p.user_id as string, p as { status: string; topics: string[]; preferred_window: PushWindow }]));
-  const allowed = (userId: string) => { const p = prefsOf.get(userId); if (!p) return true; if (p.status === 'stopped' || p.status === 'choosing' || !p.topics?.length) return false; return via === 'official' || inSendingHours(now, p.preferred_window); };
+  const allowed = (userId: string) => { const p = prefsOf.get(userId); if (!p) return true; if (p.status === 'stopped' || p.status === 'choosing' || !p.topics?.length) return false; return via === 'official' || motzei || inSendingHours(now, p.preferred_window); };
   const todo = due.filter(s => !handled.has(lastOf.get(s.id as string)!.id) && allowed(s.user_id as string)).slice(0, 5); // a few per 5 minute run keeps each call short
   if (!todo.length) return json({ checked: 0 });
 
@@ -178,6 +181,8 @@ Deno.serve(async req => {
     if (await contactBlocked(admin, phone, { userId })) { await admin.from('rita_window_nudges').update({ status: 'skipped', reason: 'removal_request' }).eq('anchor_message_id', anchor); results.push({ user_id: userId, status: 'skipped' }); continue; }
     const open = [drafts ? `${drafts} טיוטות של ריטה מחכות לאישור שלו` : '', overdue ? `${overdue} מטלות שהגיע זמנן ועוד פתוחות` : ''].filter(Boolean).join(', ');
     const d = await decide(firstNameOf(profile.full_name), profile.gender === 'female', ((history ?? []) as Msg[]).reverse(), open, signer, prefsOf.get(userId)?.topics);
+    // Saturday night: the message opens with "שבוע טוב" and the first name.
+    if (d.nudge && motzei) d.text = withNewWeekGreeting(d.text, firstNameOf(profile.full_name), now);
     if (!d.nudge) { await admin.from('rita_window_nudges').update({ status: 'skipped', reason: d.reason }).eq('anchor_message_id', anchor); results.push({ user_id: userId, status: 'skipped' }); continue; }
     try {
       let messageId: string | null = null;

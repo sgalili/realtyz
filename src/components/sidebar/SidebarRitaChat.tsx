@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { useRitaHintPlaceholder } from '@/hooks/useRitaHintPlaceholder';
+import { ritaQuickReplies } from '@/lib/ritaQuickReplies';
 import { RitaUserAvatar, useRitaUserAvatarUrl } from '@/components/rita/RitaUserAvatar';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { DictationStopButton } from '@/components/ui/dictation-stop';
@@ -158,14 +159,29 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
     };
   }, []);
 
+  // A dashboard tip with the Enter label lands in whichever of Rita's fields is on screen, ready to send.
+  useEffect(() => {
+    const onPrefill = (e: Event) => {
+      const detail = (e as CustomEvent<{ text?: string; handled?: boolean }>).detail;
+      const value = detail?.text;
+      const root = rootRef.current;
+      if (!value || !root || root.getClientRects().length === 0) return;
+      if (detail) detail.handled = true;
+      if (closed) setClosed(false);
+      setText(value);
+      window.setTimeout(() => { const t = textareaRef.current; if (t) { t.focus(); t.setSelectionRange(value.length, value.length); resizeRitaTextarea(t); } }, 0);
+    };
+    window.addEventListener('rita:prefill', onPrefill);
+    return () => window.removeEventListener('rita:prefill', onPrefill);
+  }, [closed]);
   const openFull = () => window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true } }));
   const clearChat = () => {
     setMessages([]);
     setChatHeight(null);
     window.dispatchEvent(new CustomEvent('rita:clear', { detail: { scope } }));
   };
-  const send = () => {
-    const value = text.trim();
+  const send = (preset?: string) => {
+    const value = (preset ?? text).trim();
     if (!value || loading || !ready || rec.isBusy) return;
     if (demo) {
       const history = [...messages, { role: 'user', content: value }];
@@ -269,7 +285,19 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
 
   const userAvatarUrl = useRitaUserAvatarUrl();
   // Ideas typed into the empty field: what Rita can do now for this broker's account.
-  const hint = useRitaHintPlaceholder(!inputFocused && !text);
+  // Only the dashboard's field keeps the typed ideas; the side menu shows ready replies to Rita's question instead.
+  const typedHint = useRitaHintPlaceholder(composerOnly && !inputFocused && !text);
+  const hint = composerOnly ? typedHint : 'הודעה לריטה';
+  const lastMessage = messages[messages.length - 1];
+  // Under Rita's opening hello (shown before any message) the ready replies are the first things brokers ask her for.
+  const quickReplies = composerOnly || loading || text ? []
+    : messages.length === 0 ? ['להוסיף לקוח חדש', 'לפרסם נכס', 'מה את יודעת לעשות?']
+    : lastMessage?.role === 'assistant' ? ritaQuickReplies(lastMessage.content) : [];
+  const quickRow = quickReplies.length > 0 && (
+    <div className="flex flex-wrap justify-start gap-1.5 px-1 pb-1.5 pt-1" aria-label="תשובות מוכנות">
+      {quickReplies.map(reply => <button key={reply} type="button" onClick={() => send(reply)} className="rounded-full border border-[hsl(var(--primary)/0.35)] bg-background px-3 py-1 text-xs font-medium text-[hsl(var(--primary))] transition-colors hover:bg-[hsl(var(--primary)/0.08)] active:scale-95">{reply}</button>)}
+    </div>
+  );
   const composerForm = (
       <form className={cn('flex shrink-0 items-end gap-2', !composerOnly && !closed && 'mt-2')} onSubmit={(event) => { event.preventDefault(); if (closed && text.trim()) setClosed(false); send(); }}>
       {/* Rita's face outside the field; while typing it steps aside so the field takes the whole width. */}
@@ -355,10 +383,11 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       {/* Pinned header bar: the expand action sits at the near edge and the call
           and clear actions share the far edge. The bar is part of the panel flow,
           so scrolling the transcript below it never carries these actions away. */}
-      <div className="flex h-8 shrink-0 items-center justify-between px-1">
-        <Button variant="ghost" size="icon" className={actionButton} aria-label="הגדלת שיחה עם ריטה" title="מסך מלא" onClick={openFull}>
-          <Maximize2 className="h-4 w-4" />
-        </Button>
+      {/* The expand action sits on the divider line itself, at its right end, centred on the line. */}
+      <Button variant="ghost" size="icon" className="absolute right-2 top-[-16px] z-30 h-8 w-8 rounded-full border border-border bg-background p-0 text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground" aria-label="הגדלת שיחה עם ריטה" title="מסך מלא" onClick={openFull}>
+        <Maximize2 className="h-4 w-4" />
+      </Button>
+      <div className="flex h-8 shrink-0 items-center justify-end px-1">
         <div className="flex items-center gap-1">
           {messages.length > 0 && (
             <Button
@@ -398,6 +427,7 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
         {/* Inside the measured chat area: the transcript gives up room, so the card is never pushed below the screen. */}
         {(voice.state !== 'idle') && <div ref={barsRef} className="shrink-0 space-y-1.5 pt-1">{inlineBars}</div>}
       </div>
+      {quickRow}
       {composerForm}
       </>}
     </div>

@@ -319,9 +319,16 @@ function Transcript({ session, profile, journey, status, onClose }: { session: C
 export function RitaChatsManager() {
   const q = useSessions();
   const [params, setParams] = useSearchParams();
+  const navigate = useNavigate();
   const openId = params.get('session');
   // Opening a chat is a step forward (back returns to this list); closing it replaces.
-  const setOpen = (id: string | null) => { const next = new URLSearchParams(params); if (id) next.set('session', id); else next.delete('session'); setParams(next, id ? undefined : { replace: true }); };
+  // Opening a chat remembers this list and its scroll, so the hero's back arrow returns to the same card.
+  const setOpen = (id: string | null) => {
+    const next = new URLSearchParams(params);
+    if (!id) { next.delete('session'); setParams(next, { replace: true }); return; }
+    next.set('session', id);
+    navigate(`${window.location.pathname}?${next.toString()}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
+  };
   const allSessions = q.data?.sessions ?? [];
   const search = useChatSearch();
   const searched = search.filter(allSessions, q.data?.profiles);
