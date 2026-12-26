@@ -1,3 +1,4 @@
+import { siteOrigin } from '../_shared/siteOrigin.ts';
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { z } from 'npm:zod@3';
 import { createClient } from 'npm:@supabase/supabase-js@2';
@@ -163,7 +164,7 @@ async function diagnose(admin: ReturnType<typeof adminClient>, environment: 'san
   const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: userId, workspace_owner_id: null, purpose: 'quick_charge', environment, amount_ils: 1, duration_days: 1, title: 'בדיקת מסלול תשלום', benefits: '', customer_phone: '0500000000', payment_method: 'card' }).select('id').single();
   if (error || !order) { steps.push({ step: 'create', ok: false, detail: 'order_creation_failed' }); return steps; }
   try {
-    const result = await callGrowMake(environment, { action: 'create', order_id: order.id, purpose: 'quick_charge', environment, amount_ils: 1, vat_included: true, currency: 'ILS', title: 'בדיקת מסלול תשלום', full_name: 'בדיקת מערכת', phone: '0500000000', payment_method: 'card', sending_mode: 'none', payment_type: 'payments', charge_type: 'regular charge', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/super-admin?section=finance` });
+    const result = await callGrowMake(environment, { action: 'create', order_id: order.id, purpose: 'quick_charge', environment, amount_ils: 1, vat_included: true, currency: 'ILS', title: 'בדיקת מסלול תשלום', full_name: 'בדיקת מערכת', phone: '0500000000', payment_method: 'card', sending_mode: 'none', payment_type: 'payments', charge_type: 'regular charge', success_url: `${siteOrigin()}/super-admin?section=finance` });
     const paymentUrl = extractGrowPaymentUrl(result);
     if (paymentUrl) await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: paymentUrl }).eq('id', order.id).eq('status', 'pending');
     steps.push({ step: 'create', ok: !!paymentUrl, detail: paymentUrl ? new URL(paymentUrl).hostname : `invalid_payment_url:${describeMakeResponse(result)}` });
@@ -283,7 +284,7 @@ Deno.serve(async req => {
       if (reqError) return json({ error: 'request_creation_failed' }, 503);
       stage = 'create_link';
       const customer = Object.fromEntries(method.fields.map(field => [field, (body as Record<string, string | undefined>)[field]]));
-      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'personal_whatsapp', personal_account_id: additional?.id ?? null, environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, vat_included: true, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: 'card', save_card_token: true, recurring: { interval: 'month', interval_count: 1, amount_ils: PERSONAL_WA_AMOUNT_ILS }, sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'recurring', plan_code: 'personal_whatsapp_monthly', success_url: personalWaPaymentSuccessUrl(Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il', additional?.id) });
+      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'personal_whatsapp', personal_account_id: additional?.id ?? null, environment, amount_ils: PERSONAL_WA_AMOUNT_ILS, vat_included: true, currency: 'ILS', title, ...customer, phone: body.phone, payment_method: 'card', save_card_token: true, recurring: { interval: 'month', interval_count: 1, amount_ils: PERSONAL_WA_AMOUNT_ILS }, sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'recurring', plan_code: 'personal_whatsapp_monthly', success_url: personalWaPaymentSuccessUrl(siteOrigin(), additional?.id) });
       result.payment_url = extractGrowPaymentUrl(result);
       if (!result.payment_url) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
       const providerSubscriptionId = typeof result.recurring_id === 'string' ? result.recurring_id.slice(0, 200) : typeof result.subscription_id === 'string' ? result.subscription_id.slice(0, 200) : null;
@@ -381,7 +382,7 @@ Deno.serve(async req => {
       const { data: order, error } = await admin.from('grow_payment_orders').insert({ user_id: caller.userId, workspace_owner_id: null, purpose: 'quick_charge', environment, amount_ils: amount, duration_days: 1, title, benefits: '', customer_phone: phone, payment_method: 'card' }).select('id').single();
       if (error || !order) return json({ error: 'order_creation_failed' }, 503);
       stage = 'create_link';
-      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'quick_charge', environment, amount_ils: amount, vat_included: true, currency: 'ILS', title, full_name: fullName, phone, payment_method: 'card', sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'regular charge', success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}/super-admin?section=finance` });
+      const result = await callMake(environment, { action: 'create', order_id: order.id, purpose: 'quick_charge', environment, amount_ils: amount, vat_included: true, currency: 'ILS', title, full_name: fullName, phone, payment_method: 'card', sending_mode: settings?.sending_mode ?? 'none', payment_type: 'payments', charge_type: 'regular charge', success_url: `${siteOrigin()}/super-admin?section=finance` });
       result.payment_url = extractGrowPaymentUrl(result);
       if (!result.payment_url) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
       await admin.from('grow_payment_orders').update({ status: 'link_ready', payment_url: result.payment_url }).eq('id', order.id).eq('status', 'pending');
@@ -423,7 +424,7 @@ Deno.serve(async req => {
       stage = 'create_link';
       const customer = Object.fromEntries(method.fields.map(field => [field, body[field]]));
       const pkg = isTopup ? walletPackage(amount, await creditRate(admin)) : null;
-      const result = await callMake(environment, { action: 'create', order_id: order.id, user_id: caller.userId, purpose, environment, amount_ils: amount, amount, currency: 'ILS', title, package_name: isTopup ? `חבילת ${pkg!.credits} קרדיטים` : title, ...(isTopup ? { credits: pkg!.credits, bonus_percent: pkg!.percent } : {}), fullName: body.full_name, email: body.email ?? '', ...customer, phone: body.phone, payment_method: body.payment_method, save_card_token: cardMandate, sending_mode: settings.sending_mode, payment_type: 'payments', charge_type: 'regular charge', ...(isDeveloper ? { plan_code: plan.planCode, base_amount_ils: plan.baseAmountIls, vat_amount_ils: plan.vatAmountIls, vat_rate: plan.vatRate, first_month: true } : {}), success_url: `${Deno.env.get('PUBLIC_SITE_URL') ?? 'https://toraff.co.il'}${isDeveloper ? '/developer-dashboard?checkout=1' : '/wallet'}` });
+      const result = await callMake(environment, { action: 'create', order_id: order.id, user_id: caller.userId, purpose, environment, amount_ils: amount, amount, currency: 'ILS', title, package_name: isTopup ? `חבילת ${pkg!.credits} קרדיטים` : title, ...(isTopup ? { credits: pkg!.credits, bonus_percent: pkg!.percent } : {}), fullName: body.full_name, email: body.email ?? '', ...customer, phone: body.phone, payment_method: body.payment_method, save_card_token: cardMandate, sending_mode: settings.sending_mode, payment_type: 'payments', charge_type: 'regular charge', ...(isDeveloper ? { plan_code: plan.planCode, base_amount_ils: plan.baseAmountIls, vat_amount_ils: plan.vatAmountIls, vat_rate: plan.vatRate, first_month: true } : {}), success_url: `${siteOrigin()}${isDeveloper ? '/developer-dashboard?checkout=1' : '/wallet'}` });
       const paymentUrl = extractGrowPaymentUrl(result);
       if (!paymentUrl) { console.error('[grow-payments] no payment url', describeMakeResponse(result)); throw new Error('invalid_payment_url'); }
       if (isTopup) await syncCustomerContact(admin, caller.userId, body.phone, body.email);

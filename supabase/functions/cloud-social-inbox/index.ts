@@ -1,3 +1,4 @@
+import { siteOrigin } from '../_shared/siteOrigin.ts';
 // cloud-social-inbox
 // Messenger replies, group-post comments and lead capture through the saved
 // cloud browser session (GoLogin-harvested cookies run by the cloud worker).
@@ -120,7 +121,7 @@ Deno.serve(async (req) => {
           if (managed?.length) {
             // Managed manual/copilot threads must never fall through to the global autopilot.
             const leadId = await resolveDmLead(admin, ws, dm);
-            const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+            const origin = siteOrigin();
             await fetch(`${origin.replace(/\/$/, '')}/api/public/facebook-monitor/callback`, {
               method: 'POST', headers: { 'Content-Type': 'application/json', 'x-worker-secret': WORKER_SECRET },
               body: JSON.stringify({ action: 'inbound', workspace_owner_id: ws, thread_id: threadId, lead_id: leadId, external_id: dm.messageId, text: dm.text }),

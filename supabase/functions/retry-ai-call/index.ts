@@ -1,3 +1,4 @@
+import { siteOrigin } from "../_shared/siteOrigin.ts";
 // Re-trigger a failed automated AI call from the partner dashboard.
 //
 // Allowed callers: the workspace owner of the attempt, or the partner (affiliate)
@@ -37,7 +38,7 @@ Deno.serve(async (req) => {
     if (attempt.user_id !== userId && affiliateId !== userId) return json({ error: "forbidden" }, 403);
 
     const listingId = (attempt.metadata ?? {})?.listing_id ?? null;
-    const appUrl = (Deno.env.get("PUBLIC_SITE_URL") || "https://toraff.co.il").replace(/\/$/, "");
+    const appUrl = siteOrigin();
     const response = await fetch(`${appUrl}/api/public/rita/outbound`, {
       method: "POST",
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` },

@@ -170,7 +170,8 @@ export function usePartnerSendMessage() {
       channel,
     }: { leadId: string; content: string; channel?: string | null }) => {
       const { data, error } = await supabase.functions.invoke('send-message', {
-        body: { lead_id: leadId, content, channel: channel || 'whatsapp' },
+        // Pressing send is the sender's approval of this contact and this exact text.
+        body: { lead_id: leadId, content, channel: channel || 'whatsapp', ...((channel || 'whatsapp') === 'whatsapp' ? { whatsapp_approval: { lead_id: leadId, content } } : {}) },
       });
       if (error) throw error;
       return data;

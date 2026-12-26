@@ -1,3 +1,4 @@
+import { whatsappSendApproved } from "../_shared/whatsappApproval.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -49,7 +50,7 @@ const WebhookPayload = z.object({
   phone_number: z.string().optional(),
   attachment: z.unknown().optional(),
   invite_channel: z.string().optional(),
-  whatsapp_approval: z.object({ lead_id: z.string().uuid(), content: z.string().min(1).max(5000) }).optional(),
+  whatsapp_approval: z.object({ lead_id: z.string().uuid().optional(), phone_number: z.string().max(30).optional(), content: z.string().min(1).max(5000) }).optional(),
   drip: z.object({
     enabled: z.boolean().default(false),
     daily_limit: z.number().int().min(1).max(1000).default(50),
@@ -211,7 +212,7 @@ serve(async (req) => {
       finalContent = content.replace(/\{LINK\}/g, url || "");
     }
 
-    if (channel === 'whatsapp' && (!parsed.data.whatsapp_approval || parsed.data.whatsapp_approval.lead_id !== lead_id || parsed.data.whatsapp_approval.content !== finalContent)) return new Response(JSON.stringify({ error: 'נדרש אישור מפורש לנמען ולתוכן המלא לפני שליחת וואטסאפ' }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+    if (channel === 'whatsapp' && (!whatsappSendApproved(parsed.data.whatsapp_approval, { leadId: lead_id, phone: phone_number, content, finalContent }))) return new Response(JSON.stringify({ error: 'נדרש אישור מפורש לנמען ולתוכן המלא לפני שליחת וואטסאפ' }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
     // Invites must be delivered immediately over WA/SMS. Do not put them in the
     // human approval queue, otherwise the broker sees "queued" and the lead never
     // receives the link that opens Messenger/Instagram.
@@ -319,7 +320,7 @@ serve(async (req) => {
     // official Meta WhatsApp Business API (send-whatsapp = Meta Cloud API only),
     // not parked in the human approval queue.
     if (channel === "whatsapp") {
-      if (!parsed.data.whatsapp_approval || parsed.data.whatsapp_approval.lead_id !== lead_id || parsed.data.whatsapp_approval.content !== finalContent) return new Response(JSON.stringify({ error: 'נדרש אישור מפורש לנמען ולתוכן המלא לפני שליחת וואטסאפ' }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+      if (!whatsappSendApproved(parsed.data.whatsapp_approval, { leadId: lead_id, phone: phone_number, content, finalContent })) return new Response(JSON.stringify({ error: 'נדרש אישור מפורש לנמען ולתוכן המלא לפני שליחת וואטסאפ' }), { status: 409, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
       const destinationPhone = phone_number || voter?.phone_number || "";
       const intl = toIntlIL(destinationPhone) ?? (phone_number ? null : (destinationPhone.replace(/\D/g, "") || null));
       if (!intl) {

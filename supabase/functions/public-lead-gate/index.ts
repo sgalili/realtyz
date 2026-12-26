@@ -1,3 +1,4 @@
+import { siteOrigin } from "../_shared/siteOrigin.ts";
 // Lead wall for the public listings board.
 //
 // Flow (strict, auditable — this is the commission paper trail):
@@ -295,7 +296,7 @@ Deno.serve(async (req) => {
       const phoneVerified = !verificationError && hasVerifiedCallbackPhone(verifiedChallenge);
       if (!phoneVerified) callError = "awaiting_broker_callback";
       if (phoneVerified) try {
-        const appUrl = (Deno.env.get("PUBLIC_SITE_URL") || "https://toraff.co.il").replace(/\/$/, "");
+        const appUrl = siteOrigin();
         const response = await fetch(`${appUrl}/api/public/rita/outbound`, { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${serviceKey}` }, body: JSON.stringify({ lead_id: leadId, property_id: listing.id, instructions, workspace_owner_id: ownerId, call_role: "property_lead", source: "property_landing_callback", record_call: false }) });
         const callData = await response.json().catch(() => ({}));
         callOk = response.ok && !callData?.error;

@@ -87,7 +87,12 @@ Deno.serve(async req=>{
     }
     if(body.action==='test_connection'||body.action==='resume') {
       if(!settings)return json({ok:false,reason:'save_settings_first'});
-      if(body.action==='resume') return json(await reconnectScanner(admin, () => checkScannerConnection(admin), true));
+      if(body.action==='resume') {
+        const resumed = await reconnectScanner(admin, () => checkScannerConnection(admin), true);
+        // A manual restart starts from a clean error count; otherwise the first new error stops the line again.
+        if(resumed.ok) await admin.from('broker_wa_scanner_settings').update({send_errors:0,webhook_errors:0}).eq('id',true);
+        return json(resumed);
+      }
       return json(await checkScannerConnection(admin));
     }
     if(body.action==='cancel') {

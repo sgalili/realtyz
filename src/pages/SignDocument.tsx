@@ -257,7 +257,8 @@ export default function SignDocument() {
 
         <div className="fixed inset-x-0 bottom-[var(--app-footer-space)] z-30 border-t border-border bg-card shadow-lg">
           <div className="mx-auto max-w-3xl">
-            {signatureOpen && <div id="signature-details" className="max-h-[72dvh] space-y-4 overflow-y-auto overscroll-contain border-b border-border p-4 sm:p-5">
+            {/* Stays mounted while closed, so a drawn signature is kept when the panel is closed and reopened. */}
+            {<div id="signature-details" hidden={!signatureOpen} className={`max-h-[72dvh] space-y-4 overflow-y-auto overscroll-contain border-b border-border p-4 sm:p-5${signatureOpen ? '' : ' hidden'}`}>
               <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                 <div>
                   <label className="text-sm font-medium">שם פרטי <span className="text-destructive">*</span></label>

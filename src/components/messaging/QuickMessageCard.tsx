@@ -99,7 +99,8 @@ export default function QuickMessageCard({ scope, leadId, phone, vars, listingId
     setSending(true);
     try {
       const { data, error } = await supabase.functions.invoke('send-message', {
-        body: { lead_id: leadId, content: body, channel, phone_number: intl },
+        // Pressing send is the broker's approval of this client and this exact text.
+        body: { lead_id: leadId, content: body, channel, phone_number: intl, ...(channel === 'whatsapp' ? { whatsapp_approval: { lead_id: leadId, content: body } } : {}) },
       });
       if (error) throw error;
       const res = data as { success?: boolean; error?: string; details?: string } | null;

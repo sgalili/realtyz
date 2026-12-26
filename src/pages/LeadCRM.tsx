@@ -2413,6 +2413,8 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
             </div>;
           })()}
           {/* Every client list (one type or all clients) shows the expandable cards; the old rows table is gone. */}
+          {/* The plus menu asked for an import while the list is still loading more pages: the import opens above the list, where it is seen. */}
+          {!listEmpty && importRequest && hasNextPage && !selectMode && !isLoading && <div className="flex justify-center px-4 pb-3 pt-2">{clientActions}</div>}
           {!listEmpty && <div ref={fitListToScreen} className="h-[calc(100dvh-11rem)] min-h-[240px] overflow-y-auto overscroll-contain px-1 pb-4" onScroll={(e) => {
               const el = e.currentTarget;
               if (el.scrollHeight - el.scrollTop - el.clientHeight < 300 && hasNextPage && !isFetchingNextPage) fetchNextPage();

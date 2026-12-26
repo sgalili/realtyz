@@ -120,7 +120,7 @@ export function WaAudiencePanel({ onApply, continuousScroll = false, selectionOn
         <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>
         {selected.length > 0 && <Button variant="success" className="h-10 px-3 text-sm font-bold" onClick={apply}>הוספת המסומנים ({new Set(selected.map(row => personalWaContactId(row.phone_number))).size})</Button>}
       </div> : selected.length > 0 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={allChecked} onCheckedChange={checked => setSelection(checked === true ? null : [])} />בחירת כל הקהל ({eligible.length})</label>}
-      <div>{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו לקוחות לבחירה שנקבעה</p> : <WaRecipientList pageScroll={applyInline} rows={visible} label="רשימת לקוחות" renderRow={(row, index) => {
+      <div>{visible.length === 0 ? <p className="py-3 text-sm text-muted-foreground">לא נמצאו לקוחות לבחירה שנקבעה</p> : <WaRecipientList pageScroll={applyInline} reserveBelow={!selectionOnly && !applyInline && selected.length > 0 ? 60 : 0} rows={visible} label="רשימת לקוחות" renderRow={(row, index) => {
         const available = row.status !== 'opted_out' && !!personalWaContactId(row.phone_number);
         return <label key={row.id} className="flex min-w-0 items-start gap-2 py-2 text-sm">
           <Checkbox disabled={!available} checked={available && selected.some(target => target.id === row.id)} onCheckedChange={checked => setSelection(previous => {

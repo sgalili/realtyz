@@ -181,7 +181,7 @@ export function WhatsAppOtpVerify({
           </>
         ) : (
           <>
-            <Button size="sm" disabled={busy || needsNewCode || code.length !== 4} onClick={verify} className="gap-2">
+            <Button size="sm" disabled={busy || needsNewCode || code.replace(/\D/g, '').length !== OTP_LENGTH} onClick={verify} className="gap-2">
               {busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <ShieldCheck className="h-4 w-4" />}
               אמת קוד
             </Button>

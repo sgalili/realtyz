@@ -115,7 +115,7 @@ export default function TaskFormDialog({
   /** Reports the chosen type while the form is shown, and null once it goes away. */
   onTypeChange?: (type: string | null) => void;
 }) {
-  const D = dialogParts(inline, () => onOpenChange(false));
+  const D = dialogParts(inline);
   const demo = !!usePublicWorkspace();
   const ownerId = useActiveWorkspaceOwnerId();
   const [lead, setLead] = useState<TaskLeadLite | null>(null);
@@ -340,7 +340,7 @@ export default function TaskFormDialog({
             {!personal && <Button type="button" variant="outline" size="icon" className={cn('h-10 w-10', calendarOpen && 'bg-muted')} aria-label="לוח שנה" title="לוח שנה" aria-expanded={calendarOpen} onClick={() => setCalendarOpen(v => !v)}><CalendarDays className="h-5 w-5" /></Button>}
           </div>
           {dayChoice(when) === 'other' && <Input aria-label="תאריך" dir="ltr" type="date" min={localDay(0)} value={when.slice(0, 10)} onChange={(e) => e.target.value && setWhen(`${e.target.value}T${when.slice(11, 16) || '09:00'}`)} />}
-          {!personal && calendarOpen && <TaskCalendarPanel actionType={actionType} typeLabel={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? null} when={when} onPick={(v) => { setWhen(v); setCalendarOpen(false); }} onCheckAvailability={loadCalendarSlots} checking={calendarLoading} slots={calendarSlots} />}
+          {!personal && calendarOpen && <TaskCalendarPanel actionType={actionType} typeLabel={TASK_TYPE_OPTIONS.find(o => o.value === actionType)?.label ?? null} when={when} onPick={(v) => { setWhen(v); setIsNow(false); setCalendarOpen(false); }} onCheckAvailability={loadCalendarSlots} checking={calendarLoading} slots={calendarSlots} />}
 
           {/* Calendar and WhatsApp reminder show once one of the four task types is chosen. */}
           {!personal && !!actionType && <label className="flex items-center justify-between gap-3 rounded-md border px-3 py-2">

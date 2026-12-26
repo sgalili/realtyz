@@ -140,7 +140,7 @@ export function ClosingRoomDialog({
   /** Reports the title that fits the chosen document, and null once the form goes away. */
   onTitleChange?: (title: string | null) => void;
 }) {
-  const D = dialogParts(inline, () => onOpenChange(false));
+  const D = dialogParts(inline);
   const demo = usePublicWorkspace();
   const queryClient = useQueryClient();
   const [template, setTemplate] = useState<TemplateKey>(defaultTemplate);

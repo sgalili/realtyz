@@ -1,3 +1,4 @@
+import { siteOrigin } from '../_shared/siteOrigin.ts';
 /**
  * Official inbox traffic remains exclusively on the official Meta lane.
  * This webhook keeps session status and, only after exact-instance HMAC
@@ -103,7 +104,7 @@ Deno.serve(async (req) => {
       const timestamp = Number(payload?.timestamp);
       if (!Number.isInteger(timestamp) || timestamp <= 0) return json({ ok: true, ignored: 'missing_timestamp' });
       if (/^[\d-]+@g\.us$/.test(chat) && /^9725\d{8}@c\.us$/.test(sender) && text && externalId) {
-        const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+        const origin = siteOrigin();
         // A group member who quotes our campaign post may get a follow-up in private, by the campaign's mode.
         const quotedId = String(payload?.messageData?.extendedTextMessageData?.stanzaId ?? payload?.messageData?.quotedMessage?.stanzaId ?? '');
         if (quotedId) await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-campaign-reply/callback`, {
@@ -134,7 +135,7 @@ Deno.serve(async (req) => {
           if (event.status === 'processed') return json({ ok: true, managed: true, duplicate: true });
           await admin.from('personal_whatsapp_inbound_events').update({ attempts: event.attempts + 1, updated_at: new Date().toISOString(), processing_error: null }).eq('id', event.id);
           try {
-            const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+            const origin = siteOrigin();
             const response = await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-monitor/callback`, {
               method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
               body: JSON.stringify({ instance, sender, externalId, text, timestamp }),
@@ -174,7 +175,7 @@ Deno.serve(async (req) => {
         }
       }
       if (logged === 'stored' && sender === chat && /^972\d{8,9}@c\.us$/.test(sender) && text && externalId) {
-        const origin = Deno.env.get('PUBLIC_SITE_URL') || 'https://toraff.co.il';
+        const origin = siteOrigin();
         await fetch(`${origin.replace(/\/$/, '')}/api/public/whatsapp-campaign-reply/callback`, {
           method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${SERVICE_KEY}` },
           body: JSON.stringify({ instance, sender, externalId, text, timestamp }),

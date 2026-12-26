@@ -1,3 +1,4 @@
+import { siteOrigin } from "../_shared/siteOrigin.ts";
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { resolveSms019Config, sendSms019 } from "../_shared/sms019.ts";
@@ -391,7 +392,7 @@ async function sendEmailResend(
 // Auto-appended to EVERY outbound email so recipients always have a one-click
 // removal path. Lowers spam-rate complaints and protects sender reputation.
 function buildUnsubscribeLink(recipientEmail: string, campaignName: string): string {
-  const base = (Deno.env.get("PUBLIC_SITE_URL") ?? "").replace(/\/+$/, "");
+  const base = Deno.env.get("PUBLIC_SITE_URL") ? siteOrigin() : "";
   if (!base) {
     throw new Error("PUBLIC_SITE_URL secret is not configured — required to build unsubscribe links.");
   }

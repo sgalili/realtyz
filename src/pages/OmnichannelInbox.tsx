@@ -1099,7 +1099,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
         body: {
           lead_id: selectedVoterId?.startsWith('phone:') ? undefined : selectedVoterId,
           content: `${safeContent}${attachmentText}`.trim(),
-          ...(sendChannel === 'whatsapp' && selectedVoterId && !selectedVoterId.startsWith('phone:') ? { whatsapp_approval: { lead_id: selectedVoterId, content: `${safeContent}${attachmentText}`.trim() } } : {}),
+          ...(sendChannel === 'whatsapp' && selectedVoterId ? { whatsapp_approval: { ...(selectedVoterId.startsWith('phone:') ? { phone_number: selectedVoter?.phone_number ?? '' } : { lead_id: selectedVoterId }), content: `${safeContent}${attachmentText}`.trim() } } : {}),
           channel: sendChannel,
           phone_number: selectedVoter?.phone_number,
           attachment: file ? { name: file.name, type: file.type, size: file.size } : null,

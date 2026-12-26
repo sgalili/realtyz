@@ -942,6 +942,10 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE);
   useEffect(() => { setVisibleCount(PAGE_SIZE); }, [results, sortBy, listingType, viewMode, advancedFilter, leadFilter]);
   const pagedResults = useMemo(() => sortedResults.slice(0, visibleCount), [sortedResults, visibleCount]);
+  // A filter or search that removes the open card closes it, so the remaining cards show instead of an empty page.
+  useEffect(() => {
+    if (expandedCardKey && sortedResults.length > 0 && !sortedResults.some(r => r.key === expandedCardKey)) setExpandedCardKey(null);
+  }, [expandedCardKey, sortedResults]);
   // After saving inside a card: reload the rows and every cached detail of the property.
   const afterInlineEdit = () => { void runSearch(); void queryClient.invalidateQueries(); };
   const hasMore = visibleCount < sortedResults.length;

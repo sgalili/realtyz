@@ -2,13 +2,15 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 're
 import { useVirtualizer } from '@tanstack/react-virtual';
 
 /** Only visible recipient rows mount; the heading and search remain outside this scroll owner. */
-export function WaRecipientList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds, pageScroll = false }: {
+export function WaRecipientList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds, pageScroll = false, reserveBelow = 0 }: {
   rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void;
   /** The rows flow in the page and scroll with it, instead of trapping the scroll in a box of their own. */
   pageScroll?: boolean;
+  /** Room kept under the boxed list for a control that follows it, such as the continue button. */
+  reserveBelow?: number;
 }) {
   if (pageScroll) return <PageScrollList rows={rows} renderRow={renderRow} label={label} onVisibleIds={onVisibleIds} />;
-  return <BoxedRecipientList rows={rows} renderRow={renderRow} label={label} onVisibleIds={onVisibleIds} />;
+  return <BoxedRecipientList rows={rows} renderRow={renderRow} label={label} onVisibleIds={onVisibleIds} reserveBelow={reserveBelow} />;
 }
 
 function PageScrollList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds }: { rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void }) {
@@ -17,8 +19,8 @@ function PageScrollList<T extends { id: string }>({ rows, renderRow, label, onVi
   return <div role="region" aria-label={label} data-total-rows={rows.length}>{rows.map((row, index) => <div key={row.id} className="min-h-16">{renderRow(row, index)}</div>)}</div>;
 }
 
-function BoxedRecipientList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds }: {
-  rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void;
+function BoxedRecipientList<T extends { id: string }>({ rows, renderRow, label, onVisibleIds, reserveBelow }: {
+  rows: T[]; renderRow: (row: T, index: number) => ReactNode; label: string; onVisibleIds?: (ids: string[]) => void; reserveBelow: number;
 }) {
   const scroll = useRef<HTMLDivElement>(null);
   const [availableHeight, setAvailableHeight] = useState(360);
@@ -59,7 +61,7 @@ function BoxedRecipientList<T extends { id: string }>({ rows, renderRow, label, 
   const first = rows[0]?.id;
   useEffect(() => { if (scroll.current) scroll.current.scrollTop = 0; }, [first]);
   return <div ref={scroll} role="region" aria-label={label} data-total-rows={rows.length} className="overflow-y-auto overscroll-contain"
-    style={{ height: availableHeight }}>
+    style={{ height: Math.max(0, availableHeight - reserveBelow) }}>
     <div className="relative w-full" style={{ height: virtual.getTotalSize() }}>
       {items.map(item => {
         const row = rows[item.index];

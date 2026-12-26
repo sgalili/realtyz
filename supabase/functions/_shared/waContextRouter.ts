@@ -48,13 +48,14 @@ export async function resolveWaContext(
     return { leadId: data?.id ?? null, ownerId: property.owner_id, listingId: property.listing_id, reason: 'explicit_property_uuid' };
   }
 
-  let leads: Array<{ id: string; assigned_to: string | null; updated_at: string | null }> = [];
+  let leads: Array<{ id: string; assigned_to: string | null; last_interaction_at: string | null; created_at: string | null }> = [];
   try {
-    const { data } = await admin
+    const { data, error } = await admin
       .from("leads")
-      .select("id, assigned_to, updated_at")
+      .select("id, assigned_to, last_interaction_at, created_at")
       .in("phone_number", variants)
       .limit(50);
+    if (error) throw new Error(error.message);
     leads = (data ?? []) as typeof leads;
   } catch (e) {
     console.warn("[waContextRouter] lead lookup threw", e instanceof Error ? e.message : e);
@@ -100,7 +101,7 @@ export async function resolveWaContext(
   // 3. Freshest owned lead.
   const freshest = owned
     .slice()
-    .sort((a, b) => String(b.updated_at ?? "").localeCompare(String(a.updated_at ?? "")))[0];
+    .sort((a, b) => String(b.last_interaction_at ?? b.created_at ?? "").localeCompare(String(a.last_interaction_at ?? a.created_at ?? "")))[0];
   if (freshest) {
     return { leadId: freshest.id, ownerId: freshest.assigned_to, reason: "freshest_owned_lead" };
   }
