@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/lib/router-compat';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
-import { FaqAccordion, useRoleFaqs } from '@/components/faq/FaqDialog';
+import { FaqTopicList, useRoleFaqs } from '@/components/faq/FaqDialog';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { humanSupportLink } from '@/lib/humanSupport';
@@ -44,7 +44,7 @@ export function GuestHomeMore({ onRita }: { onRita: () => void }) {
       <Link to="/about-toraff" className="mt-3 inline-flex items-center gap-1 text-base font-semibold text-primary hover:underline">להכיר את TORAFF<ArrowLeft className="h-4 w-4" aria-hidden="true" /></Link>
     </Card>
     <Card icon={<CircleHelp className="text-primary" />} title="שאלות ותשובות">
-      <FaqAccordion items={generalFaqs.slice(0, 6)} prefix="home" />
+      <FaqTopicList items={generalFaqs} prefix="home" hideAbout />
       <Link to="/faq" className="mt-3 inline-flex items-center gap-1 text-base font-semibold text-primary hover:underline">לכל השאלות<ArrowLeft className="h-4 w-4" aria-hidden="true" /></Link>
     </Card>
     <Card icon={<MessageCircle className="text-social-whatsapp" />} title="יצירת קשר">

@@ -7,7 +7,7 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserRole } from '@/hooks/useUserRole';
-import { faqPresentation, faqRoleFor, type FaqItem } from '@/components/faq/faqData';
+import { FAQ_TOPICS, faqPresentation, faqRoleFor, type FaqItem } from '@/components/faq/faqData';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
 
 /** Global event any entry point (intro slides, help menu, footer) dispatches to open the FAQ. */
@@ -31,6 +31,32 @@ export function FaqAccordion({ items, prefix }: { items: FaqItem[]; prefix: stri
         </AccordionItem>
       ))}
     </Accordion>
+  );
+}
+
+/**
+ * Questions split into topic tabs (general, payments, WhatsApp, social networks, clients and properties, account).
+ * "מה זה TORAFF" opens the general tab, unless the page already has its own card for it (`hideAbout`).
+ * A list without topics stays one accordion.
+ */
+export function FaqTopicList({ items, prefix, hideAbout = false }: { items: FaqItem[]; prefix: string; hideAbout?: boolean }) {
+  const [topic, setTopic] = useState<string>(FAQ_TOPICS[0].id);
+  if (!items.some((i) => i.topic)) return <FaqAccordion items={items} prefix={prefix} />;
+  const of = (id: string) => items.filter((i) => i.topic === id || (id === 'start' && !hideAbout && i.topic === 'about'))
+    .sort((a, b) => Number(b.topic === 'about') - Number(a.topic === 'about'));
+  return (
+    <Tabs value={topic} onValueChange={setTopic} dir="rtl">
+      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1.5 border-0 bg-transparent p-0 shadow-none">
+        {FAQ_TOPICS.map((t) => (
+          <TabsTrigger key={t.id} value={t.id} className="h-9 rounded-full border border-border px-3.5 text-[15px] font-semibold text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground data-[state=active]:shadow-none">
+            {t.label}
+          </TabsTrigger>
+        ))}
+      </TabsList>
+      {FAQ_TOPICS.map((t) => (
+        <TabsContent key={t.id} value={t.id} className="mt-2"><FaqAccordion items={of(t.id)} prefix={`${prefix}-${t.id}`} /></TabsContent>
+      ))}
+    </Tabs>
   );
 }
 
@@ -66,9 +92,9 @@ export function FaqContent() {
         </TabsList>,
         heroTabsHost,
       )}
-      <TabsContent value="general"><FaqAccordion items={generalFaqs} prefix="g" /></TabsContent>
+      <TabsContent value="general"><FaqTopicList items={generalFaqs} prefix="g" /></TabsContent>
       <TabsContent value="role"><FaqAccordion items={roleFaqs} prefix="r" /></TabsContent>
-    </Tabs> : <FaqAccordion items={generalFaqs} prefix="g" />}
+    </Tabs> : <FaqTopicList items={generalFaqs} prefix="g" />}
   </div>;
 }
 
@@ -97,7 +123,7 @@ export function FaqDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
               <TabsTrigger value="role" className="text-[15px] focus-visible:ring-0">{roleLabel}</TabsTrigger>
             </TabsList>
             <TabsContent value="general" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">
-              <FaqAccordion items={generalFaqs} prefix="g" />
+              <FaqTopicList items={generalFaqs} prefix="g" />
             </TabsContent>
             <TabsContent value="role" className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">
               <FaqAccordion items={roleFaqs} prefix="r" />
@@ -105,7 +131,7 @@ export function FaqDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
           </Tabs>
         ) : (
           <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1">
-            <FaqAccordion items={generalFaqs} prefix="g" />
+            <FaqTopicList items={generalFaqs} prefix="g" />
           </div>
         )}
       </DialogContent>
