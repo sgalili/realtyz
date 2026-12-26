@@ -202,6 +202,15 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
   const allIds = useMemo(() => rawAccounts.map(a => a.id), [rawAccounts]);
   const pulse = useUsersPulse(allIds);
   // The last message in each user's chat with Rita (either side), shown as the card's status line with its date and time.
+  // A user with no phone on the profile (an account we opened from Yad2) is still reachable on the WhatsApp number found there.
+  const waPhones = useQuery({ queryKey: ['super-admin-users-wa-phones', allIds.length], enabled: allIds.length > 0, staleTime: 300000, queryFn: async () => {
+    const map = new Map<string, string>();
+    for (let i = 0; i < allIds.length; i += 200) {
+      const { data } = await supabase.from('broker_whatsapp_contacts').select('broker_id, whatsapp_phone').in('broker_id', allIds.slice(i, i + 200));
+      for (const row of (data ?? []) as { broker_id: string; whatsapp_phone: string | null }[]) if (row.whatsapp_phone && !map.has(row.broker_id)) map.set(row.broker_id, row.whatsapp_phone);
+    }
+    return map;
+  } });
   const lastChat = useQuery({ queryKey: ['super-admin-users-last-rita-message', allIds.length], enabled: allIds.length > 0, staleTime: 30000, refetchInterval: 60000, queryFn: async () => {
     const out = new Map<string, { role: string; content: string; created_at: string }>();
     for (let i = 0; i < allIds.length; i += 400) {
@@ -624,13 +633,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
 
   const actionBar = (a: CommandAccount, s: StatusKey, credits: number, compact: boolean) => {
     const name = a.full_name?.trim() || (a.phone ? formatPhoneDisplay(a.phone) : 'ללא שם');
-    const phone = intlPhone(a.phone);
+    const phone = intlPhone(a.phone) || intlPhone(waPhones.data?.get(a.id));
     const iconBtn = `flex ${compact ? 'h-8 w-8' : 'h-9 w-9'} shrink-0 items-center justify-center rounded-full transition hover:scale-110 disabled:opacity-40`;
     // No grey circles: each icon in its own color; only an open module gets a light ring of its color.
     const neutral = '';
     return (
     <div className={compact ? "flex items-center gap-1" : "flex items-center gap-1.5 overflow-x-auto px-2.5 pb-2.5 pt-2"} role="toolbar" aria-label={`פעולות מהירות עבור ${name}`}>
-            <button type="button" className={`${iconBtn} text-[#25D366] active:bg-[#25D366]/15`} disabled={!phone} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
+            <button type="button" className={`${iconBtn} text-[#25D366] active:bg-[#25D366]/15`} title="השיחה בוואטסאפ ובצ׳אטים" aria-label={`השיחה עם ${name}`} onClick={() => openConversation(a)}><WhatsAppIcon className="h-4 w-4" /></button>
             <a className={`${iconBtn} bg-transparent text-blue-600 focus:bg-transparent active:bg-transparent ${phone ? '' : 'pointer-events-none opacity-40'}`} href={phone ? `tel:+${phone}` : undefined} title="התקשרות" aria-label={`התקשרות אל ${name}`}><Phone className="h-4 w-4" /></a>
             <button type="button" className={`${iconBtn} text-[#7c3aed] ${addFor?.account.id === a.id ? 'bg-[#7c3aed]/15' : ''}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => { setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() }); setActivityFor(null); }}><TaskBellIcon className="h-[18px] w-[18px]" plus={false} count={openItemsOf(a).filter(i => i.kind !== 'note').length} /></button>
             <button type="button" className={`${iconBtn} text-teal-700 active:bg-teal-700/15`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><Ghost className="h-[18px] w-[18px]" /></button>

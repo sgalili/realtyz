@@ -1,14 +1,14 @@
 import type { ComponentType } from 'react';
-import { Home, KeySquare, UserSearch, Users } from 'lucide-react';
-import { RenterIcon, RentPropertyIcon, SalePropertyIcon, FoundPropertyIcon } from '@/components/icons/EntityBadgeIcons';
+import { Home, Users } from 'lucide-react';
+import { SellerIcon, BuyerIcon, LandlordIcon, RenterIcon, RentPropertyIcon, SalePropertyIcon, FoundPropertyIcon } from '@/components/icons/EntityBadgeIcons';
 
 /** One icon and color per client type and property group, used wherever that entity appears. */
 export const ENTITY_ICONS = {
   clients: { icon: Users, color: 'text-[hsl(var(--sale))]' },
   properties: { icon: Home, color: 'text-success' },
-  sellers: { icon: Home, color: 'text-success' },
-  buyers: { icon: UserSearch, color: 'text-deal-blue' },
-  landlords: { icon: KeySquare, color: 'text-warning' },
+  sellers: { icon: SellerIcon, color: 'text-success' },
+  buyers: { icon: BuyerIcon, color: 'text-deal-blue' },
+  landlords: { icon: LandlordIcon, color: 'text-warning' },
   renters: { icon: RenterIcon, color: 'text-sale' },
   saleProperties: { icon: SalePropertyIcon, color: 'text-success' },
   rentProperties: { icon: RentPropertyIcon, color: 'text-sale' },

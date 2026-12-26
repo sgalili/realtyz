@@ -517,6 +517,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                         </button>
                       </SidebarMenuButton>
                       {/* Clients and properties go straight to their full page, with no drop down list. */}
+                      {!collapsed && <HelpHint path={isClients ? '/clients' : '/properties'} className="absolute left-1 top-1/2 -translate-y-1/2" />}
                     </SidebarMenuItem>
                   );
                 }

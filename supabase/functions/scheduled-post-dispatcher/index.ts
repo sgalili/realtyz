@@ -17,6 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { enforceSingleEmojis, ensureLeadingEmojiBullets, EMOJI_BULLET_LAW, RICH_TEMPLATE_CONTRACT } from "../_shared/emoji.ts";
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { inMotzeiShabbatWindow } from '../_shared/motzeiShabbat.ts';
 import { runStallFollowups } from '../_shared/ritaStallFollowup.ts';
 import { runRitaCallbacks } from '../_shared/ritaCallback.ts';
 import { ensureMandatoryComment } from "../_shared/mandatoryComment.ts";
@@ -43,7 +44,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-25b');
+reportDeployed('scheduled-post-dispatcher', '2026-12-26a');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -337,7 +338,8 @@ Deno.serve(async (req) => {
   const ilParts = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: '2-digit', hour12: false }).formatToParts(new Date());
   const ilInviteHour = Number(ilParts.find(p => p.type === 'hour')?.value ?? 0) % 24;
   const ilInviteDay = ilParts.find(p => p.type === 'weekday')?.value ?? '';
-  const inviteWindow = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(ilInviteDay) && ilInviteHour >= 9 && ilInviteHour < 11;
+  // The Super Admin's queue also runs on Saturday night, from one hour after Shabbat ends until midnight.
+  const inviteWindow = (['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(ilInviteDay) && ilInviteHour >= 9 && ilInviteHour < 11) || inMotzeiShabbatWindow(Date.now());
   if (inviteWindow) {
     const { error: prepError } = await admin.rpc('prepare_broker_invite_queue' as never);
     if (prepError) console.error('[invite-queue-prepare]', prepError.message);

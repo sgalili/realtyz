@@ -1,3 +1,4 @@
+import { GoogleCalendarHeroButton } from '@/components/calendar/GoogleCalendarHeroButton';
 import { Link2, Pencil, Phone, Upload } from 'lucide-react';
 import { CLIENT_IMPORT_SOURCES } from '@/components/import/ImportSourcesPanel';
 import { BrandIcon } from '@/components/BrandIcon';
@@ -604,6 +605,8 @@ export function PageHero() {
     return () => ts.forEach(clearTimeout);
   }, [location.key]);
   const ritaChatHero = useRitaChatHero();
+  // Rita's chats list (no conversation on screen): its search on the right and its sort inside the section switcher.
+  const ritaChatsList = location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !ritaChatHero && !searchParams.get('user');
   // Any page reached from another page in the app offers a way back to it; a more specific back arrow, when there is one, wins.
   const heroBackTarget = useHeroBackTarget(location.pathname, typeof location.search === 'string' ? location.search : JSON.stringify(location.search ?? ''));
   // Main pages (dashboard, lists, sections) never show the general back arrow: they are reached from the menu or the dashboard.
@@ -753,6 +756,8 @@ export function PageHero() {
               <CalendarDays className="!h-6 !w-6" strokeWidth={2.2} />
             </Button>
           )}
+          {/* Scheduled posts: the Google Calendar mark, to connect or open the synced calendar. */}
+          {isCampaignsCalendar && location.pathname.startsWith("/campaigns") && !campaignChannel && !composeTitle && <GoogleCalendarHeroButton />}
           {/* Super Admin users: one automation button with the current state; it opens all the users automations together. */}
           {isAdminUsers && <UsersAutomationButton />}
           {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}
@@ -774,7 +779,7 @@ export function PageHero() {
           {/^\/clients\/(sellers|landlords|all)\/?$/.test(location.pathname) && searchParams.get('view') !== 'clients' && !searchParams.get('lead') && !clientCardOpen
             ? <PropertiesHeroSearchButton />
             : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
-          {location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !searchParams.get('session') && !searchParams.get('user') && <RitaChatsHeroSearchButton />}
+          {ritaChatsList && <RitaChatsHeroSearchButton />}
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
           {/* A user's chat in Super Admin: Rita's mode for this person, the same size and place as Rita's button elsewhere in the hero. */}
           {location.pathname.startsWith('/super-admin') && ritaChatHero?.extra && <span className="grid h-11 w-11 shrink-0 place-items-center">{ritaChatHero.extra}</span>}
@@ -830,7 +835,8 @@ export function PageHero() {
           </div>
         ) : location.pathname.startsWith('/super-admin') ? (
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
-            <SuperAdminSectionSelect />
+            {/* An action of the section sits over the switcher's end, so its drop down arrow steps aside. */}
+            <SuperAdminSectionSelect hideChevron={isAdminUsers || isAdminImport || ritaChatsList} />
           </div>
         ) : location.pathname.startsWith('/inbox') ? (
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
@@ -958,7 +964,7 @@ export function PageHero() {
               <History className="!h-6 !w-6" strokeWidth={2.2} />
             </Button>
           )}
-          {location.pathname.startsWith('/super-admin') && searchParams.get('section') === 'rita-chats' && !searchParams.get('session') && !searchParams.get('user') && <RitaChatsHeroSortButton />}
+          {ritaChatsList && <RitaChatsHeroSortButton />}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           
           {location.pathname === '/signatures' && <Button size="icon" variant="ghost" aria-label="מסמך חדש לחתימה" title="מסמך חדש לחתימה" className="h-9 w-9 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => window.dispatchEvent(new Event('signatures:new'))}><Plus className="h-5 w-5" /></Button>}

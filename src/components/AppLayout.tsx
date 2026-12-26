@@ -79,6 +79,12 @@ function KeepSidebarOpenAfterModeSwitch() {
     const t = window.setTimeout(() => (isMobile ? setOpenMobile(true) : setOpen(true)), 50);
     return () => window.clearTimeout(t);
   }, [isMobile, setOpen, setOpenMobile]);
+  // A dashboard tip sent to Rita while her field is hidden opens the side menu, where her field is.
+  useEffect(() => {
+    const openMenu = () => (isMobile ? setOpenMobile(true) : setOpen(true));
+    window.addEventListener('rita:open-sidebar', openMenu);
+    return () => window.removeEventListener('rita:open-sidebar', openMenu);
+  }, [isMobile, setOpen, setOpenMobile]);
   return null;
 }
 

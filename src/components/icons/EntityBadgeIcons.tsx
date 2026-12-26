@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react';
-import { Home, KeySquare, SearchCheck, Tag, UserRound } from 'lucide-react';
+import { Home, KeySquare, Search, SearchCheck, Tag, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type IconProps = { className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' | 'false' };
@@ -33,3 +33,9 @@ export const RentPropertyIcon = badged(Home, KeySquare, 'top', YELLOW);
 export const RenterIcon = badged(UserRound, KeySquare, 'bottom', YELLOW);
 /** Found properties: a house with the check magnifier in its top right corner, all in the hero's blue. */
 export const FoundPropertyIcon = badged(Home, SearchCheck, 'top');
+/** Sellers: the client figure in green with the blue sale tag in its bottom right corner. */
+export const SellerIcon = badged(UserRound, Tag, 'bottom', BLUE);
+/** Buyers: the client figure in blue with a green magnifier in its bottom right corner. */
+export const BuyerIcon = badged(UserRound, Search, 'bottom', 'hsl(var(--success))');
+/** Landlords: the client figure in yellow with an orange house in its bottom right corner. */
+export const LandlordIcon = badged(UserRound, Home, 'bottom', 'hsl(var(--sale))');
