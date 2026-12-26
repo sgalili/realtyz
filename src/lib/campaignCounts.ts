@@ -27,6 +27,11 @@ export function countPersistedCampaignCards(rows: CampaignCountRow[]): number {
       grouped.set(key, { ...row, recipient_count: 1 });
     }
   }
-  const published = [...grouped.values()].filter(row => !UNSENT.has(String(row.status ?? '').toLowerCase()));
+  return countGroupedCampaignCards([...grouped.values()]);
+}
+
+/** Same count for rows the database already grouped: one row per campaign name, channel and creation time. */
+export function countGroupedCampaignCards(rows: CampaignCountRow[]): number {
+  const published = rows.filter(row => !UNSENT.has(String(row.status ?? '').toLowerCase()));
   return collapseCampaignCards(published.map(row => ({ ...row, group_ids: row.group_ids ?? [] }))).length;
 }

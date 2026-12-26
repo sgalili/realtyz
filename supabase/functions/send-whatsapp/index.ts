@@ -1032,11 +1032,12 @@ Deno.serve(async (req) => {
     // (force_official) and approved templates always stay on Meta Cloud.
     const wantsPersonal = routing.mode === "qr_session" && !parsed.data.force_official &&
       !parsed.data.template_id && !parsed.data.file;
-    const greenCreds = wantsPersonal && routing.owner_id ? await resolveGreenCreds(admin, routing.owner_id) : null;
+    const personalLine = wantsPersonal && routing.owner_id ? await resolveGreenCreds(admin, routing.owner_id) : null;
+    // The personal line is used only by its own workspace and only with an active trial or subscription.
+    // Otherwise an ordinary message leaves from the official number instead of being refused.
+    const greenCreds = personalLine && routing.owner_id && personalLine.owner_id === routing.owner_id
+      && (await personalWaAccess(admin, routing.owner_id, personalLine.instance_id)) ? personalLine : null;
     const usePersonal = !!greenCreds;
-    if (wantsPersonal && (!routing.owner_id || !greenCreds || greenCreds.owner_id !== routing.owner_id || !(await personalWaAccess(admin, routing.owner_id, greenCreds.instance_id)))) {
-      return json({success:false,provider:'GREEN_API',error:'הניסיון הסתיים או שהחיבור האישי אינו פעיל. יש להפעיל מנוי של 59 ש״ח לחודש'},403);
-    }
 
     const provider = await resolveProvider(admin, userId, routingTenantId, true, parsed.data.official_phone_number_id);
 

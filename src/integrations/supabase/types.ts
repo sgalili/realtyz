@@ -18611,6 +18611,7 @@ export type Database = {
         }
         Returns: number
       }
+      sidebar_count_sources: { Args: { _ws: string }; Returns: Json }
       social_identity_key: { Args: { _raw: string }; Returns: string }
       spawn_repeated_import: {
         Args: {

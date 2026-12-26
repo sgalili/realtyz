@@ -17,6 +17,8 @@ import { cn } from "@/lib/utils";
 import { formatPhoneDisplay } from "@/lib/formatPhone";
 import { AddVoiceDialog } from "@/components/voice/AddVoiceDialog";
 import VoterAvatar from '@/components/VoterAvatar';
+import { ensureDialerLeads } from '@/lib/dialerTargets';
+import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 
 const UDI_VOICE = { id: "udi", name: "אודי ויטמן", voice_id: "4eohDAy1kTS18Cnf0HiN" };
 
@@ -24,6 +26,7 @@ type AudienceMode = "all" | "manual" | "csv" | "paste";
 
 export default function AiDialer() {
   const ritaCall = useServerFn(startRitaCall);
+  const workspaceOwnerId = useActiveWorkspaceOwnerId();
   const [aiActive, setAiActive] = useState(true);
   const [tab, setTab] = useState<"outbound" | "analytics">("outbound");
 
@@ -129,7 +132,16 @@ export default function AiDialer() {
     setLoading(true);
     try {
       let ok = 0, failed = 0;
-      for (const t of targets) {
+      let callTargets = targets as Array<{ id?: string }>;
+      // Uploaded or pasted numbers are saved as clients first: calls go only to saved clients.
+      if (audience === 'csv' || audience === 'paste') {
+        if (!workspaceOwnerId) { toast.error('לא נמצאה סביבת עבודה פעילה'); return; }
+        const saved = await ensureDialerLeads(targets.map((t) => String(t.phone ?? '')), workspaceOwnerId);
+        callTargets = saved.targets;
+        failed += saved.invalid;
+        if (!saved.targets.length) { toast.error('לא נמצאו מספרי נייד תקינים ברשימה'); return; }
+      }
+      for (const t of callTargets) {
         try {
           await ritaCall({ data: { lead_id: (t as any).id, voice_id: voiceId, call_role: 'property_lead', source: 'ai_dialer', instructions: instructions || undefined } });
           ok++;

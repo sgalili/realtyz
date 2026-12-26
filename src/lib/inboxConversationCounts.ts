@@ -20,6 +20,12 @@ export function countUnifiedConversations({ leads, messages, crmActivities, orph
       .filter(Boolean),
   );
   const conversational = leads.filter(lead => lead?.id && (messageLeadIds.has(lead.id) || importedLeadIds.has(lead.id)));
+  return countConversationThreads(conversational, orphanMessages.map(message => message?.metadata?.sender_phone));
+}
+
+/** The count for clients already known to have a conversation, plus phone-only senders. */
+export function countConversationThreads(conversational: any[], orphanSenderPhones: unknown[]): number {
+  const orphanMessages: any[] = orphanSenderPhones.map(phone => ({ metadata: { sender_phone: phone } }));
   const knownPhones = new Set(conversational.map(lead => normalizePhoneKey(lead.phone_number)).filter(Boolean));
   const orphanPhones = new Map<string, any>();
   for (const message of orphanMessages) {
