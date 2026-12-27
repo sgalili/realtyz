@@ -37,6 +37,14 @@ export function OfficialWaCampaignFlow(props: Props) {
   const [confirm, setConfirm] = useState(false);
   const anchor = useRef<HTMLDivElement>(null);
   const circles = useRef<HTMLDivElement>(null);
+  // Content titles stick right under the four circles, with no gap for the text behind to show through.
+  useEffect(() => {
+    const el = circles.current; const host = el?.parentElement;
+    if (!el || !host || typeof ResizeObserver === 'undefined') return;
+    const sync = () => host.style.setProperty('--wa-steps-h', `${el.offsetHeight}px`);
+    sync(); const observer = new ResizeObserver(sync); observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
   const slide = useRef<HTMLDivElement>(null);
   const entered = useRef(false);
   const touch = useRef<{ x: number; y: number } | null>(null);

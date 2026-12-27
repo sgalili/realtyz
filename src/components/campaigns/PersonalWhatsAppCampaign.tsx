@@ -279,7 +279,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   useEffect(() => {
     const el = stepperRef.current; const host = el?.parentElement;
     if (!el || !host || typeof ResizeObserver === 'undefined') return;
-    const sync = () => host.style.setProperty('--wa-steps-h', `${el.offsetHeight}px`);
+    const sync = () => { host.style.setProperty('--wa-steps-h', `${el.offsetHeight}px`); host.style.setProperty('--wa-steps-lift', '10px'); };
     sync(); const observer = new ResizeObserver(sync); observer.observe(el);
     return () => observer.disconnect();
   }, [connected, showResult]);

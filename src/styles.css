@@ -2746,7 +2746,7 @@ button[data-primary-action="true"]:is(:disabled, [aria-disabled="true"]) { backg
 @utility wa-slide-in { animation: wa-slide-in 280ms cubic-bezier(0.22, 1, 0.36, 1) both; @media (prefers-reduced-motion: reduce) { animation: none; } }
 
 /* "מה שולחים" pages: the page title rises 15px and stays frozen right under the four step circles. */
-.wa-step-title { position: sticky; top: var(--wa-steps-h, 0px); z-index: 20; margin-top: -15px; padding-block: 4px; background: hsl(var(--background)); }
+.wa-step-title { position: sticky; top: calc(var(--wa-steps-h, 0px) - var(--wa-steps-lift, 0px)); z-index: 20; margin-top: -15px; padding-block: 4px; background: hsl(var(--background)); box-shadow: 0 -14px 0 hsl(var(--background)); }
 
 /* Icons inside any message or text input box are bare icons: never a gray square or circle behind them. */
 button.wa-bare-icon,
