@@ -147,3 +147,80 @@ export async function runStallFollowups(admin: any, limit = 10) {
     try { await sendStallFollowup(admin, c); } catch (e) { console.error('[rita-stall-send]', e instanceof Error ? e.message : 'failed'); }
   }
 }
+
+/** The approved one-time follow-up (rita_stall_retro): the message first, Sun to Thu 9:00 to 20:00 Israel,
+ *  then, two hours later, the call he agreed to, only if he did not answer the message in the meantime. */
+function israelWorkHours(now = new Date()): boolean {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'Asia/Jerusalem', weekday: 'short', hour: 'numeric', hour12: false }).formatToParts(now);
+  const day = p.find(x => x.type === 'weekday')?.value ?? ''; const hour = Number(p.find(x => x.type === 'hour')?.value ?? -1) % 24;
+  return ['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(day) && hour >= 9 && hour < 20;
+}
+
+async function lastUserMessage(admin: any, userId: string): Promise<{ at: string | null; text: string | null; phone: string | null }> {
+  const { data: sessions } = await admin.from('rita_live_sessions').select('id,phone,channel').eq('user_id', userId);
+  const ids = (sessions ?? []).map((s: any) => s.id);
+  const phone = (sessions ?? []).find((s: any) => s.channel === 'whatsapp' && s.phone)?.phone ?? null;
+  if (!ids.length) return { at: null, text: null, phone };
+  const { data } = await admin.from('rita_live_messages').select('created_at,content').in('session_id', ids).eq('role', 'user').order('created_at', { ascending: false }).limit(1).maybeSingle();
+  return { at: data?.created_at ?? null, text: data?.content ?? null, phone };
+}
+
+export async function runStallRetro(admin: any) {
+  if (!israelWorkHours()) return;
+  const nowIso = new Date().toISOString();
+  const { data: due } = await admin.from('rita_stall_retro').select('*').eq('status', 'queued').eq('send_message', true).lte('send_after', nowIso).limit(5);
+  for (const r of due ?? []) {
+    try {
+      const { data: claimed } = await admin.from('rita_stall_retro').update({ status: 'sending' }).eq('user_id', r.user_id).eq('status', 'queued').select('user_id');
+      if (!claimed?.length) continue;
+      const { data: p } = await admin.from('profiles').select('full_name,gender,last_sign_in_at,whatsapp_provider,archived_at').eq('id', r.user_id).maybeSingle();
+      const { data: j } = await admin.from('broker_outreach_journeys').select('opted_out_at').eq('broker_id', r.user_id).maybeSingle();
+      const last = await lastUserMessage(admin, r.user_id);
+      const digits = String(last.phone ?? '').replace(/\D/g, '');
+      if (!p || p.archived_at || j?.opted_out_at || !/^5\d{8}$/.test(digits.slice(-9))) {
+        await admin.from('rita_stall_retro').update({ status: 'skipped', error: 'הוסר, בארכיון או בלי מספר' }).eq('user_id', r.user_id); continue;
+      }
+      const phone = `972${digits.slice(-9)}`;
+      const name = String(p.full_name ?? '').trim().split(/\s+/)[0] || 'שוב';
+      const windowOpen = !!last.at && Date.parse(last.at) > Date.now() - 23 * 3_600_000;
+      let text: string; let res: { ok: boolean; status: number; body: string }; let offer: string;
+      if (windowOpen) {
+        const o = stallOffer({ attempt: 1, first_name: name, gender: p.gender, logged_in: !!p.last_sign_in_at, has_whatsapp: !!p.whatsapp_provider })!;
+        text = o.text; offer = o.key;
+        res = await sendWhatsApp({ phone_number: phone, tenant_id: RITA, force_official: true, message: text, choices: o.choices });
+      } else {
+        if ((await stallTemplateStatus(admin)) !== 'APPROVED') { await admin.from('rita_stall_retro').update({ status: 'queued' }).eq('user_id', r.user_id); continue; }
+        text = STALL_TEMPLATE.text.replace('{{1}}', name); offer = 'template';
+        res = await sendWhatsApp({ phone_number: phone, tenant_id: RITA, force_official: true, template_id: STALL_TEMPLATE.name, template_language: 'he', message: text,
+          template_components: [{ type: 'body', parameters: [{ type: 'text', text: name }] }] });
+      }
+      const id = sentId(res);
+      if (!id) { await admin.from('rita_stall_retro').update({ status: 'failed', error: res.body.slice(0, 300) }).eq('user_id', r.user_id); continue; }
+      const sentAt = new Date().toISOString();
+      await admin.from('rita_stall_retro').update({ status: 'sent', sent_at: sentAt, message_id: id }).eq('user_id', r.user_id);
+      // Counted as this conversation's follow-up, so the regular engine does not send another on top of it.
+      if (last.at) {
+        const { count } = await admin.from('rita_stall_followups').select('id', { count: 'exact', head: true }).eq('user_id', r.user_id).eq('since_user_at', last.at);
+        await admin.from('rita_stall_followups').insert({ user_id: r.user_id, since_user_at: last.at, attempt: (count ?? 0) + 1, status: 'sent', sent_at: sentAt, message_id: id, via: windowOpen ? 'text' : 'template', offer });
+      }
+      const { error } = await admin.rpc('record_rita_outreach_message', { _user: r.user_id, _channel: 'whatsapp', _role: 'assistant', _content: text, _external_id: id, _kind: 'followup', _phone: phone });
+      if (error) console.error('[rita-stall-retro-transcript]', error.message);
+    } catch (e) {
+      await admin.from('rita_stall_retro').update({ status: 'failed', error: e instanceof Error ? e.message.slice(0, 300) : 'failed' }).eq('user_id', r.user_id);
+    }
+  }
+  // The call he agreed to: only when he did not answer the follow-up and was not called in the last 12 hours.
+  const { data: calls } = await admin.from('rita_stall_retro').select('*').in('status', ['sent', 'call_only']).is('call_armed_at', null).not('call_after', 'is', null).lte('call_after', nowIso).limit(5);
+  for (const r of calls ?? []) {
+    const since = r.sent_at ?? r.send_after;
+    const last = await lastUserMessage(admin, r.user_id);
+    const answered = r.status === 'sent' && !!last.at && Date.parse(last.at) > Date.parse(since);
+    const { count: recent } = await admin.from('broker_outreach_events').select('id', { count: 'exact', head: true }).eq('broker_id', r.user_id).eq('kind', 'call_dispatched').gte('created_at', new Date(Date.now() - 12 * 3_600_000).toISOString());
+    const { data: j } = await admin.from('broker_outreach_journeys').select('call_consent_at,opted_out_at,enabled,call_status').eq('broker_id', r.user_id).maybeSingle();
+    const ok = !answered && !(recent ?? 0) && j?.call_consent_at && !j.opted_out_at && j.enabled && j.call_status !== 'scheduling';
+    await admin.from('rita_stall_retro').update({ call_armed_at: nowIso, error: ok ? null : (answered ? 'ענה להודעה, בלי שיחה' : 'לא מתאים לשיחה כרגע') }).eq('user_id', r.user_id);
+    if (!ok) continue;
+    const { error } = await admin.from('broker_outreach_journeys').update({ call_status: 'pending', call_provider: 'elevenlabs', call_provider_id: null, call_due_at: nowIso, cancel_requested_at: null, last_error: null }).eq('broker_id', r.user_id);
+    if (error) console.error('[rita-stall-retro-call]', error.message);
+  }
+}

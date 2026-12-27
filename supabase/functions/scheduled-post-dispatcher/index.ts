@@ -18,7 +18,7 @@ import { corsHeaders } from "../_shared/cors.ts";
 import { enforceSingleEmojis, ensureLeadingEmojiBullets, EMOJI_BULLET_LAW, RICH_TEMPLATE_CONTRACT } from "../_shared/emoji.ts";
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { inMotzeiShabbatWindow } from '../_shared/motzeiShabbat.ts';
-import { runStallFollowups } from '../_shared/ritaStallFollowup.ts';
+import { runStallFollowups, runStallRetro } from '../_shared/ritaStallFollowup.ts';
 import { runRitaCallbacks } from '../_shared/ritaCallback.ts';
 import { ensureMandatoryComment } from "../_shared/mandatoryComment.ts";
 
@@ -44,7 +44,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-26a');
+reportDeployed('scheduled-post-dispatcher', '2026-12-27a');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -291,7 +291,7 @@ Deno.serve(async (req) => {
   // Rita follows up on conversations that stopped after her message (every 5 minutes; the claim enforces hours and spacing).
   // An agreed callback goes out on the minute it is due.
   try { await runRitaCallbacks(admin, 10); } catch { console.error('[rita-callback] tick failed'); }
-  if (new Date().getUTCMinutes() % 5 === 0) { try { await runStallFollowups(admin, 10); } catch { console.error('[rita-stall] tick failed'); } }
+  if (new Date().getUTCMinutes() % 5 === 0) { try { await runStallRetro(admin); await runStallFollowups(admin, 10); } catch { console.error('[rita-stall] tick failed'); } }
   // Reuse this existing minute tick; the follow-up becomes due after 60 seconds and is sent only once.
   const { data: followups, error: followupError } = await admin.from('import_invitation_followups')
     .select('user_id').eq('channel', 'whatsapp').in('status', ['scheduled', 'pending'])

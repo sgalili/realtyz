@@ -62,9 +62,6 @@ export function SidebarWalletIndicator() {
   const { data, isLoading } = useCreditWallet();
   const incoming = useIncomingLeadsCount();
   const balance = Number(data?.balance ?? 0);
-  // The daily bonus is spent first; it shows beside the rest and shrinks live as it is used.
-  const daily = Math.max(0, Math.min(balance, Number(data?.dailyBonus ?? 0)));
-  const main = balance - daily;
   useAutoTopupTrigger(balance, !isLoading && !!data);
   const locked = !!data?.lockedAt;
   const { isTeamMember, isDeveloper, isAffiliateOnly, isPropertyOwnerOnly, isPropertySeekerOnly, loading, error } = useUserRole();
@@ -88,7 +85,8 @@ export function SidebarWalletIndicator() {
     >
       {locked ? <AlertTriangle className="h-4 w-4 shrink-0 text-destructive" /> : <Wallet className="h-4 w-4 shrink-0 text-[hsl(var(--nav-wallet))]" />}
       <span className={cn('min-w-0 whitespace-normal font-bold leading-tight', brokersOnly ? 'text-sm' : 'text-[6px]', balance <= 0 && 'text-destructive')}>
-        {isLoading ? '…' : <>{fmtCompactCredits(ilsToCredits(main)).replace(' קרדיטים', '')} <span className="font-normal">קרדיטים</span>{daily > 0 && <span className="ms-1.5 font-normal text-muted-foreground">+<b className="font-bold text-primary">{fmtCompactCredits(ilsToCredits(daily)).replace(' קרדיטים', '')}</b> ק׳ בונוס יומי</span>}</>}
+        {/* One number: everything available right now, the daily bonus included. */}
+        {isLoading ? '…' : <>{fmtCompactCredits(ilsToCredits(balance)).replace(' קרדיטים', '')} <span className="font-normal">קרדיטים</span></>}
       </span>
     </Button>
   );

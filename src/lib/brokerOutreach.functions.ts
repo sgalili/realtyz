@@ -348,6 +348,14 @@ const handleBrokerOutreachReplyFlow=async(input:{phone:string;messageId:string;r
     const {data:accepted,error:consentError}=await admin.rpc('accept_invited_broker_demo',{_broker:j.broker_id,_phone:input.phone,_message:input.messageId,_text:input.text,_reply_to:input.replyTo??offer?.provider_message_id??j.voice_message_id??''});
     if(consentError)throw consentError;
     if(accepted){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');await dispatchBrokerDemo(admin,j.broker_id);return {handled:true};}
+    // He asked for the call (a tap or a clear yes) and agreed to calls before: dial now, unless he was called in the last 30 minutes.
+    if(j.call_consent_at&&!j.opted_out_at&&j.enabled&&j.call_status!=='scheduling'){
+      const {count:recentCall}=await admin.from('broker_outreach_events').select('id',{count:'exact',head:true}).eq('broker_id',j.broker_id).eq('kind','call_dispatched').gte('created_at',new Date(Date.now()-30*60_000).toISOString());
+      if(!recentCall){
+        const {error:armError}=await admin.from('broker_outreach_journeys').update({call_status:'pending',call_provider:'elevenlabs',call_provider_id:null,call_due_at:new Date().toISOString(),cancel_requested_at:null,last_error:null}).eq('broker_id',j.broker_id).neq('call_status','scheduling');
+        if(!armError){const {dispatchBrokerDemo}=await import('./brokerOutreach.server');const r=await dispatchBrokerDemo(admin,j.broker_id);if((r as {dispatched?:boolean}).dispatched)return {handled:true};}
+      }
+    }
     // Not dialed (already called, window closed): never silence. Rita answers the message herself below.
     return {handled:false,call_refused:true};
   }

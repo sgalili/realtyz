@@ -124,6 +124,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261225300000_account_ready_variants', what: 'החשבון שלך מוכן: השוואת באנרים A/B/C' },
   { name: '20261225400000_demo_found_listings', what: 'דמו: 6 נכסים שמצאתי לדוגמה' },
   { name: '20261226500000_broker_call_tap_consent', what: 'הכפתור "איך אני נשמעת?" מתקשר למתווך כמו "כן"' },
+  { name: '20261227100000_stuck_calls_and_stall_retro', what: 'שיחות תזכורת שנתקעו יוצאות, ופולו אפ מאושר ל 24 שיחות שנעצרו' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -135,15 +136,15 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-25c' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-20a' },
   { name: 'rita-window-nudge', rev: '2026-12-26a' },
-  { name: 'ai-agent', rev: '2026-12-26b' },
-  { name: 'rita-conversation', rev: '2026-12-26b' },
-  { name: 'visitor-rita', rev: '2026-12-26b' },
+  { name: 'ai-agent', rev: '2026-12-27a' },
+  { name: 'rita-conversation', rev: '2026-12-27a' },
+  { name: 'visitor-rita', rev: '2026-12-27a' },
   { name: 'transcribe-audio', rev: '2026-12-24k' },
-  { name: 'meta-wa-webhook', rev: '2026-12-26b' },
+  { name: 'meta-wa-webhook', rev: '2026-12-27a' },
   { name: 'public-listing-view', rev: '2026-12-22a' },
   { name: 'public-listings-board', rev: '2026-12-19a' },
   { name: 'rita-kickoff', rev: '2026-12-18a' },
-  { name: 'whatsapp-webhook', rev: '2026-12-26b' },
+  { name: 'whatsapp-webhook', rev: '2026-12-27a' },
   { name: 'yad2-unlocker', rev: '2026-12-22b' },
   { name: 'admin-broker-import-queue', rev: '2026-12-19a' },
   { name: 'public-lead-gate', rev: '2026-12-23b' },
@@ -156,7 +157,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'broker-whatsapp-scanner', rev: '2026-12-20c' },
   { name: 'broker-whatsapp-scanner-webhook', rev: '2026-12-20c' },
   { name: 'fetch-wa-avatars', rev: '2026-12-23a' },
-  { name: 'rita-live', rev: '2026-12-26b' },
+  { name: 'rita-live', rev: '2026-12-27a' },
   { name: 'share-property-view', rev: '2026-12-23a' },
   { name: 'task-suggest', rev: '2026-12-25a' },
   { name: 'elevenlabs-call-webhook', rev: '2026-12-19a' },
@@ -173,7 +174,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-25a' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-26a' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-27a' },
   { name: 'wa-group-discovery', rev: '2026-12-20h' },
 );
 
