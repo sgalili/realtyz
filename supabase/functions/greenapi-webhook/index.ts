@@ -15,7 +15,7 @@ import { getStateInstance } from "../_shared/greenApi.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { handlePushPrefsMessage } from "../_shared/ritaPushPrefs.ts";
 import { resolveGreenCreds, safeGreenBase } from "../_shared/greenApiCreds.ts";
-reportDeployed("greenapi-webhook", "2026-12-25a");
+reportDeployed("greenapi-webhook", "2026-12-28a");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -199,6 +199,20 @@ Deno.serve(async (req) => {
       if (!instance || !received || !safeEqual(received, await greenWebhookToken(instance))) return json({ ok: false }, 401);
       const logged = await logPersonalMessage(admin, instance, type, payload);
       if (logged === 'failed') return json({ ok: false, error: 'personal_log_failed' }, 500);
+      // WhatsApp refused a campaign post to a group (usually only admins may post there): the job is marked
+      // failed with the reason, and the repeats still waiting for that same group are cancelled.
+      if (type === 'outgoingMessageStatus' && String(payload?.status ?? '').toLowerCase() === 'failed') {
+        const chat = String(payload?.chatId ?? '');
+        const id = String(payload?.idMessage ?? '');
+        if (id && /@g\.us$/.test(chat)) {
+          const reason = /forbidden/i.test(String(payload?.description ?? '')) ? 'group_admin_only' : String(payload?.description ?? 'provider_failed').slice(0, 200);
+          const { data: job } = await admin.from('campaign_activity_queue').select('id,payload').eq('wa_instance_id', instance).eq('payload->>provider_message_id', id).maybeSingle();
+          if (job) {
+            await admin.from('campaign_activity_queue').update({ status: 'failed', last_error: reason, payload: { ...(job.payload ?? {}), provider_failed: reason } }).eq('id', job.id);
+            if (reason === 'group_admin_only') await admin.from('campaign_activity_queue').update({ status: 'cancelled', last_error: reason }).eq('wa_instance_id', instance).eq('target_ref', chat).eq('status', 'pending');
+          }
+        }
+      }
       // What the broker types from the phone ("נתראה מחר ב 10 בנכס") is prepared as a task for approval too.
       // Messages sent through the API are ours (campaigns, Rita) and are not read here.
       if (type === 'outgoingMessageReceived' && logged === 'stored') {

@@ -211,10 +211,10 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
 
   const pickInventoryProperty = useCallback((picked: CampaignMessageProperty | null) => {
     onPropertyChange?.(picked);
-    const body = picked ? campaignPropertyPromo(picked) : '';
+    const body = picked ? campaignPropertyPromo(picked, destination ?? 'contact') : '';
     onActiveBodyChange?.(body); onBodyChange?.(body);
     onActiveConversationChange?.(!!picked);
-  }, [onPropertyChange, onActiveBodyChange, onBodyChange, onActiveConversationChange]);
+  }, [onPropertyChange, onActiveBodyChange, onBodyChange, onActiveConversationChange, destination]);
 
   async function saveDraft() {
     const body = activeBody.trim() || preview.trim();
@@ -367,7 +367,7 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       {rootMode === 'active' && officialRecipientsReady === undefined && <ActiveConversationRecipients account={account} value={activeRecipients} onChange={setActiveRecipients} onAvailabilityChange={setActiveAvailable} />}
       {canShowWaContentEditor(rootMode, officialRecipientsReady ?? activeAvailable, !!property) && <>
       <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
-      <div className="relative mx-auto w-full min-w-0 max-w-full">
+      <div className="wa-content-box relative mx-auto w-full min-w-0 max-w-full">
         <Textarea emoji={false} ref={messageRef} dir="rtl" rows={account === 'personal' && rootMode === 'free' ? 4 : 5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתוב כאן את ההודעה שלך" aria-label="תוכן ההודעה" className="box-border min-w-0 max-w-full resize-y pb-12 wa-message-content" maxLength={account === 'personal' ? 4000 : 1000} />
         <div dir="rtl" className="wa-input-icons absolute bottom-2 right-2 flex items-center gap-1">
           <ChatEmojiPicker onSelect={emoji => { if (messageRef.current && !updateMessageField(messageRef.current, emoji)) toast.error('אין מספיק מקום בתיבה לאימוג׳י'); }} />

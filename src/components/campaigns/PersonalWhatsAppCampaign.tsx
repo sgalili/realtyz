@@ -329,10 +329,27 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   function revealContent() { setStep(2); }
 
   const pickProperty = useCallback((value: CampaignMessageProperty | null) => { setProperty(value); setBatch(null); if (!value) setMessage(''); }, []);
+  // A property post to groups or a story carries at least one photo of the property, unless a file is already attached.
+  const attachedFor = useRef<string | null>(null);
+  useEffect(() => {
+    const url = property?.image_url;
+    if (!property || !url || !/^https:\/\//i.test(url) || media || (kind !== 'group' && kind !== 'status') || attachedFor.current === property.id) return;
+    attachedFor.current = property.id;
+    void (async () => {
+      try {
+        const response = await fetch(url);
+        const blob = await response.blob();
+        if (!response.ok || !blob.type.startsWith('image/')) return;
+        const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+        await uploadMedia(new File([blob], `property.${extension}`, { type: blob.type }));
+      } catch { /* The post goes out as text; the broker can still attach a photo. */ }
+    })();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [property?.id, kind, media]);
   async function uploadMedia(input: File) {
     const baseType = input.type.split(';')[0] ?? '';
     const file = baseType && baseType !== input.type ? new File([input], input.name, { type: baseType }) : input;
-    if (!user || !acceptsWaMedia(file.type, file.size, kind === 'status')) { toast.error('סוג הקובץ או הגודל אינם נתמכים. עד 25MB; בסטורי תמונה או וידאו בלבד.'); return; }
+    if (!user || !acceptsWaMedia(file.type, file.size, kind === 'status')) { toast.error('סוג הקובץ או הגודל אינם נתמכים. עד 100MB; בסטורי תמונה או וידאו בלבד.'); return; }
     setUploading(true);
     try { const extension = file.name.split('.').pop()?.toLowerCase(); if (!extension || !/^[a-z0-9]{1,8}$/.test(extension)) throw new Error('שם הקובץ אינו תקין'); const path = `${user.id}/${crypto.randomUUID()}.${extension}`; const { error } = await supabase.storage.from('personal-wa-media').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error; setMediaPreview(URL.createObjectURL(file)); setMedia({ path, name: file.name.slice(0,200), mime: file.type as WaCampaignMedia['mime'], size: file.size }); setBatch(null); } catch { toast.error('העלאת הקובץ נכשלה'); } finally { setUploading(false); }
   }
