@@ -1,4 +1,4 @@
-export type PersonalWaChatMessage = { id: string; instance: string; chat: string; name: string; body: string; time: string; outgoing: boolean; initiated: boolean; status: string; statusOnly?: boolean; media?: { kind: 'audio' | 'video' | 'image' | 'document' | 'sticker'; directUrl: string; fileName: string | null } };
+export type PersonalWaChatMessage = { id: string; instance: string; chat: string; name: string; body: string; time: string; outgoing: boolean; initiated: boolean; status: string; error?: string; statusOnly?: boolean; media?: { kind: 'audio' | 'video' | 'image' | 'document' | 'sticker'; directUrl: string; fileName: string | null } };
 export type PersonalWaChatThread = { key: string; instance: string; chat: string; name: string; body: string; time: string; initiated: boolean };
 export const personalWaChatKey = (instance: string, chat: string) => `${instance}:${chat}`;
 export const personalWaChatTarget = (chat: string) => /^(?:[\d-]+@g\.us|972\d{8,9}@c\.us)$/.test(chat);
@@ -10,7 +10,20 @@ export function systemPersonalWaMessages(rows: PersonalWaChatMessage[]) {
 /** WhatsApp ticks: higher is newer. Unknown values rank as just sent. */
 const STATUS_RANK: Record<string, number> = { failed: -1, noaccount: -1, pending: 0, accepted: 0, sent: 1, delivered: 2, read: 3, played: 3 };
 export const personalWaStatusRank = (status: string) => STATUS_RANK[status?.toLowerCase?.() ?? ''] ?? 0;
-const newerStatus = (a: string, b: string) => (personalWaStatusRank(b) > personalWaStatusRank(a) ? b : a || b);
+// A refusal from WhatsApp replaces "waiting"; only a real delivery receipt can come after it.
+const newerStatus = (a: string, b: string) => {
+  const ra = personalWaStatusRank(a), rb = personalWaStatusRank(b);
+  if (rb < 0 && ra <= 0 && b) return b;
+  if (ra < 0 && rb <= 0) return a;
+  return rb > ra ? b : a || b;
+};
+/** Why a message was not sent, in plain Hebrew. */
+export function personalWaFailureText(error: string | undefined, chat: string) {
+  if (!error) return null;
+  if (/forbidden|group_admin_only/i.test(error) && /@g\.us$/.test(chat)) return 'לא נשלחה: רק מנהלי הקבוצה יכולים לשלוח בה הודעות';
+  if (/forbidden/i.test(error)) return 'לא נשלחה: וואטסאפ חסם את השליחה לשיחה הזו';
+  return 'לא נשלחה';
+}
 export function mergePersonalWaChatMessages(rows: PersonalWaChatMessage[]) {
   const unique = new Map<string, PersonalWaChatMessage>();
   for (const row of rows) {
@@ -18,9 +31,9 @@ export function mergePersonalWaChatMessages(rows: PersonalWaChatMessage[]) {
     const previous = unique.get(key);
     if (!previous) { unique.set(key, row); continue; }
     // A delivery receipt only moves the ticks forward; it never changes who sent the message, its text or its time.
-    if (row.statusOnly) { unique.set(key, { ...previous, status: newerStatus(previous.status, row.status) }); continue; }
+    if (row.statusOnly) { unique.set(key, { ...previous, status: newerStatus(previous.status, row.status), error: row.error ?? previous.error }); continue; }
     const base = previous.statusOnly ? row : { ...previous, ...row, body: row.body || previous.body, name: row.name === row.chat ? previous.name : row.name, initiated: previous.initiated || row.initiated, outgoing: previous.outgoing || row.outgoing };
-    unique.set(key, { ...base, statusOnly: false, status: newerStatus(previous.status, row.status) });
+    unique.set(key, { ...base, statusOnly: false, status: newerStatus(previous.status, row.status), error: row.error ?? previous.error });
   }
   return [...unique.values()].filter(row => !row.statusOnly).sort((a,b) => a.time.localeCompare(b.time));
 }

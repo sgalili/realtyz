@@ -747,6 +747,14 @@ export function PageHero() {
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-6 !w-6" strokeWidth={1.8} /><span aria-hidden className="absolute -right-2 -top-1.5 text-[12px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
           {/* The open client chat's menu, on the hero's right. */}
           {inboxLeadChatSlots && <div id="inbox-chat-hero-actions" className="flex items-center text-primary-foreground" />}
+          {/* Inside a channel's campaign pages, on the hero's right: the channel's campaign history and reports (sent, queued, scheduled). */}
+          {campaignChannel && !(searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
+            <Button size="icon" variant="ghost" aria-label="דוחות והיסטוריית הקמפיינים בערוץ" title="דוחות והיסטוריית הקמפיינים"
+              className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
+              onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>
+              <History className="!h-6 !w-6" strokeWidth={2.2} />
+            </Button>
+          )}
           {/* Dashboard: the credits balance as a wallet on the hero's right; a tap opens the credits panel under the tiles. */}
           {location.pathname === '/dashboard' && <DashboardHeroWallet />}
           {/* Wallet: the price list button on the hero's right. */}
@@ -961,14 +969,6 @@ export function PageHero() {
 
         {/* Visual left (RTL flex end): page-specific action button */}
         <div className="relative z-30 flex items-center justify-end gap-2" style={{ marginLeft: "-5px" }}>
-          {/* Inside a channel's campaign pages, on the hero's left: the channel's campaign history and reports (sent, queued, scheduled). */}
-          {campaignChannel && !(searchParams.get('view') === 'campaigns' || (campaignChannel !== 'whatsapp-personal' && searchParams.get('tab') === 'published')) && (
-            <Button size="icon" variant="ghost" aria-label="דוחות והיסטוריית הקמפיינים בערוץ" title="דוחות והיסטוריית הקמפיינים"
-              className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"
-              onClick={() => navigate(campaignChannelListUrl(campaignChannel))}>
-              <History className="!h-6 !w-6" strokeWidth={2.2} />
-            </Button>
-          )}
           {ritaChatsList && <RitaChatsHeroSortButton />}
           {isTasksPage && tasksTab && <Button size="icon" variant="ghost" onClick={() => navigate('/tasks')} aria-label="חזרה לכל המטלות" title="חזרה לכל המטלות" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           

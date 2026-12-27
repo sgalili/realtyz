@@ -73,9 +73,10 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
   const activeAccount = accounts.find(account => account.id === resolvedAccountId);
   const pages = (fb.data?.pages ?? (demo ? [DEMO_FB_PAGE] : [])) as typeof DEMO_FB_PAGE[];
   const activePage = pages.find(page => page.page_id === pageId) ?? pages[0] ?? null;
-  return <section dir="rtl" className="mx-auto w-full max-w-3xl pb-28 pt-[25px]">
+  return <section dir="rtl" className="mx-auto w-full max-w-3xl pb-28 pt-0">
     <Tabs value={tab} onValueChange={value => { setTab(value as 'whatsapp' | 'facebook'); setMenu(null); }} dir="rtl">
-      <div className="monitor-source-tabs sticky top-0 z-30 bg-background pb-2">
+      {/* A white band above and below the tabs, so content scrolling under them never shows through. */}
+      <div className="monitor-source-tabs sticky top-0 z-30 bg-background pb-2.5 pt-2.5">
         <TabsList dir="rtl" className="grid h-auto w-full grid-cols-2 gap-2 border-0 bg-transparent p-0">
           <TabsTrigger value="whatsapp" aria-label="קבוצות וואטסאפ" aria-haspopup={usable.length > 1 ? 'menu' : undefined} onClick={() => { if (tab === 'whatsapp' && usable.length > 1) setMenu(m => m === 'whatsapp' ? null : 'whatsapp'); }} className="personal-wa-source-button wa-source-personal data-[state=inactive]:opacity-45 data-[state=inactive]:grayscale flex h-14 min-h-14 w-full min-w-0 flex-row items-center justify-between gap-2 border-0 px-2 py-1 text-sm font-bold">
             <span className="flex min-w-0 flex-1 items-center gap-1">{workspace && <WhatsAppAccountIdentity workspace={workspace} accountId={activeAccount?.secondary ? activeAccount.id : undefined} phone={activeAccount?.phone ?? shownPhone} />}{usable.length > 1 && <ChevronDown className={`h-4 w-4 shrink-0 transition-transform ${menu === 'whatsapp' ? 'rotate-180' : ''}`} />}</span><WhatsAppIcon className="h-6 w-6 shrink-0 text-social-whatsapp" />

@@ -7,6 +7,7 @@ export type CampaignMessageProperty = {
   sqm?: number | null;
   asking_price?: number | null;
   deal_type?: string | null;
+  image_url?: string | null;
 };
 
 export function campaignMessagePropertyLabel(property: CampaignMessageProperty): string {
@@ -20,7 +21,8 @@ export function sameCampaignMessageContext(
   return requested.propertyId === current.propertyId && requested.workspaceId === current.workspaceId;
 }
 /** Deterministic editable promo: only selected, authorized inventory facts. */
-export function campaignPropertyPromo(property: CampaignMessageProperty): string {
+/** A group or story post speaks to everyone (no name, no personal greeting); a private message speaks to one person. */
+export function campaignPropertyPromo(property: CampaignMessageProperty, audience: 'contact' | 'group' | 'status' = 'contact'): string {
   const location = [...new Set([property.address, property.city].filter(Boolean))].join(', ');
   const headline = [property.property_title, location].filter(Boolean).join(' · ') || 'נכס מהמאגר שלי';
   const facts = [
@@ -29,5 +31,9 @@ export function campaignPropertyPromo(property: CampaignMessageProperty): string
     property.asking_price && property.asking_price > 0 ? `מחיר: ₪${property.asking_price.toLocaleString('he-IL')}` : '',
   ].filter(Boolean).join(' · ');
   const deal = property.deal_type === 'rent' ? 'להשכרה' : property.deal_type === 'sale' ? 'למכירה' : '';
+  if (audience !== 'contact') {
+    const intro = `🏡 נכס${deal ? ` ${deal}` : ''}${property.city ? ` ב${property.city}` : ''}`;
+    return `${intro}\n${headline}${facts ? `\n${facts}` : ''}\nמחפשים או מכירים מישהו שזה מתאים לו? מוזמנים לשלוח לי הודעה פרטית לפרטים ולתיאום ביקור 🙂`;
+  }
   return `שלום {שם}, רציתי להציע לך נכס${deal ? ` ${deal}` : ''} שעשוי להתאים לך:\n${headline}${facts ? `\n${facts}` : ''}\nאשמח לתת פרטים נוספים ולתאם ביקור. מתי נוח לך?`;
 }

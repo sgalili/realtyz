@@ -2,7 +2,7 @@ import { Check, CheckCheck, Clock, Send } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { MediaMessage } from './MediaMessage';
-import { personalWaStatusRank, type PersonalWaChatMessage } from '@/lib/personalWaChats';
+import { personalWaFailureText, personalWaStatusRank, type PersonalWaChatMessage } from '@/lib/personalWaChats';
 
 /** Day line label like WhatsApp: today, yesterday, otherwise weekday and date. */
 export function chatDayLabel(iso: string, now = new Date()): string {
@@ -19,7 +19,7 @@ const chatTime = (iso: string) => new Date(iso).toLocaleTimeString('he-IL', { ti
 /** One sent, two delivered, two blue read; a clock while it waits. */
 export function Ticks({ status }: { status: string }) {
   const rank = personalWaStatusRank(status);
-  if (rank < 0) return <span className="font-bold text-destructive" title="לא נמסרה, הסיבה מופיעה בכרטיס המורחב" aria-label="לא נמסרה">!</span>;
+  if (rank < 0) return <span className="font-bold text-destructive" title="לא נשלחה" aria-label="לא נשלחה">!</span>;
   if (rank === 0) return <Clock className="h-3.5 w-3.5" aria-label="ממתינה לשליחה" />;
   if (rank === 1) return <Check className="h-4 w-4" aria-label="נשלחה" />;
   return <CheckCheck className="h-4 w-4" style={rank >= 3 ? { color: '#53bdeb' } : undefined} aria-label={rank >= 3 ? 'נקראה' : 'נמסרה'} />;
@@ -50,6 +50,7 @@ export function PersonalWaChatBubbles({ messages, me, contact, onContact, onOrig
               <span className="inline-flex items-center gap-1"><span>{chatTime(message.time)}</span>{out && <Ticks status={message.status} />}</span>
               {message.initiated && <Button variant="ghost" size="icon" className="h-5 w-5 text-social-whatsapp" aria-label="מקור הודעה אישית יזומה" onClick={onOrigin}><Send className="h-3 w-3" /></Button>}
             </div>
+            {out && personalWaStatusRank(message.status) < 0 && <p role="alert" className="mt-1 text-xs font-medium text-destructive">{personalWaFailureText(message.error, message.chat) ?? 'לא נשלחה'}</p>}
           </div>
         </article>
         {out && avatar}

@@ -247,6 +247,18 @@ export async function dispatchPersonalCampaigns(admin: Client, onlyInstance?: st
       const connection = await loadPersonalConnectionByInstance(admin, job['workspace_owner_id'], instance);
       if (connection.instance !== instance) throw new Error('connection_changed');
       const kind = payload['wa_kind']; const message = payload['body'];
+      // Group posts keep to the group days and hours the broker set (default any time); "send now" is the broker's own choice.
+      if (kind === 'group' && !immediate) {
+        const { data: perms } = await admin.from('personal_wa_reply_permissions').select('*').eq('workspace_owner_id', job['workspace_owner_id']).eq('instance_id', instance).maybeSingle();
+        const { personalWaGroupHoursSchema, personalWaGroupWindowOpen, personalWaNextGroupWindow } = await import('./personalWaReplyPolicy');
+        const parsed = personalWaGroupHoursSchema.safeParse((perms as any)?.group_hours ?? null);
+        const hours = parsed.success ? parsed.data : null;
+        if (!personalWaGroupWindowOpen(hours)) {
+          const next = personalWaNextGroupWindow(hours);
+          await admin.from('campaign_activity_queue').update({ status: 'pending', claimed_by: null, claim_expires_at: null, ...(next ? { scheduled_for: next.toISOString() } : {}) }).eq('id', job['id']);
+          continue;
+        }
+      }
       if ((kind !== 'group' && kind !== 'status' && kind !== 'contact') || typeof message !== 'string' || typeof job['target_ref'] !== 'string') throw new Error('invalid_campaign');
       const media = payload['media'] ? waMediaSchema.parse(payload['media']) : undefined;
       const signed = media ? await signedPersonalMedia(admin, job['workspace_owner_id'], media) : undefined;

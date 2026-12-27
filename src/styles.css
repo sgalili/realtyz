@@ -2877,3 +2877,6 @@ input, textarea, select, [contenteditable]:not([contenteditable="false"]), [data
 .board-cards tbody > tr[data-row-id] > td:nth-child(2) { border-right: 1px solid hsl(var(--border)); border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
 .board-cards tbody > tr[data-row-id] > td:last-child { border-left: 1px solid hsl(var(--border)); border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
 .board-cards tbody > tr[data-expand-row] > td { padding-bottom: 6px !important; background: transparent; }
+
+/* Campaign content box: emoji, smart tags, voice message and microphone in the same light grey as the attach icon. */
+.wa-content-box button:not([aria-pressed="true"]) svg { color: rgb(84 101 111 / 0.55); }

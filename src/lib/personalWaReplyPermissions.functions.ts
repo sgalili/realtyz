@@ -26,11 +26,14 @@ export const savePersonalWaReplyPermissions = createServerFn({ method: 'POST' })
     const { requirePersonalReplyAccount, readPersonalReplyPermissions } = await import('./personalWaReplyPermissions.server');
     await requirePersonalReplyAccount(context.supabase, context.userId, data.workspace, data.instance);
     if (data.settings.mode !== 'notify' && !data.confirmed) throw new Error('יש לאשר את גבולות המענה');
-    const saved = await context.supabase.from('personal_wa_reply_permissions').upsert({
+    const row = {
       workspace_owner_id: data.workspace, instance_id: data.instance, days: data.settings.days,
       start_time: data.settings.start, end_time: data.settings.end, identity: data.settings.identity,
       mode: data.settings.mode, daily_hours: data.settings.dailyHours ?? null, updated_at: new Date().toISOString(),
-    }, { onConflict: 'workspace_owner_id,instance_id' });
+    };
+    let saved = await context.supabase.from('personal_wa_reply_permissions').upsert({ ...row, group_hours: data.settings.groupHours ?? null } as typeof row, { onConflict: 'workspace_owner_id,instance_id' });
+    // Before the group hours column exists, the rest still saves.
+    if (saved.error && /group_hours/.test(saved.error.message)) saved = await context.supabase.from('personal_wa_reply_permissions').upsert(row, { onConflict: 'workspace_owner_id,instance_id' });
     if (saved.error) throw new Error('שמירת ההרשאות נכשלה');
     return readPersonalReplyPermissions(context.supabase, data.workspace, data.instance);
   });
