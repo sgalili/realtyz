@@ -18,6 +18,7 @@ export function personalWaResultTime(job: PersonalWaSendResultJob) {
   return job.providerId && job.acceptedAt ? job.acceptedAt : job.scheduled;
 }
 export function personalWaResultError(error: string | null) {
+  if (/group_admin_only|forbidden/i.test(error ?? '')) return 'לא נשלחה: רק מנהלי הקבוצה יכולים לפרסם בה, או שהקבוצה חסמה את השליחה.';
   if (error?.includes('provider_read_unavailable')) return 'בדיקת החיבור לא הושלמה ולא בוצעה בקשת שליחה.';
   if (/uncertain_(provider_response|delivery_review)/.test(error ?? '')) return 'לא התקבל אישור ודאי לשליחה. לא תתבצע שליחה חוזרת אוטומטית כדי למנוע הודעה כפולה.';
   return error?.replace(/\s*\([^)]*provider[^)]*\)/g, '') ?? null;

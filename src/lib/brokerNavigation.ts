@@ -4,7 +4,6 @@ export const BROKER_MENU_ORDER = [
   '/command-center',
   '/clients/all',
   '/my-ads',
-  '/signatures',
   '/inbox',
   '/campaigns',
   '/referral',

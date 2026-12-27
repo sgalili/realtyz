@@ -1,4 +1,4 @@
-import { Check, CheckCheck, Clock, Send } from 'lucide-react';
+import { Check, CheckCheck, Clock, Send, Trash2 } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import { MediaMessage } from './MediaMessage';
@@ -27,7 +27,7 @@ export function Ticks({ status }: { status: string }) {
 
 type Side = { name: string; photo: string | null };
 
-export function PersonalWaChatBubbles({ messages, me, contact, onContact, onOrigin }: { messages: PersonalWaChatMessage[]; me: Side; contact: Side; onContact: () => void; onOrigin: () => void }) {
+export function PersonalWaChatBubbles({ messages, me, contact, onContact, onOrigin, onDeleteGroup }: { messages: PersonalWaChatMessage[]; me: Side; contact: Side; onContact: () => void; onOrigin: () => void; onDeleteGroup?: (chat: string) => void }) {
   let lastDay = '';
   return <>{messages.map(message => {
     const day = chatDayLabel(message.time);
@@ -51,6 +51,7 @@ export function PersonalWaChatBubbles({ messages, me, contact, onContact, onOrig
               {message.initiated && <Button variant="ghost" size="icon" className="h-5 w-5 text-social-whatsapp" aria-label="מקור הודעה אישית יזומה" onClick={onOrigin}><Send className="h-3 w-3" /></Button>}
             </div>
             {out && personalWaStatusRank(message.status) < 0 && <p role="alert" className="mt-1 text-xs font-medium text-destructive">{personalWaFailureText(message.error, message.chat) ?? 'לא נשלחה'}</p>}
+            {out && personalWaStatusRank(message.status) < 0 && onDeleteGroup && /@g\.us$/.test(message.chat) && <button type="button" className="mt-1 inline-flex items-center gap-1 text-xs font-semibold text-destructive underline-offset-2 hover:underline" onClick={() => onDeleteGroup(message.chat)}><Trash2 className="h-3.5 w-3.5" aria-hidden />מחיקת הקבוצה מכל המערכת</button>}
           </div>
         </article>
         {out && avatar}

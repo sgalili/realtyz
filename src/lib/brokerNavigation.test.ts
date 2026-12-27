@@ -8,7 +8,6 @@ describe('broker sidebar navigation', () => {
       '/clients/all',
       '/my-ads',
       '/command-center',
-      '/signatures',
       '/inbox',
       '/campaigns',
       '/referral',

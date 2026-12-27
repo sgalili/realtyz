@@ -163,6 +163,25 @@ export async function cancelPersonalBatch(admin: Client, workspace: string, batc
   if (error) throw new Error('ביטול הקמפיין נכשל');
   return { cancelled: data?.length ?? 0 };
 }
+/** Groups the broker deleted from the system for one WhatsApp account. */
+export async function blockedPersonalGroups(admin: Client, workspace: string, instance: string): Promise<Set<string>> {
+  const { data, error } = await (admin as any).from('personal_wa_blocked_groups').select('chat_id').eq('workspace_owner_id', workspace).eq('instance_id', instance);
+  if (error) return new Set();
+  return new Set(((data ?? []) as { chat_id: string }[]).map(row => row.chat_id));
+}
+
+/** Deletes a group from the whole system at once: hidden from every list, removed from saved lists, and every waiting job to it cancelled. */
+export async function deletePersonalGroup(admin: Client, workspace: string, instance: string, chat: string, reason: string | null) {
+  if (!/^[\d-]+@g\.us$/.test(chat)) throw new Error('invalid_group');
+  const { error } = await (admin as any).from('personal_wa_blocked_groups').upsert({ workspace_owner_id: workspace, instance_id: instance, chat_id: chat, reason }, { onConflict: 'workspace_owner_id,instance_id,chat_id' });
+  if (error) throw new Error('מחיקת הקבוצה נכשלה');
+  const { data: cancelled } = await admin.from('campaign_activity_queue').update({ status: 'cancelled', last_error: 'group_deleted', updated_at: new Date().toISOString() } as never)
+    .eq('workspace_owner_id', workspace).eq('wa_instance_id', instance).eq('target_ref', chat).in('status', ['pending', 'ready', 'processing']).select('id');
+  const { data: lists } = await (admin as any).from('personal_wa_group_lists').select('id,group_ids').eq('workspace_owner_id', workspace).eq('instance_id', instance).contains('group_ids', [chat]);
+  for (const list of (lists ?? []) as { id: string; group_ids: string[] }[]) await (admin as any).from('personal_wa_group_lists').update({ group_ids: list.group_ids.filter(id => id !== chat), updated_at: new Date().toISOString() }).eq('id', list.id);
+  return { cancelled: cancelled?.length ?? 0 };
+}
+
 export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCampaignInput) {
   const { requireMonitoringRunning } = await import('./monitoringActivity.server');
   await requireMonitoringRunning(admin, input.workspace);
@@ -171,6 +190,8 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
   // Repeating that probe here can consume the provider's connection-check quota before the send.
   if (input.kind === 'group') {
     const groups = await personalGreenGroups(connection);
+    const blocked = await blockedPersonalGroups(admin, input.workspace, connection.instance);
+    if (input.targets.some(target => blocked.has(target.id))) throw new Error('אחת הקבוצות נמחקה מהמערכת ולא ניתן לשלוח אליה');
     const missing = input.targets.filter(target => !groups.some(group => group.id === target.id));
     if (missing.length) throw new Error(`הקבוצה לא נמצאה בחיבור האישי שלך: ${missing.map(target => target.name).join(', ').slice(0, 300)}. ייתכן שיצאת ממנה או שהיא נמחקה. רעננו את רשימת הקבוצות`);
   }
@@ -300,7 +321,9 @@ async function signedPersonalMedia(admin: Client, owner: string, media: WaCampai
   if (error || !file || Number(file.metadata?.['size']) !== media.size || file.metadata?.['mimetype'] !== media.mime) throw new Error('attachment_missing_or_changed');
   const { data, error: signError } = await admin.storage.from('personal-wa-media').createSignedUrl(media.path, 900);
   if (signError || !data?.signedUrl) throw new Error('attachment_unavailable');
-  return { urlFile: data.signedUrl, fileName: media.name };
+  // WhatsApp plays MP4 videos inline; an iPhone MOV (same container family) is sent under an .mp4 name so it shows as a video, not a file.
+  const fileName = media.mime === 'video/quicktime' ? media.name.replace(/\.mov$/i, '') + '.mp4' : media.name;
+  return { urlFile: data.signedUrl, fileName };
 }
 export function personalEnqueueErrorText(raw: string): string {
   const reasons: [RegExp, string][] = [

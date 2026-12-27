@@ -26,7 +26,7 @@ describe('Rita app map', () => {
   });
 
   it('uses the side menu names exactly as the UI shows them', () => {
-    for (const name of ['מטלות', 'לקוחות', 'חתימות דיגיטליות', 'צ׳אטים', 'קמפיינים', 'הזמן חברים', 'הגדרות', 'הדרכה']) expect(sidebar.includes(name), name).toBe(true);
+    for (const name of ['מטלות', 'לקוחות', 'צ׳אטים', 'קמפיינים', 'הזמן חברים', 'הגדרות', 'הדרכה']) expect(sidebar.includes(name), name).toBe(true);
   });
 
   it('every task links to a known screen with one to three steps', () => {

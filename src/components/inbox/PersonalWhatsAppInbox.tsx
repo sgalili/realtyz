@@ -11,7 +11,8 @@ import { useNavigate, useSearchParams } from '@/lib/router-compat';
 import { getPersonalWaChats } from '@/lib/personalWaChats.functions';
 import { mergePersonalWaChatMessages, personalWaChatKey } from '@/lib/personalWaChats';
 import { getPersonalWaAccounts } from '@/lib/personalWhatsAppAccounts.functions';
-import { getPersonalWaContactDetails, getPersonalWaGroupDetails, launchPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
+import { deletePersonalWaGroup, getPersonalWaContactDetails, getPersonalWaGroupDetails, launchPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 import { getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -51,6 +52,9 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
   const [file, setFile] = useState<File | null>(null);
   const attachmentInput = useRef<HTMLInputElement>(null);
   const instance=params.get('instance');const chat=params.get('waChat');
+  // A group that refuses posts (admins only, blocked) can be deleted from the whole system: lists, queues and scheduled sends.
+  const [deleteGroupAsk,setDeleteGroupAsk]=useState<string|null>(null);const [deletingGroup,setDeletingGroup]=useState(false);
+  const deleteGroupFn=useServerFn(deletePersonalWaGroup);
   const accounts=useQuery({queryKey:['personal-wa-accounts',user?.id],queryFn:()=>readAccounts(),enabled:active&&!!user,staleTime:30000});
   const list=useQuery({queryKey:['personal-wa-chats',user?.id,limit],queryFn:()=>read({data:{page:limit}}),enabled:active&&!!user,refetchInterval:active?5000:false});
   const [savedThreads,setSavedThreads]=useState<NonNullable<typeof list.data>['threads']>([]);
@@ -129,13 +133,19 @@ export function PersonalWhatsAppInbox({ active, paneOnly = false }: { active: bo
           {messages.some(row=>row.initiated)&&<Button variant="ghost" onClick={()=>setOrigin(true)}><Send className="h-5 w-5 text-social-whatsapp"/>פרטי שליחה יזומה</Button>}
           <Button variant="ghost" disabled={!selected?.body} onClick={()=>void navigator.clipboard.writeText(selected?.body??'').then(()=>toast.success('ההודעה הועתקה')).catch(()=>toast.error('לא ניתן להעתיק את ההודעה'))}><Copy className="h-5 w-5"/>העתקת ההודעה האחרונה</Button>
         </ChatHeaderActions></header>
+        <AlertDialog open={!!deleteGroupAsk} onOpenChange={value=>{if(!value&&!deletingGroup)setDeleteGroupAsk(null);}}>
+          <AlertDialogContent dir="rtl">
+            <AlertDialogHeader><AlertDialogTitle>למחוק את הקבוצה מכל המערכת?</AlertDialogTitle><AlertDialogDescription>הקבוצה תוסר מכל הרשימות, מהניטור ומכל השליחות הממתינות והמתוזמנות, ולא יישלח אליה דבר.</AlertDialogDescription></AlertDialogHeader>
+            <AlertDialogFooter><AlertDialogCancel disabled={deletingGroup}>ביטול</AlertDialogCancel><AlertDialogAction disabled={deletingGroup} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={async event=>{event.preventDefault();if(!user||!deleteGroupAsk)return;setDeletingGroup(true);try{const result=await deleteGroupFn({data:{workspace:user.id,...(account?.secondary?{accountId:account.id}:{}),chat:deleteGroupAsk,reason:'group_admin_only'}});toast.success(result.cancelled?`הקבוצה נמחקה ו־${result.cancelled} שליחות ממתינות בוטלו`:'הקבוצה נמחקה מכל המערכת');setDeleteGroupAsk(null);open(null,null);void client.invalidateQueries();}catch(error){toast.error(error instanceof Error?error.message:'מחיקת הקבוצה נכשלה');}finally{setDeletingGroup(false);}}}>{deletingGroup?<Loader2 className="h-4 w-4 animate-spin"/>:'מחיקה'}</AlertDialogAction></AlertDialogFooter>
+          </AlertDialogContent>
+        </AlertDialog>
         {searchOpen&&<ChatSearchBar scope={searchScope} version={messages.length} onClose={()=>setSearchOpen(false)}/>}
         {origin&&<div role="note" className="mx-3 mt-2 flex shrink-0 items-start gap-2 rounded-lg border border-social-whatsapp/30 bg-social-whatsapp/5 p-3 text-sm"><Send className="mt-0.5 h-4 w-4 shrink-0 text-social-whatsapp"/><div className="min-w-0 flex-1"><p className="font-semibold">שליחה יזומה מהחשבון האישי</p><p className="text-muted-foreground">ההודעה נשלחה בקמפיין מהוואטסאפ האישי. ההיסטוריה והתשובות נשארות בשיחה הזו וניתן להשיב מהחשבון המקורי.</p></div><Button type="button" variant="ghost" size="icon" className="h-8 w-8 shrink-0" aria-label="סגירה" onClick={()=>setOrigin(false)}><X className="h-4 w-4"/></Button></div>}
         {mediaOpen&&<ChatMediaGallery onClose={()=>setMediaOpen(false)} onJump={id=>{setMediaOpen(false);requestAnimationFrame(()=>scroll.current?.querySelector(`[data-message-id="${CSS.escape(id)}"]`)?.scrollIntoView({block:'center'}));}} items={messages.flatMap(row=>row.media?[{id:row.id,media:row.media,time:row.time,outgoing:row.outgoing}]:[])}/>}
         <div ref={scroll} onScroll={event=>{const el=event.currentTarget;nearBottom.current=el.scrollHeight-el.scrollTop-el.clientHeight<80;}} className={`${mediaOpen?'hidden':''} min-h-0 flex-1 space-y-3 overflow-y-auto p-4`}>
           {history.data?.liveError&&<p role="status" className="text-sm text-muted-foreground">{history.data.liveError}</p>}
           {(count<1000||stored.data?.hasMore)&&<Button variant="ghost" className="w-full" onClick={()=>{setCount(value=>Math.min(1000,value+100));if(stored.data?.hasMore)setMessagePage(value=>Math.min(20,value+1));}}>טעינת הודעות ישנות יותר</Button>}
-          <PersonalWaChatBubbles messages={messages} me={{name:'אני',photo:ownPhoto.data??null}} contact={{name:selected?.name??chat,photo:contactPhoto.data??null}} onContact={()=>void openLeadCard()} onOrigin={()=>setOrigin(true)}/>
+          <PersonalWaChatBubbles messages={messages} me={{name:'אני',photo:ownPhoto.data??null}} contact={{name:selected?.name??chat,photo:contactPhoto.data??null}} onContact={()=>void openLeadCard()} onOrigin={()=>setOrigin(true)} onDeleteGroup={group=>setDeleteGroupAsk(group)}/>
           {instance&&/^972\d{8,9}@c\.us$/.test(chat)&&<CampaignReplyDrafts instance={instance} chat={chat}/>}
           {sendError&&<p role="alert" className="text-sm text-destructive">{sendError}</p>}
           {!sendable&&<p role="status" className="text-sm text-muted-foreground">לשיחה הזו אין מספר טלפון ישראלי (למשל ערוץ או חשבון עסקי), ולכן אפשר להשיב לה רק מהטלפון עצמו.</p>}

@@ -26,7 +26,8 @@ import { cn } from '@/lib/utils';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { readPersonalWaSnapshot, writePersonalWaSnapshot } from '@/lib/personalWaSnapshots';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription, DialogFooter } from '@/components/ui/dialog';
-import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaGroupDetails, getPersonalWaContacts, getPersonalWaContactDetails, launchPersonalWaCampaign, controlPersonalWaCampaign } from '@/lib/personalWhatsAppCampaign.functions';
+import { getPersonalWaCampaign, getPersonalWaGroups, getPersonalWaGroupDetails, getPersonalWaContacts, getPersonalWaContactDetails, launchPersonalWaCampaign, controlPersonalWaCampaign, deletePersonalWaGroup } from '@/lib/personalWhatsAppCampaign.functions';
+import type { PersonalWaSendResultJob } from '@/lib/personalWaSendResult';
 import { PERSONAL_WA_LIMITS, personalWaContactId } from '@/lib/personalWhatsAppCampaignPolicy';
 import { ScheduledCountdown } from './ScheduledCountdown';
 import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup, PERSONAL_WA_RULES_EVENT } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
@@ -437,6 +438,23 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   } });
   const pending = jobs.filter(job => job.status === 'pending' || job.status === 'processing').sort((a, b) => a.scheduled.localeCompare(b.scheduled));
   function clearComposer() { setSource(''); setKind('contact'); setMessage(''); setContentTouched(false); setSelected([]); setSystemContacts([]); setExcelContacts([]); setContactSource('whatsapp'); setFilter(''); setPaste(''); setMedia(undefined); setMediaPreview(null); setTemplate(null); setProperty(null); setActions({ ...emptyWhatsAppActions }); setActiveConversation(false); setRepeatEngines(defaultPersonalWaRepeatEngines()); setBatch(null); setPickerReset(value => value + 1); }
+  // A group that refuses posts can be deleted from the whole system: every list, the monitor, and every waiting or scheduled send.
+  const [deleteGroupAsk, setDeleteGroupAsk] = useState<PersonalWaSendResultJob | null>(null);
+  const [deletingGroup, setDeletingGroup] = useState(false);
+  const deleteGroupFn = useServerFn(deletePersonalWaGroup);
+  const confirmDeleteGroup = async () => {
+    const job = deleteGroupAsk; if (!job?.targetRef || !workspace) return;
+    const account = accounts.find(row => row.instanceId === job.instanceId);
+    setDeletingGroup(true);
+    try {
+      const result = await deleteGroupFn({ data: { workspace, ...(account?.secondary ? { accountId: account.id } : {}), chat: job.targetRef, reason: job.error?.slice(0, 60) ?? null } });
+      toast.success(result.cancelled ? `הקבוצה ${job.target} נמחקה ו־${result.cancelled} שליחות ממתינות בוטלו` : `הקבוצה ${job.target} נמחקה מכל המערכת`);
+      setSelected(current => current.filter(id => id !== job.targetRef));
+      setDeleteGroupAsk(null);
+      void client.invalidateQueries();
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'מחיקת הקבוצה נכשלה'); }
+    finally { setDeletingGroup(false); }
+  };
   const launchedRef = useRef<string[]>([]);
   const multiLaunchRef = useRef<{ fingerprint: string; batches: Record<string, { launch: string; repeat: string[] }> }>({ fingerprint: '', batches: {} });
   const notifiedRef = useRef<Set<string>>(new Set());
@@ -726,7 +744,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
 <div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky -top-[10px] z-30 -mx-[15px] mt-0 bg-background px-[15px] pb-2 pt-[10px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper onPrev={prevStep} onNext={nextStep} steps={stepLabels} current={step} done={stepDone} hints={stepHints} errors={stepErrors} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (index > 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
       <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (direction > 0 && step === 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => { const next = Math.min(reachedStep, waCampaignStep(current, direction)); return waCampaignCanOpenStep(current, next, stepDone) ? next : current; }); } } }}>
       {showResult && paused && <Button variant="destructive" data-primary-action="false" className="h-11 w-full text-base font-semibold" style={{ backgroundColor: 'hsl(var(--destructive))', backgroundImage: 'none', color: '#ffffff', borderColor: 'hsl(var(--destructive))' }} disabled={busy} onClick={() => openConfirmation('resume')}>{busy ? 'בודקים את החיבור…' : 'בדיקת החיבור, חידוש ושליחה מחדש'}</Button>}
-      {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} />}
+      {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} onDeleteGroup={job => setDeleteGroupAsk(job)} />}
       <div className={showResult ? 'hidden' : 'contents'}>
       {step === 1 && !source && audienceUi}
       {step === 0 && audienceUi}
@@ -779,6 +797,12 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           {(!mediaPreview || !(media.mime.startsWith('image/') || media.mime.startsWith('video/') || media.mime === 'application/pdf')) && <p className="flex items-center gap-2 text-base"><Paperclip className="h-5 w-5" />{media.name}</p>}
         </div>
       </div>}
+      <AlertDialog open={!!deleteGroupAsk} onOpenChange={value => { if (!value && !deletingGroup) setDeleteGroupAsk(null); }}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader><AlertDialogTitle>למחוק את הקבוצה {deleteGroupAsk?.target} מכל המערכת?</AlertDialogTitle><AlertDialogDescription>הקבוצה תוסר מכל הרשימות, מהניטור ומכל השליחות הממתינות והמתוזמנות, ולא יישלח אליה דבר.</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel disabled={deletingGroup}>ביטול</AlertDialogCancel><AlertDialogAction disabled={deletingGroup} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={event => { event.preventDefault(); void confirmDeleteGroup(); }}>{deletingGroup ? <Loader2 className="h-4 w-4 animate-spin" /> : 'מחיקה'}</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={mediaDeleteAsk} onOpenChange={setMediaDeleteAsk}>
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader><AlertDialogTitle>למחוק את הקובץ המצורף?</AlertDialogTitle><AlertDialogDescription>{media?.name}</AlertDialogDescription></AlertDialogHeader>
