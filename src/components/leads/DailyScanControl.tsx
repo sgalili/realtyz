@@ -39,7 +39,7 @@ export async function enableDailyScans(workspaceId: string, leads: { id: string;
 
 /**
  * The daily scan in the client card, under the matched properties: after the first search it offers
- * the daily scan (08:00 and 20:00) for this client or for all the clients of this kind, at the price list's daily price.
+ * the matching rounds (09:00, 13:00 and 18:00) for this client or for all the clients of this kind, at the price list's daily price.
  */
 export function DailyScanControl({ leadId, kind }: { leadId: string; kind: 'buyer' | 'renter' }) {
   const workspaceId = useActiveWorkspaceOwnerId();
@@ -91,7 +91,7 @@ export function DailyScanControl({ leadId, kind }: { leadId: string; kind: 'buye
       <CalendarClock className="h-5 w-5 shrink-0" style={{ color: TURQUOISE }} aria-hidden />
       <div className="min-w-0 flex-1 leading-tight">
         <p className="text-sm font-bold">{on ? 'סריקה יומית פעילה' : 'סריקה יומית'}</p>
-        <p className="text-xs text-muted-foreground">08:00 ו 20:00 · {price} קרדיטים ליום</p>
+        <p className="text-xs text-muted-foreground">9:00, 13:00 ו 18:00 · {price} קרדיטים ליום</p>
       </div>
       {on
         ? <button type="button" disabled={busy} onClick={() => setConfirmStop(true)} aria-label="עצירת הסריקה היומית" title="עצירה" className="inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><X className="h-4 w-4" /></button>

@@ -103,13 +103,25 @@ export const requestBuyerSearch = createServerFn({ method:'POST' }).middleware([
     const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
     return queueBuyerSearchJob(supabaseAdmin as never, data.workspaceId, lead.data as Record<string,unknown>, data.kind);
   });
-/** The daily scan (08:00 and 20:00 Israel time): the minute dispatcher calls this; each claimed client gets a fresh search. */
+/** The matching rounds (09:00, 13:00 and 18:00 Israel time): the minute dispatcher calls this; each claimed client gets a fresh search,
+ * and Rita turns new properties into a draft that waits for approval. At 19:00 the same route sends the day's attention report. */
 export async function handleDailyBuyerScans(request:Request) {
   const { requireServiceBearer } = await import('./ritaVoiceSecurity.server');
   try { requireServiceBearer(request); } catch { return Response.json({ error:'Unauthorized' },{ status:401 }); }
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const admin = supabaseAdmin as any;
+  const auto = await import('./autoMatch.server');
+  // Workspaces that turned the scan on for at least one client get the rounds, the reverse matching and the report.
+  const activeWorkspaces = async () => [...new Set(((await admin.from('lead_daily_scans').select('workspace_owner_id').eq('enabled',true).limit(2000)).data ?? []).map((r:{ workspace_owner_id:string }) => r.workspace_owner_id))] as string[];
+  if (new URL(request.url).searchParams.get('mode') === 'report') {
+    const done = await Promise.allSettled((await activeWorkspaces()).map(w => auto.dailyAttentionReport(admin,w)));
+    return Response.json({ reports:done.filter(d => d.status === 'fulfilled' && d.value.sent).length });
+  }
+  if (new URL(request.url).searchParams.get('mode') === 'reverse') {
+    const done = await Promise.allSettled((await activeWorkspaces()).map(w => auto.reverseMatchForWorkspace(admin,w)));
+    return Response.json({ reverse:done.reduce((n,d) => n + (d.status === 'fulfilled' ? d.value.proposed : 0),0) });
+  }
   const claimed = await admin.rpc('claim_daily_buyer_scans',{ _limit:5 });
   if (claimed.error) return Response.json({ error:'claim_failed' },{ status:500 });
   const { runBuyerSearch } = await import('./buyerSearch.server');
@@ -119,6 +131,7 @@ export async function handleDailyBuyerScans(request:Request) {
     if (lead.error || !lead.data) return;
     const { jobId } = await queueBuyerSearchJob(admin,r.workspace_owner_id,lead.data as Record<string,unknown>,r.kind);
     await runBuyerSearch(admin,jobId);
+    await auto.proposeMatchesForLead(admin,r.workspace_owner_id,r.lead_id);
   }));
   return Response.json({ claimed:rows.length, failed:results.filter(x => x.status === 'rejected').length });
 }

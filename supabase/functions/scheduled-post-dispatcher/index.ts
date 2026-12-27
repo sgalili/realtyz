@@ -44,7 +44,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-27a');
+reportDeployed('scheduled-post-dispatcher', '2026-12-27c');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -277,16 +277,20 @@ Deno.serve(async (req) => {
       if (!response.ok) console.error('[personal-wa-tick]', response.status);
     } catch { console.error('[personal-wa-tick] delivery review required'); }
   }
-  // Daily scan for matching properties: during 08:00 to 08:59 and 20:00 to 20:59 Israel time, every 2 minutes,
-  // the app claims a few due clients (each once per window, charged once a day) and searches for them.
+  // Matching rounds: during 09:00, 13:00 and 18:00 Israel time (each hour long), every 2 minutes, the app claims a few
+  // due clients (each once per round, charged once a day), searches for them and leaves Rita's drafts for approval.
+  // Reverse matching for new office properties runs once in each round; the attention report goes out at 19:00.
   {
     const ilHour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Jerusalem', hour: '2-digit', hour12: false }).format(new Date()));
-    if ((ilHour === 8 || ilHour === 20) && new Date().getUTCMinutes() % 2 === 0) {
+    const minute = new Date().getUTCMinutes();
+    const call = async (mode: string) => {
       try {
-        const response = await fetch('https://toraff.co.il/api/public/buyer-search/daily', { method: 'POST', headers: { Authorization: `Bearer ${SERVICE}` }, signal: AbortSignal.timeout(110000) });
-        if (!response.ok) console.error('[daily-buyer-scan]', response.status);
-      } catch { console.error('[daily-buyer-scan] tick failed'); }
-    }
+        const response = await fetch(`https://toraff.co.il/api/public/buyer-search/daily${mode ? `?mode=${mode}` : ''}`, { method: 'POST', headers: { Authorization: `Bearer ${SERVICE}` }, signal: AbortSignal.timeout(110000) });
+        if (!response.ok) console.error('[auto-match]', mode || 'round', response.status);
+      } catch { console.error('[auto-match] tick failed', mode || 'round'); }
+    };
+    if ((ilHour === 9 || ilHour === 13 || ilHour === 18) && minute % 2 === 0) await call(minute === 30 ? 'reverse' : '');
+    if (ilHour === 19 && minute === 5) await call('report');
   }
   // Rita follows up on conversations that stopped after her message (every 5 minutes; the claim enforces hours and spacing).
   // An agreed callback goes out on the minute it is due.

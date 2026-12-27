@@ -1740,7 +1740,16 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                   </div>}
                 </div>}
                 {chatDraft && usingDraftId !== chatDraft.id && <div className="mb-2 rounded-lg border border-primary/30 bg-primary/5 p-2 text-sm" role="status">
-                  <div className="mb-1 font-semibold text-primary">ריטה הכינה תשובה שממתינה לאישורך</div>
+                  <div className="mb-1 font-semibold text-primary">{chatDraft.metadata?.auto_match ? (chatDraft.metadata.auto_match_items?.length === 1 ? 'ריטה מצאה נכס מתאים, ממתין לאישורך' : `ריטה מצאה ${chatDraft.metadata.auto_match_items?.length ?? 0} נכסים מתאימים, ממתינים לאישורך`) : 'ריטה הכינה תשובה שממתינה לאישורך'}</div>
+                  {/* What the broker checks before approving: source, availability and the must-haves each property met. */}
+                  {chatDraft.metadata?.auto_match && !!chatDraft.metadata.auto_match_items?.length && <ul className="mb-2 space-y-1.5">
+                    {chatDraft.metadata.auto_match_items.map(item => <li key={item.key} className="rounded-md bg-background/70 px-2 py-1.5">
+                      {item.url ? <a href={item.url} target="_blank" rel="noopener noreferrer" className="block font-medium text-foreground hover:underline">{item.title}</a> : <span className="block font-medium text-foreground">{item.title}</span>}
+                      <span className="block text-xs text-muted-foreground">{[`מקור: ${item.source}`, item.availability].filter(Boolean).join(' · ')}</span>
+                      {!!item.must_haves.length && <span className="block text-xs text-muted-foreground">עומד בתנאים: {item.must_haves.join(', ')}</span>}
+                      {item.open_house && <span className="block text-xs font-medium" style={{ color: '#06b6c4' }}>{item.open_house}</span>}
+                    </li>)}
+                  </ul>}
                   <p className="line-clamp-3 whitespace-pre-wrap text-foreground/80">{chatDraft.edited_content || chatDraft.proposed_content}</p>
                   <div className="mt-2 flex justify-between gap-2">
                     <Button size="sm" variant="ghost" onClick={() => void markRitaDraftSent(chatDraft.id, 'rejected').then(() => queryClient.invalidateQueries({ queryKey: ['rita-drafts'] }))}>דחייה</Button>
