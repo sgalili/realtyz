@@ -48,7 +48,7 @@ export function CampaignMessagePropertyPicker({ value, onChange, inline = false,
         else {
           for (let from = 0; ; from += 1000) {
             const { data, error } = await supabase.from('listings')
-              .select('id, property_title, address, city, rooms, sqm, asking_price, deal_type, image_url').eq('workspace_owner_id', workspaceId)
+              .select('id, property_title, address, city, rooms, sqm, asking_price, deal_type, image_url, media_photos').eq('workspace_owner_id', workspaceId)
               .order('created_at', { ascending: false }).range(from, from + 999);
             if (error) throw error;
             rows.push(...data);

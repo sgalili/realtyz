@@ -8,7 +8,7 @@ export const personalWaCampaignInput = z.object({
   campaignName: z.string().trim().max(100).optional(),
   followup: z.object({ mode: z.enum(['off', 'semi', 'autopilot']), identity: z.enum(['self', 'rita']) }).optional(),
   message: z.string().trim().max(4000), acknowledged: z.literal(true), statusGroups: z.array(z.string().regex(/^[\d-]+@g\.us$/)).max(200).optional(), statusParticipants: z.array(z.string().regex(/^972\d{8,9}@c\.us$/)).max(5000).optional(), immediate: z.boolean().optional(), media: waMediaSchema.optional(),
-  repeat: z.object({ engine: z.enum(['group', 'status']).optional(), everyHours: z.number().int().min(1).max(24 * 30), batches: z.array(z.string().uuid()).min(1).max(9), variations: z.array(z.string().trim().min(1).max(4000)).max(9).optional() }).optional(),
+  repeat: z.object({ engine: z.enum(['group', 'status']).optional(), everyHours: z.number().int().min(1).max(24 * 30), batches: z.array(z.string().uuid()).min(1).max(9), variations: z.array(z.string().trim().min(1).max(4000)).max(9).optional(), media: z.array(waMediaSchema).max(9).optional() }).optional(),
 }).superRefine((value, context) => {
   if (value.kind === 'status' && (value.targets.length !== 1 || value.targets[0]?.id !== 'status' || value.message.length > 500)) context.addIssue({ code: 'custom', message: 'סטורי מוגבל ל-500 תווים ולפרסום אחד' });
   if (value.kind === 'group' && value.targets.some(target => !/^[\d-]+@g\.us$/.test(target.id))) context.addIssue({ code: 'custom', message: 'יש לבחור קבוצות מחוברות בלבד' });
@@ -20,6 +20,7 @@ export const personalWaCampaignInput = z.object({
   if (value.repeat?.variations && value.repeat.variations.length !== value.repeat.batches.length) context.addIssue({ code: 'custom', message: 'מספר הניסוחים חייב להתאים למספר הפרסומים החוזרים' });
   if (value.kind === 'status' && value.repeat?.variations?.some(text => text.length > 500)) context.addIssue({ code: 'custom', message: 'סטורי מוגבל ל-500 תווים' });
   if (!value.message && !value.media) context.addIssue({ code: 'custom', message: 'יש להשלים את תוכן ההודעה או לצרף הקלטה' });
+  if (value.repeat?.media?.some(item => !item.path.startsWith(`${value.workspace}/`))) context.addIssue({ code: 'custom', message: 'הקובץ אינו שייך לחשבון שלך' });
   if (value.media && !value.media.path.startsWith(`${value.workspace}/`)) context.addIssue({ code: 'custom', message: 'הקובץ אינו שייך לחשבון שלך' });
   if (value.kind === 'status' && value.media && !value.media.mime.startsWith('image/') && !value.media.mime.startsWith('video/')) context.addIssue({ code: 'custom', message: 'סטורי תומך בתמונה או בווידאו בלבד' });
 }).transform(value => ({ ...value, campaignName: campaignNameFromContent(value.message) }));

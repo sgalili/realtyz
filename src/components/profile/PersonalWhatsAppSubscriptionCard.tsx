@@ -542,6 +542,8 @@ function PersonalWhatsAppLinkStep({ directToConnected, provisioningReady, paid, 
             <span className={step === i + 1 ? 'font-semibold text-foreground' : 'text-muted-foreground'}>{label}</span>
           </li>; })}
         </ol>
+        {/* The hero back arrow follows these steps: from code or linking back to the phone, from the phone back to the start. */}
+        {!done && !busy && (step >= 2 || formOpen) && <button type="button" data-step-back tabIndex={-1} aria-hidden="true" className="sr-only" onClick={() => { if (step >= 2) changeNumber(); else setFormOpen(false); }}>לשלב הקודם</button>}
         {waitStart && <p role="status" className="flex items-center justify-center gap-2 text-base text-muted-foreground"><Loader2 className="h-5 w-5 animate-spin" />רגע, עובדים על זה… {secs(waitStart)} שניות</p>}
         {/* One relevant action per state: while an error shows, its retry replaces the step's own button. */}
         {error && !busy && <div role="alert" className={`space-y-3 rounded-xl border p-3 text-center ${error.temporary ? 'border-border bg-muted/50' : 'border-destructive/30 bg-destructive/5'}`}>

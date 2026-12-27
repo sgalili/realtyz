@@ -8,7 +8,14 @@ export type CampaignMessageProperty = {
   asking_price?: number | null;
   deal_type?: string | null;
   image_url?: string | null;
+  media_photos?: unknown;
 };
+
+/** The property's photos (https only), main photo first, without repeats: a repeat post can show a different one each time. */
+export function campaignPropertyPhotos(property: CampaignMessageProperty): string[] {
+  const photos = Array.isArray(property.media_photos) ? property.media_photos.filter((url): url is string => typeof url === 'string') : [];
+  return [...new Set([property.image_url ?? '', ...photos].filter(url => /^https:\/\//i.test(url)))];
+}
 
 export function campaignMessagePropertyLabel(property: CampaignMessageProperty): string {
   return [property.property_title, property.address, property.city].filter(Boolean).join(' · ') || 'נכס ללא כותרת';

@@ -564,6 +564,24 @@ export function PageHero() {
     setClientNameEditing(false);
     setClientNameDraft('');
   }, [location.pathname]);
+  // Inside a multi step screen (campaign steps, connecting personal WhatsApp...) the hero back arrow goes to the
+  // previous step, exactly like that screen's own "הקודם" button, and only leaves the screen from its first step.
+  React.useEffect(() => {
+    const root = heroRootRef.current;
+    if (!root) return;
+    const onClick = (event: MouseEvent) => {
+      const back = (event.target as HTMLElement | null)?.closest('button[aria-label^="חזרה"], a[aria-label^="חזרה"]');
+      if (!back || !root.contains(back)) return;
+      const step = Array.from(document.querySelectorAll<HTMLElement>('[data-step-back], button[aria-label="לשלב הקודם"]'))
+        .find(el => !root.contains(el) && el.offsetParent !== null && !(el as HTMLButtonElement).disabled && !el.closest('[role="dialog"]'));
+      if (!step) return;
+      event.preventDefault();
+      event.stopPropagation();
+      step.click();
+    };
+    root.addEventListener('click', onClick, true);
+    return () => root.removeEventListener('click', onClick, true);
+  });
   // Never more than one back arrow in the hero: the leftmost one stays, any other is hidden.
   React.useEffect(() => {
     const root = heroRootRef.current;
