@@ -1,3 +1,5 @@
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("send-message", "2026-12-27b");
 import { whatsappSendApproved } from "../_shared/whatsappApproval.ts";
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 const corsHeaders = {
@@ -49,6 +51,8 @@ const WebhookPayload = z.object({
   channel: z.string().default("whatsapp"),
   phone_number: z.string().optional(),
   attachment: z.unknown().optional(),
+  // Files the composer uploaded to the private chat-media bucket, sent as real media from the personal line.
+  media: z.array(z.object({ path: z.string().min(3).max(300), name: z.string().min(1).max(160) })).max(10).optional(),
   invite_channel: z.string().optional(),
   whatsapp_approval: z.object({ lead_id: z.string().uuid().optional(), phone_number: z.string().max(30).optional(), content: z.string().min(1).max(5000) }).optional(),
   drip: z.object({
@@ -329,6 +333,16 @@ serve(async (req) => {
           headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      // Only the caller's own uploads are signed, for a few minutes, and handed to the sender.
+      const media: { url: string; file_name: string; path: string }[] = [];
+      for (const m of parsed.data.media ?? []) {
+        if (!m.path.startsWith(`${userData.user.id}/`) || m.path.includes('..')) return new Response(JSON.stringify({ error: 'הקובץ המצורף אינו תקין' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        const { data: signed, error: signError } = await admin.storage.from('personal-wa-media').createSignedUrl(m.path, 900);
+        if (signError || !signed?.signedUrl) return new Response(JSON.stringify({ error: 'הקובץ המצורף לא נמצא. צרפו אותו שוב' }), { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+        media.push({ url: signed.signedUrl, file_name: m.name, path: m.path });
+      }
+      // "📎" alone is the composer's mark for files without text: no separate text message is sent.
+      const textToSend = media.length && finalContent.trim() === '📎' ? undefined : finalContent;
       const waRes = await fetch(`${supabaseUrl}/functions/v1/send-whatsapp`, {
         method: "POST",
         headers: {
@@ -336,7 +350,7 @@ serve(async (req) => {
           apikey: serviceRoleKey,
           "Content-Type": "application/json",
         },
-        body: JSON.stringify({ lead_id, phone_number: intl, message: finalContent, tenant_id: workspaceOwnerId }),
+        body: JSON.stringify({ lead_id, phone_number: intl, ...(textToSend ? { message: textToSend } : {}), ...(media.length ? { media } : {}), tenant_id: workspaceOwnerId }),
       });
       const waText = await waRes.text();
       let waJson: any = null; try { waJson = waText ? JSON.parse(waText) : null; } catch { /* keep raw */ }

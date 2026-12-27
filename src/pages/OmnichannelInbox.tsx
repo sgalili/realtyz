@@ -60,6 +60,16 @@ import { z } from 'zod';
 import { useAuth } from '@/hooks/useAuth';
 import { usePlatformSettings } from '@/hooks/usePlatformSettings';
 import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
+
+type InboxLeadKind = 'buyer' | 'seller' | 'renter' | 'landlord' | 'broker';
+/** Same kinds and interest tags as the "הוספת לקוח" form, for a card opened straight from a chat. */
+const INBOX_LEAD_KINDS: { id: InboxLeadKind; label: string; deal: 'sale' | 'rent'; tag: string }[] = [
+  { id: 'buyer', label: 'קונה', deal: 'sale', tag: 'דירה למכירה' },
+  { id: 'seller', label: 'מוכר', deal: 'sale', tag: 'מוכר נכס' },
+  { id: 'renter', label: 'שוכר', deal: 'rent', tag: 'דירה להשכרה' },
+  { id: 'landlord', label: 'משכיר', deal: 'rent', tag: 'משכיר נכס' },
+  { id: 'broker', label: 'מתווך', deal: 'sale', tag: 'מתווך' },
+];
 import { ChatTypography } from '@/components/inbox/ChatTypography';
 import { InboxLeadDetails } from '@/pages/LeadCRM';
 import { ChatFavoriteButton } from '@/components/inbox/ChatFavoriteButton';
@@ -202,7 +212,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   const [confirmPicked, setConfirmPicked] = useState(false);
   const [deletingPicked, setDeletingPicked] = useState(false);
   const [expandedFailureId, setExpandedFailureId] = useState<string | null>(null);
-  const [whatsappSendConfirmation, setWhatsappSendConfirmation] = useState<{ content: string; file: File | null; original: string; target: string | null; phone: string; name: string } | null>(null);
+  const [whatsappSendConfirmation, setWhatsappSendConfirmation] = useState<{ content: string; files: File[]; original: string; target: string | null; phone: string; name: string } | null>(null);
   const brokersOnly = useBrokersOnly();
   const [rawInboxSection, setInboxSection] = useState(searchParams.get('section') === 'community' || searchParams.has('community') ? 'community' : 'leads');
   // Brokers-only mode hides the community section; chats always stay available.
@@ -268,7 +278,9 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   // Tracks the last AI-generated draft (e.g. from Undo & Regenerate) so manual
   // edits before send can be shipped to learn-from-edit. Cleared on send/switch.
   const [originalAiDraft, setOriginalAiDraft] = useState('');
-  const [attachment, setAttachment] = useState<File | null>(null);
+  const [attachments, setAttachments] = useState<File[]>([]);
+  const attachment = attachments[0] ?? null;
+  const setAttachment = (file: File | null) => setAttachments(file ? [file] : []);
   const [sendChannel, setSendChannel] = useState<string>(() => searchParams.get('channel') || 'whatsapp');
   useEffect(() => {
     if (sendChannel !== 'sms') return;
@@ -1091,18 +1103,35 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
 
 
   const sendMessage = useMutation({
-    mutationFn: async ({ content, file, original }: { content: string; file: File | null; original: string }) => {
+    mutationFn: async ({ content, files, original }: { content: string; files: File[]; original: string }) => {
       if (blockDemoAction('send-message')) throw new Error('demo-blocked');
       const safeContent = content.trim().slice(0, 2000);
-      const attachmentText = file ? `\n\n📎 ${file.name} (${Math.round(file.size / 1024)}KB)` : '';
-      const { data, error } = await supabase.functions.invoke('send-message', {
+      // WhatsApp attachments are uploaded and sent as real files; other channels still get the file name only.
+      const asMedia = sendChannel === 'whatsapp' && files.length > 0;
+      const media: { path: string; name: string }[] = [];
+      if (asMedia) {
+        if (!user?.id) throw new Error('יש להתחבר');
+        for (const f of files) {
+          const ext = (f.name.split('.').pop() || 'bin').toLowerCase().replace(/[^a-z0-9]/g, '').slice(0, 8) || 'bin';
+          const path = `${user.id}/chat/${crypto.randomUUID()}.${ext}`;
+          const { error: upErr } = await supabase.storage.from('personal-wa-media').upload(path, f, { contentType: f.type, upsert: false });
+          if (upErr) throw new Error('העלאת הקובץ נכשלה. נסו שוב');
+          media.push({ path, name: f.name.slice(0, 160) });
+        }
+      }
+      const attachmentText = !asMedia && files.length ? files.map(f => `\n\n📎 ${f.name} (${Math.round(f.size / 1024)}KB)`).join('') : '';
+      // A send that hangs must end with a clear answer, never with a silent box.
+      let timer: ReturnType<typeof setTimeout> | undefined;
+      const timeout = new Promise<never>((_, reject) => { timer = setTimeout(() => reject(new Error('השליחה לוקחת יותר מדי זמן. בדקו בהיסטוריית השיחה לפני שליחה חוזרת.')), 60000); });
+      const { data, error } = await Promise.race([timeout, supabase.functions.invoke('send-message', {
         body: {
           lead_id: selectedVoterId?.startsWith('phone:') ? undefined : selectedVoterId,
           content: `${safeContent}${attachmentText}`.trim(),
           ...(sendChannel === 'whatsapp' && selectedVoterId ? { whatsapp_approval: { ...(selectedVoterId.startsWith('phone:') ? { phone_number: selectedVoter?.phone_number ?? '' } : { lead_id: selectedVoterId }), content: `${safeContent}${attachmentText}`.trim() } } : {}),
           channel: sendChannel,
           phone_number: selectedVoter?.phone_number,
-          attachment: file ? { name: file.name, type: file.type, size: file.size } : null,
+          attachment: files[0] ? { name: files[0].name, type: files[0].type, size: files[0].size } : null,
+          ...(media.length ? { media } : {}),
           drip: {
             enabled: dripEnabled,
             daily_limit: dailyLimit,
@@ -1112,7 +1141,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
             stagger_max_minutes: delayMax,
           },
         },
-      });
+      })]).finally(() => clearTimeout(timer));
       if (error) throw new Error((await readFunctionError(error)) || 'שליחת ההודעה נכשלה, נסה שוב');
       // Edge function may return 200 with { success:false, code:'no_recipient_psid' }
       // when a Messenger/IG/LinkedIn DM can't be delivered — surface as an error so
@@ -1133,7 +1162,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
       if (usingDraftId) { void markRitaDraftSent(usingDraftId, 'posted').then(() => queryClient.invalidateQueries({ queryKey: ['rita-drafts'] })); setUsingDraftId(null); }
       setNewMessage('');
       setOriginalAiDraft('');
-      setAttachment(null);
+      setAttachments([]);
       if (attachmentInputRef.current) attachmentInputRef.current.value = '';
       queryClient.invalidateQueries({ queryKey: ['chat-messages', selectedVoterId] });
       queryClient.invalidateQueries({ queryKey: ['last-messages'] });
@@ -1156,8 +1185,13 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
       // are logged to the console instead of the toast.
       const isCode = !raw || /^[a-z0-9_.:-]+$/i.test(raw) || raw.startsWith('{') || raw.startsWith('[');
       if (isCode) console.error('[send-message]', raw);
-      toast.error('שליחת ההודעה נכשלה', {
-        description: isCode ? 'לא הצלחנו לשלוח את ההודעה. בדוק את חיבור וואטסאפ בהגדרות הערוצים.' : raw,
+      const known: Record<string, string> = {
+        recipient_not_authorized: 'הכרטיס לא שייך למרחב העבודה הפעיל. החליפו מרחב עבודה ונסו שוב.',
+        invalid_phone_number: 'מספר הטלפון בכרטיס אינו מספר נייד תקין.',
+        unauthorized: 'פג תוקף ההתחברות. התחברו מחדש ונסו שוב.',
+      };
+      toast.error('שליחת ההודעה נכשלה, ההודעה נשארה בתיבה', {
+        description: known[raw] ?? (isCode ? 'לא הצלחנו לשלוח את ההודעה. בדקו את חיבור הוואטסאפ בהגדרות הערוצים.' : raw),
         duration: 8000,
       });
     },
@@ -1255,33 +1289,46 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
     (v: any) => (v?.phone_number || '').replace(/\D/g, '') === searchedPhone,
   );
   const [creatingLead, setCreatingLead] = useState(false);
-  const startChatWithPhone = async () => {
+  /** Asked first: which kind of contact this number is, so the new card opens on the right type. */
+  const [pickKindFor, setPickKindFor] = useState<string | null>(null);
+  const startChatWithPhone = async (kind: InboxLeadKind) => {
     if (!searchedPhone || creatingLead) return;
+    const owner = activeWorkspaceOwnerId ?? user?.id;
+    if (!owner) { toast.error('יש להתחבר'); return; }
     setCreatingLead(true);
     try {
+      const local = '0' + searchedPhone.slice(3);
       const { data: existing } = await supabase
-        .from('leads').select('id').eq('phone_number', searchedPhone).maybeSingle();
+        .from('leads').select('id').eq('workspace_owner_id', owner).in('phone_number', [searchedPhone, local]).limit(1).maybeSingle();
       let leadId = (existing as any)?.id as string | undefined;
       if (!leadId) {
+        const k = INBOX_LEAD_KINDS.find(x => x.id === kind)!;
         const { data: created, error } = await supabase
           .from('leads')
           .insert({
-            phone_number: searchedPhone,
+            phone_number: local,
             full_name: formatPhoneDisplay(searchedPhone),
-            user_id: user?.id,
-          } as any)
+            workspace_owner_id: owner,
+            assigned_to: owner,
+            status: 'new',
+            lead_stage: 'new',
+            deal_type: k.deal,
+            interest_tag: k.tag,
+            preferences: { lead_kind: kind, listing_type: k.deal, deal_side: kind === 'seller' || kind === 'landlord' ? 'owner' : 'seeker', source: 'whatsapp', lead_source: 'whatsapp' },
+          } as never)
           .select('id')
           .single();
         if (error) throw error;
         leadId = (created as any).id;
-        toast.success('נוצר כרטיס מתעניין חדש');
+        toast.success(`נפתח כרטיס ${k.label}`);
       }
       await queryClient.invalidateQueries({ queryKey: ['inbox-leads'] });
+      setPickKindFor(null);
       setSearch('');
       setSendChannel('whatsapp');
       setSelectedVoterId(leadId!);
-    } catch (e: any) {
-      toast.error('יצירת הכרטיס נכשלה', { description: e?.message });
+    } catch {
+      toast.error('לא הצלחנו לפתוח את הכרטיס. נסו שוב.');
     } finally {
       setCreatingLead(false);
     }
@@ -1290,18 +1337,27 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   const handleSend = () => {
     const content = newMessage.trim();
     if (!content && !attachment) return;
-    if (sendChannel === 'whatsapp') { setWhatsappSendConfirmation({ content: content || 'קובץ מצורף', file: attachment, original: originalAiDraft, target: selectedVoterId, phone: selectedVoter?.phone_number ?? '', name: selectedVoter?.full_name ?? '' }); return; }
-    sendMessage.mutate({ content: content || 'קובץ מצורף', file: attachment, original: originalAiDraft });
+    if (sendMessage.isPending) return;
+    if (sendChannel === 'whatsapp') { setWhatsappSendConfirmation({ content: content || '📎', files: attachments, original: originalAiDraft, target: selectedVoterId, phone: selectedVoter?.phone_number ?? '', name: selectedVoter?.full_name ?? '' }); return; }
+    sendMessage.mutate({ content: content || 'קובץ מצורף', files: attachments, original: originalAiDraft });
   };
 
-  const handleAttachmentSelect = (file: File | undefined) => {
-    if (!file) return;
-    const parsed = attachmentSchema.safeParse(file);
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message || 'קובץ לא תקין');
-      return;
+  /** Adds one or more files (picker, drag and drop or a recording); up to 10, each checked on its own. */
+  const handleAttachmentSelect = (input: File | File[] | FileList | undefined | null) => {
+    const list = !input ? [] : input instanceof File ? [input] : Array.from(input);
+    if (!list.length) return;
+    const ok: File[] = [];
+    for (const file of list) {
+      const parsed = attachmentSchema.safeParse(file);
+      if (!parsed.success) { toast.error(parsed.error.issues[0]?.message || 'קובץ לא תקין', { description: file.name }); continue; }
+      ok.push(file);
     }
-    setAttachment(file);
+    if (!ok.length) return;
+    setAttachments(current => {
+      const next = [...current, ...ok].slice(0, 10);
+      if (current.length + ok.length > 10) toast.error('אפשר לצרף עד 10 קבצים להודעה');
+      return next;
+    });
   };
 
   useEffect(() => {
@@ -1336,7 +1392,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
   const avatarUpdatedCount = avatarReport.length - avatarIssues.length;
 
   return (
-    <><Dialog open={!!whatsappSendConfirmation} onOpenChange={open => { if (!open) setWhatsappSendConfirmation(null); }}><DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()}><DialogHeader><DialogTitle>אישור שליחת וואטסאפ</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {whatsappSendConfirmation?.name} {whatsappSendConfirmation?.phone}?</DialogDescription></DialogHeader><p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{whatsappSendConfirmation?.content}</p>{whatsappSendConfirmation?.file && <p>{whatsappSendConfirmation.file.name}</p>}<DialogFooter className="flex-row justify-between"><Button variant="outline" onClick={() => setWhatsappSendConfirmation(null)}>ביטול</Button><Button variant="destructive" onClick={() => { const approved = whatsappSendConfirmation; if (!approved || approved.target !== selectedVoterId || approved.phone !== selectedVoter?.phone_number || sendChannel !== 'whatsapp') return; setWhatsappSendConfirmation(null); sendMessage.mutate(approved); }}>כן, לשלוח את ההודעה הזו</Button></DialogFooter></DialogContent></Dialog>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
+    <><Dialog open={!!whatsappSendConfirmation} onOpenChange={open => { if (!open) setWhatsappSendConfirmation(null); }}><DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()}><DialogHeader><DialogTitle>אישור שליחת וואטסאפ</DialogTitle><DialogDescription>האם לשלוח עכשיו אל {whatsappSendConfirmation?.name} {whatsappSendConfirmation?.phone}?</DialogDescription></DialogHeader>{whatsappSendConfirmation?.content !== '📎' && <p className="max-h-72 overflow-y-auto whitespace-pre-wrap break-words">{whatsappSendConfirmation?.content}</p>}{!!whatsappSendConfirmation?.files.length && <p className="text-sm text-muted-foreground">{whatsappSendConfirmation.files.length === 1 ? `קובץ מצורף: ${whatsappSendConfirmation.files[0].name}` : `${whatsappSendConfirmation.files.length} קבצים מצורפים`}</p>}<DialogFooter className="flex-row justify-between"><Button variant="outline" onClick={() => setWhatsappSendConfirmation(null)}>ביטול</Button><Button variant="destructive" onClick={() => { const approved = whatsappSendConfirmation; if (!approved) return; setWhatsappSendConfirmation(null); if (approved.target !== selectedVoterId || approved.phone !== (selectedVoter?.phone_number ?? '') || sendChannel !== 'whatsapp') { toast.error('השיחה השתנתה לפני האישור. ההודעה לא נשלחה ונשארה בתיבה.'); return; } sendMessage.mutate(approved); }}>כן, לשלוח את ההודעה הזו</Button></DialogFooter></DialogContent></Dialog>{clientChat && clientHeroActionsTarget && createPortal(<ChatHeaderActions compactText triggerClassName="h-12 w-12 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground">{leadActions(clientChat.leadId)}</ChatHeaderActions>, clientHeroActionsTarget)}
     <ChatTypography><Tabs dir="rtl" value={inboxSection} onValueChange={value => { setInboxSection(value); setSearchParams(current => { const next = new URLSearchParams(current); next.set('section', value); if (value === 'leads') next.delete('community'); return next; }, { replace: true }); }} className="flex h-full min-h-0 flex-col gap-3 overflow-hidden">
       {contactDetailsId && <InboxLeadDetails leadId={contactDetailsId} onClose={() => setContactDetailsId(null)} />}
       <TabsContent value="leads" forceMount className="m-0 flex min-h-0 flex-1 flex-col gap-3 overflow-hidden data-[state=inactive]:hidden">
@@ -1397,22 +1453,28 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
 
           <ScrollArea className="min-h-0 flex-1 overflow-y-auto">
             {searchedPhone && !phoneAlreadyKnown && (
-              <button
-                type="button"
-                onClick={startChatWithPhone}
-                disabled={creatingLead}
-                className="flex w-full items-center gap-3 border-b border-border/30 px-3 py-3 text-right transition-colors hover:bg-muted/50 disabled:opacity-60"
-              >
-                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-whatsapp-header/10 text-whatsapp-header">
-                  <BrandIcon name="whatsapp" className="h-5 w-5" />
-                </span>
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate text-sm font-medium">{formatPhoneDisplay(searchedPhone)}</span>
-                  <span className="block text-xs text-muted-foreground">
-                    {creatingLead ? 'יוצר כרטיס...' : 'התחל שיחת וואטסאפ ופתח כרטיס מתעניין'}
+              <div className="border-b border-border/30">
+                <button
+                  type="button"
+                  onClick={() => setPickKindFor(pickKindFor ? null : searchedPhone)}
+                  disabled={creatingLead}
+                  className="flex w-full items-center gap-3 px-3 py-3 text-right transition-colors hover:bg-muted/50 disabled:opacity-60"
+                >
+                  <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-whatsapp-header/10 text-whatsapp-header">
+                    <BrandIcon name="whatsapp" className="h-5 w-5" />
                   </span>
-                </span>
-              </button>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-medium">{formatPhoneDisplay(searchedPhone)}</span>
+                    <span className="block text-xs text-muted-foreground">
+                      {creatingLead ? 'פותח כרטיס...' : pickKindFor ? 'מי זה? בחרו סוג ונפתח כרטיס' : 'שיחת וואטסאפ חדשה וכרטיס לקוח'}
+                    </span>
+                  </span>
+                </button>
+                {/* The contact type is chosen right here, so the card opens on the right kind without leaving the chat. */}
+                {pickKindFor === searchedPhone && <div className="flex flex-nowrap gap-1.5 overflow-x-auto px-3 pb-3 [scrollbar-width:none]" role="group" aria-label="סוג איש הקשר">
+                  {INBOX_LEAD_KINDS.map(k => <button key={k.id} type="button" disabled={creatingLead} onClick={() => void startChatWithPhone(k.id)} className="shrink-0 whitespace-nowrap rounded-full border border-border bg-background px-2.5 py-1 text-xs font-medium hover:bg-muted disabled:opacity-60">{k.label}</button>)}
+                </div>}
+              </div>
             )}
             <>
               {!clientChat && !brokersOnly && <CommunityChatThreads search={search} onSelect={() => setSelectedVoterId(null)} />}
@@ -1686,19 +1748,22 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                   </div>
                 </div>}
                 {chatDraft && usingDraftId === chatDraft.id && <p className="mb-2 text-xs text-primary">התשובה של ריטה בתיבת הכתיבה. אפשר לערוך, לצרף קובץ ולשלוח לאחר אישור.</p>}
-                <div className="relative flex items-center gap-2">
+                <div className="relative flex items-center gap-2"
+                  onDragOver={(e) => { if (sendChannel !== 'sms' && e.dataTransfer.types.includes('Files')) e.preventDefault(); }}
+                  onDrop={(e) => { if (sendChannel === 'sms' || !e.dataTransfer.files.length) return; e.preventDefault(); handleAttachmentSelect(e.dataTransfer.files); }}>
                   <input
                     ref={attachmentInputRef}
                     type="file"
                     accept={attachmentAccept}
                     className="hidden"
-                    onChange={(e) => handleAttachmentSelect(e.target.files?.[0])}
+                    multiple
+                    onChange={(e) => { handleAttachmentSelect(e.target.files); e.target.value = ''; }}
                   />
                   <div className="flex min-h-[53px] min-w-0 flex-1 items-center gap-0.5 rounded-[26px] bg-whatsapp-bubble-in px-1.5 shadow-xs">
                     <ChatMessageInput
                       key={selectedVoterId}
                       aria-label="תוכן ההודעה"
-                      placeholder={attachment ? `מצורף: ${attachment.name}` : contactName ? `הקלד הודעה ל${contactName}` : 'הקלד הודעה...'}
+                      placeholder={attachments.length > 1 ? `מצורפים ${attachments.length} קבצים` : attachment ? `מצורף: ${attachment.name}` : contactName ? `הקלד הודעה ל${contactName}` : 'הקלד הודעה...'}
                       value={newMessage}
                       onChange={(e) => setNewMessage(e.target.value)}
                       onText={text => setNewMessage(current => current ? `${current} ${text}` : text)}
@@ -1708,12 +1773,12 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                     {attachment && <button
                       type="button"
                       onClick={() => {
-                        setAttachment(null);
+                        setAttachments([]);
                         if (attachmentInputRef.current) attachmentInputRef.current.value = '';
                       }}
                       className="shrink-0 px-1 text-xs font-medium text-muted-foreground hover:text-foreground"
                     >
-                      {attachment.type.startsWith('audio/') ? 'הסר הקלטה' : 'הסר קובץ'}
+                      {attachments.length > 1 ? 'הסר קבצים' : attachment.type.startsWith('audio/') ? 'הסר הקלטה' : 'הסר קובץ'}
                     </button>}
                     {sendChannel !== 'sms' && <button
                       type="button"
