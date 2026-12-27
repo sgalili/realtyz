@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { RITA_VOICE_SALES_KNOWLEDGE } from '../../supabase/functions/_shared/ritaPlatformKnowledge';
 
 export const RITA_DEFAULT_AGENCY = 'TORAFF';
 export const RITA_DEFAULT_VOICE = 't1FxSQNdBrLMfytJMHmg';
@@ -152,7 +153,8 @@ export function buildRitaDynamicVariables(input: {
     property_id: String(input.property && 'property_id' in input.property ? input.property.property_id : ''),
     property_context: input.property ?? {},
     source: input.source,
-    custom_instructions: String(input.instructions ?? '').trim(),
+    // Brokers and general callers ask about price and competitors: the same approved facts as the chat, said aloud.
+    custom_instructions: [String(input.instructions ?? '').trim(), input.callRole === 'property_lead' ? '' : RITA_VOICE_SALES_KNOWLEDGE].filter(Boolean).join('\n\n'),
   };
 }
 
