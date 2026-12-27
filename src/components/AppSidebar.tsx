@@ -363,8 +363,6 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
   return (
     <Sidebar collapsible="offcanvas" className="realtyz-premium-sidebar border-l border-r-0 border-sidebar-border" side="right">
       <SidebarContent className="realtyz-sidebar-menu gap-0 pt-3">
-        {/* Top left corner: an X that closes the side menu. */}
-        {!collapsed && !recording && <div className="-mt-2 mb-1 flex px-2"><button type="button" tabIndex={-1} onClick={closeSidebar} aria-label="סגירת התפריט" title="סגירה" className="ms-auto inline-flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground outline-none hover:bg-accent hover:text-foreground"><X className="h-5 w-5" /></button></div>}
         {!collapsed && demo && adminReturn && !recording && <button type="button" onClick={() => { leaveDemoWorkspace(); window.location.assign(adminReturn); }} className="-mt-3 mb-3 block w-full bg-primary px-3 py-2 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">חזרה לחשבון סופר אדמין</button>}
         {/* Demo bar: soft orange, with a clear exit back to the visitor home page. */}
         {!collapsed && demo && !recording && <div className={`${adminReturn ? '' : '-mt-3'} mb-3 flex w-full items-center justify-between gap-2 bg-orange-100 px-3 py-[7px] text-sm font-semibold text-orange-900`}><span>אתם צופים במרחב הדגמה</span><a href="/" onClick={leaveDemoWorkspace} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-orange-900 underline-offset-4 hover:bg-orange-200 hover:underline" aria-label="יציאה ממרחב ההדגמה וחזרה לדף הבית">יציאה<ArrowLeft className="h-4 w-4" aria-hidden="true" /></a></div>}
