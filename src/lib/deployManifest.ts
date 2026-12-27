@@ -125,6 +125,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261225400000_demo_found_listings', what: 'דמו: 6 נכסים שמצאתי לדוגמה' },
   { name: '20261226500000_broker_call_tap_consent', what: 'הכפתור "איך אני נשמעת?" מתקשר למתווך כמו "כן"' },
   { name: '20261227100000_stuck_calls_and_stall_retro', what: 'שיחות תזכורת שנתקעו יוצאות, ופולו אפ מאושר ל 24 שיחות שנעצרו' },
+  { name: '20261227200000_auto_match_rounds', what: 'התאמות אוטומטיות 3 פעמים ביום, זיכרון נכסים שנשלחו או נדחו, ושעות הסריקה 9, 13 ו 18' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */
@@ -175,7 +176,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-25a' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-27a' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-27c' },
   { name: 'wa-group-discovery', rev: '2026-12-20h' },
 );
 
