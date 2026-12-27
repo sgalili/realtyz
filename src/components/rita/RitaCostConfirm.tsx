@@ -2,6 +2,7 @@ import type { ReactNode } from 'react';
 import { Loader2, Mic, MicOff, PhoneOff, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
+import ritaAvatar from '@/assets/rita-avatar.jpg';
 
 const credits = (value: number) => value.toLocaleString('he-IL', { maximumFractionDigits: 2 });
 
@@ -41,12 +42,13 @@ export function RitaVoiceLiveBar({ state, speaking, muted, seconds, pricePerMinu
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   const live = state === 'live';
   return (
-    <div dir="rtl" role="status" aria-live="polite" className="flex items-center gap-2 rounded-full border border-primary/20 bg-gradient-to-l from-primary/10 via-card to-primary/5 py-1.5 pe-1.5 ps-2 text-xs shadow-sm">
+    <div dir="rtl" role="status" aria-live="polite" className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pe-1.5 ps-2 text-xs text-foreground shadow-sm">
+      {/* Rita's photo; a soft green ring pulses only while she speaks. */}
       <span className="relative flex h-8 w-8 shrink-0 items-center justify-center">
-        {live && <span className={cn('absolute inset-0 rounded-full bg-primary/30', speaking ? 'animate-ping' : 'animate-pulse')} />}
-        <span className={cn('relative h-6 w-6 rounded-full bg-gradient-to-br from-primary to-sky-400 transition-transform duration-300', live && speaking && 'scale-110')} />
+        {live && speaking && <span className="absolute inset-0 rounded-full bg-social-whatsapp/40 animate-ping" />}
+        <img src={ritaAvatar} alt="ריטה" className={cn('relative h-8 w-8 rounded-full object-cover ring-2 transition-all duration-300', live && speaking ? 'ring-social-whatsapp' : 'ring-transparent')} />
       </span>
-      <span className="min-w-0 flex-1 truncate font-semibold">{state === 'connecting' ? 'מתחברת לריטה…' : state === 'ending' ? 'מסיימת…' : speaking ? 'ריטה מדברת' : muted ? 'המיקרופון מושתק' : 'ריטה מקשיבה'}</span>
+      <span className="min-w-[5.5rem] flex-1 truncate font-semibold text-foreground">{state === 'connecting' ? 'מתחברת לריטה…' : state === 'ending' ? 'מסיימת…' : speaking ? 'ריטה מדברת' : muted ? 'המיקרופון מושתק' : 'ריטה מקשיבה'}</span>
       {live && <span className="shrink-0 tabular-nums text-muted-foreground">{clock}</span>}
       {live && pricePerMinute != null && <CreditsMeter value={(seconds * pricePerMinute) / 60} className="text-rita-semi" />}
       {live && onMute && (

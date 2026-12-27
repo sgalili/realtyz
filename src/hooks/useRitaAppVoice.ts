@@ -1,3 +1,4 @@
+import { allowedAudioContextConstructor } from '@/lib/silentMode';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
@@ -41,7 +42,8 @@ const stopTimer = () => { if (g.timer) window.clearInterval(g.timer); g.timer = 
 let audioCtx: AudioContext | null = null;
 function unlockAudio() {
   try {
-    const Ctx = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+    // The app's silent mode blocks every page AudioContext; the call the user started uses the real one.
+    const Ctx = allowedAudioContextConstructor();
     if (Ctx) { audioCtx ??= new Ctx(); void audioCtx.resume().catch(() => undefined); const b = audioCtx.createBuffer(1, 1, 22050); const src = audioCtx.createBufferSource(); src.buffer = b; src.connect(audioCtx.destination); src.start(0); }
     const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
     void a.play().catch(() => undefined);
@@ -89,11 +91,13 @@ function unmuteMedia() {
 }
 /** Notes every AudioContext opened while the call starts, so a blocked one can be resumed on the next tap. */
 function trackLibraryContexts<T>(run: () => Promise<T>): Promise<T> {
-  const Original = window.AudioContext;
-  if (!Original) return run();
-  const Tracked = class extends Original { constructor(options?: AudioContextOptions) { super(options); libraryContexts.add(this); } };
+  const Current = window.AudioContext;
+  const Real = allowedAudioContextConstructor();
+  if (!Current || !Real) return run();
+  // The library opens its contexts from the real constructor while the call starts (silent mode would keep them suspended).
+  const Tracked = class extends Real { constructor(options?: AudioContextOptions) { super(options); libraryContexts.add(this); } };
   window.AudioContext = Tracked as typeof AudioContext;
-  return run().finally(() => { if (window.AudioContext === Tracked) window.AudioContext = Original; });
+  return run().finally(() => { if (window.AudioContext === Tracked) window.AudioContext = Current; });
 }
 let tapUnmute: (() => void) | null = null;
 const dropTapUnmute = () => { if (tapUnmute) document.removeEventListener('pointerdown', tapUnmute, true); tapUnmute = null; };
