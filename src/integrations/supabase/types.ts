@@ -1826,6 +1826,7 @@ export type Database = {
           created_by: string
           error: string | null
           id: string
+          send_after: string | null
           status: string
           updated_at: string
         }
@@ -1838,6 +1839,7 @@ export type Database = {
           created_by: string
           error?: string | null
           id?: string
+          send_after?: string | null
           status?: string
           updated_at?: string
         }
@@ -1849,8 +1851,49 @@ export type Database = {
           created_by?: string
           error?: string | null
           id?: string
+          send_after?: string | null
           status?: string
           updated_at?: string
+        }
+        Relationships: []
+      }
+      broker_invite_schedules: {
+        Row: {
+          active: boolean
+          channel: string
+          created_at: string
+          created_by: string
+          daily_count: number
+          end_minute: number
+          id: string
+          last_run_on: string | null
+          start_minute: number
+          weekdays: number[]
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          channel?: string
+          created_at?: string
+          created_by: string
+          daily_count: number
+          end_minute: number
+          id?: string
+          last_run_on?: string | null
+          start_minute: number
+          weekdays?: number[]
+        }
+        Update: {
+          active?: boolean
+          channel?: string
+          created_at?: string
+          created_by?: string
+          daily_count?: number
+          end_minute?: number
+          id?: string
+          last_run_on?: string | null
+          start_minute?: number
+          weekdays?: number[]
         }
         Relationships: []
       }
@@ -15980,7 +16023,7 @@ export type Database = {
         }
       }
       claim_broker_invite_queue: {
-        Args: { _channel: string; _limit: number }
+        Args: { _channel: string; _limit: number; _timed_only?: boolean }
         Returns: {
           broker_id: string
           created_by: string
