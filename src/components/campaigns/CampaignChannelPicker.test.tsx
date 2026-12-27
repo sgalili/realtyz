@@ -53,7 +53,7 @@ it.each([{ id: 'facebook', label: 'פייסבוק' }, { id: 'instagram', label: 
   const listener = vi.fn();
   window.addEventListener(INVENTORY_TOOL_EVENT, listener);
   const onSelect = vi.fn();
-  render(<CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} />);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} /></QueryClientProvider>);
   fireEvent.click(screen.getByRole('button', { name: `בחירת ${label}` }));
   expect(listener).not.toHaveBeenCalled();
   expect(onSelect).toHaveBeenCalledExactlyOnceWith(id);
@@ -62,7 +62,7 @@ it.each([{ id: 'facebook', label: 'פייסבוק' }, { id: 'instagram', label: 
 
 it('does not select a sending channel when opening monitoring', () => {
   const onSelect = vi.fn();
-  render(<CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} />);
+  render(<QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><CampaignChannelPicker selected={null} onSelect={onSelect} onBack={() => {}} /></QueryClientProvider>);
   const link = screen.getByRole('link', { name: 'ניטור והתערבות בקבוצות' });
   link.addEventListener('click', event => event.preventDefault());
   fireEvent.click(link);
