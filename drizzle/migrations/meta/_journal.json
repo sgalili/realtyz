@@ -4719,6 +4719,13 @@
       "when": 1798401997270,
       "tag": "0672_personal_wa_blocked_groups",
       "breakpoints": true
+    },
+    {
+      "idx": 673,
+      "version": "7",
+      "when": 1798406692679,
+      "tag": "0673_broker_call_phone_consent",
+      "breakpoints": true
     }
   ]
 }
