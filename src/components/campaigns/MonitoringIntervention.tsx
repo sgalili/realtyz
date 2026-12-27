@@ -19,8 +19,8 @@ import { usePersonalWaGroupLists } from '@/hooks/usePersonalWaGroupLists';
 import { ListChecks, Users } from 'lucide-react';
 
 const WA_GROUP_VIEWS = [
-  { key: 'discover', label: 'מציאת קבוצות חדשות', icon: Search, color: '#059669' },
   { key: 'monitor', label: 'ניטור והתערבות', icon: Radar, color: '#0284c7' },
+  { key: 'discover', label: 'מציאת קבוצות חדשות', icon: Search, color: '#059669' },
   { key: 'publish', label: 'פרסום לקבוצות', icon: Megaphone, color: '#dc2626' },
 ] as const;
 import { WhatsAppAccountIdentity } from './WhatsAppAccountIdentity';
@@ -88,7 +88,7 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
   const pages = (fb.data?.pages ?? (demo ? [DEMO_FB_PAGE] : [])) as typeof DEMO_FB_PAGE[];
   const activePage = pages.find(page => page.page_id === pageId) ?? pages[0] ?? null;
   const navigate = useNavigate();
-  const [waView, setWaView] = useState<GroupView>('monitor');
+  const [waView, setWaView] = useState<GroupView>(() => { const v = typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('view') : null; return v === 'discover' || v === 'publish' ? v : 'monitor'; });
   const [fbView, setFbView] = useState<GroupView>('monitor');
   const [joinedNow, setJoinedNow] = useState(0);
   const [listName, setListName] = useState('');
@@ -105,7 +105,7 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
     if (joined) params.set('joined', joined);
     if (withJoined && listName.trim()) params.set('saveList', listName.trim().slice(0, 60));
     if (listId) params.set('list', listId);
-    navigate(`/campaigns?${params.toString()}`);
+    navigate(`/campaigns?${params.toString()}`, { state: { returnTo: `/monitoring?view=${waView}` } });
   };
   return <section dir="rtl" className="mx-auto w-full max-w-3xl pb-28 pt-0">
     <Tabs value={tab} onValueChange={value => { setTab(value as 'whatsapp' | 'facebook'); setMenu(null); }} dir="rtl">
@@ -137,7 +137,6 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
         {waView === 'publish' && <div role="group" aria-label="לאילו קבוצות לפרסם?" className="space-y-2">
           <PublishChoice icon={Users} label="כל הקבוצות שלי" onClick={() => void openGroupCampaign()} />
           {groupLists.lists.map(list => <PublishChoice key={list.id} icon={ListChecks} label={list.name} count={list.group_ids.length} onClick={() => void openGroupCampaign(false, list.id)} />)}
-          {groupLists.lists.length === 0 && <p className="px-1 text-sm text-muted-foreground">רשימות קבוצות נשמרות בבחירת הקבוצות בקמפיין או אחרי הצטרפות לקבוצות חדשות.</p>}
         </div>}
         {waView === 'monitor' && <WaGroupKeywordMonitor key={workspace} paused={paused} accountId={resolvedAccountId} onAccountChange={setAccountId} showDiscovery={false} />}
       </TabsContent>

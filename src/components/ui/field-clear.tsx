@@ -15,7 +15,8 @@ export function FieldClearButton({ onClear, className }: { onClear: () => void; 
   return <button type="button" aria-label="ניקוי השדה" title="ניקוי השדה" tabIndex={-1}
     onMouseDown={event => event.preventDefault()}
     onClick={event => { event.stopPropagation(); onClear(); }}
-    className={cn('absolute z-10 grid h-6 w-6 place-items-center rounded-full text-muted-foreground hover:bg-muted hover:text-foreground', className)}>
+    style={{ background: 'transparent', border: 0, boxShadow: 'none', outline: 'none' }}
+    className={cn('absolute z-10 grid h-6 w-6 place-items-center p-0 text-muted-foreground hover:text-foreground', className)}>
     <X className="h-3.5 w-3.5" aria-hidden />
   </button>;
 }

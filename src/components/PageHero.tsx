@@ -313,6 +313,7 @@ function CampaignsHeroAddButton() {
         size="icon"
         variant="ghost"
         onClick={() => { if (origin?.returnTo) { try { window.sessionStorage.removeItem('campaign-return'); } catch { /* optional */ } navigate(origin.returnTo, { state: { restoreScroll: origin.returnScroll ?? 0 } }); } else setSearchParams(newCampaignSearch(), { replace: true }); }}
+        data-origin-return={origin?.returnTo?.startsWith('/monitoring') ? '' : undefined}
         aria-label={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
         title={origin?.returnTo ? 'חזרה' : 'חזרה לבחירת ערוץ'}
         className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"
@@ -589,6 +590,8 @@ export function PageHero() {
     const onClick = (event: MouseEvent) => {
       const back = (event.target as HTMLElement | null)?.closest('button[aria-label^="חזרה"], a[aria-label^="חזרה"]');
       if (!back || !root.contains(back)) return;
+      // Opened from the group monitoring page: back returns straight there, not step by step.
+      if (back.hasAttribute('data-origin-return')) return;
       const step = Array.from(document.querySelectorAll<HTMLElement>('[data-step-back], button[aria-label="לשלב הקודם"]'))
         .find(el => !root.contains(el) && el.offsetParent !== null && !(el as HTMLButtonElement).disabled && !el.closest('[role="dialog"]'));
       if (!step) return;

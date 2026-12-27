@@ -4,7 +4,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 import { adminClient, requireCaller, canAccessWorkspace } from '../_shared/authz.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 import { extractInviteCodes, contextAround, discoveryQueries, parseInvitePage, discoverySearchQuota, DISCOVERY_OPENS_PER_DAY, cleanSearchTerms, fallbackTerms } from '../_shared/waGroupDiscovery.ts';
-reportDeployed('wa-group-discovery', '2026-12-20h');
+reportDeployed('wa-group-discovery', '2026-12-28a');
 
 // Finds public WhatsApp groups by the user's keywords and suggests them. It never joins a group by itself:
 // the user taps to open each invitation in their own WhatsApp, a few a day, so their number is not put at risk.
@@ -27,7 +27,7 @@ async function search(query: string): Promise<Hit[]> {
   try {
     const r = await fetch('https://api.firecrawl.dev/v2/search', {
       method: 'POST', headers: { Authorization: `Bearer ${FIRECRAWL_API_KEY}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ query, limit: 10, lang: 'he', country: 'il', scrapeOptions: { formats: ['markdown'], onlyMainContent: false } }),
+      body: JSON.stringify({ query, limit: 30, lang: 'he', country: 'il', scrapeOptions: { formats: ['markdown'], onlyMainContent: false } }),
       signal: AbortSignal.timeout(45000),
     });
     if (!r.ok) { console.warn('[wa-group-discovery] search', r.status); return []; }
@@ -139,11 +139,14 @@ Deno.serve(async req => {
     // Already decided ones (joined or dismissed) are not suggested again.
     const { data: known } = candidates.length ? await admin.from('wa_group_discoveries').select('invite_code,status').eq('workspace_owner_id', input.workspace).in('invite_code', candidates.map(c => c.code)) : { data: [] };
     const decided = new Set((known ?? []).filter(k => k.status !== 'suggested').map(k => k.invite_code));
-    const pending = candidates.filter(c => !decided.has(c.code)).slice(0, 40);
-    // Each invitation page is read for the real name and photo; links that no longer work are dropped.
-    const pages = await Promise.all(pending.map(c => invitePage(c.code)));
+    // Up to 300 per search: invitation pages are read 25 at a time, and Rita judges them 40 at a time in parallel.
+    const pending = candidates.filter(c => !decided.has(c.code)).slice(0, 300);
+    const pages: Awaited<ReturnType<typeof invitePage>>[] = [];
+    for (let i = 0; i < pending.length; i += 25) pages.push(...await Promise.all(pending.slice(i, i + 25).map(c => invitePage(c.code))));
     const fresh = pending.map((c, i) => ({ ...c, ...pages[i] })).filter(c => c.name || c.photo || !pages.every(p => !p.name && !p.photo));
-    const judged = await judge(fresh, input.query, keywords, area);
+    const chunks: Candidate[][] = [];
+    for (let i = 0; i < fresh.length; i += 40) chunks.push(fresh.slice(i, i + 40));
+    const judged = (await Promise.all(chunks.map(c => judge(c, input.query, keywords, area)))).flat();
     const rows = judged.filter(j => j.score >= 30).map(j => { const c = fresh.find(x => x.code === j.code)!; return {
       workspace_owner_id: input.workspace, found_by: who.userId, invite_code: j.code, title: j.title || null, reason: j.reason || null, score: j.score,
       description: j.description || null, member_count: j.members, photo_url: c.photo, search_query: input.query, keyword_fit: j.fit,
