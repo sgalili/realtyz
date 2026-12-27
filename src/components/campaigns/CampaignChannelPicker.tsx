@@ -9,6 +9,9 @@ import { inventoryToolLocked, showInventoryComingSoon } from '@/lib/inventoryCol
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { Link } from '@tanstack/react-router';
 import { campaignChannelListUrl, type CampaignChannelId } from '@/lib/campaignChannels';
+import { useQuery } from '@tanstack/react-query';
+import { supabase } from '@/integrations/supabase/client';
+import { useActiveWorkspaceOwnerId } from '@/hooks/useWorkspace';
 
 /** The arrow head alone (no shaft), light grey, like the tasks tiles. */
 const ArrowHead = ({ className = '' }: { className?: string }) => <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.5} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden><path d="M14 6l-6 6 6 6" /></svg>;
@@ -60,6 +63,14 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
     const planned = (sidebarCounts as { campaignScheduled?: Record<string, number> } | undefined)?.campaignScheduled;
     return keys.reduce((sum, k) => sum + (live?.[k] ?? 0) + (planned?.[k] ?? 0), 0);
   };
+  // The monitoring tile shows its active monitors the same way the channels show their campaigns.
+  const ws = useActiveWorkspaceOwnerId();
+  const { data: monitors = 0 } = useQuery({
+    queryKey: ['campaign-tile-monitors', ws],
+    enabled: !!ws,
+    staleTime: 60_000,
+    queryFn: async () => { const { count } = await supabase.from('fb_monitor_rules').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', ws!).eq('enabled', true); return count ?? 0; },
+  });
   const channel = DISTRIBUTION_CHANNELS.find((item) => item.id === selected);
   const [heroHost, setHeroHost] = useState<HTMLElement | null>(null);
   useEffect(() => { setHeroHost(document.getElementById('campaign-hero-back')); }, []);
@@ -84,7 +95,7 @@ export function CampaignChannelPicker({ selected, onSelect, onBack, backLabel = 
             </Link>; })()}
           <button type="button" onClick={() => { if (!showInventoryComingSoon(item.id)) onSelect(item.id); }} aria-label={`קמפיין ${item.label} חדש`} title={`קמפיין ${item.label} חדש`} className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full after:absolute after:-inset-2 after:content-[''] hover:opacity-80"><TonePlus tone={item.id} /></button></div>;
         })}
-        <div className="relative"><Button asChild variant="outline" className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות בקבוצות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות בקבוצות</span></Link></Button><Link to="/monitoring" aria-label="ניטור חדש בקבוצות" title="ניטור חדש בקבוצות" className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full after:absolute after:-inset-2 after:content-[''] hover:opacity-80"><TonePlus tone="monitoring" /></Link></div>
+        <div className="relative"><Button asChild variant="outline" className="group relative h-auto min-h-36 w-full flex-col gap-3 whitespace-normal rounded-lg border-border bg-card p-4 text-center hover:border-primary hover:bg-accent [&_svg]:size-7"><Link to="/monitoring" aria-label="ניטור והתערבות בקבוצות"><span className="flex items-center gap-3"><BrandLogo platform="whatsapp" className="h-7 w-7" /><BrandLogo platform="facebook" className="h-7 w-7" /></span><span className="text-base font-semibold">ניטור והתערבות בקבוצות</span></Link></Button>{monitors > 0 && <Link to="/monitoring" aria-label="הניטורים הפעילים" title="הניטורים הפעילים" className="absolute left-2 top-1.5 flex items-center gap-0.5 text-xs font-semibold tabular-nums text-foreground/80 hover:underline">{monitors === 1 ? 'ניטור אחד' : `${monitors.toLocaleString('he-IL')} ניטורים`}<ArrowHead className="h-3.5 w-3.5 text-gray-400" /></Link>}<Link to="/monitoring" aria-label="ניטור חדש בקבוצות" title="ניטור חדש בקבוצות" className="absolute right-1.5 top-1.5 flex h-5 w-5 items-center justify-center rounded-full after:absolute after:-inset-2 after:content-[''] hover:opacity-80"><TonePlus tone="monitoring" /></Link></div>
       </div>}
     </section>
   );
