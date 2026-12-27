@@ -59,6 +59,8 @@ import { PersonalWaAccountSelector } from './PersonalWaAccountSelector';
 import { isPersonalWaAccountUsable, planPersonalWaAccountTargets } from '@/lib/personalWhatsAppAccounts';
 import { useSearchParams } from '@/lib/router-compat';
 import { usePersonalWaGroupLists } from '@/hooks/usePersonalWaGroupLists';
+import { watermarkImageFile } from '@/lib/imageWatermark';
+import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
 
 export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct, onSourceChange, backRequest = 0, onStepChange, newCampaignEntry = false, onLaunched }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void; backRequest?: number; onStepChange?: (step: number) => void; newCampaignEntry?: boolean; /** Called once a launch is accepted, with its first batch, to open the campaigns view on its card. */ onLaunched?: (batch: string) => void }) {
   const { user } = useAuth();
@@ -117,6 +119,16 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [actions, setActions] = useState({ ...emptyWhatsAppActions });
   const [media, setMedia] = useState<WaCampaignMedia | undefined>();
   const [mediaPreview, setMediaPreview] = useState<string | null>(null);
+  const [mediaFull, setMediaFull] = useState(false);
+  const [mediaDeleteAsk, setMediaDeleteAsk] = useState(false);
+  // Back in the browser closes the full-screen media, like every full-screen view.
+  useEffect(() => {
+    if (!mediaFull) return;
+    window.history.pushState({ mediaFull: true }, '');
+    const onPop = () => setMediaFull(false);
+    window.addEventListener('popstate', onPop);
+    return () => { window.removeEventListener('popstate', onPop); if (window.history.state?.mediaFull) window.history.back(); };
+  }, [mediaFull]);
   useEffect(() => () => { if (mediaPreview) URL.revokeObjectURL(mediaPreview); }, [mediaPreview]);
   const [uploading, setUploading] = useState(false);
   const filesRef = useRef<HTMLInputElement>(null);
@@ -353,7 +365,9 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   }, [property?.id, kind, media]);
   async function uploadMedia(input: File) {
     const baseType = input.type.split(';')[0] ?? '';
-    const file = baseType && baseType !== input.type ? new File([input], input.name, { type: baseType }) : input;
+    const typed = baseType && baseType !== input.type ? new File([input], input.name, { type: baseType }) : input;
+    // Every image that leaves the system carries the TORAFF watermark.
+    const file = await watermarkImageFile(typed, typed.name) as File;
     const problem = waMediaProblem(file.type, file.size, kind === 'status');
     if (!user || problem) { toast.error(problem ?? 'יש להתחבר מחדש'); return; }
     setUploading(true);
@@ -718,11 +732,13 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       {step === 0 && audienceUi}
       {step === 1 && source && (kind === 'status' ? storyAudienceUi : recipientsUi)}
       <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker recordedContentReady={!!media?.mime.startsWith('audio/')} key={`${draftKey}:${pickerReset}`} attachments={media && !media.mime.startsWith('audio/') ? <div className="flex flex-row-reverse items-end gap-1.5" dir="ltr">
-        <div className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted" title={media.name}>
+        <div className="relative h-14 w-14 shrink-0">
+          <button type="button" aria-label={`פתיחת ${media.name} במסך מלא`} title={media.name} className="block h-full w-full overflow-hidden rounded-lg border border-border bg-muted" onClick={() => setMediaFull(true)}>
           {mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="h-full w-full object-cover" />}
           {mediaPreview && media.mime.startsWith('video/') && <><video src={mediaPreview} muted playsInline preload="metadata" className="h-full w-full object-cover" /><span className="absolute inset-0 flex items-center justify-center"><Play className="h-5 w-5 fill-white text-white drop-shadow" aria-hidden /></span></>}
           {(!mediaPreview || !(media.mime.startsWith('image/') || media.mime.startsWith('video/'))) && <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 p-1 text-[10px] text-muted-foreground"><Paperclip className="h-4 w-4" aria-hidden /><span className="w-full truncate text-center">{media.name}</span></span>}
-          <button type="button" aria-label="הסרת הקובץ" className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white" onClick={() => { setMedia(undefined); setMediaPreview(null); }}><X className="h-3 w-3" /></button>
+          </button>
+          <button type="button" aria-label="מחיקת הקובץ" title="מחיקה" className="absolute left-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white" onClick={() => setMediaDeleteAsk(true)}><Trash2 className="h-3 w-3" /></button>
         </div>
       </div> : undefined} optionSettings={<CampaignFollowupControls value={followup.value} onChange={followup.change} />} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={mode => { setContentChoice(mode); setStep(3); }} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
       {/* Anti spam law: every private campaign message offers removal; a "הסרה" reply stops future campaigns to that contact. */}
@@ -754,6 +770,21 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <input ref={filesRef} type="file" className="sr-only" accept={kind === 'status' ? 'image/jpeg,image/png,image/webp,video/mp4,video/3gpp' : WA_MEDIA_TYPES.join(',')} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadMedia(file); event.target.value = ''; }} />
       {uploading && <p role="status" className="text-muted-foreground">מעלה קובץ…</p>}
       {/* The attached file shows as a small square inside the content box (see attachments below). */}
+      {media && mediaFull && <div role="dialog" aria-modal="true" aria-label={media.name} className="fixed inset-0 z-[100] flex items-center justify-center bg-white p-4" onClick={() => setMediaFull(false)}>
+        <Button type="button" variant="ghost" size="icon" aria-label="סגירה" className="absolute left-3 top-3 h-11 w-11 hover:bg-accent" onClick={() => setMediaFull(false)}><X className="h-6 w-6" /></Button>
+        <div className="flex max-h-full max-w-full items-center justify-center" onClick={event => event.stopPropagation()}>
+          {mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="max-h-[90dvh] max-w-full object-contain" />}
+          {mediaPreview && media.mime.startsWith('video/') && <video src={mediaPreview} controls autoPlay playsInline className="max-h-[90dvh] max-w-full" />}
+          {mediaPreview && media.mime === 'application/pdf' && <iframe src={mediaPreview} title={media.name} className="h-[85dvh] w-[min(900px,92vw)] rounded-md border border-border" />}
+          {(!mediaPreview || !(media.mime.startsWith('image/') || media.mime.startsWith('video/') || media.mime === 'application/pdf')) && <p className="flex items-center gap-2 text-base"><Paperclip className="h-5 w-5" />{media.name}</p>}
+        </div>
+      </div>}
+      <AlertDialog open={mediaDeleteAsk} onOpenChange={setMediaDeleteAsk}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader><AlertDialogTitle>למחוק את הקובץ המצורף?</AlertDialogTitle><AlertDialogDescription>{media?.name}</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel>ביטול</AlertDialogCancel><AlertDialogAction className="text-white" style={{ background: 'hsl(var(--destructive))' }} onClick={() => { setMedia(undefined); setMediaPreview(null); setMediaFull(false); }}>מחיקה</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       {!(discoverOpen && kind === 'group' && step === 1) && <WhatsAppRitaActions settingsOpenRequest={settingsOpenRequest} beforeSettings={<><Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsSheet settingsIcon="gear" settingsTitle="הגדרות קמפיינים בוואטסאפ האישי" settings={<><p className="mb-4 text-sm text-muted-foreground">שעות פעילות וקצב שליחה לכל הקמפיינים בחשבון. אופן הטיפול בתשובות נבחר בכל קמפיין, שיחה ואיש קשר בנפרד.</p>{addAccountCard}{resultError && paused && <Button variant="destructive" className="h-10 px-3 text-sm font-medium" onClick={() => openConfirmation('resume')}>בדיקת החיבור וחידוש השליחה</Button>}{user?.id === workspace && instanceId && user ? <PersonalWaReplyPermissions embedded workspace={workspace} instance={instanceId} user={user.id} onClose={() => {}} deliverySettings={<DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />} /> : <DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />}</>} hint={missingHint} validationErrors={[...(!source && connected ? ['יש לבחור למי שולחים.'] : []), ...(callReady === false ? ['יש להשלים את נושא השיחה והתוכן לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!allAccountRecipientsReady && kind !== 'status' ? [selectionHint] : []), ...(!ownAccountSources ? ['בחירה מרובה זמינה לאנשי הקשר ולקבוצות של כל חשבון ולסטורי בלבד.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ]} sendAction={slideAction} />}
       </>}
 

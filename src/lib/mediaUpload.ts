@@ -1,4 +1,5 @@
 import { supabase } from "@/integrations/supabase/client";
+import { watermarkImageFile } from "@/lib/imageWatermark";
 
 export type MediaKind = "image" | "video" | "audio" | "document" | "other";
 
@@ -38,8 +39,16 @@ export interface UploadMediaInput {
   sourceMetadata?: Record<string, unknown>;
 }
 
+/** Sources that are not shared media (profile photos, licences, signed documents) keep the original image. */
+const NO_WATERMARK_SOURCES = new Set(['avatar', 'profile', 'license', 'signature', 'document', 'whatsapp_zip']);
+
 export async function uploadMediaToLibrary(input: UploadMediaInput) {
   const mime = guessMime(input.fileName, input.mimeType);
+  if (detectMediaKind(input.fileName, mime) === 'image' && !NO_WATERMARK_SOURCES.has(input.source ?? '')) {
+    const raw = input.data instanceof Blob ? input.data : new Blob([input.data instanceof Uint8Array ? new Uint8Array(input.data).buffer : input.data], { type: mime });
+    const marked = await watermarkImageFile(raw.type ? raw : new Blob([raw], { type: mime }), input.fileName);
+    if (marked instanceof File) input = { ...input, data: marked, fileName: marked.name, mimeType: marked.type };
+  }
   const kind = detectMediaKind(input.fileName, mime);
   const safeName = input.fileName.replace(/[^\w.\-]+/g, "_");
   const path = `${input.userId}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}-${safeName}`;

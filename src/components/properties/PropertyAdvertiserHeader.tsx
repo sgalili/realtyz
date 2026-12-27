@@ -101,7 +101,7 @@ function AdvertiserEditor({ value, onChange, hideExclusive }: { value: Advertise
     try {
       const { data: auth } = await supabase.auth.getUser();
       if (!auth.user) { toast.error('יש להתחבר'); return; }
-      const row = await uploadMediaToLibrary({ userId: auth.user.id, fileName: file.name, data: file, mimeType: file.type, source: 'edit_property_upload' });
+      const row = await uploadMediaToLibrary({ userId: auth.user.id, fileName: file.name, data: file, mimeType: file.type, source: 'profile' });
       if (row?.public_url) set(key, row.public_url);
     } catch (e) {
       toast.error(`שגיאת העלאה: ${e instanceof Error ? e.message : String(e)}`);
