@@ -93,7 +93,7 @@ function KeywordTags({ words, fit, onChange }: { words: string[]; fit: Record<st
   return <div className="flex flex-wrap items-center gap-1.5" onClick={e => e.stopPropagation()} onPointerDown={e => e.stopPropagation()}>
     {words.map(w => <span key={w} className="inline-flex items-center gap-1 rounded-full border border-border bg-background py-0.5 pe-1 ps-2 text-xs">
       <span>{w}</span>{fit[w] !== undefined && <span className="font-semibold tabular-nums text-success">{fit[w]}%</span>}
-      {words.length > 1 && <button type="button" aria-label={`הסרת מילת המפתח ${w}`} className="rounded-full p-0.5 text-muted-foreground hover:bg-muted" onClick={() => onChange(words.filter(x => x !== w))}><X className="h-3 w-3" /></button>}
+      {words.length > 1 && <button type="button" aria-label={`הסרת מילת המפתח ${w}`} className="!border-0 !bg-transparent p-0 text-muted-foreground !shadow-none" onClick={() => onChange(words.filter(x => x !== w))}><X className="h-3 w-3" /></button>}
     </span>)}
     {adding
       ? <input autoFocus value={text} maxLength={60} onChange={e => setText(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') add(); if (e.key === 'Escape') { setText(''); setAdding(false); } }} onBlur={add} placeholder="מילת מפתח או תיאור" aria-label="הוספת מילת מפתח" className="h-6 w-36 rounded-full border border-success/50 bg-background px-2 text-xs outline-none" />
@@ -123,7 +123,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   }, [quota.data?.availableAt, workspace, qc]);
   const canSearch = !!quota.data && quota.data.remaining !== 0 && !quota.isError;
   const list = useQuery({ queryKey: key, queryFn: async () => {
-    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,opened_at,source_title,title,reason,description,member_count,photo_url,score,keywords,keyword_fit,search_query,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(80);
+    const { data, error } = await (supabase as any).from('wa_group_discoveries').select('id,invite_code,opened_at,source_title,title,reason,description,member_count,photo_url,score,keywords,keyword_fit,search_query,status').eq('workspace_owner_id', workspace).in('status', ['suggested', 'opened', 'joined']).order('score', { ascending: false }).limit(300);
     if (error) throw error;
     return (data ?? []) as Suggestion[];
   } });
@@ -205,8 +205,12 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
   };
   const rows = list.data ?? [];
   const open = rows.filter(s => s.status !== 'joined');
-  const best = open.filter(s => s.score >= BEST);
-  const maybe = open.filter(s => s.score < BEST);
+  // Ten at first; scrolling near the end shows ten more (up to 300).
+  const [shown, setShown] = useState(10);
+  const visible = open.slice(0, shown);
+  const best = visible.filter(s => s.score >= BEST);
+  const maybe = visible.filter(s => s.score < BEST);
+  const bestTotal = open.filter(s => s.score >= BEST).length;
   const holdStart = (id: string) => { press.current = window.setTimeout(() => { setSelecting(true); setPicked(values => values.includes(id) ? values : [...values, id]); press.current = null; }, 500); };
   const holdEnd = () => { if (press.current) { window.clearTimeout(press.current); press.current = null; } };
 
@@ -235,14 +239,14 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
           {s.member_count ? <span className="inline-flex items-center gap-0.5 text-[11px] text-muted-foreground" title="חברים בקבוצה"><Users className="h-3 w-3" aria-hidden /><span className="tabular-nums">{s.member_count.toLocaleString('he-IL')}</span></span> : null}
         </button>
         <button type="button" className="min-w-0 flex-1 text-right" onClick={view}>
-          <span className="block font-semibold">{name}</span>
+          <span className="block font-semibold leading-snug">{name}</span>
           {phone && <span dir="ltr" className="block text-end text-xs tabular-nums text-muted-foreground">{phone}</span>}
-          <span className="block text-xs font-semibold tabular-nums text-success">{s.score}% התאמה</span>
         </button>
-        {!selecting && <div className="flex shrink-0 items-center gap-1">
-          {s.status !== 'opened' && <Button size="sm" className="h-7 !bg-success px-2.5 text-xs !text-white hover:!bg-success/90" onClick={e => { e.stopPropagation(); void join(s); }}>הצטרפות לקבוצה</Button>}
-          <button type="button" className="rounded-full p-1 text-muted-foreground hover:bg-muted" aria-label="הסרת ההצעה" title="הסרה" onClick={e => { e.stopPropagation(); mark.mutate({ id: s.id, status: 'dismissed' }); }}><X className="h-4 w-4" /></button>
-        </div>}
+        {!selecting && <button type="button" className="shrink-0 !border-0 !bg-transparent p-0.5 text-muted-foreground !shadow-none" aria-label="הסרת ההצעה" title="הסרה" onClick={e => { e.stopPropagation(); mark.mutate({ id: s.id, status: 'dismissed' }); }}><X className="h-4 w-4" /></button>}
+      </div>
+      <div className="mt-1.5 flex items-center justify-between gap-2">
+        <span className="text-xs font-semibold tabular-nums text-success">{s.score}% התאמה</span>
+        {!selecting && s.status !== 'opened' && <button type="button" className="h-7 shrink-0 rounded-full !border-0 px-3 text-xs font-semibold" style={{ background: '#25D366', color: '#fff' }} onClick={e => { e.stopPropagation(); void join(s); }}>הצטרפות לקבוצה</button>}
       </div>
       {(s.description || (s.score < BEST && s.reason && !s.reason.startsWith('נמצא קישור'))) && <button type="button" className="mt-1.5 block w-full text-right" onClick={view}>
         {s.description && <span className="block text-xs text-foreground/80">{decodeName(s.description)}</span>}
@@ -278,7 +282,7 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     const y = Number(window.localStorage.getItem(scrollKey) ?? 0);
     if (y > 0) el.scrollTop = y;
   }, [list.data, scrollKey]);
-  const saveScroll = (e: React.UIEvent<HTMLDivElement>) => { try { window.localStorage.setItem(scrollKey, String(Math.round(e.currentTarget.scrollTop))); } catch { /* private mode */ } };
+  const saveScroll = (e: React.UIEvent<HTMLDivElement>) => { const t = e.currentTarget; if (t.scrollTop + t.clientHeight > t.scrollHeight - 200) setShown(n => Math.min(open.length, n + 10)); try { window.localStorage.setItem(scrollKey, String(Math.round(e.currentTarget.scrollTop))); } catch { /* private mode */ } };
   const next = joinQueue[0];
 
   return <section dir="rtl" aria-label="מציאת קבוצות חדשות" className={inline ? 'space-y-3 rounded-xl border border-emerald-200 bg-emerald-50/40 p-3' : 'space-y-3 rounded-2xl border border-emerald-200 bg-emerald-50/40 p-4 shadow-sm'}>
@@ -290,8 +294,8 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); if (query.trim().length >= 2 && !find.isPending && canSearch) find.mutate(undefined); } }}
           placeholder={focused ? 'מה מחפשים?' : `${example}|`} aria-label="תיאור הקבוצות שמחפשים"
           className="block min-h-12 w-full resize-none overflow-hidden rounded-md border border-input bg-background py-3 pe-11 ps-3 text-base leading-6 outline-none placeholder:text-muted-foreground/50 focus-visible:ring-2 focus-visible:ring-ring" />
-        {voice.isRecording ? <DictationStopButton className="absolute bottom-2 end-2 h-8 w-8" onStop={() => void voice.stop()} /> : <button type="button" aria-label={voice.isRecording ? 'עצירת ההקלטה' : 'הקלטה לטקסט'} title={voice.isRecording ? 'עצירה' : 'דיבור לטקסט'} disabled={voice.isTranscribing || voice.isStarting}
-          onClick={() => void voice.toggle()} className={cn('absolute bottom-2 end-2 inline-flex h-8 w-8 items-center justify-center rounded-full', voice.isRecording ? 'bg-destructive/10 text-destructive' : 'text-slate-600 hover:bg-muted')}>
+        {voice.isRecording ? <DictationStopButton className="absolute bottom-2 end-2 h-8 w-8 !border-0 !bg-transparent !shadow-none" onStop={() => void voice.stop()} /> : <button type="button" aria-label={voice.isRecording ? 'עצירת ההקלטה' : 'הקלטה לטקסט'} title={voice.isRecording ? 'עצירה' : 'דיבור לטקסט'} disabled={voice.isTranscribing || voice.isStarting}
+          onClick={() => void voice.toggle()} className={cn('absolute bottom-2 end-2 inline-flex h-8 w-8 items-center justify-center !border-0 !bg-transparent !shadow-none', voice.isRecording ? 'text-destructive' : 'text-slate-600')}>
           {voice.isTranscribing || voice.isStarting ? <Loader2 className="h-5 w-5 animate-spin" /> : voice.isRecording ? <Square className="h-4 w-4 fill-current" /> : <Mic className="h-5 w-5" />}
         </button>}
       </div>
@@ -308,24 +312,26 @@ export function WaGroupDiscovery({ workspace, inline = false, onJoined }: { work
     </div>
     {find.isPending && <p role="status" className="flex items-center gap-1.5 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" aria-hidden />ריטה מזקקת מילות מפתח ומחפשת קבוצות. זה לוקח עד דקה…</p>}
     {!find.isPending && outcome && <div role="status" className={cn('space-y-1.5 rounded-lg border px-3 py-2 text-sm', outcome.ok ? 'border-success/40 bg-success/5' : 'border-amber-300 bg-amber-50 text-amber-900')}>
-      <div className="flex items-start gap-2"><span className="min-w-0 flex-1">{outcome.text}</span><button type="button" aria-label="סגירה" className="rounded-full p-0.5 text-muted-foreground hover:bg-muted" onClick={() => setOutcome(null)}><X className="h-3.5 w-3.5" /></button></div>
+      <div className="flex items-start gap-2"><span className="min-w-0 flex-1">{outcome.text}</span><button type="button" aria-label="סגירה" className="!border-0 !bg-transparent p-0 text-muted-foreground !shadow-none" onClick={() => setOutcome(null)}><X className="h-3.5 w-3.5" /></button></div>
       {outcome.keywords && outcome.keywords.length > 0 && <p className="text-xs text-muted-foreground">מילות המפתח שחיפשתי: {outcome.keywords.join(' · ')}</p>}
     </div>}
     {next && <div className="flex items-center gap-2 rounded-xl border border-success/40 bg-background p-2 text-sm">
       <span className="min-w-0 flex-1 truncate">הצטרפות {joinQueue.length > 1 ? `(נותרו ${joinQueue.length})` : ''}: {next.title || 'קבוצת וואטסאפ'}</span>
       <Button size="sm" variant="ghost" className="h-8 px-2 text-xs" onClick={() => setJoinQueue([])}>הפסקה</Button>
-      <Button size="sm" className="h-8 bg-success px-3 text-xs text-success-foreground hover:bg-success/90" onClick={() => void join(next).then(ok => { if (ok) setJoinQueue(q => q.slice(1)); else setJoinQueue([]); })}>פתיחה</Button>
+      <Button size="sm" className="h-8 px-3 text-xs" style={{ background: '#25D366', color: '#fff' }} onClick={() => void join(next).then(ok => { if (ok) setJoinQueue(q => q.slice(1)); else setJoinQueue([]); })}>פתיחה</Button>
     </div>}
     <div ref={resultsRef} onScroll={saveScroll} className={cn('space-y-3', inline && 'overflow-y-auto overscroll-contain')}>
+    {!selecting && open.length > 1 && <button type="button" className="text-sm font-semibold text-success" onClick={() => setSelecting(true)}>בחירת כמה קבוצות להצטרפות</button>}
     {selecting && <div className="sticky top-0 z-10 flex items-center gap-2 rounded-xl border bg-background p-2 shadow-sm">
       <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="יציאה מבחירה" onClick={stopSelecting}><X className="h-4 w-4" /></Button>
-      <span className="min-w-0 flex-1 text-sm">נבחרו {picked.length}</span>
+      <Checkbox aria-label="בחירת כל הקבוצות" checked={picked.length > 0 && picked.length === open.length} onCheckedChange={v => setPicked(v === true ? open.map(s => s.id) : [])} />
+      <span className="min-w-0 flex-1 text-sm">נבחרו: <b className="text-success">{picked.length}</b></span>
       <Button size="icon" variant="ghost" className="h-8 w-8" aria-label="מחיקת הנבחרות" title="מחיקה" disabled={!picked.length} onClick={() => void removePicked()}><Trash2 className="h-4 w-4 !text-slate-500" /></Button>
-      <Button size="sm" className="h-8 bg-success px-3 text-xs text-success-foreground hover:bg-success/90" disabled={!picked.length} onClick={() => { setJoinQueue(open.filter(s => picked.includes(s.id))); stopSelecting(); }}>הצטרפות ({picked.length})</Button>
+      <Button size="sm" className="h-8 px-3 text-xs" style={{ background: '#25D366', color: '#fff' }} disabled={!picked.length} onClick={() => { setJoinQueue(open.filter(s => picked.includes(s.id))); stopSelecting(); }}>הצטרפות ({picked.length})</Button>
     </div>}
-    {best.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">הכי מתאימות ({best.length})</h3><ul className="space-y-2">{best.map(card)}</ul></div>}
-    {maybe.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold text-muted-foreground">אולי יתאימו ({maybe.length})</h3><ul className="space-y-2">{maybe.map(card)}</ul></div>}
-    {open.length > 1 && !selecting && <p className="text-xs text-muted-foreground">לחיצה ארוכה על כרטיס לבחירה מרובה.</p>}
+    {best.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold">הכי מתאימות ({bestTotal})</h3><ul className="space-y-2">{best.map(card)}</ul></div>}
+    {maybe.length > 0 && <div className="space-y-2"><h3 className="text-sm font-semibold text-muted-foreground">אולי יתאימו ({open.length - bestTotal})</h3><ul className="space-y-2">{maybe.map(card)}</ul></div>}
+    {shown < open.length && <button type="button" className="w-full py-2 text-sm font-semibold text-success" onClick={() => setShown(n => Math.min(open.length, n + 10))}>עוד {Math.min(10, open.length - shown)} קבוצות</button>}
     </div>
   </section>;
 }

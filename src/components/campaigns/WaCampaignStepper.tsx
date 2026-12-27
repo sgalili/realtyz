@@ -24,7 +24,7 @@ export function WaCampaignStepper({ steps, current, done, onOpen, hints = [], er
             {complete ? <Check className="h-4 w-4" /> : index + 1}
           </Button>
           <span className={`truncate text-[13px] ${active ? 'font-bold text-foreground' : 'text-muted-foreground'}`}>{label}</span>
-          {errors[index] ? <span role="alert" className="-mt-1 max-w-full text-center text-[11px] font-semibold leading-tight text-destructive">({errors[index]})</span> : hints[index] && <span className="-mt-1 max-w-full truncate text-[11px] leading-tight text-muted-foreground">({hints[index]})</span>}
+          {errors[index] ? <span role="alert" className="-mt-1 max-w-full text-center text-[11px] font-semibold leading-tight text-destructive">({errors[index]})</span> : hints[index] && <span className="-mt-1 w-[150%] max-w-[6.5rem] text-center text-[11px] leading-tight text-muted-foreground">({hints[index]})</span>}
         </li>;
       })}
     </ol>

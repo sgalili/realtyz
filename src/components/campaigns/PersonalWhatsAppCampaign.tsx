@@ -11,7 +11,7 @@ import { WaGroupDiscovery, decodeName } from '@/components/social/WaGroupDiscove
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus, ChevronUp, ListPlus, FolderInput } from 'lucide-react';
+import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus, ChevronUp, FolderInput } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { waCampaignStep, waCampaignRequiredReady, waCampaignSwipe, waCampaignCanOpenStep } from '@/lib/waCampaignNavigation';
@@ -19,7 +19,7 @@ import { WA_FEATURES, WaFeatureTile, WaFeatureIcon } from './waFeatureIcons';
 import { WaCampaignStepper } from './WaCampaignStepper';
 import { WaRecipientHeader, WaSelectionFilterChips, CornerClose, type WaSelectionFilter } from './WaRecipientHeader';
 import { WhatsAppScanIcon } from '@/components/leads/cardTools/CardTools';
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { generatePersonalWaVariations } from '@/lib/personalWaVariations.functions';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -752,6 +752,18 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           <WaGroupDiscovery inline workspace={workspace} onJoined={() => void groups.refetch()} />
         </>}
         <WaRecipientHeader feature={kind === 'group' ? 'groups' : 'contacts'} title={kind === 'group' ? 'בחירת קבוצות להפצה' : <>בחירה מ <span className="tabular-nums">{listRows.length.toLocaleString('he-IL')}</span> אנשי קשר</>}
+          row={kind === 'group' ? <>
+            <Select value={archivedOpen ? 'archived' : groupList} onValueChange={value => { if (value === '__new') { setArchivedOpen(false); setGroupList('all'); setListNaming(''); } else if (value === 'archived') { setArchivedOpen(true); setGroupList('all'); } else { setArchivedOpen(false); setGroupList(value); } setListDeleteAsk(false); }}>
+              <SelectTrigger aria-label="רשימת הקבוצות" className="h-11 min-w-0 flex-1 text-base"><SelectValue /></SelectTrigger>
+              <SelectContent dir="rtl">
+                <SelectItem value="all">כל הקבוצות ({mainGroups.length.toLocaleString('he-IL')})</SelectItem>
+                {archivedGroups.length > 0 && <SelectItem value="archived">ארכיון ({archivedGroups.length.toLocaleString('he-IL')})</SelectItem>}
+                {groupLists.lists.map(list => <SelectItem key={list.id} value={list.id}>{list.name} ({list.group_ids.length.toLocaleString('he-IL')})</SelectItem>)}
+                <SelectItem value="__new"><span className="flex items-center gap-1.5 text-success"><Plus className="h-4 w-4" />רשימה חדשה</span></SelectItem>
+              </SelectContent>
+            </Select>
+            {activeGroupList && !listDeleteAsk && <Button type="button" variant="ghost" size="icon" aria-label={`מחיקת הרשימה ${activeGroupList.name}`} title="מחיקת הרשימה" className="h-10 w-10 text-muted-foreground" onClick={() => setListDeleteAsk(true)}><Trash2 className="h-5 w-5" /></Button>}
+          </> : undefined}
           leading={(selected.length > 0 || kind === 'group') ? <div className="flex items-center gap-1">
             {selected.length > 0 && kind !== 'group' && <Checkbox aria-label={kind === 'contact' ? 'בחירת כל אנשי הקשר' : 'בחירת כל הקבוצות'} checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} />}
             {kind === 'group' && !discoverOpen && globeButton}
@@ -769,33 +781,38 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         {((kind === 'group' ? groups : waContacts).isFetching && source !== 'excel' && source !== 'paste') && <p role="status" className="text-sm text-muted-foreground">{kind === 'group' ? 'טעינת קבוצות' : 'טעינת אנשי קשר'}</p>}
         {/* Groups by list: all, archive, or a saved list; the marked groups can be saved as a new list. */}
         {kind === 'group' && <div className="space-y-2">
-          <div className="flex items-center gap-2">
-            <Select value={archivedOpen ? 'archived' : groupList} onValueChange={value => { if (value === '__new') { setArchivedOpen(false); setGroupList('all'); setListNaming(''); } else if (value === 'archived') { setArchivedOpen(true); setGroupList('all'); } else { setArchivedOpen(false); setGroupList(value); } setListDeleteAsk(false); }}>
-              <SelectTrigger aria-label="רשימת הקבוצות" className="h-11 min-w-0 flex-1 text-base"><SelectValue /></SelectTrigger>
-              <SelectContent dir="rtl">
-                <SelectItem value="all">כל הקבוצות ({mainGroups.length.toLocaleString('he-IL')})</SelectItem>
-                {archivedGroups.length > 0 && <SelectItem value="archived">ארכיון ({archivedGroups.length.toLocaleString('he-IL')})</SelectItem>}
-                {groupLists.lists.map(list => <SelectItem key={list.id} value={list.id}>{list.name} ({list.group_ids.length.toLocaleString('he-IL')})</SelectItem>)}
-                <SelectItem value="__new"><span className="flex items-center gap-1.5 text-success"><Plus className="h-4 w-4" />רשימה חדשה</span></SelectItem>
-              </SelectContent>
-            </Select>
-            {activeGroupList && !listDeleteAsk && <Button type="button" variant="ghost" size="icon" aria-label={`מחיקת הרשימה ${activeGroupList.name}`} title="מחיקת הרשימה" className="h-10 w-10 text-muted-foreground" onClick={() => setListDeleteAsk(true)}><Trash2 className="h-5 w-5" /></Button>}
-          </div>
           {activeGroupList && listDeleteAsk && <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><span className="flex-1">למחוק את הרשימה {activeGroupList.name}? הקבוצות עצמן לא נמחקות.</span>
             <Button type="button" variant="ghost" size="icon" aria-label="ביטול" className="h-8 w-8" onClick={() => setListDeleteAsk(false)}><X className="h-4 w-4" /></Button>
             <Button type="button" size="icon" aria-label="אישור מחיקת הרשימה" className="h-8 w-8 text-white" style={{ background: 'hsl(var(--destructive))' }} onClick={() => void groupLists.remove(activeGroupList.id).then(() => { setGroupList('all'); setListDeleteAsk(false); }, error => toast.error(error instanceof Error ? error.message : 'מחיקת הרשימה נכשלה'))}><Check className="h-4 w-4" /></Button></div>}
           {listNaming !== null && <div className="flex items-center gap-2"><Input autoFocus aria-label="שם הרשימה" placeholder="שם הרשימה החדשה" value={listNaming} maxLength={60} onChange={event => setListNaming(event.target.value)} className="h-10 min-w-0 flex-1" />
             <Button type="button" variant="ghost" size="icon" aria-label="ביטול" className="h-10 w-10" onClick={() => setListNaming(null)}><X className="h-4 w-4" /></Button>
-            {listNaming.trim() && selected.length > 0 && <Button type="button" size="icon" aria-label={`שמירת הרשימה עם ${selected.length} קבוצות`} className="h-10 w-10 text-white" style={{ background: 'hsl(var(--success))' }} onClick={() => void groupLists.save(listNaming, selected.filter(id => /@g\.us$/.test(id))).then(() => { toast.success('הרשימה נשמרה'); setListNaming(null); }, error => toast.error(error instanceof Error ? error.message : 'שמירת הרשימה נכשלה'))}><Check className="h-4 w-4" /></Button>}
+            {listNaming.trim() && selected.length > 0 && <Button type="button" size="icon" aria-label={`שמירת הרשימה עם ${selected.length} קבוצות`} className="h-10 w-10 text-white" style={{ background: 'hsl(var(--success))', color: '#fff' }} onClick={() => void groupLists.save(listNaming, selected.filter(id => /@g\.us$/.test(id))).then(() => { toast.success('הרשימה נשמרה'); setListNaming(null); }, error => toast.error(error instanceof Error ? error.message : 'שמירת הרשימה נכשלה'))}><Check className="h-5 w-5" color="#fff" strokeWidth={3} /></Button>}
           </div>}
           {/* Marked groups: select all, the count, and save / move / delete, all in one row (phone too). */}
           {selected.length > 0 && <div className="flex min-w-0 items-center gap-1 border-b border-border pb-1">
             <Checkbox aria-label="בחירת כל הקבוצות" checked={visibleGroupRows.length > 0 && visibleGroupRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...visibleGroupRows.map(row => row.id)])] : values.filter(id => !visibleGroupRows.some(row => row.id === id))); setBatch(null); }} />
-            <span className="min-w-[1.75rem] px-1 text-base font-bold tabular-nums text-success" aria-label={`${selected.length} נבחרו`}>{selected.length.toLocaleString('he-IL')}</span>
+            <span className="px-1 text-sm text-muted-foreground" aria-label={`${selected.length} נבחרו`}>נבחרו: <b className="text-base tabular-nums text-success">{selected.length.toLocaleString('he-IL')}</b></span>
             <span className="flex-1" />
-            <Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm" aria-label="שמירה כרשימה" onClick={() => setListNaming('')}><ListPlus className="h-4 w-4" />שמירה</Button>
-            {groupLists.lists.length > 0 && <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm" aria-label="העברה לרשימה"><FolderInput className="h-4 w-4" />העברה</Button></DropdownMenuTrigger>
-              <DropdownMenuContent align="end">{groupLists.lists.filter(list => list.id !== activeGroupList?.id).map(list => <DropdownMenuItem key={list.id} onSelect={() => void groupLists.setGroups(list.id, [...list.group_ids, ...selected.filter(id => /@g\.us$/.test(id))]).then(() => toast.success(`נוספו לרשימה ${list.name}`), error => toast.error(error instanceof Error ? error.message : 'עדכון הרשימה נכשל'))}>{list.name}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}
+            <Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm" style={{ background: 'transparent', color: 'hsl(var(--foreground))', boxShadow: 'none', border: 0 }} aria-label="רשימה חדשה מהנבחרות" onClick={() => setListNaming('')}><Plus className="h-4 w-4" />רשימה חדשה</Button>
+            {groupLists.lists.length > 0 && <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm" style={{ background: 'transparent', color: 'hsl(var(--foreground))', boxShadow: 'none', border: 0 }} aria-label="הוספה לרשימה"><FolderInput className="h-4 w-4" />העברה</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-72">
+                <div className="px-2 py-1.5"><p className="text-sm font-semibold">הוספה לרשימה</p><p className="text-xs text-muted-foreground">הקבוצות שסימנת נוספות לרשימה שתבחר ונשארות גם במקומן.</p></div>
+                <DropdownMenuSeparator />
+                {groupLists.lists.filter(list => list.id !== activeGroupList?.id).map(list => {
+                  const picked = selected.filter(id => /@g\.us$/.test(id));
+                  const already = picked.filter(id => list.group_ids.includes(id));
+                  const members = list.group_ids.reduce((sum, id) => sum + ((groupDetails.data?.get(id) ?? detailCache.get(id))?.members ?? 0), 0);
+                  const all = picked.length > 0 && already.length === picked.length;
+                  return <DropdownMenuItem key={list.id} className="flex-col items-start gap-0.5" onSelect={() => {
+                    const add = picked.filter(id => !list.group_ids.includes(id));
+                    if (!add.length) { toast.info(`כל הקבוצות שסימנת כבר ברשימה ${list.name}`); return; }
+                    void groupLists.setGroups(list.id, [...list.group_ids, ...add]).then(() => toast.success(`${add.length} קבוצות נוספו לרשימה ${list.name}${already.length ? `. ${already.length} כבר היו בה` : ''}`), error => toast.error(error instanceof Error ? error.message : 'עדכון הרשימה נכשל'));
+                  }}>
+                    <span className="flex w-full items-center gap-1.5 font-semibold">{all && <Check className="h-4 w-4 text-success" />}<span className="min-w-0 flex-1 truncate">{list.name}</span><span className="text-xs font-normal tabular-nums text-muted-foreground">({list.group_ids.length.toLocaleString('he-IL')}) <Users className="inline h-3 w-3" /> {members.toLocaleString('he-IL')}</span></span>
+                    {already.length > 0 && <span className="text-xs text-success">{all ? 'כל הקבוצות שסימנת כבר ברשימה' : `${already.length} מהקבוצות שסימנת כבר ברשימה`}</span>}
+                  </DropdownMenuItem>;
+                })}
+              </DropdownMenuContent></DropdownMenu>}
             <Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm text-destructive" aria-label={activeGroupList ? 'הסרה מהרשימה' : 'מחיקת הקבוצות מהמערכת'} onClick={() => setBulkDeleteAsk(true)}><Trash2 className="h-4 w-4" />מחיקה</Button>
           </div>}
         </div>}
