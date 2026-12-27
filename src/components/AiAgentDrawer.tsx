@@ -759,11 +759,13 @@ ${shareUrl}
   // Sidebar mini chat "clear" button resets this same conversation.
   useEffect(() => {
     const onClear = (event: Event) => {
-      if (scope && (event as CustomEvent<{ scope?: string }>).detail?.scope === scope) void resetChat();
+      const detail = (event as CustomEvent<{ scope?: string; forget?: boolean }>).detail;
+      if (!scope || detail?.scope !== scope) return;
+      if (detail.forget === false) clearKeepMemory(); else void resetChat();
     };
     window.addEventListener('rita:clear', onClear);
     return () => window.removeEventListener('rita:clear', onClear);
-  }, [resetChat, scope]);
+  }, [resetChat, clearKeepMemory, scope]);
 
   return (
     <Sheet open={open} onOpenChange={setOpen}>

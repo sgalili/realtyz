@@ -75,8 +75,8 @@ it('asks before clearing and emits the scoped clear only after confirmation', ()
   fireEvent.click(screen.getByRole('button', { name: 'ביטול' }));
   expect(cleared).not.toHaveBeenCalled();
   fireEvent.click(screen.getByRole('button', { name: 'איפוס ההיסטוריה של השיחה' }));
-  fireEvent.click(screen.getByRole('button', { name: 'אישור' }));
-  expect(cleared.mock.calls[0][0].detail).toEqual({ scope: 'admin:shafi' });
+  fireEvent.click(screen.getByRole('button', { name: 'ניקוי' }));
+  expect(cleared.mock.calls[0][0].detail).toEqual({ scope: 'admin:shafi', forget: false });
   window.removeEventListener('rita:clear', cleared);
 });
 it('grows the conversation upward when the divider is dragged', () => {

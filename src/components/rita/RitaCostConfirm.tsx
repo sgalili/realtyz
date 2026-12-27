@@ -8,14 +8,14 @@ const credits = (value: number) => value.toLocaleString('he-IL', { maximumFracti
 
 /** Short inline approval before any action that costs credits: what, how much, one green button. */
 export function RitaCostConfirm({ icon, title, detail, pricePerMinute, actionLabel, busy, disabled, onConfirm, onCancel }: {
-  icon: ReactNode; title: string; detail?: ReactNode; pricePerMinute: number | null | undefined;
+  icon?: ReactNode; title: string; detail?: ReactNode; pricePerMinute: number | null | undefined;
   actionLabel: string; busy?: boolean; disabled?: boolean; onConfirm: () => void; onCancel: () => void;
 }) {
   return (
     <div dir="rtl" role="group" aria-label={title} className="space-y-2 rounded-xl border border-border bg-card px-2.5 py-2 text-xs shadow-sm animate-in fade-in slide-in-from-bottom-1">
       {/* Top: what and how much, in full lines; below: one wide green button. Narrow panels never squeeze the text. */}
       <div className="flex items-start gap-2">
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">{icon}</span>
+        {icon && <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary/10 text-primary">{icon}</span>}
         <span className="min-w-0 flex-1 leading-snug">
           <span className="block font-semibold text-foreground">{title}</span>
           <span className="block text-muted-foreground">{pricePerMinute == null ? 'טוען מחיר…' : `${credits(pricePerMinute)} קרדיטים לדקה`}{detail ? <>. {detail}</> : null}</span>
@@ -42,13 +42,13 @@ export function RitaVoiceLiveBar({ state, speaking, muted, seconds, pricePerMinu
   const clock = `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
   const live = state === 'live';
   return (
-    <div dir="rtl" role="status" aria-live="polite" className="flex items-center gap-2 rounded-full border border-border bg-card py-1.5 pe-1.5 ps-2 text-xs text-foreground shadow-sm">
+    <div dir="rtl" role="status" aria-live="polite" className="flex w-full min-w-0 max-w-full items-center gap-1.5 overflow-hidden rounded-full border border-border bg-card py-1.5 pe-1.5 ps-2 text-xs text-foreground shadow-sm">
       {/* Rita's photo; a soft green ring pulses only while she speaks. */}
       <span className="relative flex h-8 w-8 shrink-0 items-center justify-center">
         {live && speaking && <span className="absolute inset-0 rounded-full bg-social-whatsapp/40 animate-ping" />}
         <img src={ritaAvatar} alt="ריטה" className={cn('relative h-8 w-8 rounded-full object-cover ring-2 transition-all duration-300', live && speaking ? 'ring-social-whatsapp' : 'ring-transparent')} />
       </span>
-      <span className="min-w-[5.5rem] flex-1 truncate font-semibold text-foreground">{state === 'connecting' ? 'מתחברת לריטה…' : state === 'ending' ? 'מסיימת…' : speaking ? 'ריטה מדברת' : muted ? 'המיקרופון מושתק' : 'ריטה מקשיבה'}</span>
+      <span className="min-w-0 flex-1 truncate font-semibold text-foreground">{state === 'connecting' ? 'מתחברת…' : state === 'ending' ? 'מסיימת…' : speaking ? 'מדברת' : muted ? 'מושתק' : 'מקשיבה'}</span>
       {live && <span className="shrink-0 tabular-nums text-muted-foreground">{clock}</span>}
       {live && pricePerMinute != null && <CreditsMeter value={(seconds * pricePerMinute) / 60} className="text-rita-semi" />}
       {live && onMute && (
