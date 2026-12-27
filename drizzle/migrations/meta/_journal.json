@@ -4684,6 +4684,13 @@
       "when": 1798317858324,
       "tag": "0667_broker_call_tap_consent",
       "breakpoints": true
+    },
+    {
+      "idx": 668,
+      "version": "7",
+      "when": 1798336900140,
+      "tag": "0668_stuck_calls_and_stall_retro",
+      "breakpoints": true
     }
   ]
 }

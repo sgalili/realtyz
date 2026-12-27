@@ -12737,6 +12737,46 @@ export type Database = {
           },
         ]
       }
+      rita_stall_retro: {
+        Row: {
+          call_after: string | null
+          call_armed_at: string | null
+          created_at: string
+          error: string | null
+          message_id: string | null
+          send_after: string
+          send_message: boolean
+          sent_at: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          call_after?: string | null
+          call_armed_at?: string | null
+          created_at?: string
+          error?: string | null
+          message_id?: string | null
+          send_after: string
+          send_message?: boolean
+          sent_at?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          call_after?: string | null
+          call_armed_at?: string | null
+          created_at?: string
+          error?: string | null
+          message_id?: string | null
+          send_after?: string
+          send_message?: boolean
+          sent_at?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       rita_team_answers: {
         Row: {
           active: boolean
