@@ -79,7 +79,9 @@ export function BrokerScannerPanel({ prioritySort = 'off', onPrioritySort, filte
   const report = (ok: boolean, text: string) => { setResult({ ok, text }); (ok ? toast.success : toast.error)(text); };
   const act = useMutation({ mutationFn: (body: Record<string, unknown>) => scannerCall(body), onMutate: () => setResult(null), onSuccess: (data, body) => {
     setConfirm(null);
-    if (data.ok === false) report(false, `${reasons[data.reason ?? ''] ?? brokerUserError(data.error ?? data.reason, 'הקו אינו מוכן')}${body.action === 'resume' || body.action === 'test_connection' ? '; הסריקה לא הופעלה' : ''}`);
+    // Names the exact secret to fix in Lovable Cloud (never its value).
+    const missing = (data as { missing?: string[] }).missing ?? [];
+    if (data.ok === false) report(false, `${reasons[data.reason ?? ''] ?? brokerUserError(data.error ?? data.reason, 'הקו אינו מוכן')}${missing.length ? `: יש לבדוק ב Secrets את ${missing.join(', ')}` : ''}${body.action === 'resume' || body.action === 'test_connection' ? '; הסריקה לא הופעלה' : ''}`);
     else if (body.action === 'configure') { setDraft({}); report(true, data.resumed ? 'ההגדרות נשמרו. הסריקה פעילה' : 'ההגדרות נשמרו. ממתין לחיבור מחדש'); }
     else if (body.action === 'test_connection') report(true, s?.enabled && !s.paused ? 'החיבור תקין והקו פעיל' : 'החיבור תקין. הקו עדיין מושהה; לחצו על סמל התקע כדי להפעיל');
     else report(true, body.action === 'pause' ? 'הסריקה הושהתה' : 'הסריקה פעילה');
