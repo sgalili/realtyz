@@ -153,9 +153,11 @@ export const getPersonalWaProfile = createServerFn({ method: 'POST' }).middlewar
   }
   const instance = process.env['GREEN_SCANNER_INSTANCE_ID'] ?? '';
   const token = process.env['GREEN_SCANNER_API_TOKEN'] ?? '';
+  // The scanner instance may live on its own Green server (for example 7107.api.greenapi.com).
+  const scannerBase = (() => { try { const u = new URL(process.env['GREEN_SCANNER_API_BASE'] ?? ''); return u.protocol === 'https:' && /^(?:\d{4}\.)?api\d*\.(?:green-api|greenapi)\.com$/.test(u.hostname) ? u.origin : 'https://api.green-api.com'; } catch { return 'https://api.green-api.com'; } })();
   if (!instance || !token) return { fullName, phone: normalized, avatarUrl: profile?.avatar_url ?? null, photoStatus: 'unavailable' as const };
   const call = async (method: 'getAvatar' | 'getContactInfo') => {
-    const response = await fetch(`https://api.green-api.com/waInstance${encodeURIComponent(instance)}/${method}/${encodeURIComponent(token)}`, {
+    const response = await fetch(`${scannerBase}/waInstance${encodeURIComponent(instance)}/${method}/${encodeURIComponent(token)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ chatId: `${normalized}@c.us` }),
