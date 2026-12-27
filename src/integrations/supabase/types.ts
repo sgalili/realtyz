@@ -10846,6 +10846,37 @@ export type Database = {
         }
         Relationships: []
       }
+      personal_wa_group_lists: {
+        Row: {
+          created_at: string
+          group_ids: string[]
+          id: string
+          instance_id: string
+          name: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          group_ids?: string[]
+          id?: string
+          instance_id: string
+          name: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          group_ids?: string[]
+          id?: string
+          instance_id?: string
+          name?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_link_progress: {
         Row: {
           code_issued_at: string | null
