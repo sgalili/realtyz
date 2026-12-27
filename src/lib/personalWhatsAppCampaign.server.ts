@@ -272,7 +272,7 @@ export async function dispatchPersonalCampaigns(admin: Client, onlyInstance?: st
       }
       // A private contact who asked for removal never gets a campaign; every private campaign message offers removal.
       let outgoing = message;
-      if (kind === 'contact') {
+      if (kind === 'contact' && !/@g\.us$/.test(job['target_ref'])) {
         const tail = phoneTail(job['target_ref']);
         const { data: leads } = await admin.from('leads').select('phone_number').eq('workspace_owner_id', job['workspace_owner_id']).eq('wa_opt_out', true).ilike('phone_number', `%${tail.slice(-4)}%`).limit(200);
         if ((leads ?? []).some(l => phoneTail(l.phone_number) === tail)) throw new Error('opted_out');

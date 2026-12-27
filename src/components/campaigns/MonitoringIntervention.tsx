@@ -8,7 +8,17 @@ import { useAuth } from '@/hooks/useAuth';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { WaGroupKeywordMonitor } from '@/components/social/WaGroupKeywordMonitor';
 import { FbKeywordMonitor } from '@/components/social/FbKeywordMonitor';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Megaphone, Radar, Search, Send } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import { useNavigate } from '@/lib/router-compat';
+import { supabase } from '@/integrations/supabase/client';
+import { WaGroupDiscovery, decodeName } from '@/components/social/WaGroupDiscovery';
+
+const WA_GROUP_VIEWS = [
+  { key: 'discover', label: 'מציאת קבוצות חדשות', icon: Search, color: '#059669' },
+  { key: 'monitor', label: 'ניטור והתערבות', icon: Radar, color: '#0284c7' },
+  { key: 'publish', label: 'פרסום לקבוצות', icon: Megaphone, color: '#dc2626' },
+] as const;
 import { WhatsAppAccountIdentity } from './WhatsAppAccountIdentity';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { BrandLogo } from '@/components/social/BrandLogo';
@@ -73,6 +83,19 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
   const activeAccount = accounts.find(account => account.id === resolvedAccountId);
   const pages = (fb.data?.pages ?? (demo ? [DEMO_FB_PAGE] : [])) as typeof DEMO_FB_PAGE[];
   const activePage = pages.find(page => page.page_id === pageId) ?? pages[0] ?? null;
+  const navigate = useNavigate();
+  const [waView, setWaView] = useState<'discover' | 'monitor'>('monitor');
+  const [joinedNow, setJoinedNow] = useState(0);
+  // Publishing opens the group campaign; after joining, the groups joined today come already marked.
+  const openGroupCampaign = async (withJoined = false) => {
+    let joined = '';
+    if (withJoined && workspace) {
+      const since = new Date(Date.now() - 24 * 3600_000).toISOString();
+      const { data } = await (supabase as any).from('wa_group_discoveries').select('title').eq('workspace_owner_id', workspace).eq('status', 'joined').gte('updated_at', since).limit(30);
+      joined = ((data ?? []) as { title: string | null }[]).map(row => decodeName(row.title) ?? '').filter(Boolean).join('|');
+    }
+    navigate(`/campaigns?channel=whatsapp&wa=personal&kind=group${joined ? `&joined=${encodeURIComponent(joined)}` : ''}`);
+  };
   return <section dir="rtl" className="mx-auto w-full max-w-3xl pb-28 pt-0">
     <Tabs value={tab} onValueChange={value => { setTab(value as 'whatsapp' | 'facebook'); setMenu(null); }} dir="rtl">
       {/* A white band above and below the tabs, so content scrolling under them never shows through. */}
@@ -90,7 +113,21 @@ export function MonitoringIntervention({ defaultTab = 'whatsapp' }: { defaultTab
             : <div role="menu" aria-label="דפי פייסבוק" className="space-y-1">{pages.map(page => <button key={page.page_id} type="button" role="menuitemradio" aria-checked={page.page_id === activePage?.page_id} className={`flex w-full items-center gap-2 rounded-lg p-2 text-right ${page.page_id === activePage?.page_id ? 'bg-muted' : 'hover:bg-muted/60'}`} onClick={() => { setPageId(page.page_id); setMenu(null); }}><PageIdentity page={page} count={1} /></button>)}</div>}
         </div></div></>}
       </div>
-      <TabsContent value="whatsapp" className="pt-6"><WaGroupKeywordMonitor key={workspace} paused={paused} accountId={resolvedAccountId} onAccountChange={setAccountId} /></TabsContent>
+      <TabsContent value="whatsapp" className="space-y-5 pt-4">
+        {/* Three ways in: find new groups, monitor and step in, or publish to groups; all of them end in a group campaign. */}
+        <div role="group" aria-label="מה עושים בקבוצות?" className="grid grid-cols-3 gap-2">
+          {WA_GROUP_VIEWS.map(item => <button key={item.key} type="button" aria-pressed={waView === item.key} onClick={() => item.key === 'publish' ? openGroupCampaign() : setWaView(item.key)}
+            className="flex min-h-[88px] flex-col items-center justify-center gap-2 rounded-xl border-2 px-1 py-2 text-center text-sm font-semibold transition-colors"
+            style={{ borderColor: waView === item.key ? item.color : 'hsl(var(--border))', background: waView === item.key ? `${item.color}14` : 'transparent' }}>
+            <item.icon className="h-7 w-7" style={{ color: item.color }} strokeWidth={1.8} aria-hidden /><span className="leading-tight">{item.label}</span>
+          </button>)}
+        </div>
+        {waView === 'discover' && workspace && <div className="space-y-3">
+          <WaGroupDiscovery workspace={workspace} onJoined={() => setJoinedNow(count => count + 1)} />
+          {joinedNow > 0 && <Button type="button" variant="success" className="h-12 w-full gap-2 text-base" onClick={() => void openGroupCampaign(true)}><Send className="h-5 w-5" />המשך לפרסום בקבוצות שהצטרפתי</Button>}
+        </div>}
+        {waView === 'monitor' && <WaGroupKeywordMonitor key={workspace} paused={paused} accountId={resolvedAccountId} onAccountChange={setAccountId} showDiscovery={false} />}
+      </TabsContent>
       <TabsContent value="facebook" className="pt-6"><FbKeywordMonitor key={workspace} paused={paused} pageId={activePage?.page_id ?? null} /></TabsContent>
     </Tabs>
   </section>;

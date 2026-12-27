@@ -41,6 +41,8 @@ type RootMode = '' | 'free' | 'property' | 'templates' | 'active' | 'drafts' | '
 
 type Props = {
   optionSettings?: ReactNode;
+  /** Small squares of the attached files, shown at the bottom left inside the content box. */
+  attachments?: ReactNode;
   recordedContentReady?: boolean;
   officialRecipientsReady?: boolean;
   slideView?: 'choices' | 'details';
@@ -70,7 +72,7 @@ type Props = {
 const SYSTEM_TEMPLATE = /(otp|verif|auth|code|login|reminder|tour|meeting|call|invitation_to_realestate_brokers|invite|wallet|payment|receipt|dispute|license|integration_test|hello_world|lead_alert|notification)/i;
 
 /** One campaign content menu: property, immutable built-ins, drafts, history and active-session text. */
-export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, onAttachAudio, attachmentDisabled = false, onCallReadinessChange, localDraftKey, slideView, onContentChoice, officialRecipientsReady, optionSettings, recordedContentReady = false }: Props) => {
+export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audience, onBodyChange, property, onPropertyChange, account = 'official', activeConversation = false, onActiveConversationChange, activeBody = '', onActiveBodyChange, destination, onAttachFile, onAttachAudio, attachmentDisabled = false, onCallReadinessChange, localDraftKey, slideView, onContentChoice, officialRecipientsReady, optionSettings, attachments, recordedContentReady = false }: Props) => {
   const ownerId = useActiveWorkspaceOwnerId();
   const { user } = useAuth();
   const historyOwnerId = account === 'personal' ? user?.id : ownerId;
@@ -368,7 +370,8 @@ export const WaTemplatePicker = ({ value, onChange, campaignOnly = false, audien
       {canShowWaContentEditor(rootMode, officialRecipientsReady ?? activeAvailable, !!property) && <>
       <input ref={activeFilesRef} type="file" multiple className="sr-only" onChange={event => { const files = [...(event.target.files ?? [])]; if (files.length) setActiveFiles(rows => [...rows, ...files].slice(0, 10)); event.target.value = ''; }} />
       <div className="wa-content-box relative mx-auto w-full min-w-0 max-w-full">
-        <Textarea emoji={false} ref={messageRef} dir="rtl" rows={account === 'personal' && rootMode === 'free' ? 4 : 5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתוב כאן את ההודעה שלך" aria-label="תוכן ההודעה" className="box-border min-w-0 max-w-full resize-y pb-12 wa-message-content" maxLength={account === 'personal' ? 4000 : 1000} />
+        {attachments && <div className="absolute bottom-2 left-2 z-10">{attachments}</div>}
+        <Textarea emoji={false} ref={messageRef} dir="rtl" rows={account === 'personal' && rootMode === 'free' ? 4 : 5} value={activeBody} onChange={event => { onActiveBodyChange?.(event.target.value); onBodyChange?.(event.target.value); }} placeholder="כתוב כאן את ההודעה שלך" aria-label="תוכן ההודעה" className={`box-border min-w-0 max-w-full resize-y wa-message-content ${attachments ? 'pb-[72px]' : 'pb-12'}`} maxLength={account === 'personal' ? 4000 : 1000} />
         <div dir="rtl" className="wa-input-icons absolute bottom-2 right-2 flex items-center gap-1">
           <ChatEmojiPicker onSelect={emoji => { if (messageRef.current && !updateMessageField(messageRef.current, emoji)) toast.error('אין מספיק מקום בתיבה לאימוג׳י'); }} />
 {account === 'personal' && rootMode === 'free' ? <Button type="button" variant="ghost" size="icon" className="wa-bare-icon h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" disabled={attachmentDisabled} onClick={onAttachFile}><Paperclip className="h-5 w-5 text-[#54656f]/55" /></Button> : account !== 'personal' && officialRecipientsReady === undefined ? <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => { activeFilesRef.current?.removeAttribute('accept'); activeFilesRef.current?.click(); }}><Paperclip className="h-5 w-5 text-[#54656f]/55" /></Button> : null}
