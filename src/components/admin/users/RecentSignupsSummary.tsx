@@ -1,3 +1,4 @@
+import { CreditCoins } from '@/components/icons/CreditCoins';
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ChevronDown, Home, LogIn, MessageCircle, Wallet } from 'lucide-react';
@@ -91,7 +92,7 @@ export function RecentSignupsSummary({ accounts, roleLabel, officeOf, countsOf, 
               <span className="flex items-center gap-1.5 text-sm font-semibold">{isNew && <span className="h-2 w-2 shrink-0 rounded-full bg-primary" aria-label="חדש" />}<span className="truncate">{name}</span><span className="shrink-0 text-xs font-normal text-muted-foreground">{roleLabel(a.id)}</span>
                 {/* Counters: the number on the right, its small icon on the left. */}
                 <span className="ms-auto flex shrink-0 items-center gap-2.5 text-xs font-normal tabular-nums text-muted-foreground">
-                  {balanceOf && <span className="flex items-center gap-0.5" aria-label={`${Math.round(balanceOf(a.id) ?? 0)} קרדיטים בארנק`} title="קרדיטים בארנק">{Math.round(balanceOf(a.id) ?? 0)}<Wallet className="h-3 w-3" aria-hidden /></span>}
+                  {balanceOf && <span className="flex items-center gap-0.5" aria-label={`${Math.round(balanceOf(a.id) ?? 0)} קרדיטים בארנק`} title="קרדיטים בארנק">{Math.round(balanceOf(a.id) ?? 0)}<CreditCoins className="h-3 w-3" aria-hidden /></span>}
                   <span className="flex items-center gap-0.5" aria-label={`${listingsOf(a.id)} נכסים`} title="נכסים">{listingsOf(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
                   <span className="flex items-center gap-0.5" aria-label={`${messagesOf(a.id)} הודעות עם ריטה`} title="הודעות עם ריטה">{messagesOf(a.id)}<MessageCircle className="h-3 w-3" aria-hidden /></span>
                 </span>

@@ -72,6 +72,13 @@ function DigitalSignaturesContent({ owner }: { owner: string | null }) {
   const [deleting, setDeleting] = useState(false);
   const removeDocuments = useServerFn(deleteSentClosingDocuments);
   useEffect(() => { const open = () => setComposerOpen(true); window.addEventListener('signatures:new', open); return () => window.removeEventListener('signatures:new', open); }, []);
+  // From the dashboard's signatures panel: ?new=1 opens a new document, ?filter= opens one of the three counters.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search);
+    const f = params.get('filter');
+    if (f === 'pending' || f === 'signed' || f === 'approved') setFilter(f);
+    if (params.get('new') === '1') setComposerOpen(true);
+  }, []);
   const [openStep, setOpenStep] = useState<number | null>(null);
   const [tourPrefill, setTourPrefill] = useState<{ listingId: string | null; tourId: string | null; tourDate?: string; terms?: string } | null>(null);
   // Rita's "הכנת הסכם סיור לחתימה" link opens here with the client and tour

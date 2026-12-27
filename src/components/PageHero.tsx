@@ -1,3 +1,4 @@
+import { CreditCoins } from '@/components/icons/CreditCoins';
 import { GoogleCalendarHeroButton } from '@/components/calendar/GoogleCalendarHeroButton';
 import { LayoutDashboard, Link2, Pencil, Phone, Upload } from 'lucide-react';
 import { CLIENT_IMPORT_SOURCES } from '@/components/import/ImportSourcesPanel';
@@ -1138,9 +1139,10 @@ function DashboardHeroWallet() {
   return (
     <button type="button" aria-expanded={open} aria-label="יתרת קרדיטים" title="יתרת קרדיטים"
       onClick={() => window.dispatchEvent(new Event('dashboard:toggle-credits'))}
-      className="inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-white transition hover:bg-white/15">
-      <Wallet className="h-6 w-6 shrink-0" strokeWidth={2} aria-hidden />
+      className="-ms-1 inline-flex h-10 items-center gap-1 rounded-full px-1 text-white transition hover:bg-white/15">
+      <CreditCoins className="h-[22px] w-[22px] shrink-0" strokeWidth={2} aria-hidden />
       <span className="text-base font-bold tabular-nums">{credits === undefined ? '·' : credits.toLocaleString('he-IL')}</span>
+      <span className="text-xs font-normal text-white/85">קרדיטים</span>
     </button>
   );
 }

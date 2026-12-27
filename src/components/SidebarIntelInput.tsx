@@ -295,7 +295,7 @@ export function SidebarIntelInput() {
             title="צרף קבצים"
             className="shrink-0 h-8 w-8 flex items-center justify-center text-muted-foreground hover:text-foreground rounded-full transition-colors"
           >
-            <Paperclip className="h-[18px] w-[18px] -rotate-45" />
+            <Paperclip className="h-[18px] w-[18px] -rotate-45 text-[#54656f]/55" />
           </button>
           <div className="relative flex-1 min-w-0">
             {!input && !isFocused && (

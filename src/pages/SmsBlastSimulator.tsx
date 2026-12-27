@@ -1,3 +1,4 @@
+import { CreditCoins } from '@/components/icons/CreditCoins';
 import { demoPersonas } from '@/lib/demoIdentities';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
 import { useCampaignFollowup } from '@/hooks/useCampaignFollowup';
@@ -1689,7 +1690,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                         </SelectContent>
                       </Select>
                       {!dedicatedChannel && <>
-                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => attachInputRef.current?.click()}><Paperclip className="h-5 w-5" /></Button>
+                      <Button type="button" variant="ghost" size="icon" className="h-8 w-8" aria-label="צירוף קובץ" title="צירוף קובץ" onClick={() => attachInputRef.current?.click()}><Paperclip className="h-5 w-5 text-[#54656f]/55" /></Button>
                       <Button type="button" variant={recording ? 'destructive' : 'ghost'} size="icon" className="h-8 w-8" aria-label={recording ? 'עצירת הקלטה' : 'הקלטת הודעה קולית'} title={recording ? 'עצירת הקלטה' : 'הקלטת הודעה קולית'} onClick={recording ? stopRecording : startRecording}>{recording ? <StopCircle className="h-5 w-5" /> : <Mic className="h-5 w-5" />}</Button>
                     </>}</div>
                   </div>
@@ -2100,7 +2101,7 @@ export default function SmsBlastSimulator({ onIvrOpen, dedicatedChannel }: { onI
                 <div className="grid w-full max-w-2xl grid-cols-2 gap-4 sm:grid-cols-4">
                   <SummaryBox icon={<Users className="h-5 w-5 text-primary" />} value={totalRecipients.toLocaleString()} label="נמענים" />
                   <SummaryBox icon={<MessageSquare className="h-5 w-5 text-primary-glow" />} value={selectedChannels.length.toString()} label="ערוצים" />
-                  <SummaryBox icon={<Coins className="h-5 w-5 text-success" />} value={formatCampaignCredits(estimatedCredits)} label="עלות משוערת" />
+                  <SummaryBox icon={<CreditCoins className="h-5 w-5 text-success" />} value={formatCampaignCredits(estimatedCredits)} label="עלות משוערת" />
                   <SummaryBox icon={<Shield className="h-5 w-5 text-warning" />} value={isDemoMode ? 'הדגמה' : 'ייצור'} label="סטטוס" />
                 </div>
               </div>
@@ -2127,7 +2128,7 @@ function CreditBalanceWidget() {
   const { data: prices = [] } = useCampaignPricing();
   const navigate = useNavigate();
   return <Card className="h-fit xl:sticky xl:top-20">
-    <CardHeader><CardTitle className="flex items-center gap-2 text-base"><WalletCards className="h-4 w-4 text-primary" />יתרת קרדיטים</CardTitle></CardHeader>
+    <CardHeader><CardTitle className="flex items-center gap-2 text-base"><CreditCoins className="h-4 w-4 text-primary" />יתרת קרדיטים</CardTitle></CardHeader>
     <CardContent className="space-y-4">
       <p className="text-lg font-bold">{isLoading ? 'טוען…' : isError ? 'היתרה אינה זמינה' : formatCampaignCredits(ilsToCredits(wallet?.balance ?? 0))}</p>
       {['whatsapp', 'sms', 'ivr', 'email'].map((channel) => {

@@ -1,3 +1,4 @@
+import { CreditCoins } from '@/components/icons/CreditCoins';
 import { userStatusKey } from '@/lib/userStatus';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
 import { fetchInviteDelivery } from '@/lib/inviteDelivery';
@@ -1108,7 +1109,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                   <span className={`min-w-0 cursor-pointer truncate text-sm font-bold ${st.name}`} title={st.label} aria-label={`${name}, ${st.label}`}>{name}</span>
                   {!genderSaved[a.id] && !a.gender && <span role="radiogroup" aria-label="מגדר" className="flex shrink-0" onPointerDown={e => e.stopPropagation()} onTouchStart={e => e.stopPropagation()}>{([['male', 'גבר', '\u2642\uFE0E'], ['female', 'אישה', '\u2640\uFE0E']] as const).map(([g, label, icon]) => <span key={g} role="radio" aria-checked={false} tabIndex={0} aria-label={label} title={label} className={`inline-flex h-7 w-7 cursor-pointer items-center justify-center rounded-md text-base hover:bg-accent ${g === 'male' ? 'text-gender-male' : 'text-gender-female'} ${saveGender.isPending ? 'pointer-events-none opacity-50' : ''}`} onClick={e => { e.stopPropagation(); saveGender.mutate({ a, g }); }} onKeyDown={e => { if (e.key === 'Enter') { e.stopPropagation(); saveGender.mutate({ a, g }); } }}>{icon}</span>)}</span>}
                   <span className={`ms-auto flex shrink-0 items-center gap-2.5 text-xs tabular-nums text-muted-foreground me-14`}>
-                    <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<Wallet className="h-3 w-3" aria-hidden /></span>
+                    <span className="flex items-center gap-0.5" title="קרדיטים בארנק" aria-label={`${Math.round(credits)} קרדיטים בארנק`}>{Math.round(credits)}<CreditCoins className="h-3 w-3" aria-hidden /></span>
                     <span className="flex items-center gap-0.5" aria-label={`${ownListings(a.id)} נכסים שהמשתמש העלה, ${importedListings(a.id)} שייבאנו`}>{listingsCount(a.id)}<Home className="h-3 w-3" aria-hidden /></span>
                     {/* Buyers and renters in their own counter; sellers and landlords are covered by the listings (house). */}
                     {buyersOf(a.id) > 0 && <span className="flex items-center gap-0.5" title="קונים ושוכרים" aria-label={`${buyersOf(a.id)} קונים ושוכרים`}>{buyersOf(a.id)}<UserIcon className="h-3 w-3" aria-hidden /></span>}
