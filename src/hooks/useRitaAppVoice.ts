@@ -47,10 +47,53 @@ function unlockAudio() {
     void a.play().catch(() => undefined);
   } catch { /* nothing to unlock */ }
 }
+/**
+ * The browser may still block the call's own <audio> element (it starts after the tap). Rita's voice is therefore also
+ * routed through the AudioContext that was unlocked inside the tap, which stays allowed for the whole call. The element
+ * is kept playing muted only to feed the stream (Chrome delivers WebRTC audio to WebAudio only while an element plays it).
+ */
+const routed = new WeakSet<HTMLAudioElement>();
+const sources: MediaStreamAudioSourceNode[] = [];
+function routeCallAudio(el: HTMLAudioElement) {
+  if (routed.has(el) || !(el.srcObject instanceof MediaStream) || !el.srcObject.getAudioTracks().length) return;
+  if (!audioCtx || audioCtx.state !== 'running') return;
+  try {
+    const node = audioCtx.createMediaStreamSource(el.srcObject);
+    node.connect(audioCtx.destination);
+    sources.push(node); routed.add(el);
+    el.muted = true; void el.play().catch(() => undefined);
+  } catch { /* the element keeps playing on its own */ }
+}
+/** AudioContexts the voice library opens itself (the websocket path) are resumed with ours. */
+const libraryContexts = new Set<AudioContext>();
+let audioWatch: MutationObserver | null = null;
+function watchCallAudio() {
+  if (audioWatch || typeof MutationObserver === 'undefined') return;
+  audioWatch = new MutationObserver(() => document.querySelectorAll('audio').forEach(el => { if (el.srcObject) { routeCallAudio(el); if (!routed.has(el) && (el.paused || el.muted)) { el.muted = false; void el.play().catch(() => undefined); } } }));
+  audioWatch.observe(document.body, { childList: true, subtree: true });
+}
+function stopCallAudio() {
+  audioWatch?.disconnect(); audioWatch = null;
+  for (const node of sources.splice(0)) { try { node.disconnect(); } catch { /* already gone */ } }
+  libraryContexts.clear();
+}
 function unmuteMedia() {
-  // Only live call streams (srcObject); recordings elsewhere on the page are left alone.
-  document.querySelectorAll('audio').forEach(el => { if (el.srcObject && (el.muted || el.paused)) { el.muted = false; void el.play().catch(() => undefined); } });
   void audioCtx?.resume().catch(() => undefined);
+  libraryContexts.forEach(ctx => { void ctx.resume().catch(() => undefined); });
+  // Only live call streams (srcObject); recordings elsewhere on the page are left alone.
+  document.querySelectorAll('audio').forEach(el => {
+    if (!el.srcObject) return;
+    routeCallAudio(el);
+    if (!routed.has(el) && (el.muted || el.paused)) { el.muted = false; void el.play().catch(() => undefined); }
+  });
+}
+/** Notes every AudioContext opened while the call starts, so a blocked one can be resumed on the next tap. */
+function trackLibraryContexts<T>(run: () => Promise<T>): Promise<T> {
+  const Original = window.AudioContext;
+  if (!Original) return run();
+  const Tracked = class extends Original { constructor(options?: AudioContextOptions) { super(options); libraryContexts.add(this); } };
+  window.AudioContext = Tracked as typeof AudioContext;
+  return run().finally(() => { if (window.AudioContext === Tracked) window.AudioContext = Original; });
 }
 let tapUnmute: (() => void) | null = null;
 const dropTapUnmute = () => { if (tapUnmute) document.removeEventListener('pointerdown', tapUnmute, true); tapUnmute = null; };
@@ -58,6 +101,7 @@ const dropTapUnmute = () => { if (tapUnmute) document.removeEventListener('point
 function finish() {
   stopTimer();
   dropTapUnmute();
+  stopCallAudio();
   g.session = null;
   const used = g.startedAt ? Math.round((Date.now() - g.startedAt) / 1000) : 0;
   g.startedAt = 0;
@@ -113,6 +157,7 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean; 
     if (g.store.state !== 'confirm') return;
     if (scope) g.scope = scope;
     unlockAudio();
+    watchCallAudio();
     set({ state: 'connecting', muted: false });
     try {
       const opened = await start({ data: {} });
@@ -135,6 +180,7 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean; 
           set({ seconds: 0 });
           set({ state: 'live' });
           window.setTimeout(() => { g.session?.setVolume?.({ volume: 1 }); unmuteMedia(); }, 300);
+          window.setTimeout(unmuteMedia, 1500);
           dropTapUnmute();
           tapUnmute = () => unmuteMedia();
           document.addEventListener('pointerdown', tapUnmute, true);
@@ -153,7 +199,7 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean; 
       });
       // WebRTC first; if it does not connect within 12 seconds (some phones and networks block it), the same call over a websocket.
       const within = <T,>(p: Promise<T>, ms: number) => Promise.race([p, new Promise<never>((_, reject) => window.setTimeout(() => reject(new Error('voice_timeout')), ms))]);
-      const webrtc = VoiceConversation.startSession({ ...options('webrtc'), conversationToken: opened.token, connectionType: 'webrtc' } as never);
+      const webrtc = trackLibraryContexts(() => VoiceConversation.startSession({ ...options('webrtc'), conversationToken: opened.token, connectionType: 'webrtc' } as never));
       try {
         g.session = await within(webrtc, 12000);
       } catch (first) {
@@ -161,10 +207,11 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean; 
         void webrtc.then(s => s.endSession()).catch(() => undefined);
         if (!opened.signed_url) throw first;
         console.warn('[rita-app-voice] webrtc did not connect, trying websocket', first);
-        g.session = await within(VoiceConversation.startSession({ ...options('websocket'), signedUrl: opened.signed_url, connectionType: 'websocket' } as never), 12000);
+        g.session = await within(trackLibraryContexts(() => VoiceConversation.startSession({ ...options('websocket'), signedUrl: opened.signed_url, connectionType: 'websocket' } as never)), 12000);
       }
     } catch (error) {
       g.session = null;
+      stopCallAudio();
       set({ state: 'idle' });
       toast.error(ritaVoiceErrorMessage(error));
     }
