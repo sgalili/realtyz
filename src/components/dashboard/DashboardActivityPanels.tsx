@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import { formatDistanceToNow } from 'date-fns';
 import { he } from 'date-fns/locale';
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ChevronLeft, Loader2 } from 'lucide-react';
+import { ArrowLeft, CheckCircle2, ChevronLeft, Clock, Loader2, Plus } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
+import { isPendingSignatureStatus, signatureStatusHebrew } from '@/lib/signatureStatus';
 import { cn } from '@/lib/utils';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { fetchRitaLiveHistory, mergeRitaHistory } from '@/lib/ritaLiveHistory';
@@ -243,6 +245,72 @@ export function DashboardCreditsPanel() {
         </div>
       )}
       <button type="button" onClick={topUp} className="h-11 w-full rounded-xl text-sm font-bold" style={{ backgroundColor: '#16a34a', color: '#fff' }}>טעינת קרדיטים</button>
+    </div>
+  );
+}
+
+type SignatureDoc = { id: string; title: string | null; status: string; signer_name: string | null; approved_at: string | null; created_at: string; lead_id: string | null };
+const SIGNATURE_STATUS: Record<string, string> = { draft: 'טיוטה', sent: 'ממתין לחתימה', awaiting_signature: 'ממתין לחתימה', viewed: 'נצפה, טרם נחתם', signed: 'נחתם, ממתין לאישור', expired: 'פג תוקף', cancelled: 'בוטל' };
+
+/** Signatures: the same three counters as the signatures page, the latest documents, and one green button for a new document. */
+export function DashboardSignaturesPanel() {
+  const owner = useActiveWorkspaceOwnerId();
+  const navigate = useNavigate();
+  const { data, isLoading } = useQuery({
+    queryKey: ['dashboard-signatures', owner],
+    enabled: !!owner,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data } = await (supabase.from('closing_documents') as any)
+        .select('id,title,status,signer_name,approved_at,created_at,lead_id')
+        .eq('workspace_owner_id', owner).order('created_at', { ascending: false }).limit(500);
+      return (data ?? []) as SignatureDoc[];
+    },
+  });
+  if (isLoading) return <Loading />;
+  const docs = data ?? [];
+  const counts = {
+    pending: docs.filter(d => isPendingSignatureStatus(d.status)).length,
+    signed: docs.filter(d => d.status === 'signed' && !d.approved_at).length,
+    approved: docs.filter(d => !!d.approved_at).length,
+  };
+  const cubes = [
+    { key: 'pending', label: 'בתהליך', Icon: Clock, color: 'hsl(var(--warning))' },
+    { key: 'signed', label: 'לאישור', Icon: HandSignature, color: 'hsl(var(--signature))' },
+    { key: 'approved', label: 'אושרו', Icon: CheckCircle2, color: 'hsl(var(--success))' },
+  ] as const;
+  return (
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-2">
+        {cubes.map(({ key, label, Icon, color }) => (
+          <button key={key} type="button" onClick={() => navigate(`/signatures?filter=${key}`)}
+            className="flex flex-col items-center gap-0.5 rounded-xl border border-border/70 bg-background px-1 py-2 shadow-sm">
+            <span className="flex items-center gap-1.5"><Icon className="h-5 w-5" style={{ color }} /><span className="text-base font-extrabold tabular-nums" style={{ color }}>{counts[key]}</span></span>
+            <span className="text-xs font-bold">{label}</span>
+          </button>
+        ))}
+      </div>
+      {docs.length > 0 ? (
+        <div className="divide-y divide-border/60">
+          {docs.slice(0, 5).map((d) => {
+            const status = d.approved_at ? 'אושר' : SIGNATURE_STATUS[d.status] ?? signatureStatusHebrew(d.status);
+            return (
+              <button key={d.id} type="button" onClick={() => navigate('/signatures')} className="flex w-full items-center gap-3 py-2.5 text-start">
+                <HandSignature className="h-5 w-5 shrink-0" style={{ color: 'hsl(var(--signature))' }} />
+                <span className="min-w-0 flex-1 truncate text-sm font-semibold">{d.title || 'מסמך'}{d.signer_name ? <span className="font-normal text-muted-foreground"> · {d.signer_name}</span> : null}</span>
+                <span className="shrink-0 text-xs font-semibold" style={{ color: d.approved_at ? 'hsl(var(--success))' : d.status === 'signed' ? 'hsl(var(--signature))' : undefined }}>{status}</span>
+                <span className="hidden shrink-0 whitespace-nowrap text-end text-xs text-muted-foreground sm:inline">{ago(d.created_at)}</span>
+              </button>
+            );
+          })}
+        </div>
+      ) : <Empty text="עדיין לא נשלחו מסמכים לחתימה" />}
+      <div className="flex justify-center">
+        <button type="button" onClick={() => navigate('/signatures?new=1')}
+          className="inline-flex h-10 items-center gap-2 rounded-full px-5 text-sm font-bold text-white shadow-sm" style={{ background: 'hsl(var(--success))' }}>
+          <Plus className="h-4 w-4" />מסמך חדש לחתימה
+        </button>
+      </div>
     </div>
   );
 }

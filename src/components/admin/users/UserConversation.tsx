@@ -367,7 +367,7 @@ export function UserConversationScreen({ userId }: { userId: string }) {
       <ChatComposerField>
         <ChatMessageInput aria-label="תוכן ההודעה" placeholder={attachment ? `מצורף: ${attachment.name}` : person.data?.official ? 'הודעה מהוואטסאפ של ריטה' : 'הודעה בצ׳אט עם ריטה'} value={text} onChange={e => setText(e.target.value)} onText={t => setText(c => c ? `${c} ${t}` : t)} />
         {attachment && <button type="button" aria-label="הסרת הקובץ המצורף" title="הסרת הקובץ המצורף" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setAttachment(null)}><X className="h-5 w-5" /></button>}
-        <button type="button" aria-label="צירוף קובץ" title="צירוף קובץ" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => fileRef.current?.click()}><Paperclip className="h-6 w-6" /></button>
+        <button type="button" aria-label="צירוף קובץ" title="צירוף קובץ" className="grid h-9 w-9 shrink-0 place-items-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => fileRef.current?.click()}><Paperclip className="h-6 w-6 text-[#54656f]/55" /></button>
       </ChatComposerField>
       <ChatAudioButton hasContent={!!text.trim() || !!attachment} pending={reply.isPending} onRecorded={setAttachment} onSend={() => { if (canSend) reply.mutate(); }} className="h-11 w-11 bg-[#00a884] text-white hover:bg-[#008f6f] [&_svg]:!size-5" />
     </ChatComposerForm>}

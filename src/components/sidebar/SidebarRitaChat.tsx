@@ -13,7 +13,7 @@ import { ChatSendButton } from '@/components/chat/ChatComposer';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { useRitaHintPlaceholder } from '@/hooks/useRitaHintPlaceholder';
 import { ritaQuickReplies } from '@/lib/ritaQuickReplies';
-import { RitaUserAvatar, useRitaUserAvatarUrl } from '@/components/rita/RitaUserAvatar';
+import { RitaUserAvatar } from '@/components/rita/RitaUserAvatar';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { DictationStopButton } from '@/components/ui/dictation-stop';
 import { cn } from '@/lib/utils';
@@ -282,7 +282,6 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
   };
 
 
-  const userAvatarUrl = useRitaUserAvatarUrl();
   // Ideas typed into the empty field: what Rita can do now for this broker's account.
   // Only the dashboard's field keeps the typed ideas; the side menu shows ready replies to Rita's question instead.
   const { shown: typedHint, full: fullHint } = useRitaHintPlaceholder(composerOnly && !inputFocused && !text);
@@ -307,10 +306,10 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       {!composerOnly && !inputFocused && !messages.some(m => m.role === 'user') && <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="mb-1.5 shrink-0 rounded-full"><RitaAvatar className="h-8 w-8" /></button>}
       {/* The user's photo sits inside the field, at its start. */}
       <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 pe-1 focus-within:border-primary/50" onBlur={(event) => { const next = event.relatedTarget as HTMLElement | null; if (next && (event.currentTarget.contains(next) || next.closest('[data-radix-popper-content-wrapper]'))) return; setInputFocused(false); }}>
-      {/* While typing, or when there is no profile photo, the field shows the emoji button instead of the photo. */}
-      {!composerOnly && !inputFocused ? null : inputFocused || !userAvatarUrl
+      {/* No profile photo in the field: while it is empty the start holds the attach button, once there is text the emoji button. */}
+      {text.trim()
         ? <span className="mb-1 shrink-0"><ChatEmojiPicker onSelect={(emoji) => { setText(current => current + emoji); window.setTimeout(() => textareaRef.current?.focus(), 0); }} /></span>
-        : <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="מסך מלא" className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></button>}
+        : <button type="button" onClick={() => fileRef.current?.click()} aria-label="צירוף קובץ" title="צירוף קובץ" className="mb-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-muted"><Paperclip className="h-5 w-5 text-[#54656f]/55" /></button>}
       <textarea
         ref={textareaRef}
         value={text}
@@ -327,7 +326,6 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       {composerOnly && !text && !inputFocused && fullHint && <button type="button" onClick={applyHint} aria-label="העברת ההצעה לשדה לעריכה ושליחה" title="לעריכה ושליחה" className="mb-2.5 flex h-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 px-1.5 text-muted-foreground shadow-[0_1px_0_hsl(var(--border))] hover:bg-muted hover:text-foreground active:translate-y-px"><CornerDownLeft className="h-3.5 w-3.5" /></button>}
       {/* Any file goes to Rita through her full window, where it is sent with the next message. */}
       <input ref={fileRef} type="file" multiple className="hidden" onChange={(event) => { const files = event.target.files; if (files?.length) window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true, files: Array.from(files) } })); event.target.value = ''; }} />
-      <button type="button" onClick={() => fileRef.current?.click()} aria-label="צירוף קובץ" title="צירוף קובץ" className="mb-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Paperclip className="h-5 w-5" /></button>
       </div>
       {rec.isRecording || rec.isStarting ? (
         <DictationStopButton className="mb-1" starting={rec.isStarting} onStop={() => { void rec.stop(); }} />

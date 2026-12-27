@@ -47,7 +47,7 @@ import { summarizeWorkspaceTasks, type WorkspaceTaskSummary } from '@/lib/worksp
 import { isClosedTaskStatus } from '@/lib/crmImport';
 import { useScheduledToursCountQuery } from '@/components/dashboard/ScheduledToursCard';
 import { useIncomingLeadsCountQuery } from '@/components/tasks/IncomingLeadsPanel';
-import { DashboardChatsPanel, DashboardCampaignsPanel, DashboardCreditsPanel } from '@/components/dashboard/DashboardActivityPanels';
+import { DashboardChatsPanel, DashboardCampaignsPanel, DashboardCreditsPanel, DashboardSignaturesPanel } from '@/components/dashboard/DashboardActivityPanels';
 
 
 /* ────────────────────────────────────────────────────────────────────
@@ -345,7 +345,7 @@ const RealEstateDashboard = () => {
         <DashboardHomeTiles
           tasks={tasksTotal ?? (taskSummary ? taskSummary.open + (toursCount.data ?? 0) : undefined)}
           credits={walletCredits}
-          panels={{ tasks: <TaskCubes summary={taskSummary} tours={toursCount.data} newClients={newClients.data} />, chats: <DashboardChatsPanel />, campaigns: <DashboardCampaignsPanel />, credits: <DashboardCreditsPanel /> }}
+          panels={{ tasks: <TaskCubes summary={taskSummary} tours={toursCount.data} newClients={newClients.data} />, chats: <DashboardChatsPanel />, campaigns: <DashboardCampaignsPanel />, credits: <DashboardCreditsPanel />, signatures: <DashboardSignaturesPanel /> }}
         />
       </div>
       {/* Rotating tips under the buttons and above the activity list, in a thin light frame; X hides it until the next sign in. */}

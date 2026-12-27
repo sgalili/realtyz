@@ -78,7 +78,7 @@ function Group({ title, entity, tiles, quiet, onOpen }: { title: string; entity:
  * renters, landlords), each opening its own page. Sale, buyers and sellers always show; a group with
  * nothing in it (rentals, found ads) folds into one small chip until it has its first item.
  */
-export function DashboardHomeTiles({ tasks, panels }: { tasks: number | undefined; credits?: number | undefined; panels?: Partial<Record<'tasks' | 'chats' | 'campaigns' | 'credits', ReactNode>> }) {
+export function DashboardHomeTiles({ tasks, panels }: { tasks: number | undefined; credits?: number | undefined; panels?: Partial<Record<'tasks' | 'chats' | 'campaigns' | 'credits' | 'signatures', ReactNode>> }) {
   const [active, setActive] = useState<string | null>(null);
   const navigate = useNavigate();
   const { data: c } = useSidebarCounts();

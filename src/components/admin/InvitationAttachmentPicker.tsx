@@ -64,7 +64,7 @@ export function InvitationAttachmentPicker({ value, onChange, recipientRole, aut
   return <div onDragOver={e => { e.preventDefault(); setDrag(true); }} onDragLeave={() => setDrag(false)} onDrop={e => { e.preventDefault(); setDrag(false); void upload(e.dataTransfer.files?.[0]); }}
     className={compact ? `space-y-2 ${drag ? 'bg-accent' : ''}` : `space-y-2 rounded-md border border-dashed p-3 ${drag ? 'bg-accent' : ''}`}>
     <div className="flex items-center gap-2">
-      {compact ? <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0" disabled={busy} aria-label="הוספת קבצים" title="הוספת קבצים (אפשר גם לגרור לכאן)" onClick={() => input.current?.click()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4" />}</Button> : <Paperclip className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />}
+      {compact ? <Button type="button" size="icon" variant="ghost" className="h-9 w-9 shrink-0" disabled={busy} aria-label="הוספת קבצים" title="הוספת קבצים (אפשר גם לגרור לכאן)" onClick={() => input.current?.click()}>{busy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Paperclip className="h-4 w-4 text-[#54656f]/55" />}</Button> : <Paperclip className="h-4 w-4 shrink-0 text-[#54656f]/55" aria-hidden />}
       <Select value={value ?? 'no-attachment'} onValueChange={v => choose(v === 'no-attachment' ? null : v)}>
         <SelectTrigger aria-label="קובץ מצורף" className="h-10 min-w-0 flex-1"><SelectValue placeholder="ללא קובץ מצורף" /></SelectTrigger>
         <SelectContent dir="rtl" className="w-[var(--radix-select-trigger-width)] min-w-[min(22rem,calc(100vw-2rem))] max-w-[calc(100vw-2rem)]">

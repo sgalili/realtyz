@@ -1,7 +1,6 @@
 import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
 import { shortShareUrl } from '@/lib/shortShareLink';
 import { Table } from '@/components/ui/table';
-import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { ChatDateDivider } from '@/components/inbox/ChatDateDivider';
 import { formatChatTime, shouldShowChatDateDivider } from '@/lib/chatDateDividers';
 import { useState, useRef, useEffect, useCallback, type KeyboardEvent } from 'react';
@@ -18,7 +17,7 @@ import { RITA_PROMPTS, ritaWorkflow } from '@/lib/ritaPrompts';
 import { useHomelyConnection } from '@/hooks/useHomelyConnection';
 import { Sheet, SheetContent, SheetTitle } from '@/components/ui/sheet';
 import { Button } from '@/components/ui/button';
-import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Maximize2, Minimize2, Mic, Plus, Pause, Play, Check, Loader2, MessagesSquare, SquarePen, Eraser } from 'lucide-react';
+import { Database, X, FileText, Paperclip, Globe, MessageCircle, Share2, Copy, Trash2, Send, ArrowUp, Mic, Plus, Pause, Play, Loader2, Eraser } from 'lucide-react';
 import { useRitaThreads } from '@/hooks/useRitaThreads';
 import { RitaThreadsPanel } from '@/components/rita/RitaThreadsPanel';
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
@@ -349,6 +348,12 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   }, [threads]);
   const newThread = useCallback(() => {
     threads.startNew(); setShowThreads(false); setConfirmClear(false);
+    setMessages([]); setInput(''); setPendingAttachments([]);
+  }, [threads]);
+  // Clears the screen and keeps the conversation: Rita still remembers it (earlier conversations are part of her memory).
+  const clearKeepMemory = useCallback(() => {
+    if (threads.supported) threads.startNew();
+    setConfirmClear(false); setShowThreads(false);
     setMessages([]); setInput(''); setPendingAttachments([]);
   }, [threads]);
   const deleteThread = useCallback(async (id: string) => {
@@ -770,30 +775,22 @@ ${shareUrl}
           <RitaAvatar className="h-9 w-9 shrink-0" />
           <SheetTitle className="line-clamp-2 min-w-0 flex-1 text-right text-[15px] font-semibold leading-tight text-foreground">ריטה</SheetTitle>
           <div className="flex shrink-0 items-center gap-0.5">
-            <PersonalWhatsAppGate source="ריטה" compact />
-            {threads.supported && <Button type="button" variant="ghost" size="icon" aria-label="השיחות שלי" aria-expanded={showThreads} title="שיחות" onClick={() => { setShowThreads(v => !v); setConfirmClear(false); }} className={cn('h-8 w-8 text-muted-foreground', showThreads && 'bg-muted text-foreground')}><MessagesSquare className="h-4 w-4" /></Button>}
-            {threads.supported && <Button type="button" variant="ghost" size="icon" aria-label="שיחה חדשה" title="שיחה חדשה" onClick={newThread} className="h-8 w-8 text-muted-foreground"><SquarePen className="h-4 w-4" /></Button>}
-            {messages.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="איפוס ההיסטוריה של השיחה" title="איפוס השיחה" aria-expanded={confirmClear} onClick={() => { setConfirmClear(v => !v); setShowThreads(false); }} className={cn('h-8 w-8 text-muted-foreground', confirmClear && 'bg-muted text-foreground')}><Eraser className="h-4 w-4" /></Button>}
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={expanded ? 'צמצום חלון ריטה' : 'הגדלת חלון ריטה'}
-              title={expanded ? 'צמצום' : 'מסך מלא'}
-              onClick={() => setExpanded((current) => !current)}
-              className="h-8 w-8 text-muted-foreground"
-            >
-              {expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}
-            </Button>
+            {messages.length > 0 && <Button type="button" variant="ghost" size="icon" aria-label="מחיקת הצ׳אט" title="מחיקת הצ׳אט" aria-expanded={confirmClear} onClick={() => { setConfirmClear(v => !v); setShowThreads(false); }} className={cn('h-8 w-8 text-muted-foreground', confirmClear && 'bg-muted text-foreground')}><Eraser className="h-4 w-4" /></Button>}
           </div>
         </div>
 
         {showThreads && <RitaThreadsPanel threads={threads.list} activeId={threads.activeId} onOpen={id => void openThread(id)} onRename={(id, title) => void threads.rename(id, title)} onDelete={id => void deleteThread(id)} />}
-        {confirmClear && <div className="flex shrink-0 items-center gap-1 border-b bg-destructive/5 px-3 py-1.5" role="group" aria-label="איפוס השיחה">
-          <Eraser className="h-4 w-4 shrink-0 text-destructive" aria-hidden />
-          <span className="flex-1 text-sm">לאפס את ההיסטוריה של השיחה?</span>
-          <button type="button" aria-label="ביטול" className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setConfirmClear(false)}><X className="h-4 w-4" /></button>
-          <button type="button" aria-label="אישור איפוס" className="flex h-8 w-8 items-center justify-center rounded-full bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={() => void resetChat()}><Check className="h-4 w-4" /></button>
+        {/* Deleting the chat clears the screen; the broker chooses whether Rita keeps the conversation in her memory. */}
+        {confirmClear && <div className="shrink-0 space-y-2 border-b bg-destructive/5 px-3 py-2.5" role="group" aria-label="מחיקת הצ׳אט">
+          <div className="flex items-center gap-2">
+            <Eraser className="h-4 w-4 shrink-0 text-destructive" aria-hidden />
+            <span className="flex-1 text-sm font-semibold">למחוק את הצ׳אט מהמסך?</span>
+            <button type="button" aria-label="ביטול" className="flex h-8 w-8 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setConfirmClear(false)}><X className="h-4 w-4" /></button>
+          </div>
+          <div className="grid grid-cols-2 gap-2">
+            <button type="button" onClick={clearKeepMemory} className="rounded-xl border border-border bg-background px-2 py-2 text-sm font-semibold hover:bg-accent">לשמור בזיכרון של ריטה</button>
+            <button type="button" onClick={() => void resetChat()} className="rounded-xl px-2 py-2 text-sm font-semibold text-white" style={{ background: 'hsl(var(--destructive))' }}>למחוק גם מהזיכרון</button>
+          </div>
         </div>}
         {/* Messages */}
         <div ref={conversationWrapRef} className="flex min-h-0 flex-1 flex-col">
@@ -1114,9 +1111,10 @@ ${shareUrl}
           {/* The same composer as the side menu chat: the user's photo inside a thin field, then the microphone or the send button. */}
           <form ref={inputWrapRef} className="flex shrink-0 items-end gap-2" onSubmit={(event) => { event.preventDefault(); if (!input.trim() && !pendingAttachments.length) return; void sendMessage(input); const textarea = inputWrapRef.current?.querySelector('textarea'); if (textarea) textarea.style.height = ''; }}>
             <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 pe-1 focus-within:border-primary/50" onFocus={() => setComposerFocused(true)} onBlur={(event) => { const next = event.relatedTarget as HTMLElement | null; if (next && (event.currentTarget.contains(next) || next.closest('[data-radix-popper-content-wrapper]'))) return; setComposerFocused(false); }}>
-              {composerFocused
+              {/* No profile photo: an empty field starts with the attach button, a field with text with the emoji button. */}
+              {input.trim()
                 ? <span className="mb-1 shrink-0"><ChatEmojiPicker onSelect={(emoji) => { setInput(current => current + emoji); window.setTimeout(() => (document.getElementById('rita-chat-input') as HTMLTextAreaElement | null)?.focus(), 0); }} /></span>
-                : <span className="mb-1.5 shrink-0 rounded-full"><RitaUserAvatar className="h-8 w-8" /></span>}
+                : <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="צירוף קובץ" title="צירוף קובץ" className="mb-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-muted"><Paperclip className="h-5 w-5 text-[#54656f]/55" /></button>}
               <textarea
                 id="rita-chat-input"
                 rows={1}
@@ -1134,7 +1132,6 @@ ${shareUrl}
                 className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden [field-sizing:fixed] focus:ring-0"
                 disabled={isLoading}
               />
-              <button type="button" onClick={() => fileInputRef.current?.click()} aria-label="צירוף קובץ" title="צירוף קובץ" className="mb-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Paperclip className="h-5 w-5" /></button>
             </div>
             {rec.isRecording || rec.isStarting ? (
               <DictationStopButton className="mb-1" starting={rec.isStarting} onStop={() => { void rec.stop(); }} />

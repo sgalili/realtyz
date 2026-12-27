@@ -1,3 +1,4 @@
+import { CreditCoins } from '@/components/icons/CreditCoins';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ChartNoAxesCombined, History, LayoutDashboard, Wallet, X } from 'lucide-react';
@@ -96,7 +97,7 @@ export default function HomeActivityPill() {
     </div>, document.body)}
     {(open || everOpened) && portalAnchor && <PopoverContent forceMount portalContainer={portalAnchor} side="bottom" align="start" className="home-activity-drawer p-0 data-[state=closed]:hidden" aria-label="הפעילות שלי" dir="rtl">
       <div className="flex items-center justify-between gap-2 px-3 py-1.5">
-        <Button variant="ghost" size="sm" className="h-8 min-w-0 gap-1.5 px-1 text-xs" aria-label="יתרת קרדיטים בארנק" onClick={() => { setOpen(false); navigate('/wallet'); }}><Wallet className="h-4 w-4 shrink-0 text-primary" /><span className="truncate tabular-nums">{wallet.isError ? 'היתרה אינה זמינה' : wallet.isLoading || !wallet.data ? 'טוען יתרה…' : fmtCompactCredits(ilsToCredits(wallet.data.balance), 2)}</span></Button>
+        <Button variant="ghost" size="sm" className="h-8 min-w-0 gap-1.5 px-1 text-xs" aria-label="יתרת קרדיטים בארנק" onClick={() => { setOpen(false); navigate('/wallet'); }}><CreditCoins className="h-4 w-4 shrink-0 text-primary" /><span className="truncate tabular-nums">{wallet.isError ? 'היתרה אינה זמינה' : wallet.isLoading || !wallet.data ? 'טוען יתרה…' : fmtCompactCredits(ilsToCredits(wallet.data.balance), 2)}</span></Button>
         <div className="flex shrink-0 items-center gap-0.5">
           <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="היסטוריית פעילות" title="היסטוריית פעילות" onClick={() => { setOpen(false); navigate('/activity-history'); }}><History className="h-4 w-4" /></Button>
           {professionalView && <Button variant="ghost" size="icon" className="h-8 w-8" aria-label="לוח בקרה" title="לוח בקרה" onClick={() => { setOpen(false); navigate('/dashboard'); }}><LayoutDashboard className="h-4 w-4" /></Button>}

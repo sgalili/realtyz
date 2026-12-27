@@ -1,3 +1,4 @@
+import { CreditCoins } from '@/components/icons/CreditCoins';
 import { useState } from 'react';
 import { Wallet } from 'lucide-react';
 import {
@@ -54,7 +55,7 @@ export function CreditBalancePill() {
         aria-label="יתרת קרדיטים"
         title={wallet ? `בונוס יומי ${fmtCompactCredits(ilsToCredits(wallet.dailyBonus))} · מתנת הצטרפות ${fmtCompactCredits(ilsToCredits(wallet.welcomeBonus))} · בתשלום ${fmtCompactCredits(ilsToCredits(wallet.paid))}` : undefined}
       >
-        <Wallet className="h-3.5 w-3.5" />
+        <CreditCoins className="h-3.5 w-3.5" />
         <span className="font-bold tabular-nums text-[15px]">{isLoading ? '…' : fmtCompactCredits(ilsToCredits(balance))}</span>
       </Button>
 

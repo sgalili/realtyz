@@ -1796,7 +1796,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                       title="צירוף קובץ"
                       aria-label="צירוף קובץ"
                     >
-                      <Paperclip className="h-5 w-5" />
+                      <Paperclip className="h-5 w-5 text-[#54656f]/55" />
                     </button>}
                   </div>
                   {sendChannel === 'sms' ? <ChatSendButton variant="success" onClick={handleSend} disabled={!newMessage.trim() || sendMessage.isPending} pending={sendMessage.isPending} /> : <ChatAudioButton key={`${selectedVoterId}:${sendChannel}`} hasContent={!!newMessage.trim() || !!attachment} onSend={handleSend} onRecorded={handleAttachmentSelect} pending={sendMessage.isPending} />}
