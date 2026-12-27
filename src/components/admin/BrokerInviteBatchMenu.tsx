@@ -16,6 +16,7 @@ import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
+import { InviteStackScheduler, InviteWaitingList } from './InviteStackScheduler';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
 
@@ -37,8 +38,6 @@ export function BrokerInviteBatchMenu() {
   const [funnelRange, setFunnelRangeState] = useState<FunnelRange[]>(readRanges);
   const setFunnelRange = (r: FunnelRange[]) => { setFunnelRangeState(r); try { localStorage.setItem(FUNNEL_RANGE_KEY, JSON.stringify(r)); } catch { /* storage unavailable */ } };
   const funnelData = useInviteFunnel(funnelRange, true);
-  const [count, setCount] = useState('10');
-  const [confirmed, setConfirmed] = useState(false);
   const items = queue.data?.items ?? [];
   const eligible = channel ? batchCandidates(pending.data?.brokers ?? [], channel, items) : [];
   // Waiting brokers whose WhatsApp number a second Yad2 chat check already confirmed: the surest numbers in the stack.
@@ -48,14 +47,7 @@ export function BrokerInviteBatchMenu() {
   const waVerified = verifiedOf(waEligible);
   const ordered = channel === 'whatsapp' && rechecked.data ? [...eligible.filter(b => rechecked.data!.has(b.user_id)), ...eligible.filter(b => !rechecked.data!.has(b.user_id))] : eligible;
   const active = items.filter(i => i.status === 'queued' || i.status === 'waiting_wa' || i.status === 'sending').length;
-  const countValue = Number(count);
-  const countValid = count.trim() !== '' && Number.isInteger(countValue) && countValue >= 1 && countValue <= Math.min(200, Math.max(1, eligible.length));
-  const add = useMutation({ mutationFn: (ids: string[]) => call<{ added: number }>({ action: 'queue_add', channel, broker_ids: ids }), onSuccess: d => {
-    toast.success(d.added ? `${d.added} נוספו לתור. נשלחים מהענן בימים א עד ה בין 9:00 ל 11:00, גם אם הדף ייסגר` : 'לא נמצאו חשבונות מתאימים חדשים');
-    setChannel(null); setConfirmed(false);
-    void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] });
-  }, onError: (e: Error) => toast.error(e.message) });
-  const open = (c: QueueChannel) => { setChannel(c); setConfirmed(false); setCount('10'); };
+  const open = (c: QueueChannel) => { setChannel(c); };
   return <>
     <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild>
       <Button size="icon" variant="ghost" className="relative h-8 w-7 shrink-0" aria-label="בחירה מרוכזת לשליחת הזמנות" title="בחירה מרוכזת לשליחת הזמנות"><Layers className="h-4 w-4" />{active > 0 && <span className="absolute -top-1 -start-1.5 z-10 flex h-4 min-w-4 items-center justify-center rounded-full bg-lead-whatsapp px-1 text-[10px] font-bold leading-none tabular-nums text-white" aria-label={`${active} ממתינים לשליחה`}>{active}</span>}</Button>
@@ -72,10 +64,9 @@ export function BrokerInviteBatchMenu() {
       <DialogHeader><DialogTitle>{channel === 'whatsapp' ? 'מחסנית הזמנות WhatsApp' : 'מחסנית הזמנות מייל'}</DialogTitle>
         <DialogDescription>{channel === 'whatsapp' ? 'מתווכים ממתינים עם יותר מנכס אחד ומספר WhatsApp אישי או נייד שמור בפרופיל.' : 'מתווכים ממתינים עם נכס אחד לפחות, כתובת מייל והסכמה מתועדת.'} מי שכבר בתור או קיבל הזמנה לא ייכלל שוב.</DialogDescription></DialogHeader>
       <p className="text-base">זמינים כעת: <b>{eligible.length}</b>{channel === 'whatsapp' && waVerified != null && <span className="text-muted-foreground"> (מהם <b className="text-success">{verifiedOf(eligible)}</b> אומתו בבדיקה חוזרת ביד2)</span>}</p>
-      <label className="flex items-center gap-2 text-base">כמה לשלוח<Input type="number" inputMode="numeric" min={1} max={Math.max(1, Math.min(200, eligible.length))} className="h-10 w-24" value={count} onChange={e => setCount(e.target.value)} /></label>
-      <label className="flex items-start gap-2 text-base"><Checkbox checked={confirmed} onCheckedChange={v => setConfirmed(v === true)} className="mt-1" />אני מאשר/ת שליחת הזמנה ראשונה {channel === 'whatsapp' ? 'מהמספר הרשמי בתבנית המאושרת' : 'במייל'} לנמענים שייבחרו</label>
-      {/* The stack arrives already re-checked in Yad2, so it sends straight away: confirmed numbers first, then the rest. */}
-      <DialogFooter className="flex-row justify-between gap-2"><Button variant="outline" onClick={() => setChannel(null)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={!confirmed || !eligible.length || !countValid || add.isPending} onClick={() => add.mutate(ordered.slice(0, Math.max(1, Math.min(countValue, 200))).map(b => b.user_id))}>{add.isPending ? 'מוסיף…' : `שליחת הזמנות (${countValid ? Math.min(countValue, eligible.length) : 0})`}</Button></DialogFooter>
+      {/* Consent is part of opening the stack: the approved official template is always used. */}
+      {channel && <InviteStackScheduler key={channel} channel={channel} orderedIds={ordered.map(b => b.user_id)} onDone={() => setChannel(null)} />}
+      <InviteWaitingList items={items.filter(i => i.channel === channel)} names={new Map((pending.data?.brokers ?? []).map(b => [b.user_id, b.full_name]))} />
     </DialogContent></Dialog>
     <InviteFunnelDialog open={funnel} onOpenChange={setFunnel} range={funnelRange} setRange={setFunnelRange} />
     <InviteTrackingDialog open={tracking} onOpenChange={setTracking} items={items} pending={pending.data?.brokers ?? []} />
