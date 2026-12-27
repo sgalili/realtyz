@@ -1,7 +1,7 @@
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { contactBlocked, SUPPRESSED_ERROR } from "../_shared/contactSuppression.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed("send-whatsapp", "2026-12-20h");
+reportDeployed("send-whatsapp", "2026-12-27b");
 import { personalWaAccess } from '../_shared/personalWaTrialRuntime.ts';
 import { missingTemplateValues } from "../_shared/templateComponentsCheck.ts";
 /**
@@ -32,7 +32,7 @@ import { canContinueBrokerInvitation, canReplyToSilentVisitor } from '../_shared
 import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { selectedWaRecipient } from '../_shared/recipientScopePolicy.ts';
 import { resolveGreenCreds } from "../_shared/greenApiCreds.ts";
-import { sendGreenApiText } from "../_shared/greenApi.ts";
+import { sendGreenApiFileByUrl, sendGreenApiText } from "../_shared/greenApi.ts";
 import { createClient, type SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { z } from "https://esm.sh/zod@3.25.76";
 import { appendDisclosure } from "../_shared/compliance.ts";
@@ -127,11 +127,13 @@ const BodySchema = z
     // Rita's one-tap answers: up to 3 become buttons, 4 to 10 a list (official number only; text list elsewhere).
     choices: z.array(z.string().trim().min(1).max(96)).max(10).optional(),
     choices_multi: z.boolean().optional(),
+    // Chat attachments for the personal line: short-lived signed links, sent as real media (image, PDF, voice).
+    media: z.array(z.object({ url: z.string().url().max(2000), file_name: z.string().min(1).max(160), path: z.string().max(300).optional() })).max(10).optional(),
   })
   .refine((v) => !!v.lead_id || !!v.phone_number, {
     message: "lead_id or phone_number is required",
   })
-  .refine((v) => !!v.message || !!v.body || !!v.template_id || !!v.audio_url || !!v.image_url, {
+  .refine((v) => !!v.message || !!v.body || !!v.template_id || !!v.audio_url || !!v.image_url || !!v.media?.length, {
     message: "message or template_id is required",
   })
   .refine((v) => !!v.broker_id === !!v.broker_outreach_id, {
@@ -1175,13 +1177,27 @@ Deno.serve(async (req) => {
 
 
     let result: StdResponse;
-    if (usePersonal && greenCreds?.owner_id && outboundMessage) {
+    const media = parsed.data.media ?? [];
+    // Attachments leave only from the personal line (Green API sends real files); the official number cannot take them here.
+    if (media.length && !usePersonal) return json({ success: false, provider: 'WBA', message_id: null, error: 'שליחת תמונות וקבצים מהצ׳אט זמינה דרך הוואטסאפ האישי. יש לחבר אותו בהגדרות הערוצים' }, 400);
+    const mediaSent: { file_name: string; path?: string; message_id: string | null }[] = [];
+    if (usePersonal && greenCreds?.owner_id && (outboundMessage || media.length)) {
       if (!(await personalWaAccess(admin,greenCreds.owner_id,greenCreds.instance_id,true))) return json({success:false,provider:'GREEN_API',error:'תקופת הניסיון הסתיימה. יש להפעיל מנוי של 59 ש״ח לחודש'},403);
-      const sent = await sendGreenApiText(
-        { instance_id: greenCreds.instance_id, token: greenCreds.token },
+      const creds = { instance_id: greenCreds.instance_id, token: greenCreds.token };
+      let sent: { success: boolean; message_id: string | null; error?: string; details?: unknown } = { success: true, message_id: null };
+      if (outboundMessage) sent = await sendGreenApiText(
+        creds,
         phone,
         whatsappChoicesFallbackText(whatsappCtaFallbackText(outboundMessage, parsed.data.cta_url && parsed.data.cta_label ? { url: parsed.data.cta_url, label: parsed.data.cta_label } : undefined, parsed.data.reply_button), parsed.data.choices ?? []),
       );
+      // Each attachment goes as its own real file message, in the order they were added.
+      for (const item of media) {
+        if (!sent.success) break;
+        const file = await sendGreenApiFileByUrl(creds, phone, item.url, item.file_name);
+        if (!file.success) { sent = { ...file, error: 'הקובץ לא נשלח. נסו שוב' }; break; }
+        mediaSent.push({ file_name: item.file_name, path: item.path, message_id: file.message_id });
+        sent = { success: true, message_id: file.message_id };
+      }
       result = {
         success: sent.success,
         provider: "GREEN_API",
@@ -1214,6 +1230,18 @@ Deno.serve(async (req) => {
     try {
       // Only persist the chat bubble when the gateway actually accepted the
       // message — a failed send must never look delivered in the inbox.
+      if (result.success && parsed.data.lead_id) for (const m of mediaSent) {
+        await admin.rpc("record_interaction_message", {
+          _lead_id: parsed.data.lead_id,
+          _platform: "whatsapp",
+          _direction: "outbound",
+          _sender_type: "agent",
+          _content: `📎 ${m.file_name}`,
+          _external_id: m.message_id || `send-whatsapp:${crypto.randomUUID()}`,
+          _created_at: new Date().toISOString(),
+          _metadata: { provider: "GREEN_API", message_id: m.message_id, status: "sent", media_path: m.path ?? null, file_name: m.file_name, sender_phone: phone },
+        });
+      }
       if (result.success && parsed.data.lead_id && outboundMessage) {
         await admin.rpc("record_interaction_message", {
           _lead_id: parsed.data.lead_id,
