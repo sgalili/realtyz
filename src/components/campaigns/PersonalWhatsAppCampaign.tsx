@@ -614,18 +614,30 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   // Arriving from the monitoring page: open the groups list straight away, with the groups just joined already marked.
   const entryHandled = useRef(false);
   const joinedNames = searchParams.get('joined');
+  const entryListId = searchParams.get('list');
+  const entryListName = searchParams.get('saveList');
   useEffect(() => {
     if (entryHandled.current || searchParams.get('kind') !== 'group' || !draftKey || draftReady !== draftKey) return;
-    if (joinedNames && !groups.data) return;
+    if ((joinedNames || entryListId) && !groups.data) return;
+    if (entryListId && !groupLists.loaded) return;
     entryHandled.current = true;
     pickAudience('groups');
+    const known = new Set((groups.data ?? []).map(row => row.id));
+    // A saved list picked on the monitoring page: that list, with its groups marked.
+    const list = entryListId ? groupLists.lists.find(row => row.id === entryListId) : undefined;
+    if (list) {
+      const ids = list.group_ids.filter(id => known.has(id));
+      window.setTimeout(() => { setGroupList(list.id); if (ids.length) changeSelected(ids); }, 0);
+    }
     if (joinedNames) {
       const names = joinedNames.split('|').map(name => name.trim()).filter(Boolean);
       const ids = (groups.data ?? []).filter(row => names.includes(row.name.trim())).map(row => row.id);
       if (ids.length) window.setTimeout(() => changeSelected(ids), 0);
+      // Groups just joined, named on the monitoring page: saved as a list for the next campaigns.
+      if (ids.length && entryListName?.trim()) void groupLists.save(entryListName, ids).then(() => toast.success(`הרשימה "${entryListName.trim()}" נשמרה`), () => toast.error('שמירת הרשימה נכשלה'));
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [draftKey, draftReady, groups.data, joinedNames]);
+  }, [draftKey, draftReady, groups.data, joinedNames, entryListId, groupLists.loaded]);
   const audienceFeature = source === 'whatsapp' || source === 'excel' || source === 'paste' ? 'contacts' : source === 'group' ? 'groups' : source === 'status' ? 'story' : source === 'system' ? 'clients' : null;
   const audienceUi = <div role="group" aria-label="למי שולחים?" className="space-y-3">
     <p className="text-center text-[17px] font-bold">למי שולחים?</p>
