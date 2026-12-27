@@ -25,5 +25,5 @@ export function usePersonalWaGroupLists(workspace: string | undefined, instance:
     if (error) throw new Error('מחיקת הרשימה נכשלה');
     await client.invalidateQueries({ queryKey: key });
   };
-  return { lists: query.data ?? [], save, remove };
+  return { lists: query.data ?? [], loaded: query.isFetched || !workspace || !instance, save, remove };
 }
