@@ -65,8 +65,11 @@ export async function runWaRules(admin: Client, userId: string, workspace: strin
 
 async function scanRules(admin: Client, workspace: string, connection: PersonalGreenConnection, rulesData: Database['public']['Tables']['wa_group_monitor_rules']['Row'][], days: number) {
   const rules = { data: rulesData };
-  const groups = await personalGreenGroups(connection).catch(() => []);
-  const wanted = rules.data.some(rule => !rule.group_ids.length) ? groups.map(g => g.id) : [...new Set(rules.data.flatMap(rule => rule.group_ids))];
+  const { blockedPersonalGroups } = await import('./personalWhatsAppCampaign.server');
+  const blocked = await blockedPersonalGroups(admin, workspace, connection.instance);
+  // Groups deleted from the system are not scanned either.
+  const groups = (await personalGreenGroups(connection).catch(() => [])).filter(group => !blocked.has(group.id));
+  const wanted = rules.data.some(rule => !rule.group_ids.length) ? groups.map(g => g.id) : [...new Set(rules.data.flatMap(rule => rule.group_ids))].filter(id => !blocked.has(id));
   const messages = await recentGroupMessages(connection, days, wanted);
   const groupName = new Map(groups.map(g => [g.id, g.name]));
   const { matchMonitorRules } = await import('./monitorAiSearch.server');

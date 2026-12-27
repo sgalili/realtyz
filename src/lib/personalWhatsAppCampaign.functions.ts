@@ -21,7 +21,17 @@ export const getPersonalWaGroups = createServerFn({ method: 'POST' }).middleware
   const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
   // Saved verified connection plus the provider list response is sufficient for read-only choices.
   const { personalGreenGroups } = await import('./personalWhatsAppProvider.server');
-  return personalGreenGroups(connection);
+  const { blockedPersonalGroups } = await import('./personalWhatsAppCampaign.server');
+  // Groups deleted from the system never show again in any list.
+  const [groups, blocked] = await Promise.all([personalGreenGroups(connection), blockedPersonalGroups(supabaseAdmin, data.workspace, connection.instance)]);
+  return groups.filter(group => !blocked.has(group.id));
+});
+export const deletePersonalWaGroup = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.extend({ chat: z.string().regex(/^[\d-]+@g\.us$/), reason: z.string().max(60).nullable().optional() }).parse(input)).handler(async ({ data, context }) => {
+  const { authorizePersonalWa, loadPersonalConnection, deletePersonalGroup } = await import('./personalWhatsAppCampaign.server');
+  await authorizePersonalWa(context.supabase, context.userId, data.workspace);
+  const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
+  const connection = await loadPersonalConnection(supabaseAdmin, data.workspace, data.accountId);
+  return deletePersonalGroup(supabaseAdmin, data.workspace, connection.instance, data.chat, data.reason ?? null);
 });
 export const getPersonalWaGroupDetails = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth]).inputValidator((input: unknown) => workspaceInput.extend({ ids: z.array(z.string().regex(/^[\d-]+@g\.us$/)).min(1).max(40) }).parse(input)).handler(async ({ data, context }) => {
   const { authorizePersonalWa, loadPersonalConnection } = await import('./personalWhatsAppCampaign.server');

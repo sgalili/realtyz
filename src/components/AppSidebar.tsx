@@ -64,7 +64,6 @@ import { useAccountIdentity } from '@/hooks/useAccountIdentity';
 import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
 import { AccessibilityMenu } from '@/components/accessibility/AccessibilityMenu';
 import { Accessibility, ArrowLeft, ChevronDown, X } from 'lucide-react';
-import { HandSignature } from '@/components/icons/HandSignature';
 import { usePersonalLanguage } from '@/i18n/personalLanguage';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
 import { Megaphone as MyAdsIcon  } from 'lucide-react';
@@ -119,13 +118,6 @@ const NAV_ITEMS: NavItem[] = [
     iconColor: '!text-[hsl(var(--tasks-purple))]', // tasks are always a purple bell
     badgeClass: 'bg-emerald-50 text-emerald-700 ring-emerald-200',
     aliases: ['/tasks'],
-  },
-  {
-    title: 'חתימות דיגיטליות',
-    url: '/signatures',
-    icon: HandSignature,
-    iconColor: '!text-[hsl(var(--signature))]',
-    badgeClass: 'bg-rose-50 text-rose-700 ring-rose-200',
   },
   {
     title: 'קמפיינים',
