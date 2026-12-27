@@ -18,7 +18,7 @@ export async function scannerGreen(method: string, body?: Record<string, unknown
   if (!credentials) throw Object.assign(new Error('scanner_credentials_missing'), { status: 503 });
   const base = Deno.env.get('GREEN_SCANNER_API_BASE') ?? 'https://api.green-api.com';
   const url = new URL(base);
-  if (url.protocol !== 'https:' || url.username || url.password || !/^api\d*\.(?:green-api|greenapi)\.com$/.test(url.hostname) || url.pathname !== '/') throw new Error('invalid_scanner_api_base');
+  if (url.protocol !== 'https:' || url.username || url.password || !/^(?:\d{4}\.)?api\d*\.(?:green-api|greenapi)\.com$/.test(url.hostname) || url.pathname !== '/') throw new Error('invalid_scanner_api_base');
   const request = async () => { try {
     const response = await fetch(`${url.origin}/waInstance${credentials.instance}/${method}/${credentials.token}`, {
       method: body ? 'POST' : 'GET', headers: { 'Content-Type': 'application/json' },
@@ -87,7 +87,14 @@ async function checkScannerConnectionOnce(admin = adminClient()): Promise<{ ok: 
   if (usedPhone) return { ok: false, reason: 'scanner_phone_is_broker_contact' };
   const expected = `${Deno.env.get('SUPABASE_URL')}/functions/v1/broker-whatsapp-scanner-webhook`;
   const headerToken = String(settings.webhookUrlToken ?? '').replace(/^Bearer\s+/i,'');
-  const webhookReady = settings.webhookUrl === expected && safeEqual(headerToken,credentials.webhook) && settings.incomingWebhook === 'yes' && settings.stateWebhook === 'yes';
+  let webhookReady = settings.webhookUrl === expected && safeEqual(headerToken,credentials.webhook) && settings.incomingWebhook === 'yes' && settings.stateWebhook === 'yes';
+  // A new scanner instance is set up here once: our webhook address, its secret and the two events the scanner listens to.
+  if (!webhookReady) {
+    try {
+      const saved = await scannerGreen('setSettings', { webhookUrl: expected, webhookUrlToken: credentials.webhook, incomingWebhook: 'yes', stateWebhook: 'yes' }, 5000);
+      webhookReady = saved?.saveSettings === true;
+    } catch { /* reported below as not configured */ }
+  }
   const { error: updateError } = await admin.from('broker_wa_scanner_settings').update({
     instance_id: credentials.instance, scanner_phone: phone, connected: true, webhook_ready: webhookReady,
     config_checked_at: new Date().toISOString(), updated_at: new Date().toISOString(),

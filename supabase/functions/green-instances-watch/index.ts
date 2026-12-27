@@ -7,7 +7,7 @@ import { requireCaller } from "../_shared/authz.ts";
 import { safeGreenBase } from "../_shared/greenApiCreds.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 
-reportDeployed("green-instances-watch", "2026-12-18a");
+reportDeployed("green-instances-watch", "2026-12-27a");
 
 const cors = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...cors, "Content-Type": "application/json" } });
@@ -100,7 +100,7 @@ async function collect(admin: any): Promise<Instance[]> {
     }
   } catch { /* none */ }
   add({ id: clean(Deno.env.get("GREEN_API_INSTANCE_ID")), token: clean(Deno.env.get("GREEN_API_TOKEN")), base: defaultBase, label: "מופע המערכת" });
-  add({ id: clean(Deno.env.get("GREEN_SCANNER_INSTANCE_ID")), token: clean(Deno.env.get("GREEN_SCANNER_API_TOKEN")), label: "מופע סריקת המתווכים" });
+  add({ id: clean(Deno.env.get("GREEN_SCANNER_INSTANCE_ID")), token: clean(Deno.env.get("GREEN_SCANNER_API_TOKEN")), base: clean(Deno.env.get("GREEN_SCANNER_API_BASE")) ? safeGreenBase(clean(Deno.env.get("GREEN_SCANNER_API_BASE"))) : defaultBase, label: "מופע סריקת המתווכים" });
 
   // Instances created through the Partner API: the account knows each one's expiry date, also ones no row points to.
   let partner = "";
