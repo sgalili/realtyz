@@ -17,6 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { enforceSingleEmojis, ensureLeadingEmojiBullets, EMOJI_BULLET_LAW, RICH_TEMPLATE_CONTRACT } from "../_shared/emoji.ts";
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { inviteCandidatePool, israelMoment, israelNow, spacedTimes } from '../_shared/brokerInviteSchedule.ts';
 import { inMotzeiShabbatWindow } from '../_shared/motzeiShabbat.ts';
 import { runStallFollowups, runStallRetro } from '../_shared/ritaStallFollowup.ts';
 import { runRitaCallbacks } from '../_shared/ritaCallback.ts';
@@ -44,7 +45,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-27c');
+reportDeployed('scheduled-post-dispatcher', '2026-12-28a');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -344,7 +345,27 @@ Deno.serve(async (req) => {
   const ilInviteDay = ilParts.find(p => p.type === 'weekday')?.value ?? '';
   // The Super Admin's queue also runs on Saturday night, from one hour after Shabbat ends until midnight.
   const inviteWindow = (['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(ilInviteDay) && ilInviteHour >= 9 && ilInviteHour < 11) || inMotzeiShabbatWindow(Date.now());
-  if (inviteWindow) {
+  // Recurring schedules (for example 100 a day between 15:00 and 18:00): once a day, the day's accounts join the line with equal gaps.
+  try {
+    const il = israelNow();
+    const { data: schedules } = await admin.from('broker_invite_schedules' as never).select('id,channel,daily_count,start_minute,end_minute,weekdays,last_run_on,created_by').eq('active', true);
+    for (const sc of (schedules ?? []) as { id: string; channel: 'whatsapp' | 'email'; daily_count: number; start_minute: number; end_minute: number; weekdays: number[]; last_run_on: string | null; created_by: string }[]) {
+      if (sc.last_run_on === il.day || !sc.weekdays.includes(il.weekday) || il.minutes >= sc.end_minute - 5) continue;
+      const { data: claimed } = await admin.from('broker_invite_schedules' as never).update({ last_run_on: il.day } as never).eq('id', sc.id).or(`last_run_on.is.null,last_run_on.neq.${il.day}`).select('id');
+      if (!(claimed ?? []).length) continue;
+      const ids = await inviteCandidatePool(admin, sc.channel, sc.daily_count);
+      if (!ids?.length) continue;
+      const start = new Date(Math.max(Date.now(), israelMoment(il.day, sc.start_minute).getTime()));
+      const times = spacedTimes(start, israelMoment(il.day, sc.end_minute), ids.length);
+      const batch_id = crypto.randomUUID();
+      const { error: insertError } = await admin.from('broker_invite_queue').insert(ids.map((broker_id, i) => ({ broker_id, channel: sc.channel, batch_id, created_by: sc.created_by, send_after: times[i].toISOString() })) as never);
+      if (insertError) console.error('[invite-schedule-insert]', insertError.message);
+    }
+  } catch (e) { console.error('[invite-schedule]', e instanceof Error ? e.message : e); }
+  // Items with their own send time go out at that time, even outside the regular window.
+  const { count: timedDue } = await admin.from('broker_invite_queue').select('id', { count: 'exact', head: true }).eq('status', 'queued').not('send_after' as never, 'is', null).lte('send_after' as never, new Date().toISOString());
+  if (inviteWindow || (timedDue ?? 0) > 0) {
+    const timedOnly = !inviteWindow;
     const { error: prepError } = await admin.rpc('prepare_broker_invite_queue' as never);
     if (prepError) console.error('[invite-queue-prepare]', prepError.message);
     const started = Date.now();
@@ -356,7 +377,7 @@ Deno.serve(async (req) => {
       return { response, body: await response.json().catch(() => ({})) as Record<string, any> };
     };
     const mark = (id: string, status: string, error: string | null) => admin.from('broker_invite_queue').update({ status, error, updated_at: new Date().toISOString() }).eq('id', id).eq('status', 'sending');
-    const { data: waItems, error: waClaimError } = await admin.rpc('claim_broker_invite_queue' as never, { _channel: 'whatsapp', _limit: 25 } as never);
+    const { data: waItems, error: waClaimError } = await admin.rpc('claim_broker_invite_queue' as never, { _channel: 'whatsapp', _limit: 25, _timed_only: timedOnly } as never);
     if (waClaimError) console.error('[invite-queue-claim]', waClaimError.message);
     const waList = (waItems ?? []) as { id: string; broker_id: string; created_by: string }[];
     for (const [i, it] of waList.entries()) {
@@ -376,7 +397,7 @@ Deno.serve(async (req) => {
       } catch (e) { err = e instanceof Error ? e.message.slice(0, 280) : 'failed'; }
       await mark(it.id, status, err);
     }
-    const { data: mailItems, error: mailClaimError } = await admin.rpc('claim_broker_invite_queue' as never, { _channel: 'email', _limit: 10 } as never);
+    const { data: mailItems, error: mailClaimError } = await admin.rpc('claim_broker_invite_queue' as never, { _channel: 'email', _limit: 10, _timed_only: timedOnly } as never);
     if (mailClaimError) console.error('[invite-queue-claim-email]', mailClaimError.message);
     for (const it of (mailItems ?? []) as { id: string; broker_id: string; created_by: string }[]) {
       let status = 'failed'; let err: string | null = null;
