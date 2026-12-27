@@ -5,18 +5,28 @@ import { replyContact, scannerReply } from './brokerScannerPolicy.ts';
 import { brokerFailure, withBrokerConnectionRetry } from './brokerRecovery.ts';
 import { matchScannerReply, type ScannerMatchCandidate } from './brokerScannerMatch.ts';
 
+// Values pasted into Secrets often carry spaces, line breaks or quotes; those never belong to an ID or a token.
+const secretValue = (name: string) => (Deno.env.get(name) ?? '').trim().replace(/^["']|["']$/g, '').replace(/\s+/g, '');
+
+/** Which scanner secret is missing or malformed (names only, never values). */
+export function scannerCredentialProblems(): string[] {
+  const problems: string[] = [];
+  if (!/^\d{6,20}$/.test(secretValue('GREEN_SCANNER_INSTANCE_ID'))) problems.push('GREEN_SCANNER_INSTANCE_ID');
+  if (secretValue('GREEN_SCANNER_API_TOKEN').length < 10) problems.push('GREEN_SCANNER_API_TOKEN');
+  if (secretValue('GREEN_SCANNER_WEBHOOK_TOKEN').length < 32) problems.push('GREEN_SCANNER_WEBHOOK_TOKEN');
+  return problems;
+}
+
 export function scannerCredentials() {
-  const instance = Deno.env.get('GREEN_SCANNER_INSTANCE_ID') ?? '';
-  const token = Deno.env.get('GREEN_SCANNER_API_TOKEN') ?? '';
-  const webhook = Deno.env.get('GREEN_SCANNER_WEBHOOK_TOKEN') ?? '';
-  return /^\d{6,20}$/.test(instance) && token.length >= 10 && webhook.length >= 32 ? { instance, token, webhook } : null;
+  if (scannerCredentialProblems().length) return null;
+  return { instance: secretValue('GREEN_SCANNER_INSTANCE_ID'), token: secretValue('GREEN_SCANNER_API_TOKEN'), webhook: secretValue('GREEN_SCANNER_WEBHOOK_TOKEN') };
 }
 
 /** Green authenticates by URL path; the connector's header/query schemes cannot represent it. */
 export async function scannerGreen(method: string, body?: Record<string, unknown>, timeoutMs = 10000) {
   const credentials = scannerCredentials();
   if (!credentials) throw Object.assign(new Error('scanner_credentials_missing'), { status: 503 });
-  const base = Deno.env.get('GREEN_SCANNER_API_BASE') ?? 'https://api.green-api.com';
+  const base = secretValue('GREEN_SCANNER_API_BASE').replace(/\/+$/, '/') || 'https://api.green-api.com';
   const url = new URL(base);
   if (url.protocol !== 'https:' || url.username || url.password || !/^(?:\d{4}\.)?api\d*\.(?:green-api|greenapi)\.com$/.test(url.hostname) || url.pathname !== '/') throw new Error('invalid_scanner_api_base');
   const request = async () => { try {
@@ -58,15 +68,15 @@ export async function scannerError(kind: 'send' | 'webhook', reason: string, imm
 }
 
 /** Browser-facing check with one overall budget, so slow provider or database reads report "unavailable" instead of hitting the request deadline. */
-export async function checkScannerConnection(admin = adminClient(), budgetMs = 15000): Promise<{ ok: boolean; reason: string | null; phone?: string }> {
+export async function checkScannerConnection(admin = adminClient(), budgetMs = 15000): Promise<{ ok: boolean; reason: string | null; phone?: string; missing?: string[] }> {
   let timer: number | undefined;
   const timeout = new Promise<{ ok: false; reason: string }>(resolve => { timer = setTimeout(() => resolve({ ok: false, reason: 'scanner_provider_unavailable' }), budgetMs); });
   try { return await Promise.race([checkScannerConnectionOnce(admin), timeout]); } finally { clearTimeout(timer); }
 }
 
-async function checkScannerConnectionOnce(admin = adminClient()): Promise<{ ok: boolean; reason: string | null; phone?: string }> {
+async function checkScannerConnectionOnce(admin = adminClient()): Promise<{ ok: boolean; reason: string | null; phone?: string; missing?: string[] }> {
   const credentials = scannerCredentials();
-  if (!credentials) return { ok: false, reason: 'scanner_credentials_missing' };
+  if (!credentials) { console.error('[broker-wa-scanner] credentials_invalid', { secrets: scannerCredentialProblems() }); return { ok: false, reason: 'scanner_credentials_missing', missing: scannerCredentialProblems() }; }
   const { data: reused, error } = await admin.from('workspace_whatsapp_settings').select('workspace_owner_id').eq('green_api_instance_id',credentials.instance).limit(1).maybeSingle();
   if (error) throw brokerFailure('scanner_isolation_check_failed', error);
   if (reused) return { ok: false, reason: 'scanner_instance_in_use_by_workspace' };
