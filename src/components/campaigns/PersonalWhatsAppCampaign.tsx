@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom';
 import { healPersonalWaPause } from '@/lib/personalWhatsAppCampaign.functions';
 import { listingFromUrl, recordListingCampaign } from '@/lib/listingCampaigns';
 import { mergePersonalWaRecipients, personalWaRecipientMatches, personalWaRecipientName, type PersonalWaRecipient } from '@/lib/personalWaRecipients';
@@ -128,7 +129,10 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     window.history.pushState({ mediaFull: true }, '');
     const onPop = () => setMediaFull(false);
     window.addEventListener('popstate', onPop);
-    return () => { window.removeEventListener('popstate', onPop); if (window.history.state?.mediaFull) window.history.back(); };
+    // Full screen means nothing behind it scrolls.
+    const overflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.body.style.overflow = overflow; window.removeEventListener('popstate', onPop); if (window.history.state?.mediaFull) window.history.back(); };
   }, [mediaFull]);
   useEffect(() => () => { if (mediaPreview) URL.revokeObjectURL(mediaPreview); }, [mediaPreview]);
   const [uploading, setUploading] = useState(false);
@@ -749,11 +753,11 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       {step === 1 && !source && audienceUi}
       {step === 0 && audienceUi}
       {step === 1 && source && (kind === 'status' ? storyAudienceUi : recipientsUi)}
-      <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker recordedContentReady={!!media?.mime.startsWith('audio/')} key={`${draftKey}:${pickerReset}`} attachments={media && !media.mime.startsWith('audio/') ? <div className="flex flex-row-reverse items-end gap-1.5" dir="ltr">
+      <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker recordedContentReady={!!media?.mime.startsWith('audio/')} key={`${draftKey}:${pickerReset}`} attachments={uploading ? <div className="flex flex-row-reverse items-end gap-1.5" dir="ltr"><div role="status" aria-label="מעלה קובץ" className="flex h-14 w-14 shrink-0 items-center justify-center rounded-lg border border-border bg-muted"><Loader2 className="h-5 w-5 animate-spin text-muted-foreground" aria-hidden /></div></div> : media && !media.mime.startsWith('audio/') ? <div className="flex flex-row-reverse items-end gap-1.5" dir="ltr">
         <div className="relative h-14 w-14 shrink-0">
           <button type="button" aria-label={`פתיחת ${media.name} במסך מלא`} title={media.name} className="block h-full w-full overflow-hidden rounded-lg border border-border bg-muted" onClick={() => setMediaFull(true)}>
           {mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="h-full w-full object-cover" />}
-          {mediaPreview && media.mime.startsWith('video/') && <><video src={mediaPreview} muted playsInline preload="metadata" className="h-full w-full object-cover" /><span className="absolute inset-0 flex items-center justify-center"><Play className="h-5 w-5 fill-white text-white drop-shadow" aria-hidden /></span></>}
+          {mediaPreview && media.mime.startsWith('video/') && <><video src={`${mediaPreview}#t=0.1`} muted playsInline preload="auto" className="pointer-events-none h-full w-full object-cover" /><span className="absolute inset-0 flex items-center justify-center"><Play className="h-5 w-5 fill-white text-white drop-shadow" aria-hidden /></span></>}
           {(!mediaPreview || !(media.mime.startsWith('image/') || media.mime.startsWith('video/'))) && <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 p-1 text-[10px] text-muted-foreground"><Paperclip className="h-4 w-4" aria-hidden /><span className="w-full truncate text-center">{media.name}</span></span>}
           </button>
           <button type="button" aria-label="מחיקת הקובץ" title="מחיקה" className="absolute left-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white" onClick={() => setMediaDeleteAsk(true)}><Trash2 className="h-3 w-3" /></button>
@@ -786,17 +790,16 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       {!showResult && !template && !activeConversation && message && <div aria-label="תוכן הטיוטה" className="whitespace-pre-wrap rounded-md bg-muted/30 p-3 wa-message-content">{message}</div>}
 
       <input ref={filesRef} type="file" className="sr-only" accept={kind === 'status' ? 'image/jpeg,image/png,image/webp,video/mp4,video/3gpp' : WA_MEDIA_TYPES.join(',')} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadMedia(file); event.target.value = ''; }} />
-      {uploading && <p role="status" className="text-muted-foreground">מעלה קובץ…</p>}
       {/* The attached file shows as a small square inside the content box (see attachments below). */}
-      {media && mediaFull && <div role="dialog" aria-modal="true" aria-label={media.name} className="fixed inset-0 z-[100] flex items-center justify-center bg-white p-4" onClick={() => setMediaFull(false)}>
-        <Button type="button" variant="ghost" size="icon" aria-label="סגירה" className="absolute left-3 top-3 h-11 w-11 hover:bg-accent" onClick={() => setMediaFull(false)}><X className="h-6 w-6" /></Button>
+      {media && mediaFull && typeof document !== 'undefined' && createPortal(<div role="dialog" aria-modal="true" aria-label={media.name} className="fixed inset-0 z-[2147483000] flex items-center justify-center overflow-hidden overscroll-none bg-white p-4 pt-[max(4rem,calc(env(safe-area-inset-top)+3.5rem))]" style={{ touchAction: 'none' }} onClick={() => setMediaFull(false)}>
+        <button type="button" aria-label="סגירה" className="absolute left-3 top-[max(0.75rem,env(safe-area-inset-top))] z-10 flex h-11 w-11 items-center justify-center rounded-full bg-black/75 text-white shadow-lg" onClick={() => setMediaFull(false)}><X className="h-6 w-6" /></button>
         <div className="flex max-h-full max-w-full items-center justify-center" onClick={event => event.stopPropagation()}>
-          {mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="max-h-[90dvh] max-w-full object-contain" />}
-          {mediaPreview && media.mime.startsWith('video/') && <video src={mediaPreview} controls autoPlay playsInline className="max-h-[90dvh] max-w-full" />}
+          {mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="max-h-[calc(100dvh-6rem)] max-w-full object-contain" />}
+          {mediaPreview && media.mime.startsWith('video/') && <video src={mediaPreview} controls autoPlay playsInline className="max-h-[calc(100dvh-6rem)] max-w-full" />}
           {mediaPreview && media.mime === 'application/pdf' && <iframe src={mediaPreview} title={media.name} className="h-[85dvh] w-[min(900px,92vw)] rounded-md border border-border" />}
           {(!mediaPreview || !(media.mime.startsWith('image/') || media.mime.startsWith('video/') || media.mime === 'application/pdf')) && <p className="flex items-center gap-2 text-base"><Paperclip className="h-5 w-5" />{media.name}</p>}
         </div>
-      </div>}
+      </div>, document.body)}
       <AlertDialog open={!!deleteGroupAsk} onOpenChange={value => { if (!value && !deletingGroup) setDeleteGroupAsk(null); }}>
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader><AlertDialogTitle>למחוק את הקבוצה {deleteGroupAsk?.target} מכל המערכת?</AlertDialogTitle><AlertDialogDescription>הקבוצה תוסר מכל הרשימות, מהניטור ומכל השליחות הממתינות והמתוזמנות, ולא יישלח אליה דבר.</AlertDialogDescription></AlertDialogHeader>

@@ -282,6 +282,7 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
   const navigate = useNavigate();
 
   const [pendingAttachments, setPendingAttachments] = useState<Attachment[]>([]);
+  const [readingFiles, setReadingFiles] = useState<string[]>([]);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const inputWrapRef = useRef<HTMLFormElement>(null);
   const filePickRef = useRef<(files: FileList | null) => void>(() => {});
@@ -310,10 +311,14 @@ function ScopedAiAgentDrawer({ identity }: { identity: ReturnType<typeof useRita
         return;
       }
       const reader = new FileReader();
+      setReadingFiles((prev) => [...prev, f.name]);
+      const done = () => setReadingFiles((prev) => { const i = prev.indexOf(f.name); return i < 0 ? prev : prev.filter((_, k) => k !== i); });
+      reader.onerror = done;
       reader.onload = async () => {
         if (!mounted.current) return;
         // Phone screenshots are several MB each: shrink them so a batch of images reaches Rita quickly.
         const dataUrl = f.type.startsWith('image/') ? await shrinkImageDataUrl(String(reader.result || '')) : String(reader.result || '');
+        done();
         if (!dataUrl) return;
         setPendingAttachments((prev) => [
           ...prev,
@@ -1086,8 +1091,14 @@ ${shareUrl}
             empty-state topic list at the top of the transcript only. */}
 
         {/* Attachments preview */}
-        {pendingAttachments.length > 0 && (
+        {(pendingAttachments.length > 0 || readingFiles.length > 0) && (
           <div className="px-4 pt-2 flex flex-wrap gap-1.5 border-t">
+            {readingFiles.map((name, ri) => (
+              <span key={`reading-${ri}`} role="status" aria-label={`מעלה ${name}`} className="inline-flex items-center gap-1 text-[14px] px-2 py-0.5 rounded-full bg-muted border border-border text-muted-foreground">
+                <Loader2 className="h-3 w-3 animate-spin" aria-hidden />
+                <span className="truncate max-w-[140px]">{name}</span>
+              </span>
+            ))}
             {pendingAttachments.map((a, ai) => (
               <span key={ai} className="inline-flex items-center gap-1 text-[14px] px-2 py-0.5 rounded-full bg-muted border border-border">
                 <Paperclip className="h-2.5 w-2.5" />
