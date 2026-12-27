@@ -1,5 +1,5 @@
 import { GoogleCalendarHeroButton } from '@/components/calendar/GoogleCalendarHeroButton';
-import { Link2, Pencil, Phone, Upload } from 'lucide-react';
+import { LayoutDashboard, Link2, Pencil, Phone, Upload } from 'lucide-react';
 import { CLIENT_IMPORT_SOURCES } from '@/components/import/ImportSourcesPanel';
 import { BrandIcon } from '@/components/BrandIcon';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
@@ -746,6 +746,8 @@ export function PageHero() {
           {location.pathname.startsWith('/inbox') && !clientChatMode && !inboxChatOpen && inboxSection === 'leads' && (inboxFavorites.data?.length ?? 0) > 0 && <Button variant="ghost" size="icon" className="h-[46.8px] w-[46.8px] text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" aria-label={`מועדפי שיחות, ${(inboxFavorites.data?.length ?? 0)} שמורים`} title="מועדפים" onClick={() => window.dispatchEvent(new Event('inbox:open-favorites'))}><span className="relative inline-flex"><Star className="!h-6 !w-6" strokeWidth={1.8} /><span aria-hidden className="absolute -right-2 -top-1.5 text-[12px] font-bold tabular-nums leading-none">{(inboxFavorites.data?.length ?? 0) > 99 ? '99+' : (inboxFavorites.data?.length ?? 0)}</span></span></Button>}
           {/* The open client chat's menu, on the hero's right. */}
           {inboxLeadChatSlots && <div id="inbox-chat-hero-actions" className="flex items-center text-primary-foreground" />}
+          {/* Dashboard: the credits balance as a wallet on the hero's right; a tap opens the credits panel under the tiles. */}
+          {location.pathname === '/dashboard' && <DashboardHeroWallet />}
           {/* Wallet: the price list button on the hero's right. */}
           {location.pathname.startsWith('/wallet') && <UsagePriceListButton />}
           {/^\/(command-center|tasks)/.test(location.pathname) && <div id="tasks-hero-actions" className="flex items-center text-primary-foreground [&_button]:text-primary-foreground [&_button:hover]:bg-primary-foreground/15" />}
@@ -948,6 +950,8 @@ export function PageHero() {
               <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
                 {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : location.pathname.startsWith('/campaigns') ? (
                   <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}><span className="inline-flex items-center gap-2">{heroChannelIcon && <span className="grid h-7 w-7 place-items-center rounded-md bg-white"><CampaignServiceIcon channel={heroChannelIcon} className="h-5 w-5" /></span>}{displayTitleWithCount}</span></button>
+                ) : location.pathname === '/dashboard' ? (
+                  <span className="inline-flex items-center gap-1.5"><LayoutDashboard className="h-5 w-5 shrink-0 text-white sm:h-6 sm:w-6" strokeWidth={2} aria-hidden="true" />{displayTitleWithCount}</span>
                 ) : displayTitleWithCount}
               </h1>
             )}
@@ -1121,6 +1125,26 @@ export default PageHero;
 
 
 /** Live wallet balance as the wallet page title: the credits centred, "יתרתך:" beside them. */
+/** The dashboard's credits balance in the hero: a white wallet and the number; opens the credits panel on the page. */
+function DashboardHeroWallet() {
+  const { data: wallet } = useCreditWallet();
+  const [open, setOpen] = React.useState(false);
+  React.useEffect(() => {
+    const onState = (e: Event) => setOpen((e as CustomEvent<boolean>).detail === true);
+    window.addEventListener('dashboard:credits-open', onState);
+    return () => window.removeEventListener('dashboard:credits-open', onState);
+  }, []);
+  const credits = wallet ? Math.floor(ilsToCredits(wallet.balance ?? 0)) : undefined;
+  return (
+    <button type="button" aria-expanded={open} aria-label="יתרת קרדיטים" title="יתרת קרדיטים"
+      onClick={() => window.dispatchEvent(new Event('dashboard:toggle-credits'))}
+      className="inline-flex h-10 items-center gap-1.5 rounded-full px-2 text-white transition hover:bg-white/15">
+      <Wallet className="h-6 w-6 shrink-0" strokeWidth={2} aria-hidden />
+      <span className="text-base font-bold tabular-nums">{credits === undefined ? '·' : credits.toLocaleString('he-IL')}</span>
+    </button>
+  );
+}
+
 function WalletHeroBalance({ fallback }: { fallback: string }) {
   const { data: wallet, isLoading } = useCreditWallet();
   if (isLoading || !wallet) return <>{fallback}</>;

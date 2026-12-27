@@ -1,5 +1,6 @@
 import { useState, type ComponentType, useEffect, type ReactNode } from 'react';
-import { Bell, ChevronDown, Megaphone, MessageSquare, Wallet } from 'lucide-react';
+import { Bell, ChevronDown, Megaphone, MessageSquare } from 'lucide-react';
+import { HandSignature } from '@/components/icons/HandSignature';
 import { ENTITY_ICONS } from '@/lib/entityIcons';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { useNavigate } from '@/lib/router-compat';
@@ -77,7 +78,7 @@ function Group({ title, entity, tiles, quiet, onOpen }: { title: string; entity:
  * renters, landlords), each opening its own page. Sale, buyers and sellers always show; a group with
  * nothing in it (rentals, found ads) folds into one small chip until it has its first item.
  */
-export function DashboardHomeTiles({ tasks, credits, panels }: { tasks: number | undefined; credits: number | undefined; panels?: Partial<Record<'tasks' | 'chats' | 'campaigns' | 'credits', ReactNode>> }) {
+export function DashboardHomeTiles({ tasks, panels }: { tasks: number | undefined; credits?: number | undefined; panels?: Partial<Record<'tasks' | 'chats' | 'campaigns' | 'credits', ReactNode>> }) {
   const [active, setActive] = useState<string | null>(null);
   const navigate = useNavigate();
   const { data: c } = useSidebarCounts();
@@ -114,10 +115,18 @@ export function DashboardHomeTiles({ tasks, credits, panels }: { tasks: number |
     { key: 'tasks', icon: Bell, label: 'מטלות', hint: 'מטלות פתוחות', to: '/command-center?tab=tasks&filter=open', color: 'text-[hsl(var(--tasks-purple))]', stroke: 'hsl(var(--tasks-purple))', count: tasks },
     { key: 'chats', icon: MessageSquare, label: 'צ׳אטים', hint: 'שיחות', to: '/inbox', color: 'text-[hsl(var(--nav-chats))]', stroke: 'hsl(var(--nav-chats))', count: c?.chats },
     { key: 'campaigns', icon: Megaphone, label: 'קמפיינים', hint: 'קמפיינים', to: '/campaigns', color: 'text-[hsl(var(--nav-posts))]', stroke: 'hsl(var(--nav-posts))', count: c?.campaigns },
-    { key: 'credits', icon: Wallet, label: 'קרדיטים', hint: 'יתרת קרדיטים', to: '/wallet', color: 'text-success', stroke: 'hsl(var(--success))', count: credits },
+    // Signatures took the credits tile: the balance now sits in the hero beside the title and opens the same panel.
+    { key: 'signatures', icon: HandSignature, label: 'חתימות', hint: 'חתימות דיגיטליות', to: '/signatures', color: 'text-[hsl(var(--signature))]', stroke: 'hsl(var(--signature))', count: c?.signatures },
   ];
+  // The hero's wallet opens (or closes) the credits panel under the tiles.
+  useEffect(() => {
+    const toggle = () => setActive(v => (v === 'credits' ? null : 'credits'));
+    window.addEventListener('dashboard:toggle-credits', toggle);
+    return () => window.removeEventListener('dashboard:toggle-credits', toggle);
+  }, []);
+  useEffect(() => { window.dispatchEvent(new CustomEvent('dashboard:credits-open', { detail: active === 'credits' })); }, [active]);
   const panel = active ? panels?.[active as keyof typeof panels] : null;
-  const activeTile = small.find(t => t.key === active);
+  const activeTile = active === 'credits' ? { stroke: 'hsl(var(--success))' } : small.find(t => t.key === active);
 
   return (
     <div className="space-y-4">
