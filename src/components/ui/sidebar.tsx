@@ -15,8 +15,39 @@ import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/comp
 
 const SIDEBAR_COOKIE_NAME = "sidebar:state";
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
-const SIDEBAR_WIDTH = "14rem";
-const SIDEBAR_WIDTH_MOBILE = "18rem";
+const SIDEBAR_WIDTH = "calc(14rem + var(--sidebar-extra, 0px))";
+const SIDEBAR_WIDTH_MOBILE = "calc(18rem + var(--sidebar-extra, 0px))";
+const SIDEBAR_EXTRA_KEY = "sidebar-extra-width";
+
+/** The side menu can be widened from its inner edge, never past 480px or so close to the screen edge that it cannot be closed. */
+function SidebarWidthHandle({ side }: { side: "left" | "right" }) {
+  React.useEffect(() => {
+    const saved = Number(localStorage.getItem(SIDEBAR_EXTRA_KEY) ?? 0);
+    if (saved > 0) document.documentElement.style.setProperty("--sidebar-extra", `${saved}px`);
+  }, []);
+  const start = (event: React.PointerEvent<HTMLDivElement>) => {
+    const panel = event.currentTarget.parentElement;
+    if (!panel) return;
+    event.preventDefault();
+    const startX = event.clientX;
+    const startExtra = Number.parseFloat(getComputedStyle(document.documentElement).getPropertyValue("--sidebar-extra")) || 0;
+    const base = panel.getBoundingClientRect().width - startExtra;
+    const max = Math.max(0, Math.min(480, window.innerWidth - 64) - base);
+    let extra = startExtra;
+    const move = (e: PointerEvent) => {
+      const delta = side === "right" ? startX - e.clientX : e.clientX - startX;
+      extra = Math.round(Math.min(max, Math.max(0, startExtra + delta)));
+      document.documentElement.style.setProperty("--sidebar-extra", `${extra}px`);
+    };
+    const up = () => { window.removeEventListener("pointermove", move); window.removeEventListener("pointerup", up); try { localStorage.setItem(SIDEBAR_EXTRA_KEY, String(extra)); } catch { /* private mode */ } };
+    window.addEventListener("pointermove", move);
+    window.addEventListener("pointerup", up);
+  };
+  return <div role="separator" aria-orientation="vertical" aria-label="גרירה להרחבת התפריט" title="גרירה להרחבה" onPointerDown={start} onDoubleClick={() => { document.documentElement.style.setProperty("--sidebar-extra", "0px"); try { localStorage.setItem(SIDEBAR_EXTRA_KEY, "0"); } catch { /* private mode */ } }}
+    className={cn("absolute inset-y-0 z-40 flex w-3 cursor-col-resize touch-none items-center justify-center", side === "right" ? "left-0" : "right-0")}>
+    <span className="h-10 w-1 rounded-full bg-border" />
+  </div>;
+}
 const SIDEBAR_WIDTH_ICON = "3rem";
 const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
@@ -169,7 +200,7 @@ const Sidebar = React.forwardRef<
           }
           side={side}
         >
-          <div className="flex h-full w-full flex-col">{children}</div>
+          <div className="relative flex h-full w-full flex-col">{children}<SidebarWidthHandle side={side} /></div>
         </SheetContent>
       </Sheet>
     );
@@ -211,9 +242,10 @@ const Sidebar = React.forwardRef<
       >
         <div
           data-sidebar="sidebar"
-          className="flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm"
+          className="relative flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-lg group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[variant=floating]:shadow-sm"
         >
           {children}
+          <SidebarWidthHandle side={side} />
         </div>
       </div>
     </div>

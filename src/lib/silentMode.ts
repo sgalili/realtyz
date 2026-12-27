@@ -1,4 +1,7 @@
 let silentModeEnabled = false;
+/** While a voice call the user started is live, no media element is muted (its <audio> is added before its stream). */
+let callAudioAllowed = false;
+export function setCallAudioAllowed(allowed: boolean) { callAudioAllowed = allowed; }
 
 type AudioContextConstructor = typeof AudioContext;
 let microphoneContextConstructor: AudioContextConstructor | undefined;
@@ -42,6 +45,7 @@ const blockAudioContext = (contextName: 'AudioContext' | 'webkitAudioContext') =
 };
 
 const isAllowed = (element: HTMLMediaElement) =>
+  callAudioAllowed ||
   // A player with its own controls is the user's choice to listen (recorded calls, voice notes): never mute it.
   // A live call stream (srcObject) only exists after the user started a voice call: never mute it either.
   element.srcObject instanceof MediaStream ||

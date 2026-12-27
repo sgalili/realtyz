@@ -1,4 +1,4 @@
-import { allowedAudioContextConstructor } from '@/lib/silentMode';
+import { allowedAudioContextConstructor, setCallAudioAllowed } from '@/lib/silentMode';
 import { useCallback, useEffect, useRef, useSyncExternalStore } from 'react';
 import { useServerFn } from '@tanstack/react-start';
 import { useQueryClient } from '@tanstack/react-query';
@@ -71,10 +71,11 @@ const libraryContexts = new Set<AudioContext>();
 let audioWatch: MutationObserver | null = null;
 function watchCallAudio() {
   if (audioWatch || typeof MutationObserver === 'undefined') return;
-  audioWatch = new MutationObserver(() => document.querySelectorAll('audio').forEach(el => { if (el.srcObject) { routeCallAudio(el); if (!routed.has(el) && (el.paused || el.muted)) { el.muted = false; void el.play().catch(() => undefined); } } }));
+  audioWatch = new MutationObserver(() => document.querySelectorAll('audio').forEach(el => { if (el.srcObject) { routeCallAudio(el); if (!routed.has(el) && (el.paused || el.muted)) { el.muted = false; el.volume = 1; el.removeAttribute('muted'); void el.play().catch(() => undefined); } } }));
   audioWatch.observe(document.body, { childList: true, subtree: true });
 }
 function stopCallAudio() {
+  setCallAudioAllowed(false);
   audioWatch?.disconnect(); audioWatch = null;
   for (const node of sources.splice(0)) { try { node.disconnect(); } catch { /* already gone */ } }
   libraryContexts.clear();
@@ -86,7 +87,7 @@ function unmuteMedia() {
   document.querySelectorAll('audio').forEach(el => {
     if (!el.srcObject) return;
     routeCallAudio(el);
-    if (!routed.has(el) && (el.muted || el.paused)) { el.muted = false; void el.play().catch(() => undefined); }
+    if (!routed.has(el) && (el.muted || el.paused)) { el.muted = false; el.volume = 1; el.removeAttribute('muted'); void el.play().catch(() => undefined); }
   });
 }
 /** Notes every AudioContext opened while the call starts, so a blocked one can be resumed on the next tap. */
@@ -160,6 +161,7 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean; 
   const begin = useCallback(async () => {
     if (g.store.state !== 'confirm') return;
     if (scope) g.scope = scope;
+    setCallAudioAllowed(true);
     unlockAudio();
     watchCallAudio();
     set({ state: 'connecting', muted: false });

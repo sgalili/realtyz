@@ -362,11 +362,11 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
 
   return (
     <Sidebar collapsible="offcanvas" className="realtyz-premium-sidebar border-l border-r-0 border-sidebar-border" side="right">
-      <SidebarContent className="realtyz-sidebar-menu gap-0 pt-3">
-        {!collapsed && demo && adminReturn && !recording && <button type="button" onClick={() => { leaveDemoWorkspace(); window.location.assign(adminReturn); }} className="-mt-3 mb-3 block w-full bg-primary px-3 py-2 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">חזרה לחשבון סופר אדמין</button>}
+      <SidebarContent className="realtyz-sidebar-menu gap-0 pt-0">
+        {!collapsed && demo && adminReturn && !recording && <button type="button" onClick={() => { leaveDemoWorkspace(); window.location.assign(adminReturn); }} className="mb-3 block w-full bg-primary px-3 py-2 text-center text-sm font-bold text-primary-foreground hover:bg-primary/90">חזרה לחשבון סופר אדמין</button>}
         {/* Demo bar: soft orange, with a clear exit back to the visitor home page. */}
-        {!collapsed && demo && !recording && <div className={`${adminReturn ? '' : '-mt-3'} mb-3 flex w-full items-center justify-between gap-2 bg-orange-100 px-3 py-[7px] text-sm font-semibold text-orange-900`}><span>אתם צופים במרחב הדגמה</span><a href="/" onClick={leaveDemoWorkspace} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-orange-900 underline-offset-4 hover:bg-orange-200 hover:underline" aria-label="יציאה ממרחב ההדגמה וחזרה לדף הבית">יציאה<ArrowLeft className="h-4 w-4" aria-hidden="true" /></a></div>}
-        {!collapsed && !demo && !user && brokersOnly && !recording && <div data-visitor-auth-actions className="mb-3 grid grid-cols-2 gap-2 px-3">
+        {!collapsed && demo && !recording && <div className={`mb-3 flex w-full items-center justify-between gap-2 bg-orange-100 px-3 py-[7px] text-sm font-semibold text-orange-900`}><span>אתם צופים במרחב הדגמה</span><a href="/" onClick={leaveDemoWorkspace} className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-orange-900 underline-offset-4 hover:bg-orange-200 hover:underline" aria-label="יציאה ממרחב ההדגמה וחזרה לדף הבית">יציאה<ArrowLeft className="h-4 w-4" aria-hidden="true" /></a></div>}
+        {!collapsed && !demo && !user && brokersOnly && !recording && <div data-visitor-auth-actions className="mb-3 mt-2 grid grid-cols-2 gap-2 px-3">
           <Button asChild style={{ backgroundColor: '#29a845', color: '#ffffff', opacity: 1 }} className="min-h-12 gap-2 text-base"><NavLink to="/auth?mode=signup" onClick={handleNavClick}><UserPlus className="h-5 w-5" aria-hidden="true" />הרשמה חינם</NavLink></Button>
           <Button asChild variant="outline" className="min-h-12 gap-2 border-primary text-base text-primary hover:bg-primary/10"><NavLink to="/auth?mode=login" onClick={handleNavClick}><LogIn className="h-5 w-5" aria-hidden="true" />התחברות</NavLink></Button>
         </div>}
@@ -390,7 +390,7 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                   navigate(brokersOnly ? '/profile' : `/broker/${user.id}`);
                 }
               }}
-              className="cursor-pointer px-3 py-3 transition-colors hover:bg-slate-50"
+              className="cursor-pointer px-3 pb-3 pt-2 transition-colors hover:bg-slate-50"
             >
               {/* Settings + Tutorial + broker/partner toggle share one row. */}
               {!brokersOnly && <div className={cn("mb-2 grid w-full items-stretch gap-1", identity.canSwitch ? "grid-cols-[1fr_1fr_1.8fr]" : "grid-cols-2")} dir="rtl" onClick={(e) => e.stopPropagation()}>
