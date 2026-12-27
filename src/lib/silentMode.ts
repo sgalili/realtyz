@@ -11,6 +11,12 @@ export function createMicrophoneCaptureContext(): AudioContext {
   return new Ctor();
 }
 
+/** The browser's real AudioContext, for sound the user asked for (a live voice call with Rita). */
+export function allowedAudioContextConstructor(): AudioContextConstructor | undefined {
+  const win = window as Window & typeof globalThis & { webkitAudioContext?: AudioContextConstructor };
+  return microphoneContextConstructor ?? win.AudioContext ?? win.webkitAudioContext;
+}
+
 const blockAudioContext = (contextName: 'AudioContext' | 'webkitAudioContext') => {
   const win = window as Window & typeof globalThis & { webkitAudioContext?: AudioContextConstructor };
   const OriginalAudioContext = win[contextName];
@@ -37,6 +43,8 @@ const blockAudioContext = (contextName: 'AudioContext' | 'webkitAudioContext') =
 
 const isAllowed = (element: HTMLMediaElement) =>
   // A player with its own controls is the user's choice to listen (recorded calls, voice notes): never mute it.
+  // A live call stream (srcObject) only exists after the user started a voice call: never mute it either.
+  element.srcObject instanceof MediaStream ||
   element.dataset?.allowSound === 'true' || element.getAttribute('data-allow-sound') === 'true' || element.hasAttribute('controls');
 
 const muteMediaElement = (element: HTMLMediaElement) => {
