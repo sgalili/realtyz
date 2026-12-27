@@ -10673,6 +10673,31 @@ export type Database = {
           },
         ]
       }
+      personal_wa_blocked_groups: {
+        Row: {
+          chat_id: string
+          created_at: string
+          instance_id: string
+          reason: string | null
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          chat_id: string
+          created_at?: string
+          instance_id: string
+          reason?: string | null
+          workspace_owner_id: string
+        }
+        Update: {
+          chat_id?: string
+          created_at?: string
+          instance_id?: string
+          reason?: string | null
+          workspace_owner_id?: string
+        }
+        Relationships: []
+      }
       personal_wa_campaign_followups: {
         Row: {
           batch: string
