@@ -1,6 +1,6 @@
 import { CreditCoins } from '@/components/icons/CreditCoins';
 import { GoogleCalendarHeroButton } from '@/components/calendar/GoogleCalendarHeroButton';
-import { LayoutDashboard, Link2, Pencil, Phone, Upload } from 'lucide-react';
+import { LayoutDashboard, Link2, Pencil, Phone, Upload, MessageSquare, Gift, HelpCircle, MessageSquareText, PenLine, Settings, Share2, Users, Info, ShieldCheck } from 'lucide-react';
 import { CLIENT_IMPORT_SOURCES } from '@/components/import/ImportSourcesPanel';
 import { BrandIcon } from '@/components/BrandIcon';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
@@ -404,6 +404,23 @@ const ROUTE_TITLES: Array<{ match: RegExp; title: string }> = [
   { match: /^\/auth/, title: "התחברות" },
 ];
 
+/** Every page title in the hero carries its page icon, in white (pages with their own icon keep it). */
+const ROUTE_ICONS: { match: RegExp; icon: React.ComponentType<{ className?: string; strokeWidth?: number; 'aria-hidden'?: boolean | 'true' }> }[] = [
+  { match: /^\/inbox/, icon: MessageSquare },
+  { match: /^\/partner\/chats/, icon: MessageSquare },
+  { match: /^\/(?:referral|invite)/, icon: Gift },
+  { match: /^\/faq/, icon: HelpCircle },
+  { match: /^\/feedback/, icon: MessageSquareText },
+  { match: /^\/(?:partner\/)?posts/, icon: Megaphone },
+  { match: /^\/signatures/, icon: PenLine },
+  { match: /^\/wallet/, icon: Wallet },
+  { match: /^\/profile/, icon: Settings },
+  { match: /^\/affiliate/, icon: Share2 },
+  { match: /^\/team/, icon: Users },
+  { match: /^\/about-toraff/, icon: Info },
+  { match: /^\/(?:terms|privacy)/, icon: ShieldCheck },
+];
+
 function resolvePageTitle(pathname: string): string {
   const found = ROUTE_TITLES.find((r) => r.match.test(pathname))?.title ?? "";
   return found;
@@ -737,7 +754,6 @@ export function PageHero() {
   if (communityUserId || location.pathname.startsWith('/agency/')) return null;
   if (isPublicBoard || /^\/affiliate(-network)?(\/|$)/.test(location.pathname)) return null;
   // Never render an empty blue strip: profile/FAQ hide their row, and untitled pages have no hero.
-  if (isFaqPage) return null;
   if (!displayTitle && !location.pathname.startsWith('/super-admin') && !location.pathname.startsWith('/inbox')) return null;
   if (
     isPostsPage &&
@@ -756,7 +772,7 @@ export function PageHero() {
       {/* 3-zone toolbar — title is absolutely centered to the viewport so it
           stays perfectly centered regardless of side controls' widths. */}
       <div
-        className={cn("app-header-content relative z-10 flex min-h-[56px] items-center justify-between gap-2 px-4 py-[10px] sm:px-6 lg:px-0", isFaqPage && "hidden")}
+        className={cn("app-header-content relative z-10 flex min-h-[56px] items-center justify-between gap-2 px-4 py-[10px] sm:px-6 lg:px-0")}
       >
         {/* Visual right (RTL flex start): Burger / nav toggle + AI response + optional history */}
         <div className="flex items-center gap-1">
@@ -871,7 +887,7 @@ export function PageHero() {
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">
             {inboxLeadChatSlots ? <div id="inbox-chat-hero-title" className="flex max-w-[60vw] items-center gap-2" /> : clientChat ? <div className="flex max-w-[52vw] items-center gap-2"><VoterAvatar fullName={clientChat.name} profilePictureUrl={clientChat.avatarUrl ?? null} className="h-9 w-9 shrink-0" fallbackClassName="bg-primary-foreground text-primary" textClassName="text-xs" /><h1 className="truncate text-lg font-bold tracking-tight text-primary-foreground sm:text-xl">{clientChat.name}</h1></div> : <h1 className="whitespace-nowrap text-xl font-bold text-primary-foreground sm:text-2xl">{displayTitleWithCount}</h1>}
           </div>
-        ) : !isFaqPage ? (
+        ) : true ? (
           // The wallet balance sits on the right of the band, clear of the price list and the back arrow.
           <div className="absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             {clientHeroIdentity ? null : addingProperty && !/\/properties\/?$/.test(location.pathname) ? (
@@ -976,10 +992,10 @@ export function PageHero() {
             ) : (
               <h1 className="whitespace-nowrap text-center text-xl font-bold tracking-tight text-primary-foreground sm:text-2xl">
                 {location.pathname.startsWith('/wallet') ? <WalletHeroBalance fallback={displayTitle} /> : location.pathname.startsWith('/campaigns') ? (
-                  <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}><span className="inline-flex items-center gap-2">{heroChannelIcon && <span className="grid h-7 w-7 place-items-center rounded-md bg-white"><CampaignServiceIcon channel={heroChannelIcon} className="h-5 w-5" /></span>}{displayTitleWithCount}</span></button>
+                  <button type="button" className="rounded-md outline-hidden hover:opacity-90 focus-visible:ring-2 focus-visible:ring-primary-foreground/60" aria-label={`צפייה ב${displayTitleWithCount}`} onClick={() => navigate(campaignChannelListUrl(campaignChannel))}><span className="inline-flex items-center gap-2">{heroChannelIcon ? <span className="grid h-7 w-7 place-items-center rounded-md bg-white"><CampaignServiceIcon channel={heroChannelIcon} className="h-5 w-5" /></span> : <Megaphone className="h-5 w-5 shrink-0 text-white sm:h-6 sm:w-6" strokeWidth={2} aria-hidden="true" />}{displayTitleWithCount}</span></button>
                 ) : location.pathname === '/dashboard' ? (
                   <span className="inline-flex items-center gap-1.5"><LayoutDashboard className="h-5 w-5 shrink-0 text-white sm:h-6 sm:w-6" strokeWidth={2} aria-hidden="true" />{displayTitleWithCount}</span>
-                ) : displayTitleWithCount}
+                ) : (() => { const PageIcon = ROUTE_ICONS.find(row => row.match.test(location.pathname.replace(/^\/demo\/[^/]+/, '')))?.icon; return PageIcon ? <span className="inline-flex items-center gap-1.5"><PageIcon className="h-5 w-5 shrink-0 text-white sm:h-6 sm:w-6" strokeWidth={2} aria-hidden="true" />{displayTitleWithCount}</span> : displayTitleWithCount; })()}
               </h1>
             )}
           </div>

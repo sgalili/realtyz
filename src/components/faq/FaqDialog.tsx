@@ -7,8 +7,9 @@ import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from '@/
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { useAuth } from '@/hooks/useAuth';
 import { useUserRole } from '@/hooks/useUserRole';
-import { FAQ_TOPICS, faqPresentation, faqRoleFor, type FaqItem } from '@/components/faq/faqData';
+import { FAQ_TOPICS, MEMBER_FAQ_TOPICS, faqPresentation, faqRoleFor, memberFaqsFor, type FaqItem, type MemberFaqItem } from '@/components/faq/faqData';
 import { useBrokersOnly } from '@/hooks/usePlatformMode';
+import { useWorkspace } from '@/hooks/useWorkspace';
 
 /** Global event any entry point (intro slides, help menu, footer) dispatches to open the FAQ. */
 export const FAQ_OPEN_EVENT = 'toraf-open-faq';
@@ -17,7 +18,7 @@ export function openFaq() {
   window.dispatchEvent(new Event(FAQ_OPEN_EVENT));
 }
 
-export function FaqAccordion({ items, prefix }: { items: FaqItem[]; prefix: string }) {
+export function FaqAccordion({ items, prefix }: { items: { q: string; a: string }[]; prefix: string }) {
   return (
     <Accordion type="single" collapsible className="w-full">
       {items.map((item, i) => (
@@ -68,8 +69,32 @@ export function useRoleFaqs() {
   return faqPresentation(brokersOnly, roleKey);
 }
 
+/** Registered brokers: help, support and troubleshooting by topic, without visitor questions. */
+export function MemberFaqList({ items, prefix }: { items: MemberFaqItem[]; prefix: string }) {
+  const [topic, setTopic] = useState<string>(MEMBER_FAQ_TOPICS[0].id);
+  const topics = MEMBER_FAQ_TOPICS.filter(t => items.some(i => i.topic === t.id));
+  return (
+    <Tabs value={topic} onValueChange={setTopic} dir="rtl">
+      <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1.5 border-0 bg-transparent p-0 shadow-none">
+        {topics.map(t => <TabsTrigger key={t.id} value={t.id} className="h-9 rounded-full border border-border px-3.5 text-[15px] font-semibold text-foreground data-[state=active]:border-primary data-[state=active]:bg-primary data-[state=active]:text-primary-foreground">{t.label}</TabsTrigger>)}
+      </TabsList>
+      {topics.map(t => <TabsContent key={t.id} value={t.id} className="mt-2"><FaqAccordion items={items.filter(i => i.topic === t.id)} prefix={`${prefix}-${t.id}`} /></TabsContent>)}
+    </Tabs>
+  );
+}
+
+/** The registered user's FAQ, or null for a visitor (and for the full marketplace mode, which keeps its role tabs). */
+export function useMemberFaqs(): MemberFaqItem[] | null {
+  const { user } = useAuth();
+  const { activeWorkspaceId } = useWorkspace();
+  const brokersOnly = useBrokersOnly();
+  // Working in another broker's workspace (a team member): owner only questions (wallet, connecting, team) are hidden.
+  return brokersOnly && user ? memberFaqsFor(!!activeWorkspaceId && activeWorkspaceId !== user.id) : null;
+}
+
 /** Standalone FAQ content for the /faq page. */
 export function FaqContent() {
+  const memberFaqs = useMemberFaqs();
   const { roleLabel, roleFaqs, generalFaqs } = useRoleFaqs();
   const [params, setParams] = useSearchParams();
   const [heroTabsHost, setHeroTabsHost] = useState<HTMLElement | null>(null);
@@ -83,6 +108,7 @@ export function FaqContent() {
     setParams(next, { replace: true });
   };
 
+  if (memberFaqs) return <div dir="rtl"><MemberFaqList items={memberFaqs} prefix="m" /></div>;
   return <div dir="rtl">
     {roleFaqs ? <Tabs value={tab} onValueChange={setTab} dir="rtl">
       {heroTabsHost && createPortal(
@@ -100,6 +126,7 @@ export function FaqContent() {
 
 export function FaqDialog({ open, onOpenChange }: { open: boolean; onOpenChange: (open: boolean) => void }) {
   const { roleLabel, roleFaqs, generalFaqs } = useRoleFaqs();
+  const memberFaqs = useMemberFaqs();
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -116,7 +143,7 @@ export function FaqDialog({ open, onOpenChange }: { open: boolean; onOpenChange:
           כל מה שרציתם לדעת על TORAFF{roleFaqs ? ', כולל שאלות שמותאמות במיוחד אליכם' : ''}.
         </DialogDescription>
 
-        {roleFaqs ? (
+        {memberFaqs ? <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pe-1"><MemberFaqList items={memberFaqs} prefix="dm" /></div> : roleFaqs ? (
           <Tabs defaultValue="general" dir="rtl" className="flex min-h-0 flex-1 flex-col">
             <TabsList className="grid w-full shrink-0 grid-cols-2">
               <TabsTrigger value="general" className="text-[15px] focus-visible:ring-0">שאלות כלליות</TabsTrigger>
