@@ -10935,6 +10935,7 @@ export type Database = {
           daily_hours: Json | null
           days: number[]
           end_time: string
+          group_hours: Json | null
           identity: string
           instance_id: string
           mode: string
@@ -10947,6 +10948,7 @@ export type Database = {
           daily_hours?: Json | null
           days?: number[]
           end_time?: string
+          group_hours?: Json | null
           identity?: string
           instance_id: string
           mode?: string
@@ -10958,6 +10960,7 @@ export type Database = {
           daily_hours?: Json | null
           days?: number[]
           end_time?: string
+          group_hours?: Json | null
           identity?: string
           instance_id?: string
           mode?: string

@@ -4698,6 +4698,13 @@
       "when": 1798390040191,
       "tag": "0669_auto_match_rounds",
       "breakpoints": true
+    },
+    {
+      "idx": 670,
+      "version": "7",
+      "when": 1798399014159,
+      "tag": "0670_personal_wa_group_hours",
+      "breakpoints": true
     }
   ]
 }
