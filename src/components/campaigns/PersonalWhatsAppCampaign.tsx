@@ -10,7 +10,7 @@ import { WaGroupDiscovery } from '@/components/social/WaGroupDiscovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus, Globe, ChevronUp } from 'lucide-react';
+import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus, Globe, ChevronUp, ListPlus } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { waCampaignStep, waCampaignRequiredReady, waCampaignSwipe, waCampaignCanOpenStep } from '@/lib/waCampaignNavigation';
@@ -34,7 +34,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Input } from '@/components/ui/input';
 import { DeliverySettings } from '@/components/DeliverySettings';
 import { type CampaignMessageProperty } from '@/lib/campaignMessageProperty';
-import { acceptsWaMedia, emptyWhatsAppActions, WA_MEDIA_TYPES, type WaCampaignMedia } from '@/lib/whatsappCampaignOptions';
+import { acceptsWaMedia, waMediaProblem, emptyWhatsAppActions, WA_MEDIA_TYPES, type WaCampaignMedia } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppRitaActions } from './WhatsAppRitaActions';
 import { supabase } from '@/integrations/supabase/client';
 import { extractWhatsAppNumbers } from '@/lib/waTemplateCatalog';
@@ -58,6 +58,7 @@ import { getPersonalWaAccounts, preparePersonalWaAdditionalAccount } from '@/lib
 import { PersonalWaAccountSelector } from './PersonalWaAccountSelector';
 import { isPersonalWaAccountUsable, planPersonalWaAccountTargets } from '@/lib/personalWhatsAppAccounts';
 import { useSearchParams } from '@/lib/router-compat';
+import { usePersonalWaGroupLists } from '@/hooks/usePersonalWaGroupLists';
 
 export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct, onSourceChange, backRequest = 0, onStepChange, newCampaignEntry = false, onLaunched }: { workspace: string; direct: React.ReactNode; onSourceChange?: (source: 'personal' | 'official') => void; backRequest?: number; onStepChange?: (step: number) => void; newCampaignEntry?: boolean; /** Called once a launch is accepted, with its first batch, to open the campaigns view on its card. */ onLaunched?: (batch: string) => void }) {
   const { user } = useAuth();
@@ -178,6 +179,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [savedInstance] = useState(() => { try { return typeof window === 'undefined' ? null : window.localStorage.getItem(instanceKey); } catch { return null; } });
   useEffect(() => { if (liveInstance) try { window.localStorage.setItem(instanceKey, liveInstance); } catch { /* storage full */ } }, [liveInstance, instanceKey]);
   const instanceId = liveInstance ?? (personalSetup.isPending ? savedInstance : null) ?? undefined;
+  const groupLists = usePersonalWaGroupLists(workspace, instanceId);
   // No device copy yet: show the saved cloud copy of the contacts right away while the live list refreshes.
   useEffect(() => {
     if (!user?.id || !instanceId || readRecipientCache('contacts', workspace, instanceId)) return;
@@ -240,6 +242,9 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     previousBackRequest.current = backRequest;
   }, [backRequest, step, message, media]);
   const [archivedOpen, setArchivedOpen] = useState(false);
+  const [groupList, setGroupList] = useState('all');
+  const [listNaming, setListNaming] = useState<string | null>(null);
+  const [listDeleteAsk, setListDeleteAsk] = useState(false);
   const [variationStyle, setVariationStyle] = useState<'wording' | 'angle' | 'detail'>('wording');
   const [variations, setVariations] = useState<{ base: string; texts: string[] }>({ base: '', texts: [] });
   const [variationsBusy, setVariationsBusy] = useState(false);
@@ -349,7 +354,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   async function uploadMedia(input: File) {
     const baseType = input.type.split(';')[0] ?? '';
     const file = baseType && baseType !== input.type ? new File([input], input.name, { type: baseType }) : input;
-    if (!user || !acceptsWaMedia(file.type, file.size, kind === 'status')) { toast.error('סוג הקובץ או הגודל אינם נתמכים. עד 100MB; בסטורי תמונה או וידאו בלבד.'); return; }
+    const problem = waMediaProblem(file.type, file.size, kind === 'status');
+    if (!user || problem) { toast.error(problem ?? 'יש להתחבר מחדש'); return; }
     setUploading(true);
     try { const extension = file.name.split('.').pop()?.toLowerCase(); if (!extension || !/^[a-z0-9]{1,8}$/.test(extension)) throw new Error('שם הקובץ אינו תקין'); const path = `${user.id}/${crypto.randomUUID()}.${extension}`; const { error } = await supabase.storage.from('personal-wa-media').upload(path, file, { contentType: file.type, upsert: false }); if (error) throw error; setMediaPreview(URL.createObjectURL(file)); setMedia({ path, name: file.name.slice(0,200), mime: file.type as WaCampaignMedia['mime'], size: file.size }); setBatch(null); } catch { toast.error('העלאת הקובץ נכשלה'); } finally { setUploading(false); }
   }
@@ -554,6 +560,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   }, []);
   const allGroups = groups.data ?? [];
   const mainGroups = allGroups.filter(row => !row.archived);
+  const activeGroupList = groupLists.lists.find(list => list.id === groupList) ?? null;
   const archivedGroups = allGroups.filter(row => row.archived);
   const listRows = kind === 'group' ? mainGroups : contactList;
   const matches = (row: RecipientRow) => { if (selectionFilter === 'selected' && !selected.includes(row.id)) return false; if (selectionFilter === 'unselected' && selected.includes(row.id)) return false; const info = contactInfo.data?.get(row.id.split('@')[0] ?? ''); const detail = contactDetails.data?.get(row.id); return personalWaRecipientMatches(row, filter, [info?.name, info?.detail, detail?.name].filter(Boolean).join(' ')); };
@@ -568,6 +575,21 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     setSource(value); setContentValidationAttempted(false); setSelected([]); setMedia(undefined); setBatch(null); setContactSource('whatsapp'); openEntry(value === 'group' ? 'group' : value === 'status' ? 'status' : 'contact'); setFilter(''); setRecipientsOpen(true); setArchivedOpen(false);
     setStep(1); setStoryAll(true); setStoryPicked([]); setStorySearch('');
   };
+  // Arriving from the monitoring page: open the groups list straight away, with the groups just joined already marked.
+  const entryHandled = useRef(false);
+  const joinedNames = searchParams.get('joined');
+  useEffect(() => {
+    if (entryHandled.current || searchParams.get('kind') !== 'group' || !draftKey || draftReady !== draftKey) return;
+    if (joinedNames && !groups.data) return;
+    entryHandled.current = true;
+    pickAudience('groups');
+    if (joinedNames) {
+      const names = joinedNames.split('|').map(name => name.trim()).filter(Boolean);
+      const ids = (groups.data ?? []).filter(row => names.includes(row.name.trim())).map(row => row.id);
+      if (ids.length) window.setTimeout(() => changeSelected(ids), 0);
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [draftKey, draftReady, groups.data, joinedNames]);
   const audienceFeature = source === 'whatsapp' || source === 'excel' || source === 'paste' ? 'contacts' : source === 'group' ? 'groups' : source === 'status' ? 'story' : source === 'system' ? 'clients' : null;
   const audienceUi = <div role="group" aria-label="למי שולחים?" className="space-y-3">
     <p className="text-center text-[17px] font-bold">למי שולחים?</p>
@@ -617,11 +639,31 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           </section>}
         </WaRecipientHeader>
         {((kind === 'group' ? groups : waContacts).isFetching && source !== 'excel' && source !== 'paste') && <p role="status" className="text-sm text-muted-foreground">{kind === 'group' ? 'טעינת קבוצות' : 'טעינת אנשי קשר'}</p>}
-        {kind === 'group' && archivedGroups.length > 0 && <div className="rounded-md border border-dashed border-border">
-          <Button type="button" variant="ghost" aria-expanded={archivedOpen} className="flex h-12 w-full items-center justify-between gap-2 p-3 text-right font-semibold text-muted-foreground" onClick={() => { setArchivedOpen(value => !value); scrollToSteps(); }}><span>קבוצות בארכיון ({archivedGroups.length.toLocaleString('he-IL')})</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${archivedOpen ? 'rotate-180' : ''}`} /></Button>
-          {archivedOpen && <div className="px-3 pb-2">{<WaRecipientList rows={archivedGroups.filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label="קבוצות בארכיון" />}</div>}
+        {/* Groups by list: all, archive, or a saved list; the marked groups can be saved as a new list. */}
+        {kind === 'group' && <div className="space-y-2">
+          <div className="flex items-center gap-2">
+            <Select value={archivedOpen ? 'archived' : groupList} onValueChange={value => { if (value === 'archived') { setArchivedOpen(true); setGroupList('all'); } else { setArchivedOpen(false); setGroupList(value); } setListDeleteAsk(false); }}>
+              <SelectTrigger aria-label="רשימת הקבוצות" className="h-11 min-w-0 flex-1 text-base"><SelectValue /></SelectTrigger>
+              <SelectContent dir="rtl">
+                <SelectItem value="all">כל הקבוצות ({mainGroups.length.toLocaleString('he-IL')})</SelectItem>
+                {archivedGroups.length > 0 && <SelectItem value="archived">ארכיון ({archivedGroups.length.toLocaleString('he-IL')})</SelectItem>}
+                {groupLists.lists.map(list => <SelectItem key={list.id} value={list.id}>{list.name} ({list.group_ids.length.toLocaleString('he-IL')})</SelectItem>)}
+              </SelectContent>
+            </Select>
+            {activeGroupList && !listDeleteAsk && <Button type="button" variant="ghost" size="icon" aria-label={`מחיקת הרשימה ${activeGroupList.name}`} title="מחיקת הרשימה" className="h-10 w-10 text-muted-foreground" onClick={() => setListDeleteAsk(true)}><Trash2 className="h-5 w-5" /></Button>}
+          </div>
+          {activeGroupList && listDeleteAsk && <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><span className="flex-1">למחוק את הרשימה {activeGroupList.name}? הקבוצות עצמן לא נמחקות.</span>
+            <Button type="button" variant="ghost" size="icon" aria-label="ביטול" className="h-8 w-8" onClick={() => setListDeleteAsk(false)}><X className="h-4 w-4" /></Button>
+            <Button type="button" size="icon" aria-label="אישור מחיקת הרשימה" className="h-8 w-8 text-white" style={{ background: 'hsl(var(--destructive))' }} onClick={() => void groupLists.remove(activeGroupList.id).then(() => { setGroupList('all'); setListDeleteAsk(false); }, error => toast.error(error instanceof Error ? error.message : 'מחיקת הרשימה נכשלה'))}><Check className="h-4 w-4" /></Button></div>}
+          {selected.length > 0 && (listNaming === null
+            ? <Button type="button" variant="outline" className="h-10 w-full gap-2" onClick={() => setListNaming('')}><ListPlus className="h-4 w-4" />שמירת {selected.length.toLocaleString('he-IL')} המסומנות כרשימה</Button>
+            : <div className="flex items-center gap-2"><Input autoFocus aria-label="שם הרשימה" placeholder="שם הרשימה, למשל השרון" value={listNaming} maxLength={60} onChange={event => setListNaming(event.target.value)} className="h-10 min-w-0 flex-1" />
+              <Button type="button" variant="ghost" size="icon" aria-label="ביטול" className="h-10 w-10" onClick={() => setListNaming(null)}><X className="h-4 w-4" /></Button>
+              {listNaming.trim() && <Button type="button" size="icon" aria-label="שמירת הרשימה" className="h-10 w-10 text-white" style={{ background: 'hsl(var(--success))' }} onClick={() => void groupLists.save(listNaming, selected.filter(id => /@g\.us$/.test(id))).then(() => { toast.success('הרשימה נשמרה'); setListNaming(null); }, error => toast.error(error instanceof Error ? error.message : 'שמירת הרשימה נכשלה'))}><Check className="h-4 w-4" /></Button>}
+            </div>)}
         </div>}
-        {!archivedOpen && <div><WaRecipientList rows={listRows.filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label={kind === 'group' ? 'רשימת קבוצות' : 'רשימת אנשי קשר'} /></div>}
+        {kind === 'group' && archivedOpen && <WaRecipientList rows={archivedGroups.filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label="קבוצות בארכיון" />}
+        {!archivedOpen && <div><WaRecipientList rows={(kind === 'group' && activeGroupList ? allGroups.filter(row => activeGroupList.group_ids.includes(row.id)) : listRows).filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label={kind === 'group' ? (activeGroupList ? `רשימת ${activeGroupList.name}` : 'רשימת קבוצות') : 'רשימת אנשי קשר'} /></div>}
         </>}
   </div>;
 
@@ -667,7 +709,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <TabsContent value="personal" className="mt-1 pt-0">
     {channel === 'personal' && <>
       <PersonalWhatsAppSubscriptionCard directToConnected key={resolvedAccountId ?? 'primary'} accountId={setupAccountId} disconnectHostId="personal-wa-settings-disconnect" hideCapabilities showIdentity={false} openRequest={personalOpenRequest} connectedSlot={connected ? <div className="space-y-3">
-<div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky top-0 z-30 -mx-[15px] mt-3 bg-background px-[15px] pb-2 pt-[5px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper onPrev={prevStep} onNext={nextStep} steps={stepLabels} current={step} done={stepDone} hints={stepHints} errors={stepErrors} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (index > 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
+<div ref={stepAnchorRef} aria-hidden="true" /><div ref={stepperRef} className="sticky -top-[10px] z-30 -mx-[15px] mt-0 bg-background px-[15px] pb-2 pt-[10px]">{showResult ? <h2 className="py-3 text-center font-bold">סיכום השליחה</h2> : <WaCampaignStepper onPrev={prevStep} onNext={nextStep} steps={stepLabels} current={step} done={stepDone} hints={stepHints} errors={stepErrors} onOpen={index => { scrollToSteps(); if (!waCampaignCanOpenStep(step, index, stepDone)) { if (index > 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && index === 3) setContentValidationAttempted(true); return; } if (step === 3 && index < step && !message.trim() && !media) setContentValidationAttempted(true); setRecipientsOpen(true); setStep(index); }} />}</div>
       <div ref={contentRef} className="min-h-0 min-w-0 max-w-full space-y-4 px-1 pt-4 pb-4" onTouchStart={event => { const target = event.target; if (target instanceof HTMLElement && target.closest('input, textarea, [role="slider"]')) return; const touch = event.touches[0]; if (touch) touchStart.current = { x: touch.clientX, y: touch.clientY }; }} onTouchEnd={event => { const touch = event.changedTouches[0]; const start = touchStart.current; touchStart.current = null; if (touch && start) { const direction = waCampaignSwipe(start.x, start.y, touch.clientX, touch.clientY); if (direction) { if (direction > 0 && step === 1 && recipientsMissing) setRecipientsTouched(true); if (!message.trim() && !media && ((step === 3 && direction < 0) || (step === 2 && direction > 0))) setContentValidationAttempted(true); setStep(current => { const next = Math.min(reachedStep, waCampaignStep(current, direction)); return waCampaignCanOpenStep(current, next, stepDone) ? next : current; }); } } }}>
       {showResult && paused && <Button variant="destructive" data-primary-action="false" className="h-11 w-full text-base font-semibold" style={{ backgroundColor: 'hsl(var(--destructive))', backgroundImage: 'none', color: '#ffffff', borderColor: 'hsl(var(--destructive))' }} disabled={busy} onClick={() => openConfirmation('resume')}>{busy ? 'בודקים את החיבור…' : 'בדיקת החיבור, חידוש ושליחה מחדש'}</Button>}
       {showResult && <PersonalWaSendResult jobs={resultJobs.map(job => ({ ...job, photo: resultPhotos.data?.get(`${job.instanceId}:${job.targetRef}`) ?? null }))} busy={busy} error={resultError} fallbackBody={message} />}
@@ -675,9 +717,16 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       {step === 1 && !source && audienceUi}
       {step === 0 && audienceUi}
       {step === 1 && source && (kind === 'status' ? storyAudienceUi : recipientsUi)}
-      <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker recordedContentReady={!!media?.mime.startsWith('audio/')} key={`${draftKey}:${pickerReset}`} optionSettings={<CampaignFollowupControls value={followup.value} onChange={followup.change} />} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={mode => { setContentChoice(mode); setStep(3); }} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
+      <div className={step === 2 || step === 3 ? '' : 'hidden'}><WaTemplatePicker recordedContentReady={!!media?.mime.startsWith('audio/')} key={`${draftKey}:${pickerReset}`} attachments={media && !media.mime.startsWith('audio/') ? <div className="flex flex-row-reverse items-end gap-1.5" dir="ltr">
+        <div className="group relative h-14 w-14 shrink-0 overflow-hidden rounded-lg border border-border bg-muted" title={media.name}>
+          {mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="h-full w-full object-cover" />}
+          {mediaPreview && media.mime.startsWith('video/') && <><video src={mediaPreview} muted playsInline preload="metadata" className="h-full w-full object-cover" /><span className="absolute inset-0 flex items-center justify-center"><Play className="h-5 w-5 fill-white text-white drop-shadow" aria-hidden /></span></>}
+          {(!mediaPreview || !(media.mime.startsWith('image/') || media.mime.startsWith('video/'))) && <span className="flex h-full w-full flex-col items-center justify-center gap-0.5 p-1 text-[10px] text-muted-foreground"><Paperclip className="h-4 w-4" aria-hidden /><span className="w-full truncate text-center">{media.name}</span></span>}
+          <button type="button" aria-label="הסרת הקובץ" className="absolute right-0.5 top-0.5 flex h-5 w-5 items-center justify-center rounded-full bg-black/60 text-white" onClick={() => { setMedia(undefined); setMediaPreview(null); }}><X className="h-3 w-3" /></button>
+        </div>
+      </div> : undefined} optionSettings={<CampaignFollowupControls value={followup.value} onChange={followup.change} />} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={mode => { setContentChoice(mode); setStep(3); }} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
       {/* Anti spam law: every private campaign message offers removal; a "הסרה" reply stops future campaigns to that contact. */}
-      {(step === 2 || step === 3) && kind === 'contact' && !!(message.trim() || media) && !/הסרה/.test(message) && <p className="text-xs text-muted-foreground">בסוף ההודעה תתווסף השורה: {OPT_OUT_FOOTER}</p>}
+      {(step === 2 || step === 3) && kind === 'contact' && source !== 'group' && !selected.some(id => /@g\.us$/.test(id)) && !!(message.trim() || media) && !/הסרה/.test(message) && <p className="text-xs text-muted-foreground">בסוף ההודעה תתווסף השורה: {OPT_OUT_FOOTER}</p>}
       {summaryVisible && (kind === 'group' || kind === 'status') && !!(message.trim() || media) && <div className="space-y-3 rounded-md border border-border p-3">
         <div className="flex items-center justify-between gap-3">
           <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${repeatOpen ? 'rotate-180' : ''}`} /></button>
@@ -704,7 +753,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
 
       <input ref={filesRef} type="file" className="sr-only" accept={kind === 'status' ? 'image/jpeg,image/png,image/webp,video/mp4,video/3gpp' : WA_MEDIA_TYPES.join(',')} onChange={event => { const file = event.target.files?.[0]; if (file) void uploadMedia(file); event.target.value = ''; }} />
       {uploading && <p role="status" className="text-muted-foreground">מעלה קובץ…</p>}
-      {media && !media.mime.startsWith('audio/') && <div className="space-y-3 rounded-md border border-border p-3" aria-label="תצוגה מקדימה של הקובץ">{mediaPreview && media.mime.startsWith('image/') && <img src={mediaPreview} alt={media.name} className="max-h-72 w-full rounded-md object-contain" />}{mediaPreview && media.mime.startsWith('video/') && <video src={mediaPreview} controls className="max-h-72 w-full rounded-md" />}{mediaPreview && media.mime === 'application/pdf' && <iframe src={mediaPreview} title="תצוגה מקדימה של המסמך" className="h-64 w-full rounded-md border border-border" />}<div className="flex items-center gap-2 text-sm"><Paperclip className="h-4 w-4" /><span className="min-w-0 flex-1 truncate">{media.name}</span><Button variant="ghost" size="icon" aria-label="הסרת קובץ" onClick={() => { setMedia(undefined); setMediaPreview(null); }}><X className="h-4 w-4" /></Button><Button variant="ghost" size="icon" aria-label="החלפת קובץ" title="החלפת קובץ" onClick={() => filesRef.current?.click()}><RefreshCw className="h-4 w-4" /></Button></div></div>}
+      {/* The attached file shows as a small square inside the content box (see attachments below). */}
       {!(discoverOpen && kind === 'group' && step === 1) && <WhatsAppRitaActions settingsOpenRequest={settingsOpenRequest} beforeSettings={<><Button type="button" variant="ghost" size="icon" aria-label="כללי שימוש בטוח" title="כללי שימוש בטוח" className="wa-bare-icon h-10 w-10 shrink-0 p-0 text-foreground" onClick={() => window.dispatchEvent(new Event(PERSONAL_WA_RULES_EVENT))}><ShieldCheck className="h-6 w-6" /></Button></>} ivrFooter={null} value={actions} onChange={setActions} settingsEnabled settingsSheet settingsIcon="gear" settingsTitle="הגדרות קמפיינים בוואטסאפ האישי" settings={<><p className="mb-4 text-sm text-muted-foreground">שעות פעילות וקצב שליחה לכל הקמפיינים בחשבון. אופן הטיפול בתשובות נבחר בכל קמפיין, שיחה ואיש קשר בנפרד.</p>{addAccountCard}{resultError && paused && <Button variant="destructive" className="h-10 px-3 text-sm font-medium" onClick={() => openConfirmation('resume')}>בדיקת החיבור וחידוש השליחה</Button>}{user?.id === workspace && instanceId && user ? <PersonalWaReplyPermissions embedded workspace={workspace} instance={instanceId} user={user.id} onClose={() => {}} deliverySettings={<DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />} /> : <DeliverySettings campaignSettings unframed headless hideSummary locked enabled={true} onEnabledChange={() => {}} dailyLimit={PERSONAL_WA_LIMITS.daily} onDailyLimitChange={() => {}} windowStart="09:00" onWindowStartChange={() => {}} windowEnd="20:00" onWindowEndChange={() => {}} delayMin={1} onDelayMinChange={() => {}} delayMax={1} onDelayMaxChange={() => {}} />}</>} hint={missingHint} validationErrors={[...(!source && connected ? ['יש לבחור למי שולחים.'] : []), ...(callReady === false ? ['יש להשלים את נושא השיחה והתוכן לריטה.'] : []), ...(!message.trim() && !media && contentTouched ? ['יש להשלים את תוכן ההודעה או לצרף הקלטה.'] : []), ...(!allAccountRecipientsReady && kind !== 'status' ? [selectionHint] : []), ...(!ownAccountSources ? ['בחירה מרובה זמינה לאנשי הקשר ולקבוצות של כל חשבון ולסטורי בלבד.'] : []), ...(!connected ? ['יש להשלים את חיבור הוואטסאפ האישי.'] : []), ...(uploading ? ['יש להמתין לסיום העלאת הקובץ.'] : []), ]} sendAction={slideAction} />}
       </>}
 

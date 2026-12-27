@@ -42,7 +42,7 @@ function useTypingExample(active: boolean) {
 }
 
 /** Saved names may still hold HTML character codes (even encoded twice); they are shown as the letters, and a code cut off at the end is dropped. */
-function decodeName(value: string | null) {
+export function decodeName(value: string | null) {
   if (!value) return value;
   let v = value;
   for (let i = 0; i < 3; i++) {

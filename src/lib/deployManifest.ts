@@ -125,6 +125,8 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261225400000_demo_found_listings', what: 'דמו: 6 נכסים שמצאתי לדוגמה' },
   { name: '20261226500000_broker_call_tap_consent', what: 'הכפתור "איך אני נשמעת?" מתקשר למתווך כמו "כן"' },
   { name: '20261227100000_stuck_calls_and_stall_retro', what: 'שיחות תזכורת שנתקעו יוצאות, ופולו אפ מאושר ל 24 שיחות שנעצרו' },
+  { name: '20261228130000_personal_wa_media_mov', what: 'סרטוני אייפון (MOV) בקמפיין וואטסאפ אישי' },
+  { name: '20261228120000_personal_wa_group_lists', what: 'רשימות קבוצות וואטסאפ שמורות לקמפיינים' },
   { name: '20261228110000_personal_wa_media_100mb', what: 'קבצים מצורפים לקמפיין וואטסאפ אישי עד 100MB' },
   { name: '20261228100000_personal_wa_group_hours', what: 'ימים ושעות נפרדים לשליחה בקבוצות וואטסאפ' },
   { name: '20261227200000_auto_match_rounds', what: 'התאמות אוטומטיות 3 פעמים ביום, זיכרון נכסים שנשלחו או נדחו, ושעות הסריקה 9, 13 ו 18' },
