@@ -404,12 +404,19 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     let touch: { y: number; atTop: boolean } | null = null;
     const atTop = () => (scroller()?.scrollTop ?? 0) <= 0;
     let topSince = atTop() ? Date.now() - 1000 : 0;
-    // A pull down at the top opens the search row again.
-    const show = () => { if (!folded.current) return; folded.current = false; setBarHidden(false); };
+    // Two separate pulls down at the top open the search row again; one pull alone only lands at the top.
+    let pulls = 0; let lastPull = 0;
+    const show = () => {
+      if (!folded.current) return;
+      const now = Date.now(); if (now - lastPull < 450) return;
+      lastPull = now; pulls += 1;
+      if (pulls < 2) return;
+      pulls = 0; folded.current = false; setBarHidden(false);
+    };
     const onScroll = () => {
       const el = scroller(); const tabs = tabsRef.current; const bar = barRef.current; if (!el || !tabs || !bar) return;
       if (el.scrollTop <= 0) { if (!topSince) topSince = Date.now(); return; }
-      topSince = 0;
+      topSince = 0; pulls = 0;
       if (folded.current || tabs.contains(document.activeElement)) return;
       // Fold only when the row has fully scrolled out above the pinned tabs, and keep the page still while it folds.
       const isDoc = el === document.scrollingElement;

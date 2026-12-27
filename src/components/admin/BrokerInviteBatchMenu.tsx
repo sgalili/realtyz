@@ -202,24 +202,51 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
     </table>}
     {!!row && Number(row.sent) > 0 && <FunnelVariants from={from} to={to} />}
     <AccountReadySend />
-    {!!row && Number(row.sent) > 0 && <Button type="button" className="w-full bg-[#16a34a] text-white hover:bg-[#15803d]" disabled={report.isPending} onClick={() => report.mutate()}>
-      {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : 'דוח והצעות לשיפור ההמרה'}
-    </Button>}
-    {!!row && Number(row.sent) > 0 && <p className="text-center text-xs text-muted-foreground">הדוח מציג המלצות בלבד. שום דבר לא משתנה בלי האישור שלך בצ'אט עם ריטה</p>}
     {history.length > 0 && <div className="space-y-2"><p className="text-sm font-semibold">דוחות קודמים</p>
       {history.map((h, n) => <div key={h.at} className="rounded-lg border border-border">
         <button type="button" aria-expanded={openReport === n} onClick={() => setOpenReport(openReport === n ? null : n)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-sm">
           <span className="font-semibold">{h.label}</span><span className="tabular-nums text-muted-foreground">{new Date(h.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', year: '2-digit', hour: '2-digit', minute: '2-digit' })}</span></button>
-        {openReport === n && <div className="space-y-1 border-t border-border bg-muted/30 p-3 text-sm leading-relaxed">{h.text.split('\n').map((line, i) => {
-          const t = line.trim(); if (!t) return null;
-          if (t.startsWith('##')) return <p key={i} className="pt-2 font-bold first:pt-0">{t.replace(/^#+\s*/, '')}</p>;
-          return <p key={i} className={cn('whitespace-pre-wrap', /^[•*-]\s/.test(t) && 'ps-3')}>{t.replace(/^[*-]\s/, '• ')}</p>;
-        })}</div>}
+        {openReport === n && <ReportBody report={h} />}
       </div>)}</div>}
-    {/* While a report is open, Rita's chat row stays pinned at the bottom: approve, refine or correct the suggestions with her right here. */}
-    {openReport !== null && history[openReport] && <ReportRitaComposer report={history[openReport]!} />}
+    {/* Pinned to the bottom of the panel: the report button, and under an open report Rita's chat row. */}
+    {!!row && Number(row.sent) > 0 && <div className="sticky bottom-0 z-10 -mx-3 -mb-3 space-y-2 border-t border-border bg-background px-3 py-2">
+      <Button type="button" className="w-full text-white" style={{ backgroundColor: '#16a34a' }} disabled={report.isPending} onClick={() => report.mutate()}>
+        {report.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{report.isPending ? 'ריטה מנתחת את ההזמנות…' : 'דוח והצעות לשיפור ההמרה'}
+      </Button>
+      {openReport !== null && history[openReport] && <ReportRitaComposer report={history[openReport]!} />}
+    </div>}
   </section>;
   return target ? createPortal(panel, target) : panel;
+}
+
+/** A short report: insights as lines, each recommendation with a checkbox; the green button applies the checked ones at once. */
+function ReportBody({ report }: { report: FunnelReport }) {
+  const { scope } = useRitaWorkspaceIdentity();
+  const [picked, setPicked] = useState<number[]>([]);
+  let section = '';
+  const recs: string[] = [];
+  const blocks: { kind: 'h' | 'p' | 'rec'; text: string; idx?: number }[] = [];
+  for (const line of report.text.split('\n')) {
+    const t = line.trim(); if (!t) continue;
+    if (t.startsWith('##')) { section = t.replace(/^#+\s*/, ''); blocks.push({ kind: 'h', text: section }); continue; }
+    const body = t.replace(/^([•*-]|\d+[.)])\s*/, '');
+    if (/המלצ|צעדים/.test(section)) { recs.push(body); blocks.push({ kind: 'rec', text: body, idx: recs.length - 1 }); }
+    else blocks.push({ kind: 'p', text: body });
+  }
+  const apply = () => {
+    if (!scope || !picked.length) return;
+    const list = picked.sort((a, b) => a - b).map((i, n) => `${n + 1}. ${recs[i]}`).join('\n');
+    const message = `אני מאשר ליישם עכשיו:\n${list}\n\nבצעי מיד את מה שבסמכותך, בלי לשאול שוב. מה שדורש שינוי במערכת עצמה (נוסח תבנית, קוד או תהליך), רשמי כמשימה לפיתוח ואמרי זאת במשפט אחד, בלי לכתוב שבוצע.`;
+    window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } }));
+    window.setTimeout(() => window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: message, scope } })), 150);
+    setPicked([]);
+  };
+  return <div className="space-y-1.5 border-t border-border bg-muted/30 p-3 text-sm leading-relaxed">
+    {blocks.map((b, i) => b.kind === 'h' ? <p key={i} className="pt-2 font-bold first:pt-0">{b.text}</p>
+      : b.kind === 'p' ? <p key={i} className="whitespace-pre-wrap">• {b.text}</p>
+      : <label key={i} className="flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#16a34a]" checked={picked.includes(b.idx!)} onChange={e => setPicked(p => e.target.checked ? [...p, b.idx!] : p.filter(x => x !== b.idx))} /><span>{b.text}</span></label>)}
+    {picked.length > 0 && <Button type="button" className="mt-2 w-full text-white" style={{ backgroundColor: '#16a34a' }} onClick={apply}><Check className="h-4 w-4" />ליישם {picked.length} {picked.length === 1 ? 'המלצה' : 'המלצות'}</Button>}
+  </div>;
 }
 
 /** Rita's chat row under an open funnel report: the first message carries the report, so she answers about it. */
@@ -230,18 +257,31 @@ function ReportRitaComposer({ report }: { report: FunnelReport }) {
   const send = () => {
     const t = text.trim(); if (!t || !scope) return;
     const when = new Date(report.at).toLocaleString('he-IL', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
-    // Rita only discusses and refines: nothing from the report is carried out until I say so explicitly in this chat.
-    const rule = 'חשוב: אל תבצעי שום שינוי, שליחה או הגדרה מההמלצות עד שאכתוב במפורש שאני מאשר לבצע. עד אז רק הסבר, דיוק ועריכה של ההמלצות. לפני ביצוע תסכמי בדיוק מה ייעשה ותחכי לאישור.';
-    const message = sentFor === report.at ? t : `לגבי דוח משפך ההזמנות (${report.label}, ${when}):\n${t}\n\n${rule}\n\nהדוח שנתת:\n${report.text.slice(0, 4000)}`;
+    // My question comes first and is the thing to answer; the report follows only as context, the first time.
+    const message = sentFor === report.at ? t : `${t}\n\n(עני קודם על השאלה שלי, בקצרה. הקשר: דוח משפך ההזמנות, ${report.label}, ${when}. אם אאשר לבצע משהו, בצעי מיד בלי לשאול שוב.)\n\n${report.text.slice(0, 3000)}`;
     window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } }));
     window.setTimeout(() => window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: message, scope } })), 150);
     setSentFor(report.at); setText('');
   };
-  return <form className="sticky bottom-0 z-10 -mx-3 -mb-3 flex items-center gap-2 border-t border-border bg-background px-3 py-2" onSubmit={e => { e.preventDefault(); send(); }}>
+  return <form className="flex items-center gap-2" onSubmit={e => { e.preventDefault(); send(); }}>
     <RitaAvatar className="h-8 w-8 shrink-0" />
     <Input value={text} onChange={e => setText(e.target.value)} placeholder="ממשיכים עם ריטה על ההמלצות" aria-label="הודעה לריטה על הדוח" className="h-10 flex-1 rounded-full" />
     <Button type="submit" size="icon" disabled={!text.trim()} aria-label="שליחה לריטה" className="h-10 w-10 shrink-0 rounded-full text-white" style={{ backgroundColor: '#16a34a' }}><SendHorizontal className="h-5 w-5 rotate-180" /></Button>
   </form>;
+}
+
+/** A square preview of the invitation banner; a tap opens it full screen with an X. */
+function BannerThumb({ banner }: { banner: string }) {
+  const [open, setOpen] = useState(false);
+  const src = `/wa/invite-${banner.toLowerCase()}.jpg`;
+  useEffect(() => { if (!open) return; const k = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [open]);
+  return <>
+    <button type="button" onClick={() => setOpen(true)} aria-label={`תצוגה מלאה של באנר ${banner}`} className="h-9 w-9 shrink-0 overflow-hidden rounded-md border border-border"><img src={src} alt="" className="h-full w-full object-cover" loading="lazy" /></button>
+    {open && createPortal(<div role="dialog" aria-label={`באנר ${banner}`} className="fixed inset-0 z-[200] flex items-center justify-center bg-white p-4" onClick={() => setOpen(false)}>
+      <button type="button" aria-label="סגירה" className="absolute left-3 top-3 rounded-full p-2 text-foreground" onClick={() => setOpen(false)}><X className="h-6 w-6" /></button>
+      <img src={src} alt={`באנר ${banner}`} className="max-h-full max-w-full object-contain" onClick={e => e.stopPropagation()} />
+    </div>, document.body)}
+  </>;
 }
 
 type VariantRow = { template_name: string; banner: string; sent: number; delivered: number; read: number; replied: number; positive: number; opted_out: number; logged_in: number };
@@ -254,13 +294,12 @@ function FunnelVariants({ from, to }: { from: string | null; to: string | null }
   const rows = (q.data ?? []).filter(r => Number(r.sent) > 0);
   if (q.isError || rows.length < 2) return null;
   const pct = (n: number, of: number) => of > 0 ? `${Math.round((Number(n) / Number(of)) * 100)}%` : '';
-  const short = (t: string) => t.replace(/^toraff_/, '').replace(/_[0-9a-f]{8,}$/, '') || 'ללא שם';
-  return <div className="space-y-1.5">
+  return <div className="space-y-1.5 pt-3">
     <p className="text-sm font-semibold">השוואת גרסאות</p>
-    <div className="overflow-x-auto"><table className="w-full text-xs tabular-nums">
+    <div className="overflow-x-auto"><table className="min-w-full whitespace-nowrap text-xs tabular-nums [&_td]:px-3 [&_th]:px-3">
       <thead><tr className="border-b text-muted-foreground"><th className="py-1.5 text-right font-medium">גרסה</th><th className="py-1.5 font-medium">נשלחו</th><th className="py-1.5 font-medium">נקראו</th><th className="py-1.5 font-medium">ענו</th><th className="py-1.5 font-medium">בחיוב</th><th className="py-1.5 font-medium">נכנסו</th><th className="py-1.5 font-medium">הסרה</th></tr></thead>
       <tbody>{rows.map(r => <tr key={`${r.template_name}-${r.banner}`} className="border-b last:border-0 text-center">
-        <td className="py-1.5 text-right"><span className="font-semibold">באנר {r.banner}</span> <span className="text-muted-foreground" dir="ltr">{short(r.template_name)}</span></td>
+        <td className="py-1.5 text-right"><span className="flex items-center gap-2"><BannerThumb banner={r.banner} /><span className="font-semibold">באנר {r.banner}</span></span></td>
         <td className="py-1.5 font-bold">{Number(r.sent)}</td>
         <td className="py-1.5">{pct(r.read, r.sent)}</td>
         <td className="py-1.5">{pct(r.replied, r.sent)}</td>
@@ -305,10 +344,10 @@ function AccountReadySend() {
       <p className="text-sm font-semibold">החשבון שלך מוכן</p>
       {list.length > 0 && <button type="button" className="text-xs font-semibold underline underline-offset-2" onClick={() => setOpen(o => !o)}>{open ? 'סגירה' : `${list.length} אמרו כן ולא נכנסו`}</button>}
     </div>
-    {rows.length > 0 && <div className="overflow-x-auto"><table className="w-full text-xs tabular-nums">
+    {rows.length > 0 && <div className="overflow-x-auto"><table className="min-w-full whitespace-nowrap text-xs tabular-nums [&_td]:px-3 [&_th]:px-3">
       <thead><tr className="border-b text-muted-foreground"><th className="py-1.5 text-right font-medium">באנר</th><th className="py-1.5 font-medium">נשלחו</th><th className="py-1.5 font-medium">ענו</th><th className="py-1.5 font-medium">נכנסו</th><th className="py-1.5 font-medium">הסרה</th></tr></thead>
       <tbody>{rows.map(r => <tr key={r.banner} className="border-b last:border-0 text-center">
-        <td className="py-1.5 text-right font-semibold">באנר {r.banner}</td>
+        <td className="py-1.5 text-right"><span className="flex items-center gap-2"><BannerThumb banner={r.banner} /><span className="font-semibold">באנר {r.banner}</span></span></td>
         <td className="py-1.5 font-bold">{Number(r.sent)}</td>
         <td className="py-1.5">{pct(r.replied, r.sent)}</td>
         <td className="py-1.5 font-semibold" style={{ color: '#16a34a' }}>{pct(r.logged_in, r.sent)}</td>

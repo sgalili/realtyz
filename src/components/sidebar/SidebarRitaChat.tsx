@@ -94,7 +94,7 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
   const [confirmClear, setConfirmClear] = useState(false);
   const voice = useRitaAppVoice(scope, { inline: true, demo });
   const askVoice = () => { if (voice.state === 'idle') void voice.ask(); else if (voice.state === 'live') void voice.end(); };
-  const voiceButton = (size: string, icon: string) => <button type="button" className={cn(size, 'inline-flex shrink-0 items-center justify-center rounded-full text-white transition-transform active:scale-95')} style={{ backgroundColor: voice.state === 'live' ? '#dc2626' : 'hsl(var(--deal-blue))' }} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} strokeWidth={2.2} /></button>;
+  const voiceButton = (size: string, icon: string) => <button type="button" className={cn(size, 'inline-flex shrink-0 items-center justify-center rounded-full transition-transform active:scale-95')} style={voice.state === 'live' ? { backgroundColor: '#dc2626', color: '#fff' } : { backgroundColor: '#e5e7eb', color: '#374151' }} aria-label={voice.state === 'live' ? 'סיום השיחה הקולית עם ריטה' : 'שיחה קולית עם ריטה'} title="שיחה קולית" onClick={askVoice}><Speech className={icon} strokeWidth={2.2} /></button>;
   // Inline approvals and the live voice strip, shown above the controls instead of a popup.
   const barsRef = useRef<HTMLDivElement>(null);
   const showingBars = voice.state !== 'idle';
@@ -281,7 +281,6 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
     setChatHeight(Math.round(Math.min(maxConversationHeight(), Math.max(MIN_VISIBLE, next))));
   };
 
-  const actionButton = 'pointer-events-auto h-8 w-8 rounded-none bg-transparent p-0 text-muted-foreground hover:bg-transparent hover:text-foreground';
 
   const userAvatarUrl = useRitaUserAvatarUrl();
   // Ideas typed into the empty field: what Rita can do now for this broker's account.
@@ -291,17 +290,19 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
   const lastMessage = messages[messages.length - 1];
   // Under Rita's opening hello (shown before any message) the ready replies are the first things brokers ask her for.
   const quickReplies = composerOnly || loading || text ? []
-    : messages.length === 0 ? ['להוסיף לקוח חדש', 'לפרסם נכס', 'מה את יודעת לעשות?']
+    : messages.length === 0 ? ['לקוח חדש', 'פרסום נכס', 'מה את יודעת?']
     : lastMessage?.role === 'assistant' ? ritaQuickReplies(lastMessage.content) : [];
   const quickRow = quickReplies.length > 0 && (
-    <div className="flex flex-wrap justify-start gap-1.5 px-1 pb-1.5 pt-1" aria-label="תשובות מוכנות">
-      {quickReplies.map(reply => <button key={reply} type="button" onClick={() => send(reply)} className="rounded-full border border-[hsl(var(--primary)/0.35)] bg-background px-3 py-1 text-xs font-medium text-[hsl(var(--primary))] transition-colors hover:bg-[hsl(var(--primary)/0.08)] active:scale-95">{reply}</button>)}
+    <div className="flex flex-nowrap justify-start gap-1 overflow-x-auto px-1 pb-1.5 pt-1 [scrollbar-width:none]" aria-label="תשובות מוכנות">
+      {/* Tight pills so the answers fit one line; they wrap only when there is truly no room. */}
+      {quickReplies.map(reply => <button key={reply} type="button" onClick={() => send(reply)} style={{ fontSize: 13 }} className="whitespace-nowrap rounded-full border border-[hsl(var(--primary)/0.35)] bg-background px-2 py-1 font-medium text-[hsl(var(--primary))] transition-colors hover:bg-[hsl(var(--primary)/0.08)] active:scale-95">{reply}</button>)}
     </div>
   );
   const composerForm = (
       <form className={cn('flex shrink-0 items-end gap-2', !composerOnly && !closed && 'mt-2')} onSubmit={(event) => { event.preventDefault(); if (closed && text.trim()) setClosed(false); send(); }}>
       {/* Rita's face outside the field; while typing it steps aside so the field takes the whole width. */}
-      {!composerOnly && !inputFocused && <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="mb-1.5 shrink-0 rounded-full"><RitaAvatar className="h-8 w-8" /></button>}
+      {/* Once he has written to Rita here, her face is no longer needed beside the field. */}
+      {!composerOnly && !inputFocused && !messages.some(m => m.role === 'user') && <button type="button" onClick={openFull} aria-label="פתיחת ריטה במסך מלא" title="ריטה" className="mb-1.5 shrink-0 rounded-full"><RitaAvatar className="h-8 w-8" /></button>}
       {/* The user's photo sits inside the field, at its start. */}
       <div className="flex min-w-0 flex-1 items-end gap-1 rounded-3xl border border-border bg-background ps-1.5 pe-1 focus-within:border-primary/50" onBlur={(event) => { const next = event.relatedTarget as HTMLElement | null; if (next && (event.currentTarget.contains(next) || next.closest('[data-radix-popper-content-wrapper]'))) return; setInputFocused(false); }}>
       {/* While typing, or when there is no profile photo, the field shows the emoji button instead of the photo. */}
@@ -387,22 +388,11 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       <Button variant="ghost" size="icon" className="absolute right-2 top-[-16px] z-30 h-8 w-8 rounded-full border border-border bg-background p-0 text-muted-foreground shadow-sm hover:bg-muted hover:text-foreground" aria-label="הגדלת שיחה עם ריטה" title="מסך מלא" onClick={openFull}>
         <Maximize2 className="h-4 w-4" />
       </Button>
-      <div className="flex h-8 shrink-0 items-center justify-end px-1">
-        <div className="flex items-center gap-1">
-          {messages.length > 0 && (
-            <Button
-              variant="ghost"
-              size="icon"
-              aria-label="איפוס ההיסטוריה של השיחה"
-              title="איפוס השיחה"
-              className={actionButton}
-              onClick={() => setConfirmClear(v => !v)}
-            >
-              <Eraser className="h-4 w-4" />
-            </Button>
-          )}
-        </div>
-      </div>
+      {/* The clear action sits on the same divider line, at the opposite end from expand. */}
+      {messages.length > 0 && <Button variant="ghost" size="icon" className="absolute left-2 top-[-16px] z-30 h-8 w-8 rounded-full border border-border bg-background p-0 text-muted-foreground shadow-sm hover:bg-accent hover:text-foreground" aria-label="איפוס ההיסטוריה של השיחה" title="איפוס השיחה" onClick={() => setConfirmClear(v => !v)}>
+        <Eraser className="h-4 w-4" />
+      </Button>}
+      <div className="h-3 shrink-0" />
 
       {confirmClear && <div className="mx-1 mb-1.5 flex items-center gap-2 rounded-xl border border-border bg-card px-2.5 py-1.5 text-xs">
         <span className="min-w-0 flex-1">לאפס את ההיסטוריה של השיחה?</span>

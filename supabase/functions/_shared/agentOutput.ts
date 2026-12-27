@@ -107,6 +107,19 @@ export function extractTeamQuestions(raw: string | null | undefined): string[] {
   return [...String(raw ?? "").matchAll(TEAM_QUESTION_RE)].map((m) => m[1].trim()).filter(Boolean);
 }
 
+/** The model's own thinking in English must never reach a person: from a reasoning marker on, everything is dropped,
+ *  and any line that is plain English prose (5 words or more, no Hebrew, no link) is dropped too. */
+const LEAK_MARKER_RE = /\b(Wait,|Let me\b|I should\b|I need to\b|the model\b|in the context\b|the user (wants|asked|said)\b|As an AI\b)/i;
+export function stripModelLeak(raw: string): string {
+  const lines = String(raw ?? "").split("\n");
+  const cut = lines.findIndex((l) => LEAK_MARKER_RE.test(l));
+  const kept = (cut >= 0 ? lines.slice(0, cut) : lines)
+    .filter((l) => !(/[A-Za-z]{2,}(\s+[A-Za-z'’,.:;!?-]+){4,}/.test(l) && !/[\u0590-\u05FF]/.test(l) && !/https?:\/\//.test(l)));
+  const out = kept.join("\n").trim();
+  // Only a broken fragment left before the leak: nothing is better than half a sentence.
+  return cut >= 0 && out.length < 80 ? "" : out;
+}
+
 export function stripRawJson(raw: string | null | undefined): string {
   let text = String(raw ?? "").replace(TEAM_QUESTION_RE, " ");
   // Fenced blocks: drop them entirely when the body looks like JSON/code.
@@ -124,6 +137,7 @@ export function stripRawJson(raw: string | null | undefined): string {
   // Leftover schema fragments / escaped newlines.
   text = text.replace(/"\s*(kind|actions|lead_id|listing_id)\s*"\s*:\s*/gi, " ");
   text = text.replace(/\\r\\n|\\n/g, "\n").replace(/\\"/g, '"');
+  text = stripModelLeak(text);
   return text
     .split("\n")
     .map((l) => l.replace(/[ \t]+$/g, "").replace(/^[ \t]+/, ""))

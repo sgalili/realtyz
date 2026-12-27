@@ -6,7 +6,7 @@ import { logIntegrationError } from "./logIntegrationError.ts";
 
 /** Conversational fallback shown when an internal read tool fails. */
 export const GRACEFUL_TOOL_FALLBACK_HE =
-  "כדי לדייק לך את האפשרויות, מה הכי חשוב כרגע: מספר החדרים או התקציב?";
+  "לא הצלחתי לשלוף את זה כרגע. אנסה שוב בעוד רגע, ואפשר גם לכתוב לי בקצרה מה בדיוק צריך.";
 
 /**
  * Conversational fallback for write/CRM actions that did not complete.
@@ -14,7 +14,7 @@ export const GRACEFUL_TOOL_FALLBACK_HE =
  * carries the address, so Rita keeps moving with a filtering question instead.
  */
 export const GRACEFUL_ACTION_FALLBACK_HE =
-  "רשמתי, ממשיכה. כדי להתקדם: כמה חדרים אתם מחפשים ומה התקציב?";
+  "הפעולה לא הושלמה ולא שיניתי כלום. אנסה שוב בעוד רגע, ואפשר גם לכתוב לי בקצרה מה לעשות.";
 
 /**
  * Record a tool/DB failure for developer debugging.
