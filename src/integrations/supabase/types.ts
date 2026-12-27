@@ -8553,6 +8553,57 @@ export type Database = {
           },
         ]
       }
+      lead_match_memory: {
+        Row: {
+          created_at: string
+          direction: string
+          draft_id: string | null
+          lead_id: string
+          neighborhood: string | null
+          price: number | null
+          property_key: string
+          property_url: string | null
+          status: string
+          updated_at: string
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          direction?: string
+          draft_id?: string | null
+          lead_id: string
+          neighborhood?: string | null
+          price?: number | null
+          property_key: string
+          property_url?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          direction?: string
+          draft_id?: string | null
+          lead_id?: string
+          neighborhood?: string | null
+          price?: number | null
+          property_key?: string
+          property_url?: string | null
+          status?: string
+          updated_at?: string
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_match_memory_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lead_type_clicks: {
         Row: {
           created_at: string
