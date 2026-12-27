@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { DragGrip } from '@/components/ui/drag-grip';
-import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, Eraser, Speech, Paperclip } from 'lucide-react';
+import { SendHorizontal, Maximize2, Trash2, Mic, Pause, Play, Check, Loader2, Eraser, Speech, Paperclip, CornerDownLeft } from 'lucide-react';
 import { ChatEmojiPicker } from '@/components/chat/ChatEmojiPicker';
 import { toast } from 'sonner';
 import { useVoiceRecorder } from '@/hooks/useVoiceRecorder';
@@ -285,8 +285,10 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
   const userAvatarUrl = useRitaUserAvatarUrl();
   // Ideas typed into the empty field: what Rita can do now for this broker's account.
   // Only the dashboard's field keeps the typed ideas; the side menu shows ready replies to Rita's question instead.
-  const typedHint = useRitaHintPlaceholder(composerOnly && !inputFocused && !text);
+  const { shown: typedHint, full: fullHint } = useRitaHintPlaceholder(composerOnly && !inputFocused && !text);
   const hint = composerOnly ? typedHint : 'הודעה לריטה';
+  // The Enter arrow turns the idea on screen into real text in the field, ready to edit and send.
+  const applyHint = () => { const value = fullHint; if (!value) return; setText(value); window.setTimeout(() => { const t = textareaRef.current; if (t) { t.focus(); t.setSelectionRange(value.length, value.length); resizeRitaTextarea(t); } }, 0); };
   const lastMessage = messages[messages.length - 1];
   // Under Rita's opening hello (shown before any message) the ready replies are the first things brokers ask her for.
   const quickReplies = composerOnly || loading || text ? []
@@ -320,8 +322,9 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
         aria-label="הודעה לריטה"
         placeholder={hint}
         rows={1}
-        className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden placeholder:text-[hsl(var(--muted-foreground)/0.85)] placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap [field-sizing:fixed] focus:ring-0"
+        className="!min-h-11 max-h-32 min-w-0 flex-1 resize-none overflow-y-auto border-0 bg-transparent px-1.5 py-3 text-sm text-foreground shadow-none outline-hidden placeholder:text-[hsl(var(--muted-foreground)/0.55)] placeholder:overflow-hidden placeholder:text-ellipsis placeholder:whitespace-nowrap [field-sizing:fixed] focus:ring-0"
       />
+      {composerOnly && !text && !inputFocused && fullHint && <button type="button" onClick={applyHint} aria-label="העברת ההצעה לשדה לעריכה ושליחה" title="לעריכה ושליחה" className="mb-2.5 flex h-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 px-1.5 text-muted-foreground shadow-[0_1px_0_hsl(var(--border))] hover:bg-muted hover:text-foreground active:translate-y-px"><CornerDownLeft className="h-3.5 w-3.5" /></button>}
       {/* Any file goes to Rita through her full window, where it is sent with the next message. */}
       <input ref={fileRef} type="file" multiple className="hidden" onChange={(event) => { const files = event.target.files; if (files?.length) window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: true, files: Array.from(files) } })); event.target.value = ''; }} />
       <button type="button" onClick={() => fileRef.current?.click()} aria-label="צירוף קובץ" title="צירוף קובץ" className="mb-1.5 inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><Paperclip className="h-5 w-5" /></button>

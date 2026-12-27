@@ -8,7 +8,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useRotatingMessages } from '@/hooks/useRotatingMessages';
 import { resolveRotatingMessageAudience, rotatingMessageNavigation } from '@/lib/rotatingMessages';
 import { usePublicWorkspace } from '@/components/demo/PublicWorkspaceProvider';
-import { CornerDownLeft, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
 import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppSubscriptionCard';
 
@@ -152,7 +152,6 @@ export function TypewriterBanner({ brokersOnly = false, framed = false }: { brok
         </span>
       </span>
     </button>
-    {framed && <button type="button" onClick={() => { const detail = { text: currentMessage, handled: false }; window.dispatchEvent(new CustomEvent('rita:prefill', { detail })); if (!detail.handled) { window.dispatchEvent(new Event('rita:open-sidebar')); window.setTimeout(() => window.dispatchEvent(new CustomEvent('rita:prefill', { detail: { text: currentMessage } })), 450); } }} aria-label="העברת המשפט לשדה של ריטה" title="לשליחה לריטה" className="ms-1 flex h-6 shrink-0 items-center justify-center rounded-md border border-border bg-muted/60 px-1.5 text-muted-foreground shadow-[0_1px_0_hsl(var(--border))] hover:bg-muted hover:text-foreground active:translate-y-px"><CornerDownLeft className="h-3.5 w-3.5" strokeWidth={2.2} /></button>}
     <button type="button" onClick={dismiss} aria-label="סגירת הטיפים" title="סגירה" className="-me-1 flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground/70 hover:bg-muted hover:text-foreground"><X className="h-4 w-4" /></button>
     </div>
   );

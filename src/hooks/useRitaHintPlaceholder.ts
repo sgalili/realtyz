@@ -18,15 +18,18 @@ export function ritaHints(c: Record<string, any> | undefined): string[] {
 }
 
 /** A placeholder that types an idea, holds it, erases it and types the next, while the field is empty and not focused. */
-export function useRitaHintPlaceholder(active: boolean, fallback = 'כתבו לריטה') {
+/** The typed idea and the whole idea behind it (so a tap can turn it into real text). */
+export function useRitaHintPlaceholder(active: boolean, fallback = 'כתבו לריטה'): { shown: string; full: string } {
   const counts = useSidebarCounts();
   const hints = useMemo(() => ritaHints(counts.data as Record<string, any> | undefined), [counts.data]);
   const [shown, setShown] = useState(fallback);
+  const [full, setFull] = useState('');
   useEffect(() => {
     if (!active || !hints.length || (typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)) { setShown(active && hints[0] ? hints[0] : fallback); return; }
     let i = 0; let pos = 0; let erasing = false; let timer = 0;
     const tick = () => {
       const target = hints[i % hints.length]!;
+      setFull(target);
       if (!erasing) {
         pos += 1; setShown(target.slice(0, pos));
         if (pos >= target.length) { erasing = true; timer = window.setTimeout(tick, 2200); return; }
@@ -40,5 +43,5 @@ export function useRitaHintPlaceholder(active: boolean, fallback = 'כתבו ל�
     timer = window.setTimeout(tick, 600);
     return () => window.clearTimeout(timer);
   }, [active, hints, fallback]);
-  return shown;
+  return { shown, full: active ? (full || (shown !== fallback ? shown : '')) : '' };
 }
