@@ -4,6 +4,9 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
 import { corsHeaders } from 'npm:@supabase/supabase-js@2/cors';
 import { isPublicYad2Cache, isTrustedYad2Image } from './imageSource.ts';
+import { watermarkImageBytes } from '../_shared/imageWatermark.ts';
+import { reportDeployed } from '../_shared/deployMark.ts';
+reportDeployed('mirror-external-image', '2026-12-27a');
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const ANON_KEY = Deno.env.get("SUPABASE_ANON_KEY")!;
@@ -63,7 +66,7 @@ Deno.serve(async (req) => {
     if (!res) return json({ ok: false, error: "blocked_url" }, 400);
     if (!res.ok) return json({ ok: false, error: `fetch_failed_${res.status}` }, 502);
     let ct = (res.headers.get("content-type") || "").toLowerCase();
-    const buf = await readCapped(res, 15 * 1024 * 1024).catch(() => null);
+    let buf = await readCapped(res, 15 * 1024 * 1024).catch(() => null);
     if (!buf) return json({ ok: false, error: "image_too_large" }, 413);
     if (buf.byteLength < 200) return json({ ok: false, error: "image_too_small" }, 415);
 
@@ -89,6 +92,9 @@ Deno.serve(async (req) => {
     // The cache already hosts this image. Validate it, then preserve its identity.
     if (cachedYad2) return json({ ok: true, public_url: url });
 
+    // Imported images are stored with the TORAFF watermark (JPEG and PNG; other formats stay as they are).
+    const marked = await watermarkImageBytes(buf).catch(() => null);
+    if (marked) { buf = marked.bytes as typeof buf; ct = marked.mime; }
     const ext = extFromContentType(ct);
     const key = `${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const admin = createClient(SUPABASE_URL, SERVICE_ROLE);

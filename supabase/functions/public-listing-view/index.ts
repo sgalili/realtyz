@@ -7,7 +7,7 @@ import { publicDeveloperDetails } from '../_shared/publicDeveloperDetails.ts';
 import { publicPricing, boardPublisherName, publisherDisplayKind, privatePublisherAvatar } from '../_shared/publicListingVisibility.ts';
 import { advertiserText, affiliatedOffice } from '../_shared/advertiserIdentity.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('public-listing-view', '2026-12-22a');
+reportDeployed('public-listing-view', '2026-12-27a');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -235,7 +235,9 @@ Deno.serve(async (req) => {
       return { ...marked, office_name: t(o.office_name) || null, broker_name: t(o.broker_name) || null, broker_license_number: licenseNumber(t(o.license)) || null, agency_logo_url: t(o.logo_url) || null, ...("broker_avatar_url" in o ? { broker_avatar_url: t(o.broker_avatar_url) || null } : {}) };
     };
     for (const row of [listing, ...(workspaceRows ?? [])]) (row as any).__attr = withOverride(row as any);
-    const strip = (r: any) => { const { source_metadata: _m, owner_id: _o, __attr: _a, ...rest } = r; return rest; };
+    // Every image on a shared listing carries the TORAFF watermark (served by watermark-image, cached after the first view).
+    const wm = (u: unknown) => typeof u === 'string' && /^https:\/\//i.test(u) ? `${Deno.env.get('SUPABASE_URL')}/functions/v1/watermark-image?src=${encodeURIComponent(u)}` : u;
+    const strip = (r: any) => { const { source_metadata: _m, owner_id: _o, __attr: _a, ...rest } = r; if ('image_url' in rest) rest.image_url = wm(rest.image_url); if (Array.isArray(rest.media_photos)) rest.media_photos = rest.media_photos.map(wm); return rest; };
     return new Response(JSON.stringify({
       property: { ...strip(property), attribution: (listing as any).__attr },
       workspace_properties: (workspaceRows ?? []).map((r: any, i: number) => ({ ...strip(workspace_properties[i]), attribution: r.__attr })),

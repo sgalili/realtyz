@@ -49,3 +49,5 @@ project_id = "gvylyghwfysvydygqdtf"
     verify_jwt = false
   [functions.task-suggest]
     verify_jwt = false
+  [functions.watermark-image]
+    verify_jwt = false
