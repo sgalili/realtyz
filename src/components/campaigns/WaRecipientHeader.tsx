@@ -1,5 +1,5 @@
-import { useState, type ReactNode } from 'react';
-import { Filter, Search } from 'lucide-react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { Filter, Search, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -27,18 +27,29 @@ export function WaRecipientHeader({ feature, title, leading, search, onSearch, s
 }) {
   const [open, setOpen] = useState(false);
   const shown = searchable && (open || !!search || !!filterActive);
+  // The field slides open leftwards from the magnifier, over the title, up to the button on the far side.
+  const [wide, setWide] = useState(false);
+  useEffect(() => { if (!shown) { setWide(false); return; } const frame = requestAnimationFrame(() => setWide(true)); return () => cancelAnimationFrame(frame); }, [shown]);
+  const close = () => { onSearch(''); setOpen(false); };
   return <div className="space-y-2">
-    <div className="grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1">
-            <div className="flex justify-start">{searchable && <Button type="button" variant="ghost" size="icon" aria-label="חיפוש" aria-expanded={shown} className={cn('wa-bare-icon h-10 w-10', shown && 'text-success')} onClick={() => { if (shown) { onSearch(''); setOpen(false); } else setOpen(true); }}><Search className="h-5 w-5" /></Button>}</div>
-      <h2 className="flex min-w-0 items-center justify-center gap-2 text-center text-lg font-bold"><WaFeatureIcon feature={feature} /><span className="min-w-0 truncate">{title}</span></h2>
-      <div className="flex justify-end">{leading}</div>
+    <div className="relative grid min-w-0 grid-cols-[2.5rem_minmax(0,1fr)_2.5rem] items-center gap-1">
+      <div className="relative z-20 flex justify-start">{searchable && <Button type="button" variant="ghost" size="icon" aria-label={shown ? 'סגירת החיפוש' : 'חיפוש'} aria-expanded={shown} className={cn('wa-bare-icon relative h-10 w-10', shown && 'text-success')} onClick={() => { if (shown) close(); else setOpen(true); }}><Search className="h-5 w-5" />{shown && <CornerClose />}</Button>}</div>
+      <h2 className={cn('flex min-w-0 items-center justify-center gap-2 text-center text-lg font-bold transition-opacity duration-200', shown && 'opacity-0')} aria-hidden={shown}><WaFeatureIcon feature={feature} /><span className="min-w-0 truncate">{title}</span></h2>
+      <div className="relative z-20 flex justify-end">{leading}</div>
+      {shown && <div className="absolute inset-y-0 start-11 z-10 flex items-center overflow-hidden transition-[width] duration-200 ease-out" style={{ width: wide ? 'calc(100% - 5.5rem)' : '0%' }}>
+        <div className="relative w-full min-w-[8rem]">
+          <Input autoFocus aria-label={searchLabel} value={search} onChange={event => onSearch(event.target.value)} placeholder={searchLabel} className={cn('h-10', onFilter ? 'pe-11' : undefined)} />
+          {onFilter && <button type="button" aria-label="סינון" aria-expanded={!!filterOpen} onClick={onFilter} className={cn('absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md', filterOpen || filterActive ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted')}><Filter className="h-4 w-4" /></button>}
+        </div>
+      </div>}
     </div>
-    {shown && <div className="relative">
-      <Input autoFocus aria-label={searchLabel} value={search} onChange={event => onSearch(event.target.value)} placeholder={searchLabel} className={onFilter ? 'pe-11' : undefined} />
-      {onFilter && <button type="button" aria-label="סינון" aria-expanded={!!filterOpen} onClick={onFilter} className={cn('absolute end-1 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-md', filterOpen || filterActive ? 'bg-emerald-600 text-white' : 'text-muted-foreground hover:bg-muted')}><Filter className="h-4 w-4" /></button>}
-    </div>}
     {shown && children}
   </div>;
+}
+
+/** A small round X on the top right corner of an icon button that is open, to close it again. */
+export function CornerClose() {
+  return <span aria-hidden className="absolute -right-0.5 -top-0.5 flex h-4 w-4 items-center justify-center rounded-full bg-foreground text-background"><X className="h-3 w-3" strokeWidth={3} /></span>;
 }
 
 export type WaSelectionFilter = 'all' | 'selected' | 'unselected';

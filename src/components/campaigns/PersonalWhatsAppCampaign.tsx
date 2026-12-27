@@ -7,17 +7,19 @@ import { CampaignFollowupControls } from './CampaignFollowupControls';
 import { RITA_ACTION_EVENT } from '@/lib/whatsappRitaActionEvents';
 import { WaRecipientList } from '@/components/whatsapp/WaRecipientList';
 import { WaAudiencePanel } from '@/components/whatsapp/WaAudiencePanel';
-import { WaGroupDiscovery } from '@/components/social/WaGroupDiscovery';
+import { WaGroupDiscovery, decodeName } from '@/components/social/WaGroupDiscovery';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
-import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus, Globe, ChevronUp, ListPlus } from 'lucide-react';
+import { ShieldCheck, Send, FileSpreadsheet, Users, Pause, Play, Trash2, AlertTriangle, Clock, Check, Loader2, Hourglass, Paperclip, X, Repeat, RefreshCw, Settings, ChevronDown, ChevronLeft, ChevronRight, Sparkles, Plus, ChevronUp, ListPlus, FolderInput } from 'lucide-react';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
 import { waCampaignStep, waCampaignRequiredReady, waCampaignSwipe, waCampaignCanOpenStep } from '@/lib/waCampaignNavigation';
 import { WA_FEATURES, WaFeatureTile, WaFeatureIcon } from './waFeatureIcons';
 import { WaCampaignStepper } from './WaCampaignStepper';
-import { WaRecipientHeader, WaSelectionFilterChips, type WaSelectionFilter } from './WaRecipientHeader';
+import { WaRecipientHeader, WaSelectionFilterChips, CornerClose, type WaSelectionFilter } from './WaRecipientHeader';
+import { WhatsAppScanIcon } from '@/components/leads/cardTools/CardTools';
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu';
 import { generatePersonalWaVariations } from '@/lib/personalWaVariations.functions';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
@@ -35,7 +37,7 @@ import { PersonalWhatsAppSubscriptionCard, usePersonalWhatsAppSetup, PERSONAL_WA
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Input } from '@/components/ui/input';
 import { DeliverySettings } from '@/components/DeliverySettings';
-import { type CampaignMessageProperty } from '@/lib/campaignMessageProperty';
+import { campaignPropertyPhotos, type CampaignMessageProperty } from '@/lib/campaignMessageProperty';
 import { acceptsWaMedia, waMediaProblem, emptyWhatsAppActions, WA_MEDIA_TYPES, type WaCampaignMedia } from '@/lib/whatsappCampaignOptions';
 import { WhatsAppRitaActions } from './WhatsAppRitaActions';
 import { supabase } from '@/integrations/supabase/client';
@@ -261,8 +263,12 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [archivedOpen, setArchivedOpen] = useState(false);
   const [groupList, setGroupList] = useState('all');
   const [listNaming, setListNaming] = useState<string | null>(null);
+  const [groupSort, setGroupSort] = useState<'none' | 'members' | 'recent'>('none');
+  const [bulkDeleteAsk, setBulkDeleteAsk] = useState(false);
+  // Member counts and photos already read stay on screen while scrolling (a new visible range never blanks them).
+  const [detailCache, setDetailCache] = useState<Map<string, { photo: string | null; members: number | null }>>(() => new Map());
   const [listDeleteAsk, setListDeleteAsk] = useState(false);
-  const [variationStyle, setVariationStyle] = useState<'wording' | 'angle' | 'detail'>('wording');
+  const [variationStyles, setVariationStyles] = useState<('wording' | 'angle' | 'detail')[]>(['wording']);
   const [variations, setVariations] = useState<{ base: string; texts: string[] }>({ base: '', texts: [] });
   const [variationsBusy, setVariationsBusy] = useState(false);
   const [variationsAccepted, setVariationsAccepted] = useState(false);
@@ -368,6 +374,28 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     })();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [property?.id, kind, media]);
+  // A property promoted with repeats: each repeat carries another photo of the property (cycling when there are fewer photos).
+  const repeatPhotosRef = useRef<{ key: string; media: WaCampaignMedia[] } | null>(null);
+  async function propertyRepeatPhotos(value: CampaignMessageProperty, count: number): Promise<WaCampaignMedia[] | undefined> {
+    const photos = campaignPropertyPhotos(value).slice(1);
+    if (!photos.length || !user || !media) return undefined;
+    const key = `${value.id}:${count}:${media.path}`;
+    if (repeatPhotosRef.current?.key === key) return repeatPhotosRef.current.media;
+    const out: WaCampaignMedia[] = [];
+    for (let index = 0; index < count; index += 1) {
+      try {
+        const response = await fetch(photos[index % photos.length]);
+        const blob = await response.blob();
+        if (!response.ok || !blob.type.startsWith('image/') || !acceptsWaMedia(blob.type, blob.size, kind === 'status')) { out.push(media); continue; }
+        const extension = blob.type === 'image/png' ? 'png' : blob.type === 'image/webp' ? 'webp' : 'jpg';
+        const path = `${user.id}/${crypto.randomUUID()}.${extension}`;
+        const { error } = await supabase.storage.from('personal-wa-media').upload(path, blob, { contentType: blob.type, upsert: false });
+        out.push(error ? media : { path, name: `property-${index + 2}.${extension}`, mime: blob.type as WaCampaignMedia['mime'], size: blob.size });
+      } catch { out.push(media); }
+    }
+    repeatPhotosRef.current = { key, media: out };
+    return out;
+  }
   async function uploadMedia(input: File) {
     const baseType = input.type.split(';')[0] ?? '';
     const typed = baseType && baseType !== input.type ? new File([input], input.name, { type: baseType }) : input;
@@ -390,6 +418,29 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
     const next = current.map(row => { const photo = groupDetails.data?.get(row.id)?.photo; if (!photo || photo === row.photo) return row; changed = true; return { ...row, photo }; });
     if (changed) { client.setQueryData(key, next); writePersonalWaSnapshot('groups', workspace, user?.id, instanceId, next); try { localStorage.setItem(`toraff:personal-wa-groups:${user?.id}:${workspace}:${instanceId}`, JSON.stringify(next)); } catch { /* optional device cache */ } }
   }, [groupDetails.data, instanceId, workspace, user?.id, client]);
+  useEffect(() => {
+    if (!groupDetails.data?.size) return;
+    setDetailCache(previous => { const next = new Map(previous); for (const [id, row] of groupDetails.data!) next.set(id, { photo: row.photo, members: row.members }); return next; });
+  }, [groupDetails.data]);
+  useEffect(() => { setDetailCache(new Map()); }, [instanceId]);
+  // Sorting by members reads the counts not yet seen, 40 groups at a time, only after that sort is picked.
+  useEffect(() => {
+    if (groupSort !== 'members' || kind !== 'group' || !workspace) return;
+    const missing = (groups.data ?? []).filter(row => !row.archived && !detailCache.has(row.id)).map(row => row.id).slice(0, 40);
+    if (!missing.length) return;
+    let live = true;
+    void readGroupDetails({ data: { workspace, ids: missing, accountId: resolvedAccountId ?? undefined } }).then(rows => {
+      if (!live) return;
+      setDetailCache(previous => { const next = new Map(previous); for (const id of missing) { const row = rows.find(item => item.id === id); next.set(id, { photo: row?.photo ?? null, members: row?.members ?? null }); } return next; });
+    }, () => {});
+    return () => { live = false; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [groupSort, kind, workspace, groups.data, detailCache.size, resolvedAccountId]);
+  // Recently joined groups (joined through the group finder), newest first, matched by name.
+  const joinedOrder = useQuery({ queryKey: ['wa-joined-order', workspace], enabled: groupSort === 'recent' && !!workspace, staleTime: 60000, queryFn: async () => {
+    const { data } = await supabase.from('wa_group_discoveries').select('title, joined_at').eq('workspace_owner_id', workspace).eq('status', 'joined').order('joined_at', { ascending: false }).limit(500);
+    return (data ?? []).map(row => (decodeName(String(row.title ?? '')) ?? '').trim()).filter(Boolean);
+  } });
   async function loadExcel(file: File) {
     try {
       const XLSX = await import('xlsx');
@@ -446,6 +497,24 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const [deleteGroupAsk, setDeleteGroupAsk] = useState<PersonalWaSendResultJob | null>(null);
   const [deletingGroup, setDeletingGroup] = useState(false);
   const deleteGroupFn = useServerFn(deletePersonalWaGroup);
+  const bulkDelete = async () => {
+    const ids = selected.filter(id => /@g\.us$/.test(id));
+    if (!ids.length || !workspace) return;
+    setDeletingGroup(true);
+    try {
+      const list = groupLists.lists.find(row => row.id === groupList);
+      if (list) { await groupLists.setGroups(list.id, list.group_ids.filter(id => !ids.includes(id))); toast.success(`${ids.length} קבוצות הוסרו מהרשימה`); }
+      else {
+        const account = accounts.find(row => row.id === resolvedAccountId);
+        for (const chat of ids) await deleteGroupFn({ data: { workspace, ...(account?.secondary ? { accountId: account.id } : {}), chat, reason: null } });
+        toast.success(`${ids.length} קבוצות נמחקו מהמערכת`);
+        void client.invalidateQueries();
+      }
+      setSelected(current => current.filter(id => !ids.includes(id)));
+      setBulkDeleteAsk(false);
+    } catch (error) { toast.error(error instanceof Error ? error.message : 'המחיקה נכשלה'); }
+    finally { setDeletingGroup(false); }
+  };
   const confirmDeleteGroup = async () => {
     const job = deleteGroupAsk; if (!job?.targetRef || !workspace) return;
     const account = accounts.find(row => row.instanceId === job.instanceId);
@@ -477,7 +546,7 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   async function makeVariations() {
     if (kind !== 'group' && kind !== 'status') return;
     setVariationsBusy(true);
-    try { const result = await generateVariations({ data: { workspace, message, count: Math.min(9, Math.max(1, repeatTimes - 1)), kind, style: variationStyle } }); setVariations({ base: message, texts: result.variations }); setVariationsAccepted(false); }
+    try { const result = await generateVariations({ data: { workspace, message, count: Math.min(9, Math.max(1, repeatTimes - 1)), kind, styles: variationStyles } }); setVariations({ base: message, texts: result.variations }); setVariationsAccepted(false); }
     catch (error) { toast.error(error instanceof Error ? error.message : 'הפקת הניסוחים נכשלה'); }
     finally { setVariationsBusy(false); }
   }
@@ -561,7 +630,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         })();
         if (targets.length !== plan.targetIds.length) throw new Error('חלק מהנמענים כבר לא זמינים באחד החשבונות. יש לרענן את הרשימה ולבחור מחדש');
         const repeatBatches = savedLaunch?.repeat ?? Array.from({ length: Math.min(9, Math.max(1, repeatTimes - 1)) }, () => crypto.randomUUID());
-        const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: repeatBatches, ...(variationsValid ? { variations: variations.texts } : {}) } : undefined;
+        const repeatPhotos = repeatOn && kind !== 'contact' && property && media?.name.startsWith('property.') ? await propertyRepeatPhotos(property, repeatBatches.length) : undefined;
+        const repeat = repeatOn && kind !== 'contact' ? { engine: kind, everyHours: Math.max(1, Math.round(repeatEvery)) * (repeatUnit === 'days' ? 24 : 1), batches: repeatBatches, ...(variationsValid ? { variations: variations.texts } : {}), ...(repeatPhotos ? { media: repeatPhotos } : {}) } : undefined;
         if (multi) multiLaunchRef.current.batches[plan.accountId] = { launch: launchId, repeat: repeat?.batches ?? [] };
         const outcome = await launch({ data: { workspace, accountId: plan.accountId, batch: launchId, kind, targets, message, campaignName, acknowledged: true, ...(kind !== 'status' ? { followup: followup.value } : {}), ...(immediateSend ? { immediate: true } : {}), ...(media ? { media } : {}), ...(repeat ? { repeat } : {}), ...(kind === 'status' && !storyAll ? { statusParticipants: storyPicked.filter(id => id.endsWith('@c.us')), statusGroups: storyPicked.filter(id => id.endsWith('@g.us')) } : {}) } });
         accepted += outcome.accepted; failed += outcome.failed; waiting += outcome.pending;
@@ -599,10 +669,18 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
   const activeGroupList = groupLists.lists.find(list => list.id === groupList) ?? null;
   const archivedGroups = allGroups.filter(row => row.archived);
   const listRows = kind === 'group' ? mainGroups : contactList;
-  const matches = (row: RecipientRow) => { if (selectionFilter === 'selected' && !selected.includes(row.id)) return false; if (selectionFilter === 'unselected' && selected.includes(row.id)) return false; const info = contactInfo.data?.get(row.id.split('@')[0] ?? ''); const detail = contactDetails.data?.get(row.id); return personalWaRecipientMatches(row, filter, [info?.name, info?.detail, detail?.name].filter(Boolean).join(' ')); };
+  const matches = (row: RecipientRow) => { if (selectionFilter === 'selected' && !selected.includes(row.id)) return false; if (selectionFilter === 'unselected' && selected.includes(row.id)) return false; const info = contactInfo.data?.get(row.id.split('@')[0] ?? ''); const detail = contactDetails.data?.get(row.id); const lists = kind === 'group' ? groupLists.lists.filter(list => list.group_ids.includes(row.id)).map(list => list.name).join(' ') : ''; return personalWaRecipientMatches(row, filter, [info?.name, info?.detail, detail?.name, lists].filter(Boolean).join(' ')); };
+  const sortGroups = (rows: RecipientRow[]) => {
+    if (kind !== 'group' || groupSort === 'none') return rows;
+    if (groupSort === 'members') return [...rows].sort((a, b) => (detailCache.get(b.id)?.members ?? -1) - (detailCache.get(a.id)?.members ?? -1));
+    const order = joinedOrder.data ?? [];
+    const rank = (row: RecipientRow) => { const index = order.indexOf(row.name.trim()); return index < 0 ? Number.MAX_SAFE_INTEGER : index; };
+    return [...rows].sort((a, b) => rank(a) - rank(b));
+  };
   // Recent recipients first: the latest targets this account sent to, newest first.
   const recentRows = (() => { if (kind !== 'group' && kind !== 'contact') return []; const pattern = kind === 'group' ? /@g\.us$/ : /@c\.us$/; const ids = [...new Set(jobs.map(job => job.targetRef).filter((id): id is string => !!id && pattern.test(id)))]; return ids.flatMap(id => listRows.find(row => row.id === id) ?? []); })();
-  const renderRow = (row: RecipientRow) => <label key={row.id} className="flex min-w-0 items-center gap-3 min-h-16 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} photo={row.photo ?? null} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} photo={row.photo ?? null} detail={groupDetails.data?.get(row.id)} />}</label>;
+  const renderRow = (row: RecipientRow) => <label key={row.id} className="flex min-w-0 items-center gap-3 min-h-16 py-2"><Checkbox checked={selected.includes(row.id)} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, row.id])] : values.filter(id => id !== row.id)); setBatch(null); }} />{kind === 'contact' ? <PersonalContactRow name={row.name} photo={row.photo ?? null} id={row.id} info={contactInfo.data?.get(row.id.split('@')[0] ?? '')} details={contactDetails.data?.get(row.id)} /> : <PersonalGroupRow name={row.name} photo={row.photo ?? null} detail={groupDetails.data?.get(row.id) ?? detailCache.get(row.id)} />}</label>;
+  const visibleGroupRows = (kind === 'group' ? (archivedOpen ? archivedGroups : activeGroupList ? allGroups.filter(row => activeGroupList.group_ids.includes(row.id)) : listRows) : []).filter(matches);
   const pickAudience = (feature: 'contacts' | 'groups' | 'story' | 'clients') => {
     setAudiencePicked(true);
     const value = feature === 'contacts' ? 'whatsapp' : feature === 'groups' ? 'group' : feature === 'story' ? 'status' : 'system';
@@ -659,8 +737,8 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       <div>{(storyVisible.length === 0 && (groups.isFetching || waContacts.isFetching)) ? <p role="status" className="py-2 text-sm text-muted-foreground">טוען קבוצות ואנשי קשר…</p> : storyVisible.length === 0 ? <div className="space-y-2 py-2 text-sm text-muted-foreground"><p>{storyQuery ? 'לא נמצאו תוצאות לחיפוש' : 'הרשימות עדיין אינן זמינות'}</p><Button type="button" variant="outline" onClick={() => { void groups.refetch(); void waContacts.refetch(); }}>רענון הרשימות</Button></div> : <WaRecipientList rows={storyVisible} label="רשימת צופי סטורי" renderRow={row => <label key={row.id} className="flex min-w-0 items-center gap-2 py-1.5 text-sm"><Checkbox checked={storyPicked.includes(row.id)} onCheckedChange={checked => setStoryPicked(previous => checked === true ? [...new Set([...previous, row.id])] : previous.filter(id => id !== row.id))} />{row.group ? <PersonalGroupRow name={row.name} photo={row.photo} detail={undefined} /> : <PersonalContactRow name={row.name} photo={row.photo} id={row.id} info={undefined} details={contactDetails.data?.get(row.id)} />}</label>} />}</div>
     </>}
   </div>;
-  // Globe with a small plus: opens the public group search, and collapses it back when open.
-  const globeButton = <Button type="button" variant="ghost" size="icon" aria-label={discoverOpen ? 'קיבוץ חיפוש הקבוצות' : 'חיפוש קבוצות ציבוריות'} title={discoverOpen ? 'קיבוץ' : 'חיפוש קבוצות ציבוריות'} aria-expanded={discoverOpen} className={cn('wa-bare-icon relative h-10 w-10', discoverOpen && 'text-success')} onClick={() => setDiscoverOpen(value => !value)}><Globe className="h-5 w-5" /><span aria-hidden className="absolute right-1 top-1 flex h-3.5 w-3.5 items-center justify-center rounded-full bg-success text-white"><Plus className="h-2.5 w-2.5" strokeWidth={3} /></span></Button>;
+  // WhatsApp scan icon: opens the public group search; while open it carries an X to close it again.
+  const globeButton = <Button type="button" variant="ghost" size="icon" aria-label={discoverOpen ? 'סגירת איתור קבוצות' : 'איתור קבוצות חדשות'} title={discoverOpen ? 'סגירה' : 'איתור קבוצות חדשות'} aria-expanded={discoverOpen} className="wa-bare-icon relative h-10 w-10" onClick={() => setDiscoverOpen(value => !value)}><WhatsAppScanIcon className="h-6 w-6 text-[#25D366]" />{discoverOpen && <CornerClose />}</Button>;
   const recipientsUi = <div id="personal-wa-recipients" role="region" aria-label={kind === 'group' ? 'בחירת קבוצות' : 'בחירת נמענים'} className="space-y-3 pt-[5px]">
       {source === 'excel' && <label className="flex cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border p-3 text-sm"><FileSpreadsheet className="h-5 w-5" />העלאת Excel / CSV<input type="file" accept=".xlsx,.xls,.csv" className="sr-only" onChange={event => { const file = event.target.files?.[0]; if (file) void loadExcel(file).then(() => setRecipientsOpen(true)); event.target.value = ''; }} /></label>}
       {source === 'paste' && <div className="space-y-2"><Textarea aria-label="הדבקת מספרים" value={paste} onChange={event => setPaste(event.target.value)} placeholder="הדביקו מספרי וואטסאפ" /><Button variant="outline" onClick={() => { const list = extractWhatsAppNumbers(paste).map(phone => ({ id: `${phone}@c.us`, name: phone })); setExcelContacts(list); setSelected(list.slice(0, PERSONAL_WA_LIMITS.batch).map(row => row.id)); setBatch(null); }}>חילוץ מספרים</Button></div>}
@@ -673,13 +751,15 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           </div>
           <WaGroupDiscovery inline workspace={workspace} onJoined={() => void groups.refetch()} />
         </>}
-        <WaRecipientHeader feature={kind === 'group' ? 'groups' : 'contacts'} title={<>בחירה מ <span className="tabular-nums">{listRows.length.toLocaleString('he-IL')}</span> {kind === 'group' ? (discoverOpen ? 'קבוצות שלי' : 'קבוצות') : 'אנשי קשר'}</>}
+        <WaRecipientHeader feature={kind === 'group' ? 'groups' : 'contacts'} title={kind === 'group' ? 'בחירת קבוצות להפצה' : <>בחירה מ <span className="tabular-nums">{listRows.length.toLocaleString('he-IL')}</span> אנשי קשר</>}
           leading={(selected.length > 0 || kind === 'group') ? <div className="flex items-center gap-1">
-            {selected.length > 0 && <Checkbox aria-label={kind === 'contact' ? 'בחירת כל אנשי הקשר' : 'בחירת כל הקבוצות'} checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} />}
+            {selected.length > 0 && kind !== 'group' && <Checkbox aria-label={kind === 'contact' ? 'בחירת כל אנשי הקשר' : 'בחירת כל הקבוצות'} checked={listRows.length > 0 && listRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...listRows.map(row => row.id)])] : values.filter(id => !listRows.some(row => row.id === id))); setBatch(null); }} />}
             {kind === 'group' && !discoverOpen && globeButton}
           </div> : undefined}
           search={filter} onSearch={setFilter} filterActive={selectionFilter !== 'all'} filterOpen={selectionFilterOpen} onFilter={() => setSelectionFilterOpen(value => !value)}>
-          {selectionFilterOpen && <WaSelectionFilterChips value={selectionFilter} onChange={setSelectionFilter} />}
+          {selectionFilterOpen && <div className="flex flex-wrap items-center gap-2"><WaSelectionFilterChips value={selectionFilter} onChange={setSelectionFilter} />
+            {kind === 'group' && <div role="group" aria-label="מיון קבוצות" className="flex flex-wrap items-center gap-2">{([['members', 'חברים'], ['recent', 'הצטרפתי לאחרונה']] as const).map(([value, label]) => <button key={value} type="button" aria-pressed={groupSort === value} onClick={() => setGroupSort(current => current === value ? 'none' : value)} className={cn('rounded-full border px-2.5 py-1 text-sm font-semibold', groupSort === value ? 'border-success bg-success/10 text-foreground' : 'border-border text-muted-foreground')}>{label}</button>)}</div>}
+          </div>}
           {!filter.trim() && recentRows.length > 0 && <section aria-label={kind === 'group' ? 'קבוצות אחרונות' : 'אנשי קשר אחרונים'} className="rounded-md border border-border px-3 pt-2">
             <h3 className="text-sm font-semibold text-muted-foreground">{kind === 'group' ? 'קבוצות אחרונות' : 'אנשי קשר אחרונים'}</h3>
             {(recentAll ? recentRows : recentRows.slice(0, 5)).map(renderRow)}
@@ -690,12 +770,13 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
         {/* Groups by list: all, archive, or a saved list; the marked groups can be saved as a new list. */}
         {kind === 'group' && <div className="space-y-2">
           <div className="flex items-center gap-2">
-            <Select value={archivedOpen ? 'archived' : groupList} onValueChange={value => { if (value === 'archived') { setArchivedOpen(true); setGroupList('all'); } else { setArchivedOpen(false); setGroupList(value); } setListDeleteAsk(false); }}>
+            <Select value={archivedOpen ? 'archived' : groupList} onValueChange={value => { if (value === '__new') { setArchivedOpen(false); setGroupList('all'); setListNaming(''); } else if (value === 'archived') { setArchivedOpen(true); setGroupList('all'); } else { setArchivedOpen(false); setGroupList(value); } setListDeleteAsk(false); }}>
               <SelectTrigger aria-label="רשימת הקבוצות" className="h-11 min-w-0 flex-1 text-base"><SelectValue /></SelectTrigger>
               <SelectContent dir="rtl">
                 <SelectItem value="all">כל הקבוצות ({mainGroups.length.toLocaleString('he-IL')})</SelectItem>
                 {archivedGroups.length > 0 && <SelectItem value="archived">ארכיון ({archivedGroups.length.toLocaleString('he-IL')})</SelectItem>}
                 {groupLists.lists.map(list => <SelectItem key={list.id} value={list.id}>{list.name} ({list.group_ids.length.toLocaleString('he-IL')})</SelectItem>)}
+                <SelectItem value="__new"><span className="flex items-center gap-1.5 text-success"><Plus className="h-4 w-4" />רשימה חדשה</span></SelectItem>
               </SelectContent>
             </Select>
             {activeGroupList && !listDeleteAsk && <Button type="button" variant="ghost" size="icon" aria-label={`מחיקת הרשימה ${activeGroupList.name}`} title="מחיקת הרשימה" className="h-10 w-10 text-muted-foreground" onClick={() => setListDeleteAsk(true)}><Trash2 className="h-5 w-5" /></Button>}
@@ -703,15 +784,23 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           {activeGroupList && listDeleteAsk && <div className="flex items-center gap-2 rounded-lg border border-border px-3 py-2 text-sm"><span className="flex-1">למחוק את הרשימה {activeGroupList.name}? הקבוצות עצמן לא נמחקות.</span>
             <Button type="button" variant="ghost" size="icon" aria-label="ביטול" className="h-8 w-8" onClick={() => setListDeleteAsk(false)}><X className="h-4 w-4" /></Button>
             <Button type="button" size="icon" aria-label="אישור מחיקת הרשימה" className="h-8 w-8 text-white" style={{ background: 'hsl(var(--destructive))' }} onClick={() => void groupLists.remove(activeGroupList.id).then(() => { setGroupList('all'); setListDeleteAsk(false); }, error => toast.error(error instanceof Error ? error.message : 'מחיקת הרשימה נכשלה'))}><Check className="h-4 w-4" /></Button></div>}
-          {selected.length > 0 && (listNaming === null
-            ? <Button type="button" variant="outline" className="h-10 w-full gap-2" onClick={() => setListNaming('')}><ListPlus className="h-4 w-4" />שמירת {selected.length.toLocaleString('he-IL')} המסומנות כרשימה</Button>
-            : <div className="flex items-center gap-2"><Input autoFocus aria-label="שם הרשימה" placeholder="שם הרשימה, למשל השרון" value={listNaming} maxLength={60} onChange={event => setListNaming(event.target.value)} className="h-10 min-w-0 flex-1" />
-              <Button type="button" variant="ghost" size="icon" aria-label="ביטול" className="h-10 w-10" onClick={() => setListNaming(null)}><X className="h-4 w-4" /></Button>
-              {listNaming.trim() && <Button type="button" size="icon" aria-label="שמירת הרשימה" className="h-10 w-10 text-white" style={{ background: 'hsl(var(--success))' }} onClick={() => void groupLists.save(listNaming, selected.filter(id => /@g\.us$/.test(id))).then(() => { toast.success('הרשימה נשמרה'); setListNaming(null); }, error => toast.error(error instanceof Error ? error.message : 'שמירת הרשימה נכשלה'))}><Check className="h-4 w-4" /></Button>}
-            </div>)}
+          {listNaming !== null && <div className="flex items-center gap-2"><Input autoFocus aria-label="שם הרשימה" placeholder="שם הרשימה החדשה" value={listNaming} maxLength={60} onChange={event => setListNaming(event.target.value)} className="h-10 min-w-0 flex-1" />
+            <Button type="button" variant="ghost" size="icon" aria-label="ביטול" className="h-10 w-10" onClick={() => setListNaming(null)}><X className="h-4 w-4" /></Button>
+            {listNaming.trim() && selected.length > 0 && <Button type="button" size="icon" aria-label={`שמירת הרשימה עם ${selected.length} קבוצות`} className="h-10 w-10 text-white" style={{ background: 'hsl(var(--success))' }} onClick={() => void groupLists.save(listNaming, selected.filter(id => /@g\.us$/.test(id))).then(() => { toast.success('הרשימה נשמרה'); setListNaming(null); }, error => toast.error(error instanceof Error ? error.message : 'שמירת הרשימה נכשלה'))}><Check className="h-4 w-4" /></Button>}
+          </div>}
+          {/* Marked groups: select all, the count, and save / move / delete, all in one row (phone too). */}
+          {selected.length > 0 && <div className="flex min-w-0 items-center gap-1 border-b border-border pb-1">
+            <Checkbox aria-label="בחירת כל הקבוצות" checked={visibleGroupRows.length > 0 && visibleGroupRows.every(row => selected.includes(row.id))} onCheckedChange={checked => { changeSelected(values => checked === true ? [...new Set([...values, ...visibleGroupRows.map(row => row.id)])] : values.filter(id => !visibleGroupRows.some(row => row.id === id))); setBatch(null); }} />
+            <span className="min-w-[1.75rem] px-1 text-base font-bold tabular-nums text-success" aria-label={`${selected.length} נבחרו`}>{selected.length.toLocaleString('he-IL')}</span>
+            <span className="flex-1" />
+            <Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm" aria-label="שמירה כרשימה" onClick={() => setListNaming('')}><ListPlus className="h-4 w-4" />שמירה</Button>
+            {groupLists.lists.length > 0 && <DropdownMenu dir="rtl"><DropdownMenuTrigger asChild><Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm" aria-label="העברה לרשימה"><FolderInput className="h-4 w-4" />העברה</Button></DropdownMenuTrigger>
+              <DropdownMenuContent align="end">{groupLists.lists.filter(list => list.id !== activeGroupList?.id).map(list => <DropdownMenuItem key={list.id} onSelect={() => void groupLists.setGroups(list.id, [...list.group_ids, ...selected.filter(id => /@g\.us$/.test(id))]).then(() => toast.success(`נוספו לרשימה ${list.name}`), error => toast.error(error instanceof Error ? error.message : 'עדכון הרשימה נכשל'))}>{list.name}</DropdownMenuItem>)}</DropdownMenuContent></DropdownMenu>}
+            <Button type="button" variant="ghost" className="wa-bare-icon h-9 gap-1 px-2 text-sm text-destructive" aria-label={activeGroupList ? 'הסרה מהרשימה' : 'מחיקת הקבוצות מהמערכת'} onClick={() => setBulkDeleteAsk(true)}><Trash2 className="h-4 w-4" />מחיקה</Button>
+          </div>}
         </div>}
         {kind === 'group' && archivedOpen && <WaRecipientList rows={archivedGroups.filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label="קבוצות בארכיון" />}
-        {!archivedOpen && <div><WaRecipientList rows={(kind === 'group' && activeGroupList ? allGroups.filter(row => activeGroupList.group_ids.includes(row.id)) : listRows).filter(matches)} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label={kind === 'group' ? (activeGroupList ? `רשימת ${activeGroupList.name}` : 'רשימת קבוצות') : 'רשימת אנשי קשר'} /></div>}
+        {!archivedOpen && <div><WaRecipientList rows={sortGroups((kind === 'group' && activeGroupList ? allGroups.filter(row => activeGroupList.group_ids.includes(row.id)) : listRows).filter(matches))} onVisibleIds={onVisibleRecipientIds} renderRow={renderRow} label={kind === 'group' ? (activeGroupList ? `רשימת ${activeGroupList.name}` : 'רשימת קבוצות') : 'רשימת אנשי קשר'} /></div>}
         </>}
   </div>;
 
@@ -777,23 +866,19 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
       </div> : undefined} optionSettings={<CampaignFollowupControls value={followup.value} onChange={followup.change} />} localDraftKey={draftKey ? `${draftKey}:composer` : undefined} destination={kind === 'group' || kind === 'status' || kind === 'contact' ? kind : undefined} value={template} onChange={setTemplate} onBodyChange={setMessage} campaignOnly onCallReadinessChange={setCallReady} account="personal" slideView={step === 2 ? 'choices' : 'details'} onContentChoice={mode => { setContentChoice(mode); setStep(3); }} onAttachFile={() => filesRef.current?.click()} onAttachAudio={file => void uploadMedia(file)} attachmentDisabled={uploading} audience="broker" property={property} onPropertyChange={pickProperty} activeConversation={activeConversation} onActiveConversationChange={setActiveConversation} activeBody={message} onActiveBodyChange={setMessage} /></div>
       {/* Anti spam law: every private campaign message offers removal; a "הסרה" reply stops future campaigns to that contact. */}
       {(step === 2 || step === 3) && kind === 'contact' && source !== 'group' && !selected.some(id => /@g\.us$/.test(id)) && !!(message.trim() || media) && !/הסרה/.test(message) && <p className="text-xs text-muted-foreground">בסוף ההודעה תתווסף השורה: {OPT_OUT_FOOTER}</p>}
-      {summaryVisible && (kind === 'group' || kind === 'status') && !!(message.trim() || media) && <div className="space-y-3 rounded-md border border-border p-3">
-        <div className="flex items-center justify-between gap-3">
-          <button type="button" className="flex min-w-0 flex-1 items-center gap-2 text-right font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 transition-transform ${repeatOpen ? 'rotate-180' : ''}`} /></button>
+      {summaryVisible && (kind === 'group' || kind === 'status') && !!(message.trim() || media) && <div className="overflow-hidden rounded-xl border border-border bg-card">
+        <div className="flex items-center gap-3 px-3 py-2.5">
+          <button type="button" className="flex min-w-0 flex-1 items-center gap-2 bg-transparent text-right text-base font-semibold" aria-expanded={repeatOpen} aria-label={kind === 'group' ? 'פתיחת פרסום חוזר לקבוצות' : 'פתיחת פרסום חוזר לסטורי'} onClick={() => setRepeatOpen(value => !value)}><Repeat className="h-5 w-5 shrink-0" aria-hidden /><span className="min-w-0 flex-1">{kind === 'group' ? 'פרסום חוזר לקבוצות' : 'פרסום חוזר לסטורי'}</span><ChevronDown className={`h-5 w-5 shrink-0 text-muted-foreground transition-transform ${repeatOpen ? 'rotate-180' : ''}`} aria-hidden /></button>
           <Switch checked={repeatOn} onCheckedChange={setRepeatConfirmation} aria-label={kind === 'group' ? 'הפעלת פרסום חוזר לקבוצות' : 'הפעלת פרסום חוזר לסטורי'} />
         </div>
-        {repeatOpen && <fieldset disabled={!repeatOn} className="space-y-3 border-t border-border pt-3">
-          <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-[15px]"><span className="shrink-0">כל</span><Input type="number" min={1} max={repeatUnit === 'days' ? 30 : 720} value={repeatEvery} onChange={event => setRepeatEvery(Math.max(1, Number(event.target.value) || 1))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="תדירות" /><Select value={repeatUnit} onValueChange={value => setRepeatUnit(value as 'hours' | 'days')}><SelectTrigger className="h-10 w-[4.5rem] min-w-0 px-2" aria-label="יחידת זמן"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="hours">שעות</SelectItem><SelectItem value="days">ימים</SelectItem></SelectContent></Select><span className="shrink-0">סה״כ</span><Input type="number" min={2} max={10} value={repeatTimes} onChange={event => setRepeatTimes(Math.min(10, Math.max(2, Number(event.target.value) || 2)))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="מספר פרסומים" /><span className="shrink-0">פרסומים</span></div>
-          <div className="space-y-3 border-t border-border pt-3">
-            <p className="font-semibold">ניסוח שונה בכל פרסום חוזר</p>
-            <div className="flex flex-wrap gap-2">{([['wording', 'ניסוח אחר'], ['angle', 'זווית שיווקית אחרת'], ['detail', 'הדגשת פרט אחר']] as const).map(([value, label]) => <Button key={value} type="button" size="sm" variant={variationStyle === value ? 'default' : 'outline'} data-style={value} data-selected={variationStyle === value} className="wa-repeat-style" aria-pressed={variationStyle === value} onClick={() => { setVariationStyle(value); setVariationsAccepted(false); }}>{label}</Button>)}</div>
-            <Button type="button" variant="outline" className="gap-2" disabled={variationsBusy || !message.trim()} onClick={() => void makeVariations()}>{variationsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{variationsValid ? 'הפקת ניסוחים חדשים' : `הפקת ${repeatTimes - 1} ניסוחים לפרסומים החוזרים`}</Button>
-            {!message.trim() && <p className="text-sm text-muted-foreground">כדי להפיק ניסוחים יש לכתוב תחילה את ההודעה.</p>}
-            {variationsValid && variations.texts.map((text, index) => <div key={index} className="space-y-1"><span className="text-sm text-muted-foreground">פרסום {index + 2}</span><Textarea className="wa-message-content" value={text} maxLength={maxLength} onChange={event => { setVariations(current => ({ ...current, texts: current.texts.map((row, i) => i === index ? event.target.value : row) })); setVariationsAccepted(false); }} aria-label={`ניסוח לפרסום ${index + 2}`} /></div>)}
-            {variationsValid && <Button type="button" variant="success" className="gap-2" aria-pressed={variationsAccepted} onClick={() => setVariationsAccepted(value => !value)}><Check className="h-4 w-4" />{variationsAccepted ? 'הניסוחים אושרו' : 'אישור הניסוחים'}</Button>}
-            {!variationsValid && <p className="text-sm text-muted-foreground">ללא הפקת ניסוחים, כל פרסום חוזר ישלח באותו נוסח.</p>}
-          </div>
-        </fieldset>}
+        {/* Touching any field of the open card switches repeat publishing on right away. */}
+        {repeatOpen && <div className="space-y-4 px-3 pb-3 pt-1" onPointerDownCapture={() => { if (!repeatOn) setRepeatOn(true); }} onFocusCapture={() => { if (!repeatOn) setRepeatOn(true); }}>
+          <div className="flex flex-nowrap items-center gap-1.5 whitespace-nowrap text-[15px]"><span className="shrink-0">פרסם</span><Input type="number" inputMode="numeric" min={1} max={9} value={repeatTimes - 1} onChange={event => setRepeatTimes(Math.min(9, Math.max(1, Number(event.target.value) || 1)) + 1)} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="מספר פרסומים חוזרים" /><span className="shrink-0">פעמים בכל</span><Input type="number" inputMode="numeric" min={1} max={repeatUnit === 'days' ? 30 : 720} value={repeatEvery} onChange={event => setRepeatEvery(Math.max(1, Number(event.target.value) || 1))} className="h-10 w-12 min-w-0 shrink-0 px-1 text-center [-moz-appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none" aria-label="תדירות" /><Select value={repeatUnit} onValueChange={value => setRepeatUnit(value as 'hours' | 'days')}><SelectTrigger className="h-10 w-[4.75rem] min-w-0 px-2" aria-label="יחידת זמן"><SelectValue /></SelectTrigger><SelectContent dir="rtl"><SelectItem value="hours">שעות</SelectItem><SelectItem value="days">ימים</SelectItem></SelectContent></Select></div>
+          <div role="group" aria-label="ניסוח שונה בכל פרסום חוזר" className="flex flex-wrap gap-2">{([['wording', 'ניסוח אחר'], ['angle', 'זווית שיווקית'], ['detail', 'פרט אחר']] as const).map(([value, label]) => { const on = variationStyles.includes(value); return <button key={value} type="button" aria-pressed={on} data-style={value} className={`wa-repeat-style flex h-9 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors ${on ? 'border-[#16a34a] bg-[#16a34a]/10 text-[#15803d]' : 'border-border bg-transparent text-foreground'}`} onClick={() => { setVariationStyles(current => on ? (current.length > 1 ? current.filter(item => item !== value) : current) : [...current, value]); setVariationsAccepted(false); }}>{on && <Check className="h-3.5 w-3.5" aria-hidden />}{label}</button>; })}</div>
+          <Button type="button" variant="outline" className="h-10 w-full gap-2" disabled={variationsBusy || !message.trim()} onClick={() => void makeVariations()}>{variationsBusy ? <Loader2 className="h-4 w-4 animate-spin" /> : <Sparkles className="h-4 w-4" />}{variationsValid ? 'ניסוחים חדשים' : `הפקת ${repeatTimes - 1} ניסוחים`}</Button>
+          {variationsValid && variations.texts.map((text, index) => <div key={index} className="space-y-1"><span className="text-sm text-muted-foreground">פרסום {index + 2}</span><Textarea className="wa-message-content" value={text} maxLength={maxLength} onChange={event => { setVariations(current => ({ ...current, texts: current.texts.map((row, i) => i === index ? event.target.value : row) })); setVariationsAccepted(false); }} aria-label={`ניסוח לפרסום ${index + 2}`} /></div>)}
+          {variationsValid && <Button type="button" variant="success" className="gap-2" aria-pressed={variationsAccepted} onClick={() => setVariationsAccepted(value => !value)}><Check className="h-4 w-4" />{variationsAccepted ? 'הניסוחים אושרו' : 'אישור הניסוחים'}</Button>}
+        </div>}
       </div>}
       </div>
       </div>
@@ -812,6 +897,12 @@ export function PersonalWhatsAppCampaign({ workspace: selectedWorkspace, direct,
           {(!mediaPreview || !(media.mime.startsWith('image/') || media.mime.startsWith('video/') || media.mime === 'application/pdf')) && <p className="flex items-center gap-2 text-base"><Paperclip className="h-5 w-5" />{media.name}</p>}
         </div>
       </div>, document.body)}
+      <AlertDialog open={bulkDeleteAsk} onOpenChange={value => { if (!value && !deletingGroup) setBulkDeleteAsk(false); }}>
+        <AlertDialogContent dir="rtl">
+          <AlertDialogHeader><AlertDialogTitle>{activeGroupList ? `להסיר ${selected.length} קבוצות מהרשימה ${activeGroupList.name}?` : `למחוק ${selected.length} קבוצות מכל המערכת?`}</AlertDialogTitle><AlertDialogDescription>{activeGroupList ? 'הקבוצות נשארות בוואטסאפ ובשאר הרשימות.' : 'הקבוצות יוסרו מכל הרשימות, מהניטור ומכל השליחות הממתינות, ולא יישלח אליהן דבר.'}</AlertDialogDescription></AlertDialogHeader>
+          <AlertDialogFooter><AlertDialogCancel disabled={deletingGroup}>ביטול</AlertDialogCancel><AlertDialogAction disabled={deletingGroup} className="bg-destructive text-destructive-foreground hover:bg-destructive/90" onClick={event => { event.preventDefault(); void bulkDelete(); }}>{deletingGroup ? <Loader2 className="h-4 w-4 animate-spin" /> : activeGroupList ? 'הסרה' : 'מחיקה'}</AlertDialogAction></AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={!!deleteGroupAsk} onOpenChange={value => { if (!value && !deletingGroup) setDeleteGroupAsk(null); }}>
         <AlertDialogContent dir="rtl">
           <AlertDialogHeader><AlertDialogTitle>למחוק את הקבוצה {deleteGroupAsk?.target} מכל המערכת?</AlertDialogTitle><AlertDialogDescription>הקבוצה תוסר מכל הרשימות, מהניטור ומכל השליחות הממתינות והמתוזמנות, ולא יישלח אליה דבר.</AlertDialogDescription></AlertDialogHeader>

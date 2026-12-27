@@ -196,6 +196,7 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
     if (missing.length) throw new Error(`הקבוצה לא נמצאה בחיבור האישי שלך: ${missing.map(target => target.name).join(', ').slice(0, 300)}. ייתכן שיצאת ממנה או שהיא נמחקה. רעננו את רשימת הקבוצות`);
   }
   if (input.media) await signedPersonalMedia(admin, input.workspace, input.media);
+  for (const item of input.repeat?.media ?? []) await signedPersonalMedia(admin, input.workspace, item);
   const { error: limitError } = await admin.from('personal_whatsapp_campaign_limits').upsert({ instance_id: connection.instance, workspace_owner_id: input.workspace }, { onConflict: 'instance_id', ignoreDuplicates: true });
   if (limitError) console.error('[personal-wa-campaign] limits_row_failed', limitError.message);
   // Voice or file without typed text: an invisible caption keeps the database text rule satisfied.
@@ -213,8 +214,8 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
     const { error: audienceError } = await admin.from('personal_wa_status_audiences').upsert(rows, { onConflict: 'batch' });
     if (audienceError) throw new Error('שמירת הנמענים לסטורי נכשלה');
   }
-  const enqueueOne = async (batch: string, text: string = body) => {
-    const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: text, _ack: input.acknowledged, _media: input.media ?? null, _name: input.campaignName ?? '' });
+  const enqueueOne = async (batch: string, text: string = body, media = input.media) => {
+    const call = await admin.rpc('enqueue_personal_wa_campaign_named', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _kind: input.kind, _targets: input.targets, _message: text, _ack: input.acknowledged, _media: media ?? null, _name: input.campaignName ?? '' });
     return call;
   };
   const { data, error } = await enqueueOne(input.batch);
@@ -222,7 +223,8 @@ export async function enqueuePersonalCampaign(admin: Client, input: PersonalWaCa
   if (input.repeat) {
     for (const [index, batch] of input.repeat.batches.entries()) {
       // Each repeat may carry its own AI wording so a group never receives the exact same text twice.
-      const next = await enqueueOne(batch, input.repeat.variations?.[index] ?? body);
+      // A property post shows a different photo of the property on each repeat.
+      const next = await enqueueOne(batch, input.repeat.variations?.[index] ?? body, input.repeat.media?.[index] ?? input.media);
       if (next.error) throw new Error(`נוספו לתור ${index + 1} פרסומים מתוך ${input.repeat.batches.length + 1}. התור מלא או שהמכסה הושגה`);
       const shifted = await admin.rpc('shift_personal_wa_batch', { _owner: input.workspace, _instance: connection.instance, _batch: batch, _offset_minutes: input.repeat.everyHours * 60 * (index + 1) });
       if (shifted.error) throw new Error('תזמון החזרה נכשל');

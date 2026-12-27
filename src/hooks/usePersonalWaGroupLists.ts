@@ -25,5 +25,11 @@ export function usePersonalWaGroupLists(workspace: string | undefined, instance:
     if (error) throw new Error('מחיקת הרשימה נכשלה');
     await client.invalidateQueries({ queryKey: key });
   };
-  return { lists: query.data ?? [], loaded: query.isFetched || !workspace || !instance, save, remove };
+  /** Replaces the groups of a saved list (moving marked groups in, or taking them out). */
+  const setGroups = async (id: string, groupIds: string[]) => {
+    const { error } = await (supabase as any).from('personal_wa_group_lists').update({ group_ids: [...new Set(groupIds)], updated_at: new Date().toISOString() }).eq('id', id).eq('workspace_owner_id', workspace);
+    if (error) throw new Error('עדכון הרשימה נכשל');
+    await client.invalidateQueries({ queryKey: key });
+  };
+  return { lists: query.data ?? [], loaded: query.isFetched || !workspace || !instance, save, remove, setGroups };
 }
