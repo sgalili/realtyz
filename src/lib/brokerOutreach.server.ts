@@ -83,9 +83,10 @@ export async function dispatchBrokerDemo(admin: Admin, brokerId: string) {
     const script = nudge ? linkNudgeBrokerCall(context.firstName, context.gender, context.draftCount) : stage === 'invited' ? invitedBrokerDemoCall(context.firstName, context.gender, context.draftCount) : shortBrokerDemoCall(context.firstName, context.gender);
     const { data: sender, error: senderError } = await admin.from('broker_outreach_journeys').select('created_by,outreach_message_id').eq('broker_id', brokerId).single();
     if (senderError || !sender?.created_by) throw senderError ?? new Error('Missing authorized sender');
+    // The short "Rita is calling" WhatsApp is a courtesy: when it fails (e.g. outside the 24 hour window) the approved call still goes out.
     if (!nudge) await orderedRitaSend(admin, { flow: `broker-call:${brokerId}:${String(claimed['call_due_at'])}`, step: 'dialing', phone: verifiedPhone, owner: sender.created_by,
       payload: invitationPayload(brokerId, sender.outreach_message_id, { phone_number: verifiedPhone, message: brokerDialingText(context.gender) }),
-    }, payload => officialOutreachSend(admin, sender.created_by, payload));
+    }, payload => officialOutreachSend(admin, sender.created_by, payload)).catch(sendError => outreachEvent(admin, brokerId, 'call_notice_failed', { reason: sendError instanceof Error ? sendError.message : 'send failed' }));
     const { startRitaOutboundCall } = await import('./ritaVoiceOutbound.server');
     const result = await startRitaOutboundCall({ admin, userClient: admin, userId: null, service: true, ...(stage === 'onboarded_welcome' ? { brokerStage: stage } : nudge ? { brokerStage: 'link_nudge' as const } : {}), rawInput: {
       workspace_owner_id: brokerId, phone_number: verifiedPhone,

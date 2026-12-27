@@ -71,7 +71,7 @@ async function resolveGeneralContext(admin: RitaAdmin, input: ReturnType<typeof 
     if (!brokerId) throw new Error('חסר המתווך המוזמן');
     const { data: journey, error } = await admin.from('broker_outreach_journeys').select('enabled,stage,call_consent_at,interested_at,opted_out_at,cancel_requested_at,otp_verified_phone').eq('broker_id', brokerId).single();
     let callPhone=journey?.otp_verified_phone??'';
-    if(journey?.stage==='invited_demo'){
+    if(journey?.stage==='invited_demo'||journey?.stage==='link_nudge'){
       const {data:replyPhone,error:replyError}=await admin.rpc('invited_broker_call_phone',{_broker:brokerId});
       if(replyError)throw new Error('לא ניתן לאמת את הסכמת השיחה');
       callPhone=replyPhone??'';
