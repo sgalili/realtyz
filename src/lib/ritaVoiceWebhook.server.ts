@@ -259,6 +259,15 @@ export async function processVerifiedRitaPostCall(admin: RitaAdmin, payload: Rec
     }),
   });
   if (error) throw error;
+  // The person said the stored name is not theirs (a partner, or an office name was saved): their card takes the name they gave.
+  const correctedName = text(collectionValue(collected['corrected_name']), 80).replace(/\s+/g, ' ').trim();
+  if (correctedName.length >= 2 && correctedName !== String(context.full_name ?? '').trim() && !isPlaceholderLeadName(correctedName)) {
+    try {
+      if (context.lead_id) await admin.from('leads').update({ full_name: correctedName } as never).eq('id', context.lead_id);
+      else if (['broker_invite', 'broker_support'].includes(callRole) && context.workspace_owner_id && context.source !== 'app_voice') await admin.from('profiles').update({ full_name: correctedName } as never).eq('id', context.workspace_owner_id);
+      await admin.from('rita_call_contexts').update({ full_name: correctedName } as never).eq('id', context.id);
+    } catch (nameError) { console.error('[rita-post-call] name correction failed', nameError instanceof Error ? nameError.message : nameError); }
+  }
   // Calls the user asked for (phone or in-app voice) are billed once, per started minute, after the provider reports the length.
   const sourceContext = record(context.source_context);
   if (sourceContext['bill'] === true && context.workspace_owner_id && duration > 0) {

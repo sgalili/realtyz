@@ -22,7 +22,7 @@ describe('broker outreach rules', () => {
     expect(brokerPostInviteContext('male',null,2).hasSavedProperties).toBe(true);
   });
   it('waits exactly 60 seconds after OTP', () => expect(BROKER_CALL_DELAY_MS).toBe(60_000));
-  it('bounds the short demo to 90 seconds', () => expect(BROKER_DEMO_MAX_SECONDS).toBe(90));
+  it('bounds the short demo to 240 seconds', () => expect(BROKER_DEMO_MAX_SECONDS).toBe(240));
   it('accepts explicit interest, not an ambiguous reply', () => {
     expect(outreachReply('מעוניינת')).toBe('positive');
     expect(outreachReply('כן אבל לא רוצה')).toBe('unknown');

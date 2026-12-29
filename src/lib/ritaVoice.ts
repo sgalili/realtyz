@@ -158,6 +158,15 @@ export function buildRitaDynamicVariables(input: {
   };
 }
 
+const OFFICE_WORDS = /(נדל"?ן|נדלן|יזמות|תיווך|נכסים|השקעות|בע"?מ|קבוצת|משרד|סוכנות|real ?estate|ltd)/i;
+/** The first name to ask for at the start of a call; empty when the stored name is an office name or a title. */
+export function ritaAddressableName(variables: Pick<RitaDynamicVariables, 'lead_name' | 'lead_full_name'>): string {
+  const first = String(variables.lead_name ?? '').trim();
+  if (!first || first.length < 2 || /^(מר|גב'?|גברת|ד"?ר|עו"?ד)\.?$/.test(first)) return '';
+  if (OFFICE_WORDS.test(String(variables.lead_full_name ?? ''))) return '';
+  return first;
+}
+
 /** Lifecycle refines the opening only; it never changes the authorized call hat. */
 export function ritaOpeningFrame(variables: RitaDynamicVariables): RitaCallRole | 'broker_onboarded' | 'seller_lead' {
   if (['broker_support', 'broker_invite'].includes(variables.call_role) && ['onboarded', 'onboarded_welcome'].includes(variables.broker_stage)) return 'broker_onboarded';
@@ -166,6 +175,12 @@ export function ritaOpeningFrame(variables: RitaDynamicVariables): RitaCallRole 
 }
 
 export function ritaOpeningGreeting(variables: RitaDynamicVariables): string {
+  // Every call starts by checking who answered: an office name, a partner or a wrong number is corrected before anything else.
+  const askedName = ritaAddressableName(variables);
+  const whoIsIt = askedName ? `האם אני מדברת עם ${askedName}?` : 'עם מי אני מדברת?';
+  if (variables.source === 'app_voice') return variables.lead_name ? `היי ${variables.lead_name}, כאן ריטה. במה אפשר לעזור?` : 'היי, כאן ריטה. במה אפשר לעזור?';
+  if (variables.source === 'inbound_twilio') return `שלום, כאן ריטה מטוֹרָאף. ${whoIsIt}`;
+  if (!variables.is_test_call) return `שלום, ${whoIsIt}`;
   const hello = variables.lead_name ? `שלום ${variables.lead_name},` : 'שלום,';
   const yours = variables.gender === 'female' ? 'שֶׁלָּךְ' : 'שֶׁלְּךָ';
   const forYou = variables.gender === 'female' ? 'עֲבוּרֵךְ' : 'עֲבוּרְךָ';

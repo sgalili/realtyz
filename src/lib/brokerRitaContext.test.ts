@@ -33,7 +33,7 @@ describe('shared Rita outreach context',()=>{
  });
  it('keeps the short demo tool-free and stops on request',()=>{
   const demo=shortBrokerDemoCall('דנה','female');
-  expect(demo.maxDurationSeconds).toBe(90);
+  expect(demo.maxDurationSeconds).toBe(240);
   expect(buildRitaOutreachPrompt('')).toContain(RITA_IDENTITY_RULES);
   expect(demo.prompt).toContain('אם מבקשים להפסיק, סיימי מיד');
  });
