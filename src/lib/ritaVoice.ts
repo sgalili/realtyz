@@ -246,3 +246,13 @@ export function normalizeRitaConfigurationOrigin(value: string): string {
   if (!allowedHost || !cleanUrl) throw new Error('כתובת היישום אינה מאושרת לתצורת ריטה');
   return url.origin;
 }
+
+// Rita's tools must point at the live site; a PUBLIC_SITE_URL with a path or another host falls back to it.
+export function ritaSiteOrigin(): string {
+  try {
+    const url = new URL(process.env['PUBLIC_SITE_URL'] || '');
+    const host = url.hostname.toLowerCase();
+    if (url.protocol === 'https:' && (host === 'toraff.co.il' || host === 'www.toraff.co.il')) return url.origin;
+  } catch { /* fall through */ }
+  return 'https://toraff.co.il';
+}

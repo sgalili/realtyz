@@ -53,8 +53,9 @@ export const syncVoiceAgentSettings = createServerFn({ method: 'POST' }).middlew
     const runtime = await getRitaRuntime(supabaseAdmin);
     if (runtime.agent_id === row.elevenlabs_agent_id) {
       const { configureRitaProvider } = await import('./ritaVoiceProvider.server');
+      const { ritaSiteOrigin } = await import('./ritaVoice');
       try {
-        await configureRitaProvider(supabaseAdmin, key, process.env['PUBLIC_SITE_URL'] || 'https://toraff.co.il', context.userId, { voiceId: settings.elevenlabs_voice_id, greeting: settings.greeting });
+        await configureRitaProvider(supabaseAdmin, key, ritaSiteOrigin(), context.userId, { voiceId: settings.elevenlabs_voice_id, greeting: settings.greeting });
       } catch (error) {
         // Keep the provider's reason so a failed sync can be diagnosed later, then show it as before.
         const message = String((error as Error)?.message ?? error).slice(0, 2000);
