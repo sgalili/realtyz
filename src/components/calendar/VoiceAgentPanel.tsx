@@ -9,7 +9,8 @@ import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { AlertDialog, AlertDialogAction, AlertDialogCancel, AlertDialogContent, AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle } from '@/components/ui/alert-dialog';
-import { Phone, RefreshCw, Loader2, CheckCircle2, Save } from 'lucide-react';
+import { Phone, RefreshCw, Loader2, CheckCircle2 } from 'lucide-react';
+import { supabase } from '@/integrations/supabase/client';
 import { toast } from 'sonner';
 import { useAuth } from '@/hooks/useAuth';
 import { useWorkspace } from '@/hooks/useWorkspace';
@@ -56,6 +57,7 @@ export function VoiceAgentPanel({ adminTestRow = false }: { adminTestRow?: boole
 
 function AccountVoiceAgentPanel({ adminTestRow }: { adminTestRow: boolean }) {
   const { isAgent } = useUserRole();
+  const { user } = useAuth();
   const loadFn = useServerFn(getVoiceAgentSettings);
   const saveFn = useServerFn(saveVoiceAgentSettings);
   const inspectFn = useServerFn(inspectVoiceAgentConnection);
@@ -74,7 +76,7 @@ function AccountVoiceAgentPanel({ adminTestRow }: { adminTestRow: boolean }) {
   const [confirmPhone, setConfirmPhone] = useState(false);
   const [confirmTest, setConfirmTest] = useState(false);
   const [testRole, setTestRole] = useState<'general_inbound' | 'broker_support'>('general_inbound');
-  const [scenario, setScenario] = useState<TestScenario>('property_lead');
+  const [scenario, setScenario] = useState<TestScenario>('broker_invite');
   const [targetPhone, setTargetPhone] = useState('');
   const [testFirstName, setTestFirstName] = useState('');
   const [testGender, setTestGender] = useState<'male' | 'female'>('male');
@@ -97,6 +99,19 @@ function AccountVoiceAgentPanel({ adminTestRow }: { adminTestRow: boolean }) {
     finally { if (alive.current) setLoading(false); }
   };
   useEffect(() => { alive.current = true; void load(); return () => { alive.current = false; }; }, []);
+  // The test row starts with the signed-in user's own first name and phone; both stay editable.
+  useEffect(() => {
+    if (!user?.id) return;
+    void supabase.from('profiles').select('full_name,phone,gender').eq('id', user.id).maybeSingle().then(({ data }) => {
+      if (!data || !alive.current) return;
+      const first = String(data.full_name ?? '').trim().split(/\s+/)[0] ?? '';
+      const digits = String(data.phone ?? '').replace(/\D/g, '').replace(/^972/, '0');
+      const local = digits.length === 10 ? `${digits.slice(0, 3)}-${digits.slice(3)}` : digits;
+      setTestFirstName(v => v || first);
+      setTargetPhone(v => v || local);
+      if (data.gender === 'female') setTestGender('female');
+    });
+  }, [user?.id]);
 
   const run = async (kind: 'save' | 'sync' | 'check', bindPhone = false) => {
     if (locked.current) return;
@@ -185,8 +200,6 @@ function AccountVoiceAgentPanel({ adminTestRow }: { adminTestRow: boolean }) {
       <div className="flex items-center justify-between gap-3 flex-wrap border-t pt-3">
         <p className="text-xs text-muted-foreground">{dirty ? 'יש שינויים שטרם נשמרו' : row?.last_synced_at ? `סונכרן לאחרונה ${new Date(row.last_synced_at).toLocaleString('he-IL')}` : 'ההגדרות טרם סונכרנו לספק'}</p>
         <div className="flex items-center gap-2">
-          <Button size="icon" variant="ghost" aria-label="בדיקת חיבור ElevenLabs" title="בדיקת חיבור ElevenLabs" disabled={!!busy} onClick={() => void run('check')}>{busy === 'check' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}</Button>
-          <Button size="icon" variant="outline" aria-label="שמירת הגדרות" title="שמירת הגדרות" disabled={!!busy || (!dirty && !!row)} onClick={() => void run('save')}>{busy === 'save' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}</Button>
           {!adminTestRow && isAgent && <Button variant="outline" disabled={!!busy || dirty} onClick={() => { setTestRole('broker_support'); setAdminTest(false); setConfirmTest(true); }}><Phone className="h-4 w-4" />שיחה עם ריטה</Button>}
           {!adminTestRow && <Button variant="outline" disabled={!!busy || dirty} title={dirty ? 'יש לשמור ולסנכרן לפני שיחת בדיקה' : 'שיחת בדיקה למספר המאומת בפרופיל'} onClick={() => { setTestRole('general_inbound'); setAdminTest(false); setConfirmTest(true); }}>{busy === 'test' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Phone className="h-4 w-4" />}שיחת בדיקה</Button>}
           <Button disabled={!!busy} onClick={() => draft.elevenlabs_phone_number.trim() ? setConfirmPhone(true) : void run('sync')}>{busy === 'sync' ? <Loader2 className="h-4 w-4 animate-spin" /> : <RefreshCw className="h-4 w-4" />}סנכרון לספק</Button>

@@ -87,13 +87,19 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
     const { data: va } = await (admin as any).from('voice_agents').select('user_id').not('elevenlabs_agent_id', 'is', null).limit(1).maybeSingle();
     tenant = (va as { user_id?: string } | null)?.user_id ?? null;
   }
-  const send = (body: Record<string, unknown>) => (admin as any).functions.invoke('send-whatsapp', { body: { phone_number: phone, tenant_id: tenant ?? undefined, force_official: true, ...body } })
-    .then(async (r: { data?: { success?: boolean; error?: string }; error?: { message?: string; context?: Response } | null }) => {
-      if (!r.error && r.data?.success === true) return { ok: true, why: null };
-      // The function's own error body says why (window closed, no provider, blocked), not just "non-2xx".
-      const body = r.error?.context ? await r.error.context.clone().text().catch(() => '') : '';
-      return { ok: false, why: (body || r.data?.error || r.error?.message || 'send_failed').slice(0, 400) };
-    }, (e: unknown) => ({ ok: false, why: e instanceof Error ? e.message : 'invoke_failed' }));
+  // Same transport as the invitation flow: a direct call with the service key, which send-whatsapp accepts as an internal caller.
+  const send = async (body: Record<string, unknown>): Promise<{ ok: boolean; why: string | null }> => {
+    const key = process.env['SUPABASE_SERVICE_ROLE_KEY']; const url = process.env['SUPABASE_URL'];
+    if (!key || !url) return { ok: false, why: 'missing_service_config' };
+    try {
+      const res = await fetch(`${url}/functions/v1/send-whatsapp`, { method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ phone_number: phone, tenant_id: tenant ?? undefined, force_official: true, ...body }), signal: AbortSignal.timeout(15_000) });
+      const raw = await res.text();
+      let data: { success?: boolean; error?: string } = {};
+      try { data = JSON.parse(raw); } catch { /* not JSON */ }
+      return res.ok && data.success === true ? { ok: true, why: null } : { ok: false, why: `${res.status} ${(data.error ?? raw).slice(0, 380)}` };
+    } catch (e) { return { ok: false, why: e instanceof Error ? e.message : 'fetch_failed' }; }
+  };
   // Free text reaches only someone who wrote in the last 24 hours; otherwise the same links go in Rita's approved check in template.
   const free = await send({ message });
   const sent = free.ok ? free : await send({ template_id: RITA_INFO_TEMPLATE, template_language: 'he', template_components: [{ type: 'body', parameters: [
