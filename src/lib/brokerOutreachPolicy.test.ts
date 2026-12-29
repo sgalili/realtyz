@@ -142,7 +142,7 @@ describe('reply to a broker who declined', () => {
     expect(text).toContain('"הסר"');
     expect(text).not.toMatch(/[\u2010-\u2015\u05BE-]/);
   });
-  it('confirms removal in one short line', () => expect(brokerRemovalConfirmation('male')).toContain('לא נפנה אליך יותר'));
+  it('confirms removal in one short line', () => expect(brokerRemovalConfirmation('male')).toBe('החשבון והנכסים שלך הוסרו לחלוטין מהמערכת ולא ניצור איתך קשר יותר. תודה על הזמן שלך.'));
   it('a removal word is told apart from a plain no', () => {
     expect(isRemovalRequestText('הסר')).toBe(true);
     expect(isRemovalRequestText('לא תודה')).toBe(false);

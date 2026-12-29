@@ -8,7 +8,7 @@ import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBroke
 import { brokerVoiceChoice } from './brokerVoiceChoice';
 import { scopeBrokerRun } from './brokerJourneyRun';
 import { canRestoreAcceptedBrokerInvitation } from '../../supabase/functions/_shared/brokerInvitationJourney';
-import { isDeclineText, isRemovalRequestText } from '../../supabase/functions/_shared/waOptOut';
+import { isDeclineText, isFullRemovalRequestText, isRemovalRequestText } from '../../supabase/functions/_shared/waOptOut';
 
 const brokerInput=z.object({brokerId:z.string().uuid()});
 export const configureBrokerOutreach=createServerFn({method:'POST'}).middleware([requireSupabaseAuth]).inputValidator((input:unknown)=>z.object({brokerId:z.string().uuid(),enabled:z.boolean(),messageConsent:z.boolean(),callConsent:z.boolean(),note:z.string().max(500)}).parse(input)).handler(async({data,context})=>{
@@ -266,7 +266,7 @@ const handleBrokerOutreachReplyFlow=async(input:{phone:string;messageId:string;r
   if(contacts?.length!==1)return {handled:false};
   const contact=contacts[0];if(!contact||contact.broker_id!==contact.workspace_owner_id)return {handled:false};
   // A plain "no" (or a removal word) stops every automatic reminder and Rita's flow for this broker.
-  if(!maybeAuto&&isDeclineText(input.text)){
+  if(!maybeAuto&&(isDeclineText(input.text)||isFullRemovalRequestText(input.text))){
     // The immediate reply goes out first: once the number is on the removal list, nothing more can be sent to it.
     try{const {sendBrokerDeclineReply}=await import('./brokerOutreach.server');await sendBrokerDeclineReply(admin,contact.broker_id,input.phone,isRemovalRequestText(input.text));}
     catch(error){console.error('[broker-reminder] decline reply failed',error instanceof Error?error.message:error);}
