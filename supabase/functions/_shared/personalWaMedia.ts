@@ -22,7 +22,7 @@ export async function storeWaMedia(admin: Admin, owner: string, externalId: stri
     const blob = await res.blob();
     if (!blob.size || blob.size > MAX_BYTES) return null;
     const mime = String(mimeHint || res.headers.get('content-type') || blob.type || 'application/octet-stream').split(';')[0].trim().toLowerCase();
-    const ext = EXT[mime] ?? (mime.split('/')[1] ?? 'bin').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin';
+    const ext = EXT[mime] ?? ((mime.split('/')[1] ?? 'bin').replace(/[^a-z0-9]/g, '').slice(0, 5) || 'bin');
     const path = `${owner}/incoming/${externalId.replace(/[^A-Za-z0-9_-]/g, '')}.${ext}`;
     const up = await admin.storage.from('personal-wa-media').upload(path, blob, { contentType: mime, upsert: true });
     if (up.error) { console.error('[wa-media] upload', up.error.message); return null; }
