@@ -273,10 +273,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
     if(replySaveError)console.error('[broker-first-yes] reply save',replySaveError.message);
     await admin.from('broker_outreach_journeys').update({voice_status:'pending',last_error:null,updated_at:new Date().toISOString()}).eq('broker_id',brokerId).eq('outreach_message_id',j.outreach_message_id);
-    // Not inside 3 minutes after the button: Rita calls (Sunday to Thursday, 9:00 to 20:00; otherwise the next morning).
-    const {error:nudgeError}=await admin.rpc('arm_broker_link_nudge_call' as never,{_broker:brokerId} as never);
-    if(nudgeError)console.error('[broker-link-nudge] arm',nudgeError.message);
-    else await outreachEvent(admin,brokerId,'link_nudge_call_armed',{link_message_id:linkId});
+    // A yes to the link is not a yes to a phone call: Rita calls only after an explicit yes to the call offer that follows.
     // The recording and the call offer follow; the link step is already sent, so it is not sent twice.
     const followup:{sent:boolean;status:string}=await sendBrokerVoice(admin,brokerId,undefined,true).then((r:{sent:boolean;status:string})=>r,(error:unknown)=>{console.error('[broker-first-yes] recording',error instanceof Error?error.message:error);return {sent:false,status:'voice_failed'};});
     return {sent:true,status:'login_link_sent',message_id:linkId,followup_status:followup.status};

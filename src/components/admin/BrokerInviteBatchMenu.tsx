@@ -5,6 +5,7 @@ import { AlertTriangle, Bot, Check, CheckCheck, Filter, Layers, Link2, ListCheck
 import { useServerFn } from '@tanstack/react-start';
 import { cn } from '@/lib/utils';
 import { inviteFunnelReport } from '@/lib/inviteFunnelReport.functions';
+import { applyFunnelRecommendations } from '@/lib/inviteFunnelApply.functions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -148,7 +149,7 @@ function useInviteFunnel(range: FunnelRange[], enabled: boolean, custom?: { from
   return useQuery({ queryKey: ['invite-funnel', from, to], enabled, staleTime: 60_000, queryFn: async () => { const { data, error } = await (supabase as any).rpc('super_admin_invite_funnel', to ? { _from: from, _to: to } : { _from: from }); if (error) throw error; return ((data ?? [])[0] ?? null) as FunnelRow | null; } });
 }
 
-type FunnelReport = { at: string; label: string; text: string };
+type FunnelReport = { at: string; label: string; text: string; from?: string | null };
 const REPORTS_KEY = 'toraff:invite-funnel-reports';
 const readReports = (): FunnelReport[] => { try { const v = JSON.parse(localStorage.getItem(REPORTS_KEY) ?? '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
 
@@ -165,7 +166,7 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
   const [history, setHistory] = useState<FunnelReport[]>(readReports);
   const [openReport, setOpenReport] = useState<number | null>(null);
   const report = useMutation({ mutationFn: () => runReport({ data: { from, to, label: range.includes('custom') ? 'טווח שנבחר' : label } }), onSuccess: d => {
-    const next = [{ at: new Date().toISOString(), label, text: d.text }, ...history].slice(0, 30);
+    const next = [{ at: new Date().toISOString(), label, text: d.text, from }, ...history].slice(0, 30);
     setHistory(next); setOpenReport(0); try { localStorage.setItem(REPORTS_KEY, JSON.stringify(next)); } catch { /* storage unavailable */ }
   }, onError: e => toast.error(e instanceof Error ? e.message : 'יצירת הדוח נכשלה') });
   const chip = (active: boolean) => cn('rounded-full px-3 py-1 text-xs font-semibold transition-colors', active ? 'bg-primary text-primary-foreground' : 'bg-muted text-muted-foreground hover:text-foreground');
@@ -210,9 +211,11 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
   return target ? createPortal(panel, target) : panel;
 }
 
-/** A short report: insights as lines, each recommendation with a checkbox; the green button applies the checked ones at once. */
+/** A short report: insights as lines, each recommendation with a checkbox; the green button carries the checked ones out at once
+ *  and the results land as done cards in the tasks screen. */
 function ReportBody({ report }: { report: FunnelReport }) {
-  const { scope } = useRitaWorkspaceIdentity();
+  const qc = useQueryClient();
+  const runApply = useServerFn(applyFunnelRecommendations);
   const [picked, setPicked] = useState<number[]>([]);
   let section = '';
   const recs: string[] = [];
@@ -224,19 +227,20 @@ function ReportBody({ report }: { report: FunnelReport }) {
     if (/המלצ|צעדים/.test(section)) { recs.push(body); blocks.push({ kind: 'rec', text: body, idx: recs.length - 1 }); }
     else blocks.push({ kind: 'p', text: body });
   }
-  const apply = () => {
-    if (!scope || !picked.length) return;
-    const list = picked.sort((a, b) => a - b).map((i, n) => `${n + 1}. ${recs[i]}`).join('\n');
-    const message = `אני מאשר ליישם עכשיו:\n${list}\n\nבצעי מיד את מה שבסמכותך, בלי לשאול שוב. מה שדורש שינוי במערכת עצמה (נוסח תבנית, קוד או תהליך), רשמי כמשימה לפיתוח ואמרי זאת במשפט אחד, בלי לכתוב שבוצע.`;
-    window.dispatchEvent(new CustomEvent('open-ai-drawer', { detail: { expanded: false } }));
-    window.setTimeout(() => window.dispatchEvent(new CustomEvent('rita:send', { detail: { text: message, scope } })), 150);
-    setPicked([]);
-  };
+  const applying = useMutation({
+    mutationFn: (list: string[]) => runApply({ data: { recommendations: list, label: report.label.slice(0, 40), from: report.from ?? null } }),
+    onSuccess: r => {
+      setPicked([]); void qc.invalidateQueries();
+      toast.success(`בוצעו ${r.done} ${r.done === 1 ? 'המלצה' : 'המלצות'}${r.dev ? `, ${r.dev} לפיתוח` : ''}`, { description: 'הפירוט במשימות, בלשונית הושלמו', action: { label: 'למשימות', onClick: () => { window.location.href = '/tasks?filter=completed'; } } });
+    },
+    onError: e => toast.error(e instanceof Error ? e.message : 'הביצוע נכשל'),
+  });
+  const apply = () => { if (picked.length && !applying.isPending) applying.mutate([...picked].sort((a, b) => a - b).map(i => recs[i]!)); };
   return <div className="space-y-1.5 border-t border-border bg-muted/30 p-3 text-sm leading-relaxed">
     {blocks.map((b, i) => b.kind === 'h' ? <p key={i} className="pt-2 font-bold first:pt-0">{b.text}</p>
       : b.kind === 'p' ? <p key={i} className="whitespace-pre-wrap">• {b.text}</p>
       : <label key={i} className="flex cursor-pointer items-start gap-2"><input type="checkbox" className="mt-1 h-4 w-4 shrink-0 accent-[#16a34a]" checked={picked.includes(b.idx!)} onChange={e => setPicked(p => e.target.checked ? [...p, b.idx!] : p.filter(x => x !== b.idx))} /><span>{b.text}</span></label>)}
-    {picked.length > 0 && <Button type="button" className="mt-2 w-full text-white" style={{ backgroundColor: '#16a34a' }} onClick={apply}><Check className="h-4 w-4" />ליישם {picked.length} {picked.length === 1 ? 'המלצה' : 'המלצות'}</Button>}
+    {picked.length > 0 && <Button type="button" className="mt-2 w-full text-white" style={{ backgroundColor: '#16a34a' }} disabled={applying.isPending} onClick={apply}>{applying.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />}{applying.isPending ? 'מבצעת…' : `לבצע ${picked.length} ${picked.length === 1 ? 'המלצה' : 'המלצות'}`}</Button>}
   </div>;
 }
 
