@@ -79,7 +79,7 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
   const phone = normalizeRitaPhone(context.lead_phone);
   if (!phone || normalizeRitaPhone(input.lead_phone) !== phone) throw new Error('Invalid caller phone');
   const name = context.full_name?.trim().split(/\s+/)[0] || input.first_name || '';
-  const message = buildRitaInfoMessage(name, input.items);
+  let message = buildRitaInfoMessage(name, input.items);
   // A call with no workspace (a test or platform call) sends from the platform's official number, owned by a Super Admin.
   let tenant = context.workspace_owner_id as string | null;
   if (!tenant) {
@@ -101,13 +101,23 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
     } catch (e) { return { ok: false, why: e instanceof Error ? e.message : 'fetch_failed' }; }
   };
   // Free text reaches only someone who wrote in the last 24 hours; otherwise the same links go in Rita's approved check in template.
+  // One send per link per call: a "not arrived yet" is a delivery delay, so a repeat request never sends it twice.
+  const sourceContext = (context.source_context ?? {}) as Record<string, unknown>;
+  const already = (sourceContext['info_sent'] ?? {}) as Record<string, string>;
+  const fresh = [...new Set(input.items)].filter(item => !already[item]);
+  if (!fresh.length) return { success: true, status: 'sent', message: 'הקישור הזה כבר נשלח בשיחה הזאת ולא נשלח שוב. אמרי שהוא כבר בדרך, שהודעה מהמספר הרשמי מגיעה לפעמים תוך דקה או שתיים, ואל תשלחי שוב.' };
+  if (fresh.length !== input.items.length) { input.items = fresh as typeof input.items; message = buildRitaInfoMessage(name, input.items); }
   const free = await send({ message });
   const sent = free.ok ? free : await send({ template_id: RITA_INFO_TEMPLATE, template_language: 'he', template_components: [{ type: 'body', parameters: [
     { type: 'text', text: name || 'שלום' }, { type: 'text', text: buildRitaInfoLine(input.items) },
   ] }] });
   if (!sent.ok) await admin.from('integration_error_logs').insert({ integration: 'whatsapp', function_name: 'sendRitaWhatsappInfo', error_message: String(sent.why ?? free.why ?? 'send_failed').slice(0, 500), context: { rita_call_context_id: input.rita_call_context_id, items: input.items, free_error: free.why } } as never);
   const ok = sent.ok;
+  if (ok) {
+    const stamp = new Date().toISOString();
+    await admin.from('rita_call_contexts').update({ source_context: { ...sourceContext, info_sent: { ...already, ...Object.fromEntries(input.items.map(i => [i, stamp])) } } } as never).eq('id', input.rita_call_context_id);
+  }
   return ok
-    ? { success: true, status: 'sent', message: 'נשלח עכשיו בוואטסאפ של ריטה. אפשר להגיד שזה נשלח.' }
+    ? { success: true, status: 'sent', message: 'נשלח עכשיו מהוואטסאפ הרשמי של ריטה. אמרי שזה נשלח ושההודעה יכולה להגיע תוך דקה או שתיים. אל תשלחי שוב באותה שיחה, גם אם עוד לא הגיעה.' }
     : { success: false, status: 'failed', message: 'השליחה נכשלה. אל תגידי שנשלח ואל תנסי שוב. אמרי פעם אחת, במשפט אחד, שיש תקלה בשליחה כרגע ושהצוות ישלח את הקישור בהמשך, ושהמחירון נמצא באתר טוֹרָאף בעמוד המחירון. אל תחזרי על הסבר שכבר אמרת.' };
 }
