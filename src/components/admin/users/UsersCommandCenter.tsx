@@ -1,4 +1,5 @@
 import { CreditCoins } from '@/components/icons/CreditCoins';
+import { CardNoteBlock } from '@/components/tasks/CardNoteBlock';
 import { userStatusKey } from '@/lib/userStatus';
 import { ToraffLoader } from '@/components/ui/toraff-loader';
 import { fetchInviteDelivery } from '@/lib/inviteDelivery';
@@ -660,6 +661,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
             <button type="button" className={`${iconBtn} text-[#7c3aed] ${addFor?.account.id === a.id ? 'bg-[#7c3aed]/15' : ''}`} title="הוספת מטלה או הערה" aria-label={`מטלה או הערה על ${name}`} aria-expanded={addFor?.account.id === a.id} onClick={() => { setAddFor(f => f?.account.id === a.id ? null : { account: a, kind: 'task', text: '', when: tomorrowAt10() }); setActivityFor(null); }}><TaskBellIcon className="h-[18px] w-[18px]" plus={false} count={openItemsOf(a).filter(i => i.kind !== 'note').length} /></button>
             <button type="button" className={`${iconBtn} text-teal-700 active:bg-teal-700/15`} title="כניסה למרחב העבודה" aria-label={`כניסה למרחב העבודה של ${name}`} onClick={() => void enter(a.id)}><Ghost className="h-[18px] w-[18px]" /></button>
             <button type="button" className={`${iconBtn} text-red-600 ${activityFor === a.id ? 'bg-red-600/15' : ''}`} title="מעקב פעילות: הפעולות האחרונות של המשתמש" aria-label={`מעקב פעילות של ${name}`} aria-expanded={activityFor === a.id} onClick={() => { setActivityFor(f => f === a.id ? null : a.id); setAddFor(null); setOpenId(a.id); }}><Activity className="h-4 w-4" /></button>
+            {/* Block: Rita and every send stop contacting this user (the purple button already adds notes). */}
+            <CardNoteBlock userId={a.id} name={name} showNote={false} />
             {/* No edit here in the open card: full editing is in the user's personal CRM card. */}
             {compact && <button type="button" className={`${iconBtn} bg-muted text-foreground/80`} title="עריכת פרטים" aria-label={`עריכת ${name}`} onClick={() => onEdit(a)}><Pencil className="h-4 w-4" /></button>}
             <DropdownMenu>

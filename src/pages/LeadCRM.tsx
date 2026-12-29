@@ -1,4 +1,5 @@
 import { LeadDescription } from '@/components/leads/LeadDescription';
+import { CardNoteBlock } from '@/components/tasks/CardNoteBlock';
 import { useReportHeroSearchEmpty } from '@/lib/heroSearchAvailability';
 import { ClientWhatsAppScanPanel } from '@/components/leads/ClientWhatsAppScanPanel';
 import { CardToolButton, CardToolPanel, cardToolButtonClass, FitToScreenBottom, ChatsIcon, HousePlusIcon, PersonPlusIcon, SignaturePlusIcon, WhatsAppScanIcon } from '@/components/leads/cardTools/CardTools';
@@ -2690,6 +2691,7 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
                           if (c.key === 'whatsapp') return null;
                           return <button key={c.key} {...aria} type="button" disabled={c.disabled} onClick={c.onClick} className={base}>{c.icon}</button>;
                         })}
+                  <CardNoteBlock leadId={selectedVoter.id} name={selectedVoter.full_name} />
                   <button type="button" aria-label="מחיקת הלקוח" title="מחיקת הלקוח" onClick={() => window.dispatchEvent(new Event('client-card:delete'))} className="inline-flex shrink-0 h-8 w-8 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-4 w-4" strokeWidth={1.8} /></button>
                         <CardToolButton tone={RITA_TONE[selectedRitaMode as RitaMode] ?? 'rita'} active={cardPanel === 'rita'} label="מצב טיפול אוטומטי ללקוח זה" onClick={() => setCardPanel(p => p === 'rita' ? null : 'rita')}><RitaAutomationIcon showPlus mode={selectedRitaMode} scopes={[`lead:${selectedVoter.id}`]} /></CardToolButton>
                       </div>
