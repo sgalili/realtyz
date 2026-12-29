@@ -21,6 +21,7 @@ import { useAppMode } from '@/hooks/useAppMode';
 import { activityAudience } from '@/lib/activityAudience';
 import PersonalTasks from '@/components/tasks/PersonalTasks';
 import { TaskRichText, firstPhoneIn } from '@/components/tasks/TaskRichText';
+import { CardNoteBlock } from '@/components/tasks/CardNoteBlock';
 import { isClosedTaskStatus, taskFilterMatches, type TaskFilter } from '@/lib/crmImport';
 import { DEFAULT_TABS, RITA_TABS, sectionOf, taskTabCounts, type SectionTab } from '@/lib/commandCenterSections';
 
@@ -385,6 +386,7 @@ function ProfessionalCommandCenter() {
     {task.leadPhone && <Button asChild type="button" size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive/80"><a href={`tel:${task.leadPhone}`} aria-label="שיחת טלפון" title="שיחת טלפון"><Phone className="h-4 w-4" /></a></Button>}
     {task.leadId && <IconAction label="WhatsApp" onClick={() => navigate(`/inbox?lead=${task.leadId}&channel=whatsapp`)}><BrandIcon name="whatsapp" className="h-4 w-4 text-[hsl(var(--social-whatsapp))]" /></IconAction>}
     {task.source !== 'imported_activity' && <IconAction label="עריכה" onClick={() => setEditing(task)}><Pencil className="h-4 w-4" /></IconAction>}
+    {task.leadId && <CardNoteBlock leadId={task.leadId} name={task.leadName} />}
   </>;
   const renderTaskCard = (task: CommandTask) => {
     const closed = isClosedTaskStatus(task.status);

@@ -42,3 +42,41 @@ export async function sendRitaWhatsappLinks(admin: RitaAdmin, raw: unknown) {
   // Voice model flags are not human approval of the full rendered body.
   return { success: false, status: 'approval_required', message: `האם התכוונת שאשלח עכשיו הודעת וואטסאפ אל ${phone}?\n\n${message}\n\nההודעה לא נשלחה. נדרש אישור מפורש בחלון הלקוחות במערכת.` };
 }
+
+// Anything Rita says she is sending during a call goes out right then, from Rita's official WhatsApp.
+export const RITA_INFO_ITEMS = {
+  pricing: { label: 'מחירון הקרדיטים', url: 'https://toraff.co.il/pricing' },
+  signup: { label: 'כניסה והרשמה', url: 'https://toraff.co.il/auth' },
+  faq: { label: 'שאלות ותשובות', url: 'https://toraff.co.il/faq' },
+  home: { label: 'האתר של TORAFF', url: 'https://toraff.co.il' },
+} as const;
+export type RitaInfoItem = keyof typeof RITA_INFO_ITEMS;
+
+export const ritaWhatsappInfoSchema = z.object({
+  rita_call_context_id: z.string().uuid(),
+  lead_phone: z.string().min(7).max(40),
+  first_name: z.string().trim().max(80).optional(),
+  items: z.array(z.enum(['pricing', 'signup', 'faq', 'home'])).min(1).max(4),
+}).strict();
+
+export function buildRitaInfoMessage(name: string, items: RitaInfoItem[]): string {
+  const unique = [...new Set(items)];
+  return [`שלום${name ? ` ${concisePublicText(name, 80)}` : ''}, כאן ריטה מטוֹרָאף.`, 'כמו שאמרתי בשיחה, הנה מה שהבטחתי לשלוח:', '',
+    ...unique.flatMap(key => [`${RITA_INFO_ITEMS[key].label}:`, RITA_INFO_ITEMS[key].url, '']), 'אפשר לכתוב לי כאן בכל שאלה.'].join('\n').trim();
+}
+
+export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
+  const input = ritaWhatsappInfoSchema.parse(raw);
+  const { data: context, error: contextError } = await admin.from('rita_call_contexts').select('*').eq('id', input.rita_call_context_id).single();
+  if (contextError || !context) throw new Error('Missing call context');
+  if (!['active', 'pending', 'initiated', 'queued'].includes(context.status)) throw new Error('Invalid active call context');
+  const phone = normalizeRitaPhone(context.lead_phone);
+  if (!phone || normalizeRitaPhone(input.lead_phone) !== phone) throw new Error('Invalid caller phone');
+  const name = context.full_name?.trim().split(/\s+/)[0] || input.first_name || '';
+  const message = buildRitaInfoMessage(name, input.items);
+  const { data: out, error } = await (admin as any).functions.invoke('send-whatsapp', { body: { phone_number: phone, message, tenant_id: context.workspace_owner_id ?? undefined, force_official: true } });
+  const ok = !error && out?.success === true;
+  return ok
+    ? { success: true, status: 'sent', message: 'נשלח עכשיו בוואטסאפ של ריטה. אפשר להגיד שזה נשלח.' }
+    : { success: false, status: 'failed', message: 'השליחה לא הצליחה כרגע. אל תגידי שנשלח; אמרי שהקישור יגיע בהודעה בהמשך היום, ושהמחירון נמצא גם באתר.' };
+}
