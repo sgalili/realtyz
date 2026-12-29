@@ -10,7 +10,7 @@ import { invalidateLiveData } from '@/lib/liveSync';
 type Target = { leadId?: string | null; userId?: string | null; name?: string | null };
 
 /** Two small icons for any task or client card: a written note, and a block so Rita never contacts this person again. */
-export function CardNoteBlock({ leadId, userId, name, className = '' }: Target & { className?: string }) {
+export function CardNoteBlock({ leadId, userId, name, className = '', showNote = true }: Target & { className?: string; showNote?: boolean }) {
   const [open, setOpen] = useState(false);
   const [note, setNote] = useState('');
   const [busy, setBusy] = useState(false);
@@ -44,9 +44,9 @@ export function CardNoteBlock({ leadId, userId, name, className = '' }: Target &
 
   return (
     <span className={`relative inline-flex items-center ${className}`} onClick={e => e.stopPropagation()}>
-      <button type="button" aria-label="הוספת הערה" title="הערה" onClick={() => setOpen(v => !v)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted">
+      {showNote && <button type="button" aria-label="הוספת הערה" title="הערה" onClick={() => setOpen(v => !v)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted">
         <StickyNote className="h-[18px] w-[18px]" style={{ color: '#d97706' }} />
-      </button>
+      </button>}
       <button type="button" aria-label="חסימה מפניות" title="חסימה" onClick={() => setBlocking(true)} className="flex h-8 w-8 items-center justify-center rounded-full hover:bg-muted">
         <Ban className="h-[18px] w-[18px]" style={{ color: '#dc2626' }} />
       </button>
