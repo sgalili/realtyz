@@ -69,15 +69,7 @@ export async function syncPersonalWhatsApp(admin: Admin, minutes = 15): Promise<
       if (error) console.error('[wa-sync] upsert', instance, error.message); else added += (inserted ?? []).length;
     }
   }
-    // File messages logged without their file (before files were kept, or when the copy failed) get it now; the
-    // chat trigger then adds them to the client chat.
-    const missing = await admin.from('personal_whatsapp_message_log').select('id,external_id,chat_id,payload').eq('instance_id', instance).in('direction', ['in', 'out']).not('lead_id', 'is', null)
-      .in('payload->>typeMessage', ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage']).is('payload->media', null).gte('created_at', new Date(Date.now() - 3 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(25);
-    for (const r of (missing.data ?? []) as { id: string; external_id: string; chat_id: string; payload: Record<string, unknown> | null }[]) {
-      const url = await greenDownloadUrl(instance, token, r.chat_id, r.external_id);
-      const media = url ? await storeWaMedia(admin, a.workspace_owner_id, r.external_id, r.payload?.['typeMessage'], url) : null;
-      await admin.from('personal_whatsapp_message_log').update({ payload: { ...(r.payload ?? {}), media: media ?? { failed: true } } }).eq('id', r.id);
-    }
+  try { await backfillWaMedia(admin, { days: 3, perInstance: 15, budgetMs: 25_000 }); } catch (e) { console.error('[wa-media] backfill', e instanceof Error ? e.message : e); }
   // Messages already stored without a client (the webhook stores them before anyone links them) get theirs now.
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const { data: loose } = await admin.from('personal_whatsapp_message_log').select('workspace_owner_id,chat_id').is('lead_id', null).like('chat_id', '%@c.us').in('direction', ['in', 'out']).gte('created_at', since).order('created_at', { ascending: false }).limit(1000);
@@ -90,4 +82,38 @@ export async function syncPersonalWhatsApp(admin: Admin, minutes = 15): Promise<
     linked += (data ?? []).length;
   }
   return { instances: accounts.length, added, linked };
+}
+
+/** Fills in the files of personal WhatsApp file messages logged without them: asks the provider for a fresh link,
+ * copies the file to private storage and updates the log row, and the chat trigger then puts it in the client chat.
+ * owner limits it to one broker; the budget keeps it inside one run. Failures are written to integration_error_logs. */
+export async function backfillWaMedia(admin: Admin, opts: { owner?: string; days?: number; perInstance?: number; budgetMs?: number } = {}): Promise<{ instances: number; checked: number; stored: number; failed: number }> {
+  const started = Date.now(), budget = opts.budgetMs ?? 25_000, days = opts.days ?? 3, per = opts.perInstance ?? 15;
+  let q1 = admin.from('workspace_whatsapp_settings').select('workspace_owner_id,green_api_instance_id,green_api_token').eq('connection_type', 'qr_session').eq('qr_status', 'connected').not('green_api_instance_id', 'is', null).not('green_api_token', 'is', null);
+  let q2 = admin.from('personal_whatsapp_accounts').select('workspace_owner_id,green_api_instance_id,green_api_token').eq('qr_status', 'connected').not('green_api_instance_id', 'is', null).not('green_api_token', 'is', null);
+  if (opts.owner) { q1 = q1.eq('workspace_owner_id', opts.owner); q2 = q2.eq('workspace_owner_id', opts.owner); }
+  const [r1, r2] = await Promise.all([q1, q2]);
+  const accounts = [...(r1.data ?? []), ...(r2.data ?? [])] as { workspace_owner_id: string; green_api_instance_id: string; green_api_token: string }[];
+  let checked = 0, stored = 0, failed = 0;
+  const since = new Date(Date.now() - days * 864e5).toISOString();
+  for (const acc of accounts) {
+    if (Date.now() - started > budget) break;
+    const instance = String(acc.green_api_instance_id).trim(), token = String(acc.green_api_token).trim();
+    const missing = await admin.from('personal_whatsapp_message_log').select('id,external_id,chat_id,payload').eq('instance_id', instance).in('direction', ['in', 'out'])
+      .in('payload->>typeMessage', ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage']).is('payload->media', null).like('chat_id', '%@c.us').gte('created_at', since)
+      .order('created_at', { ascending: false }).limit(per);
+    if (missing.error) {
+      await admin.from('integration_error_logs').insert({ integration: 'whatsapp', function_name: 'backfillWaMedia', error_message: missing.error.message.slice(0, 500), context: { instance } });
+      continue;
+    }
+    for (const r of (missing.data ?? []) as { id: string; external_id: string; chat_id: string; payload: Record<string, unknown> | null }[]) {
+      if (Date.now() - started > budget) break;
+      checked++;
+      const url = await greenDownloadUrl(instance, token, r.chat_id, r.external_id);
+      const media = url ? await storeWaMedia(admin, acc.workspace_owner_id, r.external_id, r.payload?.['typeMessage'], url) : null;
+      if (media) stored++; else failed++;
+      await admin.from('personal_whatsapp_message_log').update({ payload: { ...(r.payload ?? {}), media: media ?? { failed: true, at: new Date().toISOString() } } }).eq('id', r.id);
+    }
+  }
+  return { instances: accounts.length, checked, stored, failed };
 }

@@ -17,7 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { enforceSingleEmojis, ensureLeadingEmojiBullets, EMOJI_BULLET_LAW, RICH_TEMPLATE_CONTRACT } from "../_shared/emoji.ts";
 import { reportDeployed } from '../_shared/deployMark.ts';
-import { syncPersonalWhatsApp } from '../_shared/personalWaSync.ts';
+import { backfillWaMedia, syncPersonalWhatsApp } from '../_shared/personalWaSync.ts';
 import { inviteCandidatePool, israelMoment, israelNow, spacedTimes } from '../_shared/brokerInviteSchedule.ts';
 import { inMotzeiShabbatWindow } from '../_shared/motzeiShabbat.ts';
 import { runStallFollowups, runStallRetro } from '../_shared/ritaStallFollowup.ts';
@@ -46,7 +46,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-29c');
+reportDeployed('scheduled-post-dispatcher', '2026-12-29d');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -257,6 +257,15 @@ Deno.serve(async (req) => {
   if (__caller instanceof Response) return __caller;
 
   const admin = createClient(SUPABASE_URL, SERVICE, { auth: { persistSession: false } });
+  // On demand (internal callers only): fill in the files of one broker's personal WhatsApp chats now, and report.
+  const __body = await req.clone().json().catch(() => null) as Record<string, unknown> | null;
+  if (__body && typeof __body['wa_media_backfill'] === 'object' && __body['wa_media_backfill']) {
+    const o = __body['wa_media_backfill'] as Record<string, unknown>;
+    const owner = typeof o['owner'] === 'string' && /^[0-9a-f-]{36}$/.test(o['owner']) ? o['owner'] : undefined;
+    const days = Math.min(7, Math.max(1, Number(o['days']) || 2));
+    const result = await backfillWaMedia(admin, { owner, days, perInstance: 120, budgetMs: 120_000 });
+    return new Response(JSON.stringify({ wa_media_backfill: result }), { headers: { ...corsHeaders, 'Content-Type': 'application/json' } });
+  }
   try { await maintainPersonalWaTrials(admin, name => Deno.env.get(name)); } catch { console.error('[personal-wa-trials] maintenance temporarily unavailable'); }
   // Share the existing tick: no additional timer, and blocked reminders never enter the processor.
   const {count:brokerRecoveryDue,error:brokerRecoveryError}=await admin.from('broker_outreach_recovery_jobs').select('job_key',{count:'exact',head:true}).in('status',['pending','processing']).lte('due_at',new Date().toISOString());

@@ -190,7 +190,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-25a' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-29c' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-29d' },
   { name: 'admin-broker-contact', rev: '2026-12-28a' },
   { name: 'wa-group-discovery', rev: '2026-12-28a' },
 );
