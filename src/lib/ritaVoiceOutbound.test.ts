@@ -78,7 +78,7 @@ describe('Rita outbound context', () => {
     expect(request.to_number).toBe('+972501234567');
     expect(variables).toMatchObject({ call_role: 'property_lead', hat: 'property_lead', gender: 'female', agency_name: 'משרד הדוגמה', agent_name: 'דני לוי', broker_id: BROKER_ID, lead_name: 'דנה', lead_full_name: 'דנה כהן', lead_phone: '+972501234567', property_id: PROPERTY_ID, rita_call_context_id: 'context-a' });
     expect(JSON.parse(variables.property_context)).toMatchObject({ title: 'דירת גן', city: 'הרצליה', neighborhood: 'המרכז', rooms: 4, price: 2500000 });
-    expect(request.conversation_initiation_client_data.conversation_config_override.agent.first_message).toContain('שלום דנה, אני ריטה');
+    expect(request.conversation_initiation_client_data.conversation_config_override.agent.first_message).toContain('שלום, האם אני מדברת עם דנה?');
   });
   it('does not let a property lead impersonate a broker invitation', async () => {
     const { admin, userClient } = mockClients();
@@ -105,7 +105,7 @@ describe('Rita outbound context', () => {
   it.each([
     { rawInput: { phone_number: '+972501234567', call_role: 'broker_support' }, role: 'broker_support', duration: undefined, service: false },
     { rawInput: { demo: true, call_role: 'general_inbound' }, role: 'general_inbound', duration: undefined, service: false },
-    { rawInput: { workspace_owner_id: BROKER_ID, phone_number: '+972501234567', call_role: 'broker_invite', invite_context: 'ביקוש בהרצליה' }, role: 'broker_invite', duration: 90, service: true },
+    { rawInput: { workspace_owner_id: BROKER_ID, phone_number: '+972501234567', call_role: 'broker_invite', invite_context: 'ביקוש בהרצליה' }, role: 'broker_invite', duration: 240, service: true },
   ])('sends the verified $role call context to ElevenLabs', async ({ rawInput, role, duration, service }) => {
     vi.stubEnv('ELEVENLABS_API_KEY', 'test-key');
     const fetchMock = vi.fn(async (_url: string, _init?: RequestInit) => new Response(JSON.stringify(_url.endsWith('/user/subscription') ? { character_count: 0, character_limit: 1000, can_extend_character_limit: false } : { success: true, conversation_id: 'conversation-a' })));

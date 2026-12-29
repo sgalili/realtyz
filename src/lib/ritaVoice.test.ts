@@ -95,3 +95,12 @@ import { buildRitaDynamicVariables, firstNameFromFullName, isPlaceholderLeadName
     }
   });
 });
+
+describe('call opening checks who answered', () => {
+  it('asks for the stored first name, or who is speaking when the name is an office', async () => {
+    const { ritaOpeningGreeting, buildRitaDynamicVariables } = await import('./ritaVoice');
+    expect(ritaOpeningGreeting(buildRitaDynamicVariables({ source: 'broker_outreach', callRole: 'broker_invite', fullName: 'אופיר כרמלה', gender: 'male' }))).toBe('שלום, האם אני מדברת עם אופיר?');
+    expect(ritaOpeningGreeting(buildRitaDynamicVariables({ source: 'broker_outreach', callRole: 'broker_invite', fullName: 'מר נדל"ן', gender: 'male' }))).toBe('שלום, עם מי אני מדברת?');
+    expect(ritaOpeningGreeting(buildRitaDynamicVariables({ source: 'inbound_twilio', callRole: 'general_inbound', fullName: '', gender: 'male' }))).not.toContain('ביקשת');
+  });
+});

@@ -26,7 +26,7 @@ describe('gender-aware Hebrew speech processing', () => {
   });
   it('vocalizes server-owned welcome greetings without changing names', () => {
     const greeting = ritaOpeningGreeting(buildRitaDynamicVariables({ source: 'welcome', callRole: 'broker_support', brokerStage: 'onboarded_welcome', fullName: 'דני כהן', gender: 'male' }));
-    expect(greeting).toContain('שֶׁלְּךָ'); expect(greeting).toContain('עֲבוּרְךָ'); expect(greeting).toContain('דני');
+    expect(greeting).toContain('האם אני מדברת עם'); expect(greeting).toContain('דני');
   });
   it('cleans STT noise, assigns speakers, and retains factual numbers', () => {
     expect(formatRitaTranscript([{ role: 'agent', message: 'TORAFF [silence]  שלום  !!' }, { role: 'user', message: 'התקציב 2500000' }, { role: 'agent', tool_calls: [] }], 'דני כהן')).toBe('ריטה: טוֹרָאף שלום!\nדני כהן: התקציב 2500000.');
