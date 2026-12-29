@@ -19,7 +19,9 @@ export async function leadForChat(admin: Admin, owner: string, chatId: string | 
   return id;
 }
 
-type GreenMessage = { idMessage?: string; timestamp?: number; typeMessage?: string; chatId?: string; senderId?: string; senderName?: string; textMessage?: string; caption?: string; extendedTextMessage?: { text?: string }; sendByApi?: boolean; statusMessage?: string };
+import { greenDownloadUrl, storeWaMedia, waMediaKind } from './personalWaMedia.ts';
+
+type GreenMessage = { downloadUrl?: string; mimeType?: string; fileName?: string; idMessage?: string; timestamp?: number; typeMessage?: string; chatId?: string; senderId?: string; senderName?: string; textMessage?: string; caption?: string; extendedTextMessage?: { text?: string }; sendByApi?: boolean; statusMessage?: string };
 
 async function readLast(instance: string, token: string, kind: 'lastIncomingMessages' | 'lastOutgoingMessages', minutes: number): Promise<GreenMessage[] | null> {
   try {
@@ -54,11 +56,28 @@ export async function syncPersonalWhatsApp(admin: Admin, minutes = 15): Promise<
         lead_id: lead,
       });
     }
+    for (let i = 0; i < out.length; i++) {
+      const m = all[i].m;
+      if (!waMediaKind(m.typeMessage) || !m.downloadUrl) continue;
+      const exists = await admin.from('personal_whatsapp_message_log').select('id').eq('instance_id', instance).eq('external_id', m.idMessage).not('payload->media', 'is', null).limit(1);
+      if (exists.data?.length) continue;
+      const media = await storeWaMedia(admin, a.workspace_owner_id, String(m.idMessage), m.typeMessage, m.downloadUrl, m.mimeType, m.fileName);
+      if (media) (out[i].payload as Record<string, unknown>).media = media;
+    }
     if (out.length) {
       const { data: inserted, error } = await admin.from('personal_whatsapp_message_log').upsert(out, { onConflict: 'instance_id,direction,external_id,delivery_status', ignoreDuplicates: true }).select('id');
       if (error) console.error('[wa-sync] upsert', instance, error.message); else added += (inserted ?? []).length;
     }
   }
+    // File messages logged without their file (before files were kept, or when the copy failed) get it now; the
+    // chat trigger then adds them to the client chat.
+    const missing = await admin.from('personal_whatsapp_message_log').select('id,external_id,chat_id,payload').eq('instance_id', instance).in('direction', ['in', 'out']).not('lead_id', 'is', null)
+      .in('payload->>typeMessage', ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage']).is('payload->media', null).gte('created_at', new Date(Date.now() - 3 * 864e5).toISOString()).order('created_at', { ascending: false }).limit(25);
+    for (const r of (missing.data ?? []) as { id: string; external_id: string; chat_id: string; payload: Record<string, unknown> | null }[]) {
+      const url = await greenDownloadUrl(instance, token, r.chat_id, r.external_id);
+      const media = url ? await storeWaMedia(admin, a.workspace_owner_id, r.external_id, r.payload?.['typeMessage'], url) : null;
+      await admin.from('personal_whatsapp_message_log').update({ payload: { ...(r.payload ?? {}), media: media ?? { failed: true } } }).eq('id', r.id);
+    }
   // Messages already stored without a client (the webhook stores them before anyone links them) get theirs now.
   const since = new Date(Date.now() - 7 * 864e5).toISOString();
   const { data: loose } = await admin.from('personal_whatsapp_message_log').select('workspace_owner_id,chat_id').is('lead_id', null).like('chat_id', '%@c.us').in('direction', ['in', 'out']).gte('created_at', since).order('created_at', { ascending: false }).limit(1000);

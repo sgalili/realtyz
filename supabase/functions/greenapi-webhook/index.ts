@@ -14,9 +14,10 @@ import { safeEqual } from "../_shared/authz.ts";
 import { corsHeaders } from "../_shared/cors.ts";
 import { getStateInstance } from "../_shared/greenApi.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
+import { storeWaMedia } from "../_shared/personalWaMedia.ts";
 import { handlePushPrefsMessage } from "../_shared/ritaPushPrefs.ts";
 import { resolveGreenCreds, safeGreenBase } from "../_shared/greenApiCreds.ts";
-reportDeployed("greenapi-webhook", "2026-12-29a");
+reportDeployed("greenapi-webhook", "2026-12-29b");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -284,6 +285,11 @@ async function logPersonalMessage(admin: any, instance: string, type: string, pa
     provider_timestamp: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000).toISOString() : null,
     payload: { typeMessage: data?.typeMessage ?? null, chatName: payload?.senderData?.chatName ?? null, description: payload?.description ?? null, sendByApi: payload?.sendByApi ?? null },
   };
+  // A photo, video, voice note or file is copied to private storage so the client chat can show it.
+  if (direction !== 'status' && data?.fileMessageData?.downloadUrl) {
+    const media = await storeWaMedia(admin, workspaceOwner, externalId, data?.typeMessage, data.fileMessageData.downloadUrl, data.fileMessageData.mimeType, data.fileMessageData.fileName);
+    if (media) (row.payload as Record<string, unknown>).media = media;
+  }
   const lead = await leadForChat(admin, workspaceOwner, row.chat_id).catch(() => null);
   const result = await admin.from('personal_whatsapp_message_log').upsert({ ...row, lead_id: lead }, { onConflict: 'instance_id,direction,external_id,delivery_status', ignoreDuplicates: true });
   if (result.error) { console.error('[greenapi-webhook] personal_log_failed', result.error.message); return 'failed'; }
