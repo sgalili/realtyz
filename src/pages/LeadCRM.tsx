@@ -12,6 +12,10 @@ import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
 import { ImportSourcesPanel, type ImportSource } from '@/components/import/ImportSourcesPanel';
 const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
+/** Opens the client's conversations on the full chats page; its back button returns to where the broker was. */
+function openClientChatPage(navigate: (to: string, opts?: { state?: unknown }) => void, lead: any, returnTo: string) {
+  navigate(`/inbox?lead=${encodeURIComponent(lead.id)}&channel=whatsapp`, { state: buildClientChatNavigation({ leadId: lead.id, name: lead.full_name || 'ללא שם', avatarUrl: lead.profile_picture_url ?? null, returnTo, returnScroll: window.scrollY }) });
+}
 const EmbeddedClientChat = lazy(() => import('@/pages/OmnichannelInbox'));
 import { effectiveWhatsApp } from '@/lib/propertyAttributes';
 import { phoneLast9, phoneLast9Pattern } from '@/lib/personalReplyRouting';
@@ -2180,13 +2184,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   });
   const selectedClientFemale = selectedVoter ? resolveLeadGender(selectedVoter as any) === 'female' : false;
   const selectedClientKindLabel = (selectedClientKinds.length ? selectedClientKinds : [selectedClientKind]).map(k => clientKindLabel(k, selectedClientFemale)).join(' · ');
+  const selectedVoterRef = useRef<any>(null); selectedVoterRef.current = selectedVoter;
+  const embeddedLeadIdRef = useRef<string | null | undefined>(null); embeddedLeadIdRef.current = embeddedLeadId;
   const heroWhatsAppCount = (activeVoterMessages ?? []).filter((m: any) => (m?.channel ?? 'whatsapp') === 'whatsapp').length;
   // The hero's WhatsApp button opens the chats panel of the open card.
   useEffect(() => {
-    const open = () => setCardPanel('whatsapp');
+    const open = () => { const v = selectedVoterRef.current; if (v) openClientChatPage(navigate, v, embeddedLeadIdRef.current ? `${window.location.pathname}${window.location.search}` : `/lead-crm/${v.id}`); };
     window.addEventListener('client-card:chats', open);
     return () => window.removeEventListener('client-card:chats', open);
-  }, []);
+  }, [navigate]);
   useEffect(() => {
     const publishHero = () => window.dispatchEvent(new CustomEvent('client-card:hero', {
       detail: managedLeadOpen && selectedVoter ? {
@@ -3234,7 +3240,11 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
   setRitaMode: (id: string, mode: RitaMode) => Promise<void>;
   onDelete: (id: string) => void;
 }) {
-  const [panel, setPanel] = useState<ListToolPanel | null>(openOn ?? null);
+  const navigate = useNavigate();
+  const openChat = () => openClientChatPage(navigate, lead, `${window.location.pathname}${window.location.search}`);
+  // The chats open on their own full page (the small panel inside the card was too cramped).
+  const [panel, setPanel] = useState<ListToolPanel | null>(openOn === 'whatsapp' ? null : openOn ?? null);
+  useEffect(() => { if (openOn === 'whatsapp') openChat(); }, [openOn]); // eslint-disable-line react-hooks/exhaustive-deps
   // The open panel's head pins right under the tools row, so neither scrolls away inside the open card.
   const toolbarRef = useRef<HTMLDivElement | null>(null);
   const [toolbarH, setToolbarH] = useState(80);
@@ -3265,7 +3275,7 @@ function ListCardTools({ lead, lockedKind, listingsEnabled, ritaSettings, saveTa
     ...(listingsEnabled ? [{ key: 'signature', node: <CardToolButton tone="signature" active={panel === 'signature'} label="חתימה דיגיטלית" onClick={() => toggle('signature')}><SignaturePlusIcon className="h-[23px] w-[23px]" strokeWidth={1.8} count={signatures?.open.length ?? 0} /></CardToolButton> }] : []),
     { key: 'scan', node: <CardToolButton tone="scan" active={panel === 'whatsappScan'} label="סריקת וואטסאפ" onClick={() => toggle('whatsappScan')}><WhatsAppScanIcon className="h-[25px] w-[25px]" /></CardToolButton> },
     // The client's chats in every channel, with their count; sits between the WhatsApp scan and the delete.
-    { key: 'chats', node: <CardToolButton tone="chats" active={panel === 'whatsapp'} label={totalMessages ? `${totalMessages} הודעות בצ׳אטים` : 'צ׳אטים'} onClick={() => toggle('whatsapp')}><span className="relative inline-flex"><MessageSquare className="h-[23px] w-[23px]" strokeWidth={1.8} />{totalMessages > 0 && <ToolCountBadge count={totalMessages} />}</span></CardToolButton> },
+    { key: 'chats', node: <CardToolButton tone="chats" active={false} label={totalMessages ? `${totalMessages} הודעות בצ׳אטים` : 'צ׳אטים'} onClick={openChat}><span className="relative inline-flex"><MessageSquare className="h-[23px] w-[23px]" strokeWidth={1.8} />{totalMessages > 0 && <ToolCountBadge count={totalMessages} />}</span></CardToolButton> },
   ];
   const deleteButton = <button type="button" aria-label={`מחיקת ${name}`} title="מחיקת הלקוח" onClick={() => onDelete(lead.id)} className="inline-flex h-10 w-8 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"><Trash2 className="h-[18px] w-[18px]" strokeWidth={1.8} /></button>;
 
