@@ -59,6 +59,12 @@ export const ritaWhatsappInfoSchema = z.object({
   items: z.array(z.enum(['pricing', 'signup', 'faq', 'home'])).min(1).max(4),
 }).strict();
 
+export const RITA_INFO_TEMPLATE = 'toraff_rita_checkin_v1';
+/** The links in one line, for the approved template's free slot (Meta values carry no line breaks). */
+export function buildRitaInfoLine(items: RitaInfoItem[]): string {
+  return `כמו שהבטחתי בשיחה: ${[...new Set(items)].map(key => `${RITA_INFO_ITEMS[key].label}: ${RITA_INFO_ITEMS[key].url}`).join(' | ')}`;
+}
+
 export function buildRitaInfoMessage(name: string, items: RitaInfoItem[]): string {
   const unique = [...new Set(items)];
   return [`שלום${name ? ` ${concisePublicText(name, 80)}` : ''}, כאן ריטה מטוֹרָאף.`, 'כמו שאמרתי בשיחה, הנה מה שהבטחתי לשלוח:', '',
@@ -74,9 +80,16 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
   if (!phone || normalizeRitaPhone(input.lead_phone) !== phone) throw new Error('Invalid caller phone');
   const name = context.full_name?.trim().split(/\s+/)[0] || input.first_name || '';
   const message = buildRitaInfoMessage(name, input.items);
-  const { data: out, error } = await (admin as any).functions.invoke('send-whatsapp', { body: { phone_number: phone, message, tenant_id: context.workspace_owner_id ?? undefined, force_official: true } });
-  const ok = !error && out?.success === true;
+  const send = (body: Record<string, unknown>) => (admin as any).functions.invoke('send-whatsapp', { body: { phone_number: phone, tenant_id: context.workspace_owner_id ?? undefined, force_official: true, ...body } })
+    .then((r: { data?: { success?: boolean; error?: string }; error?: { message?: string } | null }) => ({ ok: !r.error && r.data?.success === true, why: r.data?.error ?? r.error?.message ?? null }), (e: unknown) => ({ ok: false, why: e instanceof Error ? e.message : 'invoke_failed' }));
+  // Free text reaches only someone who wrote in the last 24 hours; otherwise the same links go in Rita's approved check in template.
+  const free = await send({ message });
+  const sent = free.ok ? free : await send({ template_id: RITA_INFO_TEMPLATE, template_language: 'he', template_components: [{ type: 'body', parameters: [
+    { type: 'text', text: name || 'שלום' }, { type: 'text', text: buildRitaInfoLine(input.items) },
+  ] }] });
+  if (!sent.ok) await admin.from('integration_error_logs').insert({ integration: 'whatsapp', function_name: 'sendRitaWhatsappInfo', error_message: String(sent.why ?? free.why ?? 'send_failed').slice(0, 500), context: { rita_call_context_id: input.rita_call_context_id, items: input.items, free_error: free.why } } as never);
+  const ok = sent.ok;
   return ok
     ? { success: true, status: 'sent', message: 'נשלח עכשיו בוואטסאפ של ריטה. אפשר להגיד שזה נשלח.' }
-    : { success: false, status: 'failed', message: 'השליחה לא הצליחה כרגע. אל תגידי שנשלח; אמרי שהקישור יגיע בהודעה בהמשך היום, ושהמחירון נמצא גם באתר.' };
+    : { success: false, status: 'failed', message: 'השליחה נכשלה. אל תגידי שנשלח ואל תנסי שוב. אמרי פעם אחת, במשפט אחד, שיש תקלה בשליחה כרגע ושהצוות ישלח את הקישור בהמשך, ושהמחירון נמצא באתר טוֹרָאף בעמוד המחירון. אל תחזרי על הסבר שכבר אמרת.' };
 }
