@@ -128,6 +128,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261228150000_personal_wa_blocked_groups', what: 'קבוצות וואטסאפ שנמחקו מהמערכת ולא נשלח אליהן' },
   { name: '20261228160000_broker_call_phone_consent', what: 'שיחה למתווך שהסכים: המספר היחיד שלו גם אחרי 24 שעות' },
   { name: '20261228170000_broker_invite_schedule', what: 'הזמנות: שעת שליחה לכל פריט בתור ותזמון יומי חוזר' },
+  { name: '20261229190000_broker_full_removal', what: 'בקשת הסרה בכתב: ארכיון החשבון והורדת כל הנכסים מהאתר' },
   { name: '20261228130000_personal_wa_media_mov', what: 'סרטוני אייפון (MOV) בקמפיין וואטסאפ אישי' },
   { name: '20261228120000_personal_wa_group_lists', what: 'רשימות קבוצות וואטסאפ שמורות לקמפיינים' },
   { name: '20261228110000_personal_wa_media_100mb', what: 'קבצים מצורפים לקמפיין וואטסאפ אישי עד 100MB' },

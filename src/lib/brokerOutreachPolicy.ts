@@ -183,15 +183,9 @@ export function brokerDeclineFarewell(firstName: string | null | undefined, gend
 
 /** The single confirmation after a removal word; nothing proactive follows it. */
 /** A removal request: thanks, removed for good, one gentle look at the site, and the door stays open. */
-export function brokerRemovalConfirmation(gender: unknown): string {
-  const female = normalizeRitaGender(gender) === 'female';
-  return [
-    `תודה על הזמן שהקדשת 🙏 הסרנו אותך מהרשימה, ולא נפנה ${female ? 'אלייך' : 'אליך'} יותר.`,
-    `אם בכל זאת ${female ? 'תרצי' : 'תרצה'} להציץ, הכול מחכה באתר: https://toraff.co.il`,
-    `ואפשר לפנות אליי מתי ${female ? 'שתרצי' : 'שתרצה'}, אני כאן תמיד בשבילך.`,
-    '',
-    'ריטה מטוראף',
-  ].join('\n');
+/** Written Hebrew here reads the same for both genders. */
+export function brokerRemovalConfirmation(_gender: unknown): string {
+  return 'החשבון והנכסים שלך הוסרו לחלוטין מהמערכת ולא ניצור איתך קשר יותר. תודה על הזמן שלך.';
 }
 
 export function brokerLoginLinkDeclined(gender: unknown): string {
