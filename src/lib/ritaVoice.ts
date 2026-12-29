@@ -180,7 +180,7 @@ export function ritaOpeningGreeting(variables: RitaDynamicVariables): string {
   const whoIsIt = askedName ? `האם אני מדברת עם ${askedName}?` : 'עם מי אני מדברת?';
   if (variables.source === 'app_voice') return variables.lead_name ? `היי ${variables.lead_name}, כאן ריטה. במה אפשר לעזור?` : 'היי, כאן ריטה. במה אפשר לעזור?';
   if (variables.source === 'inbound_twilio') return `שלום, כאן ריטה מטוֹרָאף. ${whoIsIt}`;
-  if (!variables.is_test_call) return `שלום, ${whoIsIt}`;
+  return `שלום, ${whoIsIt}`;
   const hello = variables.lead_name ? `שלום ${variables.lead_name},` : 'שלום,';
   const yours = variables.gender === 'female' ? 'שֶׁלָּךְ' : 'שֶׁלְּךָ';
   const forYou = variables.gender === 'female' ? 'עֲבוּרֵךְ' : 'עֲבוּרְךָ';
