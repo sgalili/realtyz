@@ -1,3 +1,5 @@
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("send-closing-doc", "2026-12-29a");
 /**
  * send-closing-doc
  * ----------------
@@ -199,6 +201,17 @@ Deno.serve(async (req) => {
     if (!sent.ok && pdfBase64) {
       console.error("send-closing-doc file send failed, retrying text only", sent.json);
       sent = await dispatch(false);
+    }
+    // No approved signature template on Meta yet: send the same text from the broker's personal WhatsApp, when connected.
+    if (!sent.ok) {
+      console.error("send-closing-doc official send failed, trying the personal line", sent.json?.error);
+      const res = await fetch(`${SUPABASE_URL}/functions/v1/send-whatsapp`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json", Authorization: `Bearer ${SERVICE_ROLE}`, apikey: SERVICE_ROLE },
+        body: JSON.stringify({ lead_id: doc.lead_id, tenant_id: workspaceOwnerId, message: body, ai_assisted: false }),
+      });
+      const json = await res.json().catch(() => ({} as any));
+      if (res.ok && json?.success !== false) sent = { ok: true, status: res.status, json };
     }
     if (!sent.ok) {
       throw new Error(
