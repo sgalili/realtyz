@@ -80,8 +80,20 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
   if (!phone || normalizeRitaPhone(input.lead_phone) !== phone) throw new Error('Invalid caller phone');
   const name = context.full_name?.trim().split(/\s+/)[0] || input.first_name || '';
   const message = buildRitaInfoMessage(name, input.items);
-  const send = (body: Record<string, unknown>) => (admin as any).functions.invoke('send-whatsapp', { body: { phone_number: phone, tenant_id: context.workspace_owner_id ?? undefined, force_official: true, ...body } })
-    .then((r: { data?: { success?: boolean; error?: string }; error?: { message?: string } | null }) => ({ ok: !r.error && r.data?.success === true, why: r.data?.error ?? r.error?.message ?? null }), (e: unknown) => ({ ok: false, why: e instanceof Error ? e.message : 'invoke_failed' }));
+  // A call with no workspace (a test or platform call) sends from the platform's official number, owned by a Super Admin.
+  let tenant = context.workspace_owner_id as string | null;
+  if (!tenant) {
+    // The Super Admin who owns Rita's voice agent also owns her official number.
+    const { data: va } = await (admin as any).from('voice_agents').select('user_id').not('elevenlabs_agent_id', 'is', null).limit(1).maybeSingle();
+    tenant = (va as { user_id?: string } | null)?.user_id ?? null;
+  }
+  const send = (body: Record<string, unknown>) => (admin as any).functions.invoke('send-whatsapp', { body: { phone_number: phone, tenant_id: tenant ?? undefined, force_official: true, ...body } })
+    .then(async (r: { data?: { success?: boolean; error?: string }; error?: { message?: string; context?: Response } | null }) => {
+      if (!r.error && r.data?.success === true) return { ok: true, why: null };
+      // The function's own error body says why (window closed, no provider, blocked), not just "non-2xx".
+      const body = r.error?.context ? await r.error.context.clone().text().catch(() => '') : '';
+      return { ok: false, why: (body || r.data?.error || r.error?.message || 'send_failed').slice(0, 400) };
+    }, (e: unknown) => ({ ok: false, why: e instanceof Error ? e.message : 'invoke_failed' }));
   // Free text reaches only someone who wrote in the last 24 hours; otherwise the same links go in Rita's approved check in template.
   const free = await send({ message });
   const sent = free.ok ? free : await send({ template_id: RITA_INFO_TEMPLATE, template_language: 'he', template_components: [{ type: 'body', parameters: [
