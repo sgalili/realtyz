@@ -4754,6 +4754,13 @@
       "when": 1798568198364,
       "tag": "0677_card_note_and_block",
       "breakpoints": true
+    },
+    {
+      "idx": 678,
+      "version": "7",
+      "when": 1798573353444,
+      "tag": "0678_personal_wa_media_to_inbox",
+      "breakpoints": true
     }
   ]
 }
