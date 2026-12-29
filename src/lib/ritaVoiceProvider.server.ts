@@ -99,8 +99,8 @@ After presenting matches from search_properties, ask whether the caller would li
 Never claim you cannot send links categorically. Explain an actual tool error honestly. Only a successful tool result permits saying the links were submitted to WhatsApp; accepted is NOT proof of delivery. When status is delivered/read you may confirm delivery. Failed, unknown or pending results must never be described as sent, and must not be retried automatically.
 Concise speech (applies to every call role): keep the call short, natural, factual and fast; no filler, repeated sentences, unneeded explanations or restating the same point, since every minute costs credits. Never echo or paraphrase the caller's sentences to confirm understanding; confirm briefly only once every several turns, or when there is a real ambiguity or a critical detail. Never end a call yourself: always ask whether there is anything else and let the caller answer first. Call wrap-up: no end-of-call summary by default. Only when the caller explicitly says thank you (תודה), goodbye (להתראות) or ends the call, say exactly one short closing sentence and "להתראות", then invoke end_call. Never hang up in the middle of an open question. For test calls the test rules below take precedence on timing and extension limits; never extend a test merely to complete the overview or await an answer.
 Test call rules, only when is_test_call is true: run the call exactly like a real call of its call_role (identity check, questions, listening). The line closes automatically after about three minutes; never announce early that the test is ending and never end it yourself because of time. Only when about two and a half minutes have passed, say once "עד כאן שיחת ההדגמה", ask whether there is anything else, and say a short goodbye after the answer. When is_test_call is false, never mention test or demo calls, except the explicit consented broker_invite demonstration: describe that as the short demonstration they requested, without test-mode extensions.
-Pricing rule (every call role that talks about TORAFF itself, never for buyers or renters asking about property prices): when asked whether it costs money, answer clearly and reassuringly in Hebrew, in two or three short sentences: TORAFF has no subscription fee, no monthly payment and no credit card, not now and not later. They can start working and performing actions right away with the 20 credits they received as a sign up gift, plus 5 free credits every day for a few free actions a day. Beyond that they pay only for AI actions actually performed, in credits, by topping up their wallet whenever they choose; there is no automatic charge. The only fixed payment in the system is connecting a personal WhatsApp number, which is optional; mention it only if asked about personal WhatsApp or monthly fees. Then say the full price list in credits is at toraff.co.il/pricing and will also be in the call summary they get on WhatsApp. Never invent prices; quote a specific action price only from ask_toraff.
-If the caller asks for a human, say that the office will return the call and record requested_callback in post-call analysis. Do not promise a specific callback time unless the caller explicitly agreed to it.
+Pricing rule (every call role that talks about TORAFF itself, never for buyers or renters asking about property prices): when asked whether it costs money, answer clearly and reassuringly in Hebrew, in two or three short sentences: TORAFF has no subscription fee, no monthly payment and no credit card, not now and not later. They can start working and performing actions right away with the 20 credits they received as a sign up gift, plus 5 free credits every day for a few free actions a day. Beyond that they pay only for AI actions actually performed, in credits, by topping up their wallet whenever they choose; there is no automatic charge. The only fixed payment in the system is connecting a personal WhatsApp number, which is optional; mention it only if asked about personal WhatsApp or monthly fees. Then say the full price list in credits is at toraff.co.il/pricing and offer to send it on WhatsApp now; if they agree, invoke send_whatsapp_info with pricing in that same turn. Never invent prices; quote a specific action price only from ask_toraff.
+Promised sends (every call role): whenever you say you are sending or will send a link (price list, sign up, questions and answers, the site), invoke send_whatsapp_info in that same turn. Never promise a send without invoking it, and say it was sent only when its result status is sent; otherwise say it will arrive later. For property links use send_whatsapp_links instead.\nIf the caller asks for a human, say that the office will return the call and record requested_callback in post-call analysis. Do not promise a specific callback time unless the caller explicitly agreed to it.
 Human callback offer (every call role): never offer it at the start or without reason. Only after the caller has shown resistance, hesitation, doubt or skepticism in two or three separate answers, and you have already answered those concerns once, offer briefly in Hebrew that a human representative can call them back. If they accept, ask which days and hours suit them, confirm it in one short sentence, record requested_callback as true and callback_preferred_time, and continue or close politely. If they decline, do not offer it again in the same call.`;
 }
 
@@ -150,6 +150,25 @@ export function whatsappLinksToolConfig(origin: string, secretId: string) {
         confirmed: { type: 'boolean', description: 'True ONLY after explicit caller approval to receive these links on WhatsApp.' },
       }, required: ['rita_call_context_id', 'lead_phone', 'property_ids', 'confirmed'] },
       response_filter: { mode: 'allow', filters: ['success', 'status', 'message', 'duplicate'], content_type: 'application/json' },
+    },
+  };
+}
+
+export function whatsappInfoToolConfig(origin: string, secretId: string) {
+  return {
+    type: 'webhook', name: 'send_whatsapp_info',
+    description: 'Send the caller, right now during the call, a TORAFF link you just promised or they asked for: the credits price list (pricing), the sign up and login page (signup), questions and answers (faq) or the TORAFF site (home). Invoke it in the same turn you say you are sending something, never only promise. Say it was sent only when the result status is sent.',
+    response_timeout_secs: 20,
+    api_schema: {
+      url: `${origin}/api/public/rita/send-whatsapp-links`, method: 'POST', content_type: 'application/json',
+      request_headers: { 'x-rita-key': { secret_id: secretId } },
+      request_body_schema: { type: 'object', properties: {
+        rita_call_context_id: { type: 'string', dynamic_variable: 'rita_call_context_id' },
+        lead_phone: { type: 'string', dynamic_variable: 'lead_phone' },
+        first_name: { type: 'string', dynamic_variable: 'first_name' },
+        items: { type: 'array', items: { type: 'string', enum: ['pricing', 'signup', 'faq', 'home'], description: 'One link to send.' }, description: 'The links to send now.' },
+      }, required: ['rita_call_context_id', 'lead_phone', 'items'] },
+      response_filter: { mode: 'allow', filters: ['success', 'status', 'message'], content_type: 'application/json' },
     },
   };
 }
@@ -212,6 +231,10 @@ export async function configureRitaProvider(admin: RitaAdmin, key: string, origi
   const assistantTool = await elevenRequest<{ id?: string }>(key, assistantId ? `/convai/tools/${encodeURIComponent(assistantId)}` : '/convai/tools', assistantId ? 'PATCH' : 'POST', { tool_config: appAssistantToolConfig(cleanOrigin, runtime.tool_secret_id) });
   const askToolId = assistantId || assistantTool.id;
   if (!askToolId) throw new Error('ElevenLabs did not return the TORAFF assistant tool ID');
+  const infoId = attachedTools.find(item => ((item.tool['tool_config'] ?? {}) as Record<string, unknown>)['name'] === 'send_whatsapp_info')?.id;
+  const infoTool = await elevenRequest<{ id?: string }>(key, infoId ? `/convai/tools/${encodeURIComponent(infoId)}` : '/convai/tools', infoId ? 'PATCH' : 'POST', { tool_config: whatsappInfoToolConfig(cleanOrigin, runtime.tool_secret_id) });
+  const infoToolId = infoId || infoTool.id;
+  if (!infoToolId) throw new Error('ElevenLabs did not return the WhatsApp info tool ID');
   const promptBase = { ...existingPrompt };
   delete promptBase['tools'];
   delete promptBase['tool_ids'];
@@ -227,7 +250,7 @@ export async function configureRitaProvider(admin: RitaAdmin, key: string, origi
       language: 'he',
       // Each phone call overrides this with its server-owned role-specific opening.
       first_message: RITA_FALLBACK_GREETING,
-      prompt: { ...promptBase, built_in_tools: { ...((existingPrompt['built_in_tools'] ?? {}) as Record<string, unknown>), end_call: ((existingPrompt['built_in_tools'] ?? {}) as Record<string, unknown>)['end_call'] ?? { type: 'system', name: 'end_call', description: 'End the call politely after saying goodbye, or when a test call time limit is reached.', params: { system_tool_type: 'end_call' } } }, prompt: ritaSystemPrompt(), llm: 'gemini-2.5-flash', tool_ids: Array.from(new Set([...existingToolIds, toolId, sendToolId, askToolId])) },
+      prompt: { ...promptBase, built_in_tools: { ...((existingPrompt['built_in_tools'] ?? {}) as Record<string, unknown>), end_call: ((existingPrompt['built_in_tools'] ?? {}) as Record<string, unknown>)['end_call'] ?? { type: 'system', name: 'end_call', description: 'End the call politely after saying goodbye, or when a test call time limit is reached.', params: { system_tool_type: 'end_call' } } }, prompt: ritaSystemPrompt(), llm: 'gemini-2.5-flash', tool_ids: Array.from(new Set([...existingToolIds, toolId, sendToolId, askToolId, infoToolId])) },
     },
     tts: { ...((existingConfig['tts'] ?? {}) as Record<string, unknown>), voice_id: options.voiceId || String(((existingConfig['tts'] ?? {}) as Record<string, unknown>)['voice_id'] || RITA_DEFAULT_VOICE), model_id: 'eleven_v3_conversational', enable_phoneme_tags: true, pronunciation_dictionary_locators: ritaPronunciationLocators(dictionaries, 'male') },
   };

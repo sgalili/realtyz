@@ -115,8 +115,11 @@ export async function handleRitaWhatsappLinksRequest(request: Request): Promise<
     await requireRitaCallbackSecret(request, supabaseAdmin);
     const raw = await request.text();
     if (raw.length > 20000) return new Response('Too large', { status: 413 });
-    const { sendRitaWhatsappLinks } = await import('./ritaWhatsappLinks.server');
-    return Response.json(await sendRitaWhatsappLinks(supabaseAdmin, JSON.parse(raw)));
+    const body = JSON.parse(raw);
+    const { sendRitaWhatsappLinks, sendRitaWhatsappInfo } = await import('./ritaWhatsappLinks.server');
+    // One endpoint for both call tools: property links (with approval) and promised info links (sent at once).
+    if (body && typeof body === 'object' && Array.isArray((body as Record<string, unknown>)['items'])) return Response.json(await sendRitaWhatsappInfo(supabaseAdmin, body));
+    return Response.json(await sendRitaWhatsappLinks(supabaseAdmin, body));
   } catch (error) { return failure(error); }
 }
 
