@@ -15575,6 +15575,10 @@ export type Database = {
         Args: { _days: number; _from: string }
         Returns: string
       }
+      add_card_note: {
+        Args: { _lead: string; _note: string; _user: string }
+        Returns: boolean
+      }
       add_credit: {
         Args: {
           _amount: number
@@ -15815,6 +15819,10 @@ export type Database = {
         }
         Returns: Json
       }
+      block_card_contact: {
+        Args: { _lead: string; _reason: string; _user: string }
+        Returns: number
+      }
       broker_contact_discovery_preflight: {
         Args: Record<PropertyKey, never>
         Returns: Json
@@ -15922,6 +15930,10 @@ export type Database = {
         Returns: boolean
       }
       cancel_rita_broker_demo: { Args: { _broker: string }; Returns: boolean }
+      card_can_manage: {
+        Args: { _lead: string; _user: string }
+        Returns: boolean
+      }
       charge_action: {
         Args: {
           _action: string

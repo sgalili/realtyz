@@ -4747,6 +4747,13 @@
       "when": 1798567528970,
       "tag": "0676_personal_wa_inbound_to_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 677,
+      "version": "7",
+      "when": 1798568198364,
+      "tag": "0677_card_note_and_block",
+      "breakpoints": true
     }
   ]
 }
