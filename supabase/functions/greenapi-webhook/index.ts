@@ -1,4 +1,5 @@
 import { siteOrigin } from '../_shared/siteOrigin.ts';
+import { leadForChat } from '../_shared/personalWaSync.ts';
 /**
  * Official inbox traffic remains exclusively on the official Meta lane.
  * This webhook keeps session status and, only after exact-instance HMAC
@@ -15,7 +16,7 @@ import { getStateInstance } from "../_shared/greenApi.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { handlePushPrefsMessage } from "../_shared/ritaPushPrefs.ts";
 import { resolveGreenCreds, safeGreenBase } from "../_shared/greenApiCreds.ts";
-reportDeployed("greenapi-webhook", "2026-12-28a");
+reportDeployed("greenapi-webhook", "2026-12-29a");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
@@ -283,7 +284,8 @@ async function logPersonalMessage(admin: any, instance: string, type: string, pa
     provider_timestamp: Number.isFinite(ts) && ts > 0 ? new Date(ts * 1000).toISOString() : null,
     payload: { typeMessage: data?.typeMessage ?? null, chatName: payload?.senderData?.chatName ?? null, description: payload?.description ?? null, sendByApi: payload?.sendByApi ?? null },
   };
-  const result = await admin.from('personal_whatsapp_message_log').upsert(row, { onConflict: 'instance_id,direction,external_id,delivery_status', ignoreDuplicates: true });
+  const lead = await leadForChat(admin, workspaceOwner, row.chat_id).catch(() => null);
+  const result = await admin.from('personal_whatsapp_message_log').upsert({ ...row, lead_id: lead }, { onConflict: 'instance_id,direction,external_id,delivery_status', ignoreDuplicates: true });
   if (result.error) { console.error('[greenapi-webhook] personal_log_failed', result.error.message); return 'failed'; }
   console.log('[greenapi-webhook] personal_logged', { type, direction, status: row.delivery_status });
   return 'stored';

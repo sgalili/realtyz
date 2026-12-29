@@ -20,6 +20,7 @@ import { useUserRole } from '@/hooks/useUserRole';
 import { useAppMode } from '@/hooks/useAppMode';
 import { activityAudience } from '@/lib/activityAudience';
 import PersonalTasks from '@/components/tasks/PersonalTasks';
+import { TaskRichText, firstPhoneIn } from '@/components/tasks/TaskRichText';
 import { isClosedTaskStatus, taskFilterMatches, type TaskFilter } from '@/lib/crmImport';
 import { DEFAULT_TABS, RITA_TABS, sectionOf, taskTabCounts, type SectionTab } from '@/lib/commandCenterSections';
 
@@ -366,6 +367,20 @@ function ProfessionalCommandCenter() {
   /** One task card — shared by the list view and the calendar day view. */
   // The client card's hero back arrow returns to this exact tab and scroll.
   const openLeadCard = (leadId: string) => navigate(`/lead-crm/${leadId}`, { state: { returnTo: window.location.pathname + window.location.search, returnScroll: window.scrollY } });
+  /* The client's name always opens their card: by the linked client, else by the phone in the task (found in this workspace, or added to it). */
+  const openTaskClient = async (task: CommandTask) => {
+    if (task.leadId) return openLeadCard(task.leadId);
+    const phone = task.leadPhone ? String(task.leadPhone) : firstPhoneIn(task.description);
+    const tail = String(phone ?? '').replace(/\D/g, '').slice(-9);
+    if (!ownerId || tail.length < 9) { toast.error('לא נמצא טלפון ללקוח הזה'); return; }
+    const { data } = await supabase.from('leads').select('id,phone_number').eq('workspace_owner_id', ownerId).ilike('phone_number', `%${tail.slice(-7)}%`).limit(20);
+    const hit = ((data ?? []) as { id: string; phone_number: string | null }[]).find(l => String(l.phone_number ?? '').replace(/\D/g, '').endsWith(tail));
+    if (hit) return openLeadCard(hit.id);
+    const local = `0${tail}`;
+    const { data: created, error } = await supabase.from('leads').insert({ full_name: task.leadName ?? local, phone_number: local, workspace_owner_id: ownerId, status: 'new', lead_stage: 'new' } as never).select('id').single();
+    if (error || !created) { toast.error('פתיחת כרטיס הלקוח נכשלה'); return; }
+    openLeadCard((created as { id: string }).id);
+  };
   const contactActions = (task: CommandTask) => <>
     {task.leadPhone && <Button asChild type="button" size="icon" variant="ghost" className="h-8 w-8 text-destructive hover:text-destructive/80"><a href={`tel:${task.leadPhone}`} aria-label="שיחת טלפון" title="שיחת טלפון"><Phone className="h-4 w-4" /></a></Button>}
     {task.leadId && <IconAction label="WhatsApp" onClick={() => navigate(`/inbox?lead=${task.leadId}&channel=whatsapp`)}><BrandIcon name="whatsapp" className="h-4 w-4 text-[hsl(var(--social-whatsapp))]" /></IconAction>}
@@ -399,9 +414,9 @@ function ProfessionalCommandCenter() {
             <button type="button" onClick={openTaskTarget} aria-expanded={hasTarget ? undefined : isOpen} className="block w-full text-right text-[17px] font-bold leading-snug text-foreground hover:text-primary">{heading}</button>
             {task.leadName && <span className="mt-1.5 flex items-center gap-2">
               <span className="relative shrink-0">
-                <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} aria-label={`פתיחת כרטיס של ${task.leadName}`}><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-8 w-8" /></button>
+                <button type="button" onClick={() => void openTaskClient(task)} aria-label={`פתיחת כרטיס של ${task.leadName}`}><VoterAvatar fullName={task.leadName} profilePictureUrl={task.leadAvatar} className="h-8 w-8" /></button>
               </span>
-              <button type="button" disabled={!task.leadId} onClick={() => task.leadId && openLeadCard(task.leadId)} className="min-w-0 truncate text-[15px] font-medium text-foreground/80 hover:underline">{task.leadName}</button>
+              <button type="button" onClick={() => void openTaskClient(task)} className="min-w-0 truncate text-[15px] font-medium text-primary hover:underline">{task.leadName}</button>
             </span>}
             {propertyLabel && !callSummary && (canOpenProperty
               ? <button type="button" onClick={openProperty} className="mt-0.5 block max-w-full truncate text-right text-[15px] font-medium text-primary hover:underline">{propertyLabel}</button>
@@ -415,7 +430,7 @@ function ProfessionalCommandCenter() {
             )}
           </div>
         </div>
-        {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}>{task.description}</p>}
+        {task.description && task.description.trim() !== heading && <p className={`mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed text-foreground/85 ${isOpen ? '' : 'line-clamp-3'}`}><TaskRichText text={task.description} /></p>}
         <div className="mt-1 flex items-center justify-between gap-2">
           {/* Contact and edit open the bottom row on the right, right before the status and date. */}
           <span className="flex min-w-0 items-center gap-1.5"><span className="-ms-1.5 flex shrink-0 items-center gap-0.5">{contactActions(task)}</span>
