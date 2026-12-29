@@ -10,7 +10,7 @@ import { useWelcomeWhatsAppStatus, WelcomeWhatsAppSettings } from './WelcomeWhat
  * robot in the corner). Both messages inside go out on their own, so the robot is green while either is on and bare when both are off), and it opens the automatic messages: the follow up
  * and the welcome, each with its own line. No blanket mode for every user here: each user's mode stays on their own card.
  */
-export function UsersAutomationButton() {
+export function UsersAutomationButton({ compact = false }: { compact?: boolean } = {}) {
   const [open, setOpen] = useState(false);
   const nudge = useWindowNudge();
   const welcome = useWelcomeWhatsAppStatus();
@@ -24,11 +24,11 @@ export function UsersAutomationButton() {
       aria-label="אוטומציות משתמשים"
       aria-haspopup="dialog"
       aria-expanded={open}
-      className="h-11 w-11 rounded-md text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40"
+      className={`${compact ? 'h-8 w-8' : 'h-11 w-11'} rounded-md text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground focus-visible:ring-2 focus-visible:ring-primary-foreground/40`}
       onClick={() => setOpen(true)}
     >
       <span data-rita-avatar-state={mode === 'off' ? 'inactive' : mode} className="inline-flex p-[10px] -m-[10px]">
-        <RitaAutomationIcon mode={mode} size={28} />
+        <RitaAutomationIcon mode={mode} size={compact ? 24 : 28} />
       </span>
     </Button>
     <Dialog open={open} onOpenChange={setOpen}>

@@ -807,7 +807,7 @@ export function PageHero() {
           {/* Scheduled posts: the Google Calendar mark, to connect or open the synced calendar. */}
           {isCampaignsCalendar && location.pathname.startsWith("/campaigns") && !campaignChannel && !composeTitle && <GoogleCalendarHeroButton />}
           {/* Super Admin users: one automation button with the current state; it opens all the users automations together. */}
-          {isAdminUsers && <UsersAutomationButton />}
+          {isAdminUsers && <HeroSearchToggle open={false} label="חיפוש משתמשים" controls="admin-users-search" emptyKey="admin-users" onClick={() => window.dispatchEvent(new Event('admin-users:search'))} />}
           {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}
           {access.projects && location.pathname === '/developer-dashboard' && <HeroSearchToggle emptyKey="developer-projects" open={searchParams.get('search') === '1'} label="חיפוש פרויקטים" controls="developer-project-search" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); if (next.get('search') === '1') next.delete('search'); else next.set('search', '1'); return next; }, { replace: true })} />}
           {access.properties && location.pathname === '/properties' && <PropertiesHeroSearchButton />}
@@ -884,7 +884,7 @@ export function PageHero() {
         ) : location.pathname.startsWith('/super-admin') ? (
           <div className="pointer-events-none absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2">
             {/* An action of the section sits over the switcher's end, so its drop down arrow steps aside. */}
-            <SuperAdminSectionSelect hideChevron={isAdminUsers || isAdminImport || ritaChatsList} />
+            <SuperAdminSectionSelect hideChevron={isAdminUsers || isAdminImport || ritaChatsList} start={isAdminUsers ? <UsersAutomationButton compact /> : undefined} />
           </div>
         ) : location.pathname.startsWith('/inbox') ? (
           <div className="absolute left-1/2 top-1/2 flex -translate-x-1/2 -translate-y-1/2 items-center gap-1">

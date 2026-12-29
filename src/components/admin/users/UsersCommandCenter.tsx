@@ -414,6 +414,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
       if (pulls < 2) return;
       pulls = 0; folded.current = false; setBarHidden(false);
     };
+    // The hero magnifier: open the search row at once, scrolled to the top, with the cursor in the field.
+    const openSearch = () => {
+      pulls = 0; folded.current = false; setBarHidden(false);
+      const el = scroller(); if (el) el.scrollTo({ top: 0, behavior: 'smooth' });
+      window.setTimeout(() => document.querySelector<HTMLInputElement>('#admin-users-search input')?.focus(), 320);
+    };
+    window.addEventListener('admin-users:search', openSearch);
     const onScroll = () => {
       const el = scroller(); const tabs = tabsRef.current; const bar = barRef.current; if (!el || !tabs || !bar) return;
       if (el.scrollTop <= 0) { if (!topSince) topSince = Date.now(); return; }
@@ -440,6 +447,7 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     document.addEventListener('touchstart', onTouchStart, { passive: true });
     document.addEventListener('touchmove', onTouchMove, { passive: true });
     return () => {
+      window.removeEventListener('admin-users:search', openSearch);
       document.removeEventListener('scroll', onScroll, { capture: true });
       document.removeEventListener('wheel', onWheel);
       document.removeEventListener('touchstart', onTouchStart);

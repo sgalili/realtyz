@@ -1,3 +1,4 @@
+import type * as React from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { useSearchParams } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
@@ -8,7 +9,7 @@ import { adminSectionFromParams, saveSuperAdminViewState } from '@/lib/superAdmi
 
 // The blue page hero carries the Super Admin section switcher in place of the
 // static title, so the page body reads the same ?section= value it writes.
-export function SuperAdminSectionSelect({ hideChevron = false }: { hideChevron?: boolean } = {}) {
+export function SuperAdminSectionSelect({ hideChevron = false, start }: { hideChevron?: boolean; start?: React.ReactNode } = {}) {
   const [params, setParams] = useSearchParams();
   const { isSuperAdmin } = useUserRole();
   const section = adminSectionFromParams(params.get('section'));
@@ -44,7 +45,8 @@ export function SuperAdminSectionSelect({ hideChevron = false }: { hideChevron?:
   };
 
   return (
-    <div className="pointer-events-auto w-[min(72vw,300px)]">
+    <div className="pointer-events-auto relative w-[min(72vw,300px)]">
+      {start && <span className="absolute right-1 top-1/2 z-10 -translate-y-1/2">{start}</span>}
       <Select value={section} onValueChange={choose}>
         <SelectTrigger
           aria-label="אזור ניהול"
