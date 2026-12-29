@@ -58,7 +58,8 @@ export const configureRitaVoiceIntegration = createServerFn({ method: 'POST' }).
   if (!key) throw new Error('ElevenLabs אינו מחובר לפרויקט');
   const { supabaseAdmin } = await import('@/integrations/supabase/client.server');
   const { configureRitaProvider } = await import('./ritaVoiceProvider.server');
-  return configureRitaProvider(supabaseAdmin, key, process.env['PUBLIC_SITE_URL'] || 'https://toraff.co.il', context.userId);
+  const { ritaSiteOrigin } = await import('./ritaVoice');
+  return configureRitaProvider(supabaseAdmin, key, ritaSiteOrigin(), context.userId);
 });
 
 export async function handleRitaOutboundRequest(request: Request): Promise<Response> {
