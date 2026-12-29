@@ -7,6 +7,7 @@ import { usePersonalWhatsAppSetup } from '@/components/profile/PersonalWhatsAppS
 import { PersonalWaCancel } from '@/components/billing/GrowSubscriptionPurchase';
 import { formatPhoneDisplay } from '@/lib/formatPhone';
 import { supabase } from '@/integrations/supabase/client';
+import { getPublicActionPricing } from '@/lib/publicPricing.functions';
 import { ACTION_META, agorotToCredits, fmtCreditsShort } from '@/lib/credits';
 import { BrandLogo } from '@/components/social/BrandLogo';
 import { Button } from '@/components/ui/button';
@@ -32,11 +33,12 @@ const ROW_ORDER = ['social_post', 'instagram_post', 'whatsapp_marketing', 'sms',
 const rank = (key: string) => { const i = ROW_ORDER.indexOf(key); return i < 0 ? ROW_ORDER.length : i; };
 
 /** The usage price list itself, shown inside the wallet page (never in a window). */
-export function UsagePriceList() {
+export function UsagePriceList({ publicSource = false }: { publicSource?: boolean } = {}) {
   const { data = [], isLoading, isError, refetch } = useQuery({
-    queryKey: ['action-pricing'],
+    queryKey: ['action-pricing', publicSource],
     staleTime: 0,
     queryFn: async () => {
+      if (publicSource) return (await getPublicActionPricing()) as PriceRow[];
       const { data, error } = await supabase.from('action_pricing')
         .select('action_key,label_he,unit_he,price_agorot').order('sort_order');
       if (error) throw error;

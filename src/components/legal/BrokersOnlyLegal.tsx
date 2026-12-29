@@ -1,6 +1,7 @@
 import { Link } from '@/lib/router-compat';
 import { useWhiteLabel } from '@/hooks/useWhiteLabel';
 import { LegalPageLayout, LegalSection } from '@/components/public/LegalPageLayout';
+import { UsagePriceList } from '@/components/billing/UsagePriceListButton';
 import { PersonalWhatsAppTermsSection } from './PersonalWhatsAppLegal';
 import { PlatformProtectionsTerms } from './PlatformProtections';
 import { PERSONAL_WA_MONTHLY_ILS, PERSONAL_WA_TRIAL_DAYS, PERSONAL_WA_TRIAL_MESSAGES } from '@/lib/personalWhatsAppTrialPolicy';
@@ -66,6 +67,9 @@ export function BrokersPricing() {
     </LegalSection>
     <LegalSection title="חבילות קרדיטים">
       <p>אפשר לטעון את הארנק בחבילות בגדלים שונים, וחבילות גדולות כוללות בונוס קרדיטים. המחיר והבונוס מוצגים בארנק לפני הרכישה.</p>
+    </LegalSection>
+    <LegalSection title="מחירון שימוש בקרדיטים">
+      <UsagePriceList publicSource />
     </LegalSection>
     <LegalSection title="מה עולה קרדיטים">
       <p>הודעות SMS, שיחות קוליות, ווטסאפ רשמי, יצירת תוכן וקמפיינים מחויבים לפי המחיר והיחידה המוצגים לפני כל פעולה. ניהול נכסים, לקוחות, מטלות וייבוא נכסים אינם מחויבים בקרדיטים.</p>
