@@ -53,7 +53,14 @@ export const syncVoiceAgentSettings = createServerFn({ method: 'POST' }).middlew
     const runtime = await getRitaRuntime(supabaseAdmin);
     if (runtime.agent_id === row.elevenlabs_agent_id) {
       const { configureRitaProvider } = await import('./ritaVoiceProvider.server');
-      await configureRitaProvider(supabaseAdmin, key, process.env['PUBLIC_SITE_URL'] || 'https://toraff.co.il', context.userId, { voiceId: settings.elevenlabs_voice_id, greeting: settings.greeting });
+      try {
+        await configureRitaProvider(supabaseAdmin, key, process.env['PUBLIC_SITE_URL'] || 'https://toraff.co.il', context.userId, { voiceId: settings.elevenlabs_voice_id, greeting: settings.greeting });
+      } catch (error) {
+        // Keep the provider's reason so a failed sync can be diagnosed later, then show it as before.
+        const message = String((error as Error)?.message ?? error).slice(0, 2000);
+        await (supabaseAdmin as any).from('integration_error_logs').insert({ integration: 'elevenlabs', function_name: 'syncVoiceAgentSettings', error_message: message, context: { agent_id: runtime.agent_id } }).then(() => null, () => null);
+        throw error;
+      }
       const { data: saved, error } = await boundedVoiceRequest(context.supabase.from('voice_agents').update({ last_synced_at: new Date().toISOString() }).eq('user_id', context.userId).select('*').single());
       if (error) throw new Error('הסוכן סונכרן אך אישור הקריאה נכשל. יש לרענן לפני ניסיון נוסף.');
       return saved;
