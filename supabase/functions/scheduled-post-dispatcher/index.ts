@@ -17,6 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 import { corsHeaders } from "../_shared/cors.ts";
 import { enforceSingleEmojis, ensureLeadingEmojiBullets, EMOJI_BULLET_LAW, RICH_TEMPLATE_CONTRACT } from "../_shared/emoji.ts";
 import { reportDeployed } from '../_shared/deployMark.ts';
+import { syncPersonalWhatsApp } from '../_shared/personalWaSync.ts';
 import { inviteCandidatePool, israelMoment, israelNow, spacedTimes } from '../_shared/brokerInviteSchedule.ts';
 import { inMotzeiShabbatWindow } from '../_shared/motzeiShabbat.ts';
 import { runStallFollowups, runStallRetro } from '../_shared/ritaStallFollowup.ts';
@@ -45,7 +46,7 @@ function moveIntoWindow(d: Date): Date {
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
-reportDeployed('scheduled-post-dispatcher', '2026-12-28a');
+reportDeployed('scheduled-post-dispatcher', '2026-12-29a');
 
 const FIRE_WINDOW_MS = 3 * 60_000; // fire slots whose sent_at is within +/- 3 min of now
 const MAX_PER_RUN = 10;             // per-run cap to protect rate limits
@@ -344,6 +345,12 @@ Deno.serve(async (req) => {
   const ilInviteHour = Number(ilParts.find(p => p.type === 'hour')?.value ?? 0) % 24;
   const ilInviteDay = ilParts.find(p => p.type === 'weekday')?.value ?? '';
   // The Super Admin's queue also runs on Saturday night, from one hour after Shabbat ends until midnight.
+  // Every 5 minutes: the latest WhatsApp messages of every connected number are read again and tied to their clients,
+  // so TORAFF stays current even when a webhook was missed and nobody pressed a scan.
+  if (new Date().getUTCMinutes() % 5 === 0) {
+    try { const r = await syncPersonalWhatsApp(admin, 15); if (r.added || r.linked) console.log('[wa-sync]', r); }
+    catch (e) { console.error('[wa-sync]', e instanceof Error ? e.message : e); }
+  }
   const inviteWindow = (['Sun', 'Mon', 'Tue', 'Wed', 'Thu'].includes(ilInviteDay) && ilInviteHour >= 9 && ilInviteHour < 11) || inMotzeiShabbatWindow(Date.now());
   // Recurring schedules (for example 100 a day between 15:00 and 18:00): once a day, the day's accounts join the line with equal gaps.
   try {

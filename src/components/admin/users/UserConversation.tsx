@@ -241,8 +241,20 @@ export function UserConversationScreen({ userId }: { userId: string }) {
   const inOwnWorkspace = !!me0?.id && activeWorkspaceId === me0.id;
   // The person's card in my own CRM (same last 9 phone digits); created on first need, never another account's page.
   const myLead = useQuery({ queryKey: ['conv-my-lead', me0?.id, userId, inOwnWorkspace], enabled: !!me0?.id && gate.enabled && inOwnWorkspace, staleTime: 60_000, queryFn: async () => {
-    const { data: owner } = await supabase.from('profiles').select('phone,full_name').eq('id', userId).maybeSingle();
-    const tail = String(owner?.phone ?? '').replace(/\D/g, '').slice(-9);
+    const { data: profile } = await supabase.from('profiles').select('phone,full_name').eq('id', userId).maybeSingle();
+    // Imported brokers often have no profile phone: their WhatsApp number (or the one Rita talks with) is used instead.
+    let phone = String(profile?.phone ?? '').trim();
+    if (phone.replace(/\D/g, '').length < 9) {
+      const [{ data: wa }, { data: sess }] = await Promise.all([
+        (supabase as any).from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id', userId).maybeSingle(),
+        (supabase as any).from('rita_live_sessions').select('phone').eq('user_id', userId).not('phone', 'is', null).order('last_message_at', { ascending: false }).limit(1).maybeSingle(),
+      ]);
+      phone = String(wa?.whatsapp_phone ?? sess?.phone ?? '').trim();
+    }
+    const digits = phone.replace(/\D/g, '');
+    if (digits.startsWith('972')) phone = `0${digits.slice(3)}`;
+    const owner = { phone: phone || null, full_name: profile?.full_name ?? null };
+    const tail = String(owner.phone ?? '').replace(/\D/g, '').slice(-9);
     if (tail.length < 9) return { id: null as string | null, photo: null as string | null, phone: null as string | null, name: owner?.full_name ?? null };
     const { data } = await supabase.from('leads').select('id,phone_number,rita_mode,ai_autopilot,profile_picture_url').eq('workspace_owner_id', me0!.id).ilike('phone_number', `%${tail.slice(-4)}`).order('created_at', { ascending: true }).limit(50);
     const lead = ((data ?? []) as { id: string; phone_number: string | null; rita_mode: string | null; ai_autopilot: boolean | null; profile_picture_url: string | null }[]).find(l => String(l.phone_number ?? '').replace(/\D/g, '').slice(-9) === tail);
