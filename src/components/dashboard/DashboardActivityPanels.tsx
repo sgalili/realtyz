@@ -9,6 +9,7 @@ import { cn } from '@/lib/utils';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { fetchRitaLiveHistory, mergeRitaHistory } from '@/lib/ritaLiveHistory';
 import { WhatsAppTicks } from '@/components/inbox/WhatsAppTicks';
+import { MediaMessage, extractChatMedia } from '@/components/inbox/MediaMessage';
 import type { DeliveryStatus } from '@/lib/chatReceipts';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { supabase } from '@/integrations/supabase/client';
@@ -65,7 +66,7 @@ export function DashboardChatsPanel() {
         const name = lead.full_name?.trim() || formatPhoneDisplay(lead.phone_number);
         const m = lead.last;
         const inbound = m?.direction === 'inbound';
-        const line = firstLine(m?.content);
+        const line = firstLine(m?.content) || (m ? 'תמונה או קובץ' : '');
         return (
           <button key={lead.id} type="button" onClick={() => setOpenId(lead.id)} className="flex w-full items-center gap-3 py-2.5 text-start">
             <Avatar className="h-10 w-10 shrink-0"><AvatarImage src={lead.profile_picture_url ?? undefined} alt="" /><AvatarFallback>{name.slice(0, 1)}</AvatarFallback></Avatar>
@@ -120,7 +121,7 @@ function DashboardChatHistory({ lead, onBack, onFull }: { lead: { id: string; fu
           const inbound = msg.direction === 'inbound';
           return <div key={msg.id} className={cn('flex', inbound ? 'justify-start' : 'justify-end')}>
             <div className="max-w-[85%] whitespace-pre-wrap break-words rounded-2xl px-3 py-1.5 text-[13px] leading-5" style={{ backgroundColor: inbound ? '#fff' : '#d9fdd3' }}>
-              {msg.content || 'הודעה'}
+              {(() => { const media = extractChatMedia(msg); const text = String(msg.content ?? '').trim(); return media ? <>{<MediaMessage media={media} />}{text && <div className="mt-1">{text}</div>}</> : (text || 'הודעה'); })()}
               <span dir="ltr" className="mt-0.5 flex items-center gap-1 text-[10px] text-muted-foreground">
                 {new Date(msg.created_at).toLocaleString('he-IL', { day: 'numeric', month: 'numeric', hour: '2-digit', minute: '2-digit' })}
                 {!inbound && <WhatsAppTicks status={tickStatus(msg.metadata?.status ?? msg.metadata?.delivery_status)} />}
