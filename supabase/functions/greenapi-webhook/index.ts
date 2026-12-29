@@ -17,7 +17,7 @@ import { reportDeployed } from "../_shared/deployMark.ts";
 import { storeWaMedia } from "../_shared/personalWaMedia.ts";
 import { handlePushPrefsMessage } from "../_shared/ritaPushPrefs.ts";
 import { resolveGreenCreds, safeGreenBase } from "../_shared/greenApiCreds.ts";
-reportDeployed("greenapi-webhook", "2026-12-29b");
+reportDeployed("greenapi-webhook", "2026-12-29c");
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;

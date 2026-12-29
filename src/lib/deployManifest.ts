@@ -176,7 +176,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'task-suggest', rev: '2026-12-25a' },
   { name: 'elevenlabs-call-webhook', rev: '2026-12-19a' },
   { name: 'broker-gender-guess', rev: '2026-12-18a' },
-  { name: 'greenapi-webhook', rev: '2026-12-29b' },
+  { name: 'greenapi-webhook', rev: '2026-12-29c' },
   { name: 'send-whatsapp', rev: '2026-12-27b' },
   { name: 'send-closing-doc', rev: '2026-12-29a' },
   { name: 'send-message', rev: '2026-12-27b' },
@@ -190,7 +190,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'webtiv-homely-sync', rev: '2026-12-18a' },
   { name: 'admin-broker-invitation', rev: '2026-12-25a' },
   { name: 'admin-broker-email-invitation', rev: '2026-12-20b' },
-  { name: 'scheduled-post-dispatcher', rev: '2026-12-29b' },
+  { name: 'scheduled-post-dispatcher', rev: '2026-12-29c' },
   { name: 'admin-broker-contact', rev: '2026-12-28a' },
   { name: 'wa-group-discovery', rev: '2026-12-28a' },
 );
