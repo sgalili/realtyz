@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pause, Play, Download, FileText, Loader2, RotateCcw } from 'lucide-react';
 import { supabase } from '@/integrations/supabase/client';
+import { signChatMedia } from '@/lib/chatMedia.functions';
+import { ChatMediaViewer, chatMediaGroup, type ViewerItem } from './ChatMediaViewer';
 import { Button } from '@/components/ui/button';
 
 type MediaKind = 'audio' | 'video' | 'image' | 'document' | 'sticker';
@@ -13,6 +15,12 @@ export interface ChatMedia {
   directUrl?: string | null;
   mimeType?: string | null;
   fileName?: string | null;
+  /** A file kept in private storage (personal WhatsApp); signed per message on demand. */
+  storagePath?: string | null;
+  messageId?: string | null;
+  /** When it was sent and from which side: groups the files of one send in the full screen viewer. */
+  time?: string | null;
+  outgoing?: boolean;
 }
 
 /**
@@ -24,6 +32,10 @@ export function extractChatMedia(msg: any): ChatMedia | null {
   const meta = (msg?.metadata ?? {}) as Record<string, any>;
   const raw = (meta.raw ?? {}) as Record<string, any>;
   const kinds: MediaKind[] = ['audio', 'video', 'image', 'document', 'sticker'];
+  const when = { time: typeof msg?.created_at === 'string' ? msg.created_at : null, outgoing: msg?.direction === 'outbound' };
+  if (typeof meta.media_path === 'string' && msg?.id && kinds.includes(String(meta.message_type) as MediaKind)) {
+    return { kind: meta.message_type as MediaKind, storagePath: meta.media_path, messageId: String(msg.id), mimeType: meta.media_mime ?? null, fileName: meta.file_name ?? null, ...when };
+  }
   const type = String(raw.type ?? meta.message_type ?? '').toLowerCase();
 
   const pick = (k: MediaKind): ChatMedia | null => {
@@ -33,6 +45,7 @@ export function extractChatMedia(msg: any): ChatMedia | null {
     const mediaId = node?.id ? String(node.id) : null;
     if (!mediaId && !directUrl) return null;
     return {
+      ...when,
       kind: k,
       mediaId,
       directUrl: directUrl ?? null,
@@ -79,6 +92,13 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
   useEffect(() => {
     setSrc(null);
     setFetchState('loading');
+    if (media.storagePath && media.messageId) {
+      let cancelled = false;
+      void signChatMedia({ data: { messageId: media.messageId } })
+        .then(r => { if (cancelled) return; if (r.url) { setSrc(r.url); setFetchState('ready'); } else setFetchState('unavailable'); })
+        .catch(() => { if (!cancelled) setFetchState('error'); });
+      return () => { cancelled = true; };
+    }
     if (!rawSrc || rawSrc === media.directUrl) { setSrc(rawSrc); setFetchState(rawSrc ? 'ready' : 'unavailable'); return; }
     let objectUrl: string | null = null;
     let cancelled = false;
@@ -102,8 +122,12 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
       setFetchState('ready');
     })().catch(() => { if (!cancelled) setFetchState('error'); });
     return () => { cancelled = true; controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [rawSrc, media.directUrl, retry]);
+  }, [rawSrc, media.directUrl, media.storagePath, media.messageId, retry]);
   const ref = useRef<HTMLVideoElement | HTMLAudioElement | null>(null);
+  const [viewer, setViewer] = useState<{ items: ViewerItem[]; index: number } | null>(null);
+  const tag = { 'data-chat-media-src': src ?? '', 'data-chat-media-kind': media.kind, 'data-chat-media-ts': media.time ? String(new Date(media.time).getTime()) : '0', 'data-chat-media-out': media.outgoing ? '1' : '0' };
+  const open = (e: React.MouseEvent<HTMLElement>) => { e.preventDefault(); setViewer(chatMediaGroup(e.currentTarget)); };
+  const viewerNode = viewer && <ChatMediaViewer items={viewer.items} start={viewer.index} onClose={() => setViewer(null)} />;
   const [playing, setPlaying] = useState(false);
   const [loading, setLoading] = useState(false);
   const [failed, setFailed] = useState(false);
@@ -125,14 +149,17 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
 
   if (media.kind === 'image' || media.kind === 'sticker') {
     return (
-      <a href={src} target="_blank" rel="noopener noreferrer" className="block">
-        <img
-          src={src}
-          alt={kindLabel[media.kind]}
-          loading="lazy"
-          className="max-h-64 w-full rounded-md object-cover"
-        />
-      </a>
+      <>
+        <button type="button" {...tag} onClick={open} aria-label="פתיחת התמונה במסך מלא" className="block w-full">
+          <img
+            src={src}
+            alt={kindLabel[media.kind]}
+            loading="lazy"
+            className="max-h-64 w-full rounded-md object-cover"
+          />
+        </button>
+        {viewerNode}
+      </>
     );
   }
 
@@ -200,8 +227,11 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
         </div>
       </div>
 
+      {viewerNode}
       {isVideo ? (
         <video
+          {...tag}
+          onClick={open}
           ref={ref as React.RefObject<HTMLVideoElement>}
           src={src}
           playsInline

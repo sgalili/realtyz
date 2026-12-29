@@ -1663,7 +1663,7 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
                         </div>}
                         {(() => {
                           const media = extractChatMedia(msg);
-                          if (media) return <MediaMessage media={media} />;
+                          if (media) { const caption = String(msg.content ?? '').trim(); return <><MediaMessage media={media} />{caption && <div className="mt-1.5"><ChatMessageText content={caption} /></div>}</>; }
                           const suggestion = selectedVoter && !String(selectedVoter.id).startsWith('demo-') ? detectActionSuggestion(msg.content) : null;
                           return (
                             <>
