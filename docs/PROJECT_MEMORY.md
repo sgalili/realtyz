@@ -1056,3 +1056,4 @@
 - 2026-12-29: CardNoteBlock נוסף גם לכרטיס הלקוח (LeadCRM, לפני כפתור המחיקה) ולכרטיסי המשתמשים בסופר אדמין (חסימה בלבד, showNote=false, כי יש כבר כפתור הערה סגול).
 - 2026-12-29: סנכרון ריטה לספק (configureRitaProvider) נכשל בשקט: הסוכן ב ElevenLabs לא עודכן מאז 28.11 (פרומפט ישן, בלי send_whatsapp_info ו ask_toraff). נוסף רישום שגיאה ל integration_error_logs (integration elevenlabs) כדי לאבחן.
 - 2026-12-29: סנכרון ריטה נכשל ב'כתובת היישום אינה מאושרת לתצורת ריטה' כי PUBLIC_SITE_URL לא עובר את normalizeRitaConfigurationOrigin. ritaSiteOrigin() ב ritaVoice.ts נופל ל https://toraff.co.il.
+- 2026-12-29: המלצות משפך ההזמנות מבוצעות מיד (applyFunnelRecommendations ב src/lib/inviteFunnelApply.functions.ts): בדיקות על נתונים חיים, ביטול שיחות ותזכורות, וכרטיס 'בוצע' בלשונית הושלמו; רק מה שדורש קוד נשאר פתוח 'לפיתוח'. הסכמה לקישור כבר לא קובעת שיחה (הוסר arm_broker_link_nudge_call מזרימת הכפתור), ומענה אוטומטי בכל שלב לא מפעיל תזכורת או שיחה.

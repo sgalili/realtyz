@@ -399,10 +399,16 @@ const handleBrokerOutreachReplyFlow=async(input:{phone:string;messageId:string;r
     }
   }
   const classification=outreachReply(input.text);
-  if(initial&&classification==='unknown'){
-    const {data:sent}=await admin.from('broker_invitation_sends').select('created_at').eq('message_id',j.outreach_message_id).limit(1).maybeSingle();
+  // An automatic reply is never a person answering: on the first reply or any later one it starts no reminder, call or demo.
+  if(classification==='unknown'){
+    const {data:sent}=initial?await admin.from('broker_invitation_sends').select('created_at').eq('message_id',j.outreach_message_id).limit(1).maybeSingle():{data:null};
     const seconds=sent?.created_at?(Date.now()-Date.parse(sent.created_at))/1000:null;
     if(isBrokerAutoReply(input.text,seconds)){
+      if(!initial){
+        const {outreachEvent}=await import('./brokerOutreach.server');
+        await outreachEvent(admin,j.broker_id,'auto_reply_detected',{inbound_message_id:input.messageId,text:input.text.slice(0,500),later_reply:true});
+        return {handled:true};
+      }
       const {outreachEvent,sendSignedInBrokerAck}=await import('./brokerOutreach.server');
       await outreachEvent(admin,j.broker_id,'auto_reply_detected',{inbound_message_id:input.messageId,text:input.text.slice(0,500),seconds_after_send:seconds});
       // One personal line per invitation run; later automatic replies are only noted.
