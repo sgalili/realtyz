@@ -1,7 +1,7 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed('ai-agent', '2026-12-30b');
+reportDeployed('ai-agent', '2026-12-30c');
 import { transcribeAudioBytes } from "../_shared/ritaInboundMedia.ts";
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
@@ -2333,7 +2333,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
         tools: isInternalDashboard ? CRM_TOOL_DEFS : PUBLIC_PROPERTY_TOOL_DEFS,
         tool_choice: isInternalDashboard && clientWriteTurn ? { type:'function',function:{ name:'create_contact' } } : 'auto',
         messages: [
-          { role: "system", content: `${systemPrompt}\n\n${NATIVE_TOOLS_CONTRACT}${richResponseHint}\n\nהשעה עכשיו בישראל: ${israelNow()}.${voiceTurn ? "\n\n[PHONE CALL] זו שיחת טלפון: ענה בעברית מדוברת וטבעית, משפט או שניים, בלי רשימות, טבלאות, קישורים או אימוג'י. החזר תמיד {\"type\":\"text\",\"content\":\"...\"}." : ""}` },
+          { role: "system", content: `${systemPrompt}\n\n${NATIVE_TOOLS_CONTRACT}${richResponseHint}\n\nהשעה עכשיו בישראל: ${israelNow()}.${voiceTurn ? "\n\n[PHONE CALL] זו שיחת טלפון: ענה בעברית מדוברת וטבעית, משפט או שניים, בלי רשימות, טבלאות, קישורים או אימוג'י. אם השאלה כוללת כמה חלקים (למשל מספר לקוחות וגם מחיר), ענה על כל חלק, ומחירים רק מהמחירון החי שבהקשר. החזר תמיד {\"type\":\"text\",\"content\":\"...\"}." : ""}` },
           // PII MASKING (Compliance Layer): scrub IDs / cards / IBANs /
           // emails / phones from the chat history before it leaves our
           // backend. The originals stay in Supabase for the human Agent.

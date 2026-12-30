@@ -149,7 +149,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-25c' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-20a' },
   { name: 'rita-window-nudge', rev: '2026-12-27a' },
-  { name: 'ai-agent', rev: '2026-12-30b' },
+  { name: 'ai-agent', rev: '2026-12-30c' },
   { name: 'rita-conversation', rev: '2026-12-30a' },
   { name: 'visitor-rita', rev: '2026-12-30a' },
   { name: 'transcribe-audio', rev: '2026-12-24k' },
