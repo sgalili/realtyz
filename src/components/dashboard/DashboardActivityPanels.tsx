@@ -107,8 +107,9 @@ function DashboardChatHistory({ lead, onBack, onFull }: { lead: { id: string; fu
     },
   });
   const name = lead.full_name?.trim() || formatPhoneDisplay(lead.phone_number);
-  const endRef = useRef<HTMLDivElement>(null);
-  useEffect(() => { endRef.current?.scrollIntoView({ block: 'end' }); }, [data?.length]);
+  // Only the conversation scrolls to its newest message, never the page (scrollIntoView moved the page behind Rita's bar).
+  const listRef = useRef<HTMLDivElement>(null);
+  useEffect(() => { const el = listRef.current; if (el) el.scrollTop = el.scrollHeight; }, [data?.length]);
   return (
     <div className="space-y-2">
       <div className="flex items-center gap-2">
@@ -116,7 +117,7 @@ function DashboardChatHistory({ lead, onBack, onFull }: { lead: { id: string; fu
         <span className="min-w-0 flex-1 truncate text-sm font-bold">{name}</span>
         <button type="button" onClick={onBack} aria-label="חזרה לרשימת הצ'אטים" title="חזרה" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted"><ArrowLeft className="h-4 w-4" /></button>
       </div>
-      <div className="max-h-80 space-y-1.5 overflow-y-auto overscroll-contain rounded-xl bg-muted/30 p-2">
+      <div ref={listRef} className="space-y-1.5 overflow-y-auto overscroll-contain rounded-xl bg-muted/30 p-2" style={{ maxHeight: 'max(14rem, calc(var(--dashboard-panel-h, 26rem) - 7.5rem))' }}>
         {isLoading ? <Loading /> : !data?.length ? <Empty text="עדיין אין הודעות" /> : data.map(msg => {
           const inbound = msg.direction === 'inbound';
           return <div key={msg.id} className={cn('flex', inbound ? 'justify-start' : 'justify-end')}>
@@ -129,7 +130,6 @@ function DashboardChatHistory({ lead, onBack, onFull }: { lead: { id: string; fu
             </div>
           </div>;
         })}
-        <div ref={endRef} />
       </div>
       <button type="button" onClick={onFull} className="h-10 w-full rounded-xl text-sm font-bold" style={{ backgroundColor: '#16a34a', color: '#fff' }}>מעבר לצ'אט המלא</button>
     </div>
