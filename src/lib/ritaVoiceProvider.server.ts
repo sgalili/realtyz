@@ -171,7 +171,7 @@ export function whatsappInfoToolConfig(origin: string, secretId: string) {
         lead_phone: { type: 'string', dynamic_variable: 'lead_phone' },
         first_name: { type: 'string', dynamic_variable: 'first_name' },
         items: { type: 'array', items: { type: 'string', enum: ['pricing', 'signup', 'faq', 'home', 'wallet'], description: 'One link to send.' }, description: 'The links to send now.' },
-        deliver: { type: 'string', enum: ['whatsapp', 'chat'], description: 'whatsapp (default) or chat: only into the Rita chat in the app, when the caller asks for it there.' },
+        deliver: { type: 'string', enum: ['whatsapp', 'chat'], description: 'Inside the app every link goes into the Rita chat automatically; set whatsapp only when the caller explicitly asks for WhatsApp. chat: only into the Rita chat.' },
       }, required: ['rita_call_context_id', 'lead_phone', 'items'] },
       response_filter: { mode: 'allow', filters: ['success', 'status', 'message'], content_type: 'application/json' },
     },
