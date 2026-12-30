@@ -5,6 +5,12 @@ import { isDeclineText, isRemovalRequestText } from '../../supabase/functions/_s
 
 export type AccountReadyCandidate = { broker_id: string; full_name: string | null; reply: string; last_activity: string; real_yes: boolean };
 
+// What a business greeting or "back soon" line looks like, when the reply time is unknown.
+const AUTO_LIKE = /(הגעת[םן]? (ל|א)|השאירו הודעה|אחזור|שפנית|שפניתם|שיצרת|קיבלתי את פנייתך|נעים מאוד|שמי |מתווך בעל|ברוכים הבאים|ברוך הבא|איך אפשר לעזור|wa\.me\/|https?:\/\/)/;
+const NO_LIKE = /^(לא\b|לא ממש|פחות|אין צורך|לא רלוונטי)/;
+const YES_LIKE = /^(כן|בכיף|בטח|אשמח|למה לא|יאללה|סבבה|מעוניין|מעוניינת)|\bכן\b|בשמחה/;
+const isYes = (t: string) => outreachReply(t) === 'positive' || (t.length <= 40 && YES_LIKE.test(t));
+
 const STOP = ['first_otp_login', 'opt_out', 'removal_confirmed', 'decline_farewell_sent', 'login_link_declined', 'account_ready_sent'];
 
 /** Who never signed in after answering the invitation, by what they actually wrote. An automatic reply ("תודה שיצרת קשר")
@@ -31,10 +37,10 @@ export const accountReadyCandidates = createServerFn({ method: 'POST' }).middlew
       if (list.some(e => STOP.includes(e.kind))) continue;
       const replies = list.filter(e => e.kind === 'positive_reply')
         .map(e => ({ text: String((e.detail as Record<string, unknown> | null)?.['text'] ?? '').trim(), at: e.created_at }))
-        .filter(r => r.text && !isBrokerAutoReply(r.text, null));
+        .filter(r => r.text && !isBrokerAutoReply(r.text, null) && !AUTO_LIKE.test(r.text));
       if (!replies.length) continue;
-      if (replies.some(r => isDeclineText(r.text) || isRemovalRequestText(r.text))) continue;
-      const yes = replies.find(r => outreachReply(r.text) === 'positive');
+      if (replies.some(r => isDeclineText(r.text) || isRemovalRequestText(r.text) || NO_LIKE.test(r.text))) continue;
+      const yes = replies.find(r => isYes(r.text));
       const last = list.reduce((m, e) => e.created_at > m ? e.created_at : m, '');
       // The 23 hours wait keeps a fresh "yes" in its own live conversation first.
       if (Date.parse(last) > Date.now() - 23 * 3600_000) continue;
