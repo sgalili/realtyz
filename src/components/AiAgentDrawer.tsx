@@ -756,6 +756,23 @@ ${shareUrl}
     window.addEventListener('rita:voice-turn', onVoice);
     return () => window.removeEventListener('rita:voice-turn', onVoice);
   }, [scope]);
+  // Links Rita sent during an in-app voice call are saved by the server; they join the open chat once, without saving again.
+  const shownVoiceInfo = useRef(new Set<string>());
+  useEffect(() => {
+    const onInfo = async (event: Event) => {
+      const detail = (event as CustomEvent<{ scope?: string }>).detail;
+      if (!scope || detail?.scope !== scope || !user?.id || !ownerId) return;
+      const { data } = await (supabase.from('ai_drawer_history') as any).select('id, content, created_at')
+        .eq('user_id', user.id).eq('workspace_owner_id', ownerId).eq('payload->>source', 'voice_info')
+        .gte('created_at', new Date(Date.now() - 5 * 60_000).toISOString()).order('created_at', { ascending: true });
+      const fresh = ((data ?? []) as { id: string; content: string; created_at: string }[]).filter(row => !shownVoiceInfo.current.has(row.id));
+      if (!fresh.length) return;
+      fresh.forEach(row => shownVoiceInfo.current.add(row.id));
+      setMessages(prev => [...prev, ...fresh.map(row => ({ role: 'assistant', content: row.content, created_at: row.created_at, channel: 'voice' } as Message))]);
+    };
+    window.addEventListener('rita:voice-info', onInfo);
+    return () => window.removeEventListener('rita:voice-info', onInfo);
+  }, [scope, user?.id, ownerId]);
   // Sidebar mini chat "clear" button resets this same conversation.
   useEffect(() => {
     const onClear = (event: Event) => {

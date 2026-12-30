@@ -104,6 +104,8 @@ let tapUnmute: (() => void) | null = null;
 const dropTapUnmute = () => { if (tapUnmute) document.removeEventListener('pointerdown', tapUnmute, true); tapUnmute = null; };
 
 function finish() {
+  // Links sent during the call join the open chat even when the live tool event did not arrive.
+  if (g.scope) { const scope = g.scope; window.setTimeout(() => window.dispatchEvent(new CustomEvent('rita:voice-info', { detail: { scope } })), 800); }
   stopTimer();
   dropTapUnmute();
   stopCallAudio();
@@ -200,6 +202,11 @@ export function useRitaAppVoice(scope: string | null, opts: { inline?: boolean; 
         },
         onMessage: ({ message, source }: { message: string; source: string }) => mirror(source === 'user' ? 'user' : 'assistant', message),
         onModeChange: ({ mode }: { mode: string }) => set({ speaking: mode === 'speaking' }),
+        // A link Rita sent during the call is already saved in the chat by the server; show it there right away.
+        onAgentToolResponse: (event: { tool_name?: string; is_error?: boolean }) => {
+          if (event?.tool_name !== 'send_whatsapp_info' || event?.is_error || !g.scope) return;
+          window.setTimeout(() => { window.dispatchEvent(new CustomEvent('rita:voice-info', { detail: { scope: g.scope } })); }, 1200);
+        },
         onDisconnect: () => { if (attempt === mine) finish(); },
         onError: (message: unknown) => { console.error('[rita-app-voice]', mine, message); },
       });
