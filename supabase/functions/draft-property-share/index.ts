@@ -17,7 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { loadAgentPersona, renderPersonaPrompt } from "../_shared/persona.ts";
 import { enforceOwnerLaws, fetchOwnerBranding } from "../_shared/owner-laws.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("draft-property-share", "2026-12-30b");
+reportDeployed("draft-property-share", "2026-12-30c");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -177,7 +177,9 @@ Deno.serve(async (req) => {
       `  Features: ${(property.features || []).slice(0, 6).join(", ") || "—"}`,
       ...(buyerMatch ? [
         `  Street (no number): ${property.street || "—"}`,
-        `  Built area: ${(property.size_sqm ?? property.sqm) ? `${property.size_sqm ?? property.sqm} sqm` : "—"}`,
+        // Yad2 keeps the built area apart (squareMeterBuild); the listing's sqm is then the total including balconies or garden.
+        (() => { const a = property.attributes || {}; const built = Number(a.squareMeterBuild ?? a.square_meter_build ?? a.built_sqm ?? 0) || null; const total = Number(property.size_sqm ?? property.sqm ?? a.squareMeter ?? 0) || null;
+          return built ? `  Built area: ${built} sqm${total && total !== built ? ` (the total of ${total} sqm includes balconies or outdoor space; do not present it as the apartment size)` : ""}` : `  Built area: ${total ? `${total} sqm` : "—"}`; })(),
         `  Neighborhood: ${property.neighborhood || "—"}`,
         `  Floor: ${property.floor ?? (property.attributes?.floor ?? "—")}`,
         `  Parking: ${property.parking ?? "—"}  Elevator: ${property.elevator ?? "—"}`,
