@@ -144,7 +144,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
 /** rev changes whenever the function (or a shared file it uses) changes. */
 export const FUNCTIONS: { name: string; rev: string }[] = [
   'crm-json-import',
-  'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast', 'draft-property-share',
+  'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
   ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-25c' })),
@@ -156,6 +156,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'transcribe-audio', rev: '2026-12-24k' },
   { name: 'meta-wa-webhook', rev: '2026-12-30e' },
   { name: 'public-listing-view', rev: '2026-12-30a' },
+  { name: 'draft-property-share', rev: '2026-12-30a' },
   { name: 'watermark-image', rev: '2026-12-27b' },
   { name: 'mirror-external-image', rev: '2026-12-27a' },
   { name: 'public-listings-board', rev: '2026-12-19a' },
