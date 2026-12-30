@@ -1,4 +1,4 @@
-import { useState, type ComponentType, useEffect, type ReactNode } from 'react';
+import { useRef, useState, type ComponentType, useEffect, type ReactNode } from 'react';
 import { Bell, ChevronDown, Megaphone, MessageSquare } from 'lucide-react';
 import { HandSignature } from '@/components/icons/HandSignature';
 import { ENTITY_ICONS } from '@/lib/entityIcons';
@@ -126,6 +126,31 @@ export function DashboardHomeTiles({ tasks, panels }: { tasks: number | undefine
   }, []);
   useEffect(() => { window.dispatchEvent(new CustomEvent('dashboard:credits-open', { detail: active === 'credits' })); }, [active]);
   const panel = active ? panels?.[active as keyof typeof panels] : null;
+  // An open panel: the page scrolls so the four tiles sit at the top of the screen, and the panel fills the rest, down to Rita's bottom bar.
+  const tilesRef = useRef<HTMLDivElement>(null);
+  const [panelHeight, setPanelHeight] = useState<number | null>(null);
+  useEffect(() => {
+    if (!active || !panel) { setPanelHeight(null); return; }
+    const tiles = tilesRef.current;
+    if (!tiles) return;
+    let scroller: HTMLElement | null = tiles.parentElement;
+    while (scroller && !(/(auto|scroll)/.test(getComputedStyle(scroller).overflowY) && scroller.scrollHeight > scroller.clientHeight)) scroller = scroller.parentElement;
+    const fit = (move: boolean) => {
+      const top = scroller ? scroller.getBoundingClientRect().top : 0;
+      const dock = document.querySelector<HTMLElement>('[data-dashboard-rita-dock]');
+      const bottom = dock && dock.offsetParent !== null ? dock.getBoundingClientRect().top : window.innerHeight;
+      const tilesBox = tiles.getBoundingClientRect();
+      setPanelHeight(Math.max(240, Math.floor(bottom - top - tilesBox.height - 28)));
+      if (move) {
+        const delta = tilesBox.top - top - 6;
+        if (scroller) scroller.scrollBy({ top: delta, behavior: 'smooth' }); else window.scrollBy({ top: delta, behavior: 'smooth' });
+      }
+    };
+    const frame = requestAnimationFrame(() => fit(true));
+    const onResize = () => fit(false);
+    window.addEventListener('resize', onResize);
+    return () => { cancelAnimationFrame(frame); window.removeEventListener('resize', onResize); };
+  }, [active, !!panel]); // eslint-disable-line react-hooks/exhaustive-deps
   const activeTile = active === 'credits' ? { stroke: 'hsl(var(--success))' } : small.find(t => t.key === active);
 
   return (
@@ -136,7 +161,7 @@ export function DashboardHomeTiles({ tasks, panels }: { tasks: number | undefine
       </div>
       <section aria-label="פעילות" className="space-y-2">
       <h2 className="sr-only">פעילות</h2>
-      <div className="grid grid-cols-4 gap-2">
+      <div ref={tilesRef} className="grid grid-cols-4 gap-2">
         {small.map(({ key, icon: Icon, label, hint, to, color, stroke, count }) => {
           const selected = active === key;
           return (
@@ -158,7 +183,8 @@ export function DashboardHomeTiles({ tasks, panels }: { tasks: number | undefine
         })}
       </div>
       {panel && activeTile && (
-        <div key={active} className="rounded-2xl border bg-background p-3 text-start motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 duration-300" style={{ borderColor: activeTile.stroke }}>
+        <div key={active} className="overflow-y-auto overscroll-contain rounded-2xl border bg-background p-3 text-start motion-safe:animate-in motion-safe:fade-in motion-safe:slide-in-from-top-2 duration-300"
+          style={{ borderColor: activeTile.stroke, ...(panelHeight ? { maxHeight: panelHeight, ['--dashboard-panel-h' as string]: `${panelHeight}px` } : {}) }}>
           {panel}
         </div>
       )}
