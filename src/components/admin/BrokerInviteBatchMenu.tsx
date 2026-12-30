@@ -18,6 +18,7 @@ import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
+import { accountReadyTemplateMessage, readAccountReadyTemplate, registerAccountReadyTemplate, sendAccountReady } from '@/lib/accountReadyWhatsApp';
 import { InviteStackScheduler, InviteWaitingList } from './InviteStackScheduler';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
@@ -328,14 +329,16 @@ function AccountReadySend() {
   } });
   const list = cands.data ?? [];
   const chosen = list.filter(isOn);
+  const template = useQuery({ queryKey: ['account-ready-template'], enabled: open, retry: false, staleTime: 0, queryFn: readAccountReadyTemplate });
+  const register = useMutation({
+    mutationFn: registerAccountReadyTemplate,
+    onSuccess: status => { qc.setQueryData(['account-ready-template'], status); },
+    onError: e => toast.error(e instanceof Error ? e.message : 'הרישום נכשל'),
+  });
   const send = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke('welcome-whatsapp', { body: { action: 'account_ready', broker_ids: chosen.map(c => c.broker_id) } });
-      if (error) { const body = await (error as any).context?.json?.().catch(() => null); throw new Error(body?.error === 'template_not_approved' ? 'התבנית עדיין ממתינה לאישור Meta' : 'השליחה נכשלה'); }
-      return data as { sent: number; skipped: number };
-    },
+    mutationFn: () => sendAccountReady(chosen.map(c => c.broker_id)),
     onSuccess: d => { toast.success(`נשלחו ${d.sent}${d.skipped ? `, ${d.skipped} דולגו` : ''}`); setOpen(false); qc.invalidateQueries({ queryKey: ['account-ready-candidates'] }); qc.invalidateQueries({ queryKey: ['account-ready-variants'] }); },
-    onError: e => toast.error(e instanceof Error ? e.message : 'השליחה נכשלה'),
+    onError: e => { toast.error(e instanceof Error ? e.message : 'השליחה נכשלה'); void template.refetch(); },
   });
   const rows = (variants.data ?? []).filter(r => Number(r.sent) > 0);
   if (cands.isLoading) return <p className="text-sm text-muted-foreground">טוענת את מי שאמרו כן ולא נכנסו…</p>;
@@ -366,7 +369,12 @@ function AccountReadySend() {
           <span className="shrink-0 text-muted-foreground">באנר {readyBanner(c.broker_id)}</span>
         </label></li>)}
       </ul>
-      <Button type="button" className="w-full" disabled={send.isPending || !chosen.length} onClick={() => send.mutate()} style={{ backgroundColor: '#16a34a', color: '#fff' }}>
+      {template.isPending ? <p className="text-xs text-muted-foreground">בודקת אישור תבנית…</p> : template.data !== 'APPROVED' && <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span>{template.isError ? 'בדיקת התבנית נכשלה' : accountReadyTemplateMessage(template.data ?? 'UNKNOWN')}</span>
+        {template.data === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={register.isPending} onClick={() => register.mutate()}>שליחת התבנית לאישור</Button>}
+        <Button size="sm" variant="ghost" disabled={template.isFetching || register.isPending} onClick={() => void template.refetch()}>בדיקת אישור מחדש</Button>
+      </div>}
+      <Button type="button" className="w-full" disabled={send.isPending || !chosen.length || template.data !== 'APPROVED' || template.isFetching || register.isPending} onClick={() => send.mutate()} style={{ backgroundColor: '#16a34a', color: '#fff' }}>
         {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} אישור ושליחה ל {chosen.length}
       </Button>
     </div>}
