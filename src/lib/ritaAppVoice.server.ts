@@ -84,7 +84,7 @@ export async function startRitaAppVoiceSession(args: { admin: RitaAdmin; userCli
     fullName: me?.full_name ?? '',
     phone: me?.phone ?? '',
     source: 'app_voice',
-    instructions: [priceFacts, appChatBackground((recent ?? []).reverse())].filter(Boolean).join('\n\n'),
+    instructions: [priceFacts, 'זו שיחה קולית בתוך האפליקציה: כל קישור (מחירון, ארנק, שאלות ותשובות, הרשמה, האתר) מופיע בצ׳אט של ריטה כקישור לחיץ. כשמבקשים קישור, הפעילי את send_whatsapp_info והוא יופיע בצ׳אט. אל תשלחי ואל תציעי וואטסאפ, אלא אם המתקשר מבקש במפורש וואטסאפ; רק אז deliver=whatsapp.', appChatBackground((recent ?? []).reverse())].filter(Boolean).join('\n\n'),
     callRole,
     gender: normalizeRitaGender(me?.gender),
   });

@@ -122,7 +122,7 @@ export function ChatAudioButton({ hasContent, pending, disabled, onRecorded, onS
           <button type="button" onClick={togglePlay} aria-label={playing ? 'השהיית ההשמעה' : 'השמעת ההקלטה'} className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full text-foreground">{playing ? <Pause className="h-4 w-4 fill-current" /> : <Play className="h-4 w-4 fill-current" />}</button>
           <span className="h-1 min-w-0 flex-1 rounded-full bg-muted-foreground/30" />
           <span className="shrink-0 text-xs tabular-nums text-muted-foreground">{clock(seconds)}</span>
-          {review && <audio ref={audio} src={review.url} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />}
+          {review && <audio data-allow-sound="true" ref={audio} src={review.url} onPlay={() => setPlaying(true)} onPause={() => setPlaying(false)} onEnded={() => setPlaying(false)} />}
         </div>
       </> : <>
         <span className="flex min-w-0 flex-1 items-center gap-2 text-sm tabular-nums text-foreground">

@@ -115,10 +115,11 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
       payload: { source: 'voice_info', channel: 'voice', rita_call_context_id: input.rita_call_context_id }, ...(threadId ? { thread_id: threadId } : {}) });
   };
   // Asked for the link "here in the chat": it goes only into the app chat, as a tappable link, every time it is asked.
-  if (input.deliver === 'chat') {
+  // Inside the app (voice talk or chat) a link always goes into the chat, never to WhatsApp, unless the caller asked for WhatsApp by name.
+  if (input.deliver === 'chat' || (inApp && input.deliver !== 'whatsapp')) {
     if (!inApp) return { success: false, status: 'failed', message: 'אין צ׳אט פתוח בשיחה הזאת. הציעי לשלוח בוואטסאפ במקום, ואל תגידי שנשלח.' };
     await putInChat([...new Set(input.items)]);
-    return { success: true, status: 'in_app', message: 'הקישור מופיע עכשיו בצ׳אט של ריטה באפליקציה, כקישור שאפשר ללחוץ עליו. אמרי זאת במשפט אחד ואל תקריאי את הכתובת.' };
+    return { success: true, status: 'in_app', message: 'הקישור מופיע עכשיו בצ׳אט של ריטה באפליקציה, כקישור שאפשר ללחוץ עליו. אמרי זאת במשפט אחד, אל תקריאי את הכתובת ואל תזכירי וואטסאפ.' };
   }
   const fresh = [...new Set(input.items)].filter(item => !already[item]);
   if (!fresh.length) return { success: true, status: 'sent', message: `הקישור הזה כבר נשלח בשיחה הזאת ולא נשלח שוב. אמרי במשפט אחד שכבר שלחת, ושאם זה לא מגיע הכול נמצא גם באתר טוֹרָאף${sourceContext['channel'] === 'app_voice' ? ' וגם בצ׳אט של ריטה באפליקציה' : ''}. אל תשלחי שוב.` };

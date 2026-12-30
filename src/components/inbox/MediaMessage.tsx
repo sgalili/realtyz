@@ -234,6 +234,7 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
       {viewerNode}
       {isVideo ? (
         <video
+          data-allow-sound="true"
           {...tag}
           onClick={open}
           ref={ref as React.RefObject<HTMLVideoElement>}
@@ -253,6 +254,7 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
         />
       ) : (
         <audio
+          data-allow-sound="true"
           ref={ref as React.RefObject<HTMLAudioElement>}
           src={src}
           preload="auto"
