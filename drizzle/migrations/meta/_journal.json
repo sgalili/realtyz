@@ -4768,6 +4768,13 @@
       "when": 1798624018968,
       "tag": "0679_wallet_on_new_profile",
       "breakpoints": true
+    },
+    {
+      "idx": 680,
+      "version": "7",
+      "when": 1798633256999,
+      "tag": "0680_action_charge_type",
+      "breakpoints": true
     }
   ]
 }
