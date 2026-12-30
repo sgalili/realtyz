@@ -34,7 +34,7 @@ import { WEB_UNLOCKER_ZONE, unlockerRequestOptions, rotationDiagnostics } from '
 import { IMPORT_DISCOVERY_BUDGET_MS } from '../_shared/importScanPolicy.ts';
 import { BUYER_FEED_BUDGET_MS, shouldEnrichSearchGallery } from '../_shared/buyerSearchPolicy.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("yad2-unlocker", "2026-12-30a");
+reportDeployed("yad2-unlocker", "2026-12-30b");
 const paceProvider = createProviderPacer();
 let providerRateLimit: ProviderRateLimitError | null = null;
 
@@ -1906,13 +1906,41 @@ async function mirrorPhotos(admin: any, keyPrefix: string, urls: string[]): Prom
   return Array.from(new Set(out));
 }
 
+const brokerWorkspaces = new Map<string, boolean>();
+async function isBrokerWorkspace(admin: any, ownerId: string): Promise<boolean> {
+  if (!brokerWorkspaces.has(ownerId)) {
+    const { data } = await admin.from("user_roles").select("role").eq("user_id", ownerId).in("role", ["agent", "managing_broker", "lead_agent", "junior_agent"]).limit(1);
+    brokerWorkspaces.set(ownerId, (data ?? []).length > 0);
+  }
+  return brokerWorkspaces.get(ownerId)!;
+}
+const ADVERTISER_KEYS = ["broker_name", "office_name", "agency_name", "merchant_name", "contact_name", "owner_name", "owner_phone", "broker_avatar_url", "contact_avatar_url", "avatar_url",
+  "office_logo_url", "office_logo_source_url", "office_logo_evidence", "agency_logo_url", "broker_license_number", "broker_license_evidence"];
+/** A broker importing an ad keeps none of the original advertiser (name, phone, photo, logo, licence), also not inside the ad's text. */
+function withoutAdvertiser(row: Scraped): Scraped {
+  const names = [row.owner_name, row.publisher?.broker_name, row.publisher?.office_name, (row.publisher as any)?.contact_name]
+    .map(v => String(v ?? "").trim()).filter(v => v.length > 1);
+  const scrub = (text: string | null | undefined) => {
+    if (!text) return text ?? null;
+    let out = String(text);
+    for (const name of names) out = out.split(name).join("");
+    return out.replace(/(?:\+?972[-\s]?|0)(?:[23489]|5\d|7\d)[-\s]?\d{3}[-\s]?\d{4}/g, "").replace(/[ \t]{2,}/g, " ").trim();
+  };
+  const publisher: Record<string, unknown> = { ...(row.publisher ?? {}) };
+  for (const key of ADVERTISER_KEYS) delete publisher[key];
+  return { ...row, owner_name: null, owner_phone: null, publisher: publisher as Scraped["publisher"],
+    description: scrub(row.description) as string, short_description: scrub(row.short_description), long_description: scrub(row.long_description) };
+}
+
 async function saveListing(admin: any, workspaceOwnerId: string, row: Scraped, retry = false, fetchedAt: string | null = new Date().toISOString()): Promise<{ id: string; updated: boolean }> {
   // The seller's free text completes the structured fields (rooms, size, floor, features).
   row = withDescriptionFacts(row);
   await traceGalleryPublisher(row);
+  const brokerImport = await isBrokerWorkspace(admin, workspaceOwnerId);
+  if (brokerImport) row = withoutAdvertiser(row);
   const { data: existing } = await admin
     .from("listings").select("id, slug, media_photos, source_metadata, asking_price, description, attributes").eq("workspace_owner_id", workspaceOwnerId).eq("source", "yad2").eq("external_id", row.external_id).limit(1).maybeSingle();
-  const ownerId = await upsertOwnerProfile(admin, workspaceOwnerId, row.owner_name, row.owner_phone);
+  const ownerId = brokerImport ? null : await upsertOwnerProfile(admin, workspaceOwnerId, row.owner_name, row.owner_phone);
 
   // Full gallery, never a single thumbnail: merge whatever we already stored
   // with the freshly scraped set and dedupe by URL (ignoring the CDN's
@@ -2014,8 +2042,11 @@ async function saveListing(admin: any, workspaceOwnerId: string, row: Scraped, r
     if (row.price == null) delete updatePayload.asking_price;
     if (!row.description) delete updatePayload.description;
     if (!row.attributes || !Object.keys(row.attributes).length) delete updatePayload.attributes;
-    if (!row.owner_name) (updatePayload.source_metadata as Record<string, unknown>).owner_name = prevMeta.owner_name;
-    if (!row.owner_phone) (updatePayload.source_metadata as Record<string, unknown>).owner_phone = prevMeta.owner_phone;
+    if (brokerImport) for (const key of ADVERTISER_KEYS) delete (updatePayload.source_metadata as Record<string, unknown>)[key];
+    else {
+      if (!row.owner_name) (updatePayload.source_metadata as Record<string, unknown>).owner_name = prevMeta.owner_name;
+      if (!row.owner_phone) (updatePayload.source_metadata as Record<string, unknown>).owner_phone = prevMeta.owner_phone;
+    }
     for (const key of Object.keys(updatePayload)) {
       if (updatePayload[key] == null || updatePayload[key] === "") delete updatePayload[key];
     }
