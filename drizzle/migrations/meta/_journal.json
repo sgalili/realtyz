@@ -4761,6 +4761,13 @@
       "when": 1798573353444,
       "tag": "0678_personal_wa_media_to_inbox",
       "breakpoints": true
+    },
+    {
+      "idx": 679,
+      "version": "7",
+      "when": 1798624018968,
+      "tag": "0679_wallet_on_new_profile",
+      "breakpoints": true
     }
   ]
 }
