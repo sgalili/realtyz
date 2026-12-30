@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CalendarDays, ChevronDown, Clock, Loader2, Plus, Repeat, Trash2, X } from 'lucide-react';
+import { CalendarDays, ChevronDown, Clock, Loader2, Plus, Repeat, Trash2, X, Zap } from 'lucide-react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -37,23 +37,27 @@ export function InviteStackScheduler({ channel, orderedIds, onDone }: { channel:
   const [repeat, setRepeat] = useState(false);
   const [weekdays, setWeekdays] = useState<number[]>([0, 1, 2, 3, 4]);
   const [pickDate, setPickDate] = useState(false);
+  const [now, setNow] = useState(false);
   const n = Number(count);
   const countOk = Number.isInteger(n) && n >= 1 && n <= 200;
   const hoursOf = (d: Day) => same ? shared : d;
   const toggleDay = (day: string) => setDays(list => list.some(d => d.day === day) ? (list.length > 1 ? list.filter(d => d.day !== day) : list) : [...list, { day, ...shared }].sort((a, b) => a.day.localeCompare(b.day)));
   const windows = days.map(d => { const h = hoursOf(d); return { start: new Date(`${d.day}T${h.from}`), end: new Date(`${d.day}T${h.to}`), count: n }; });
   const problem = !countOk ? 'כמות בין 1 ל 200'
+    : now ? (!orderedIds.length ? 'אין כרגע מתווכים זמינים' : null)
     : (repeat ? [shared] : days.map(hoursOf)).some(h => toMinutes(h.to) <= toMinutes(h.from)) ? 'שעת הסיום אחרי שעת ההתחלה'
     : !repeat && windows.some(w => w.end.getTime() <= Date.now()) ? 'אחד הטווחים כבר עבר'
     : !repeat && !orderedIds.length ? 'אין כרגע מתווכים זמינים' : null;
-  const total = repeat ? n : Math.min(orderedIds.length, n * days.length);
+  const total = now ? Math.min(orderedIds.length, n) : repeat ? n : Math.min(orderedIds.length, n * days.length);
   const gap = (() => { const h = repeat ? shared : hoursOf(days[0]); const span = toMinutes(h.to) - toMinutes(h.from); return countOk && span > 0 ? Math.max(1, Math.round(span / n)) : null; })();
   const save = useMutation({
-    mutationFn: (): Promise<{ added?: number }> => repeat
+    mutationFn: (): Promise<{ added?: number }> => now
+      ? call<{ added: number }>({ action: 'queue_add', channel, broker_ids: orderedIds.slice(0, Math.min(1000, n + 50)), now: true, count: n })
+      : repeat
       ? call<{ added?: number }>({ action: 'schedule_save', channel, daily_count: n, start_minute: toMinutes(shared.from), end_minute: toMinutes(shared.to), weekdays })
       : call<{ added: number }>({ action: 'queue_add', channel, broker_ids: orderedIds.slice(0, Math.min(1000, n * days.length + 50)), windows: windows.map(w => ({ start: w.start.toISOString(), end: w.end.toISOString(), count: w.count })) }),
     onSuccess: (d: { added?: number }) => {
-      toast.success(repeat ? 'התזמון החוזר נשמר' : d.added ? `${d.added} נוספו לתור ויישלחו ברווחים שווים בשעות שנבחרו` : 'לא נמצאו חשבונות מתאימים חדשים');
+      toast.success(now ? (d.added ? `${d.added} יישלחו עכשיו, לפני כל מי שממתין בתור` : 'לא נמצאו חשבונות מתאימים חדשים') : repeat ? 'התזמון החוזר נשמר' : d.added ? `${d.added} נוספו לתור ויישלחו ברווחים שווים בשעות שנבחרו` : 'לא נמצאו חשבונות מתאימים חדשים');
       void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] }); void qc.invalidateQueries({ queryKey: ['broker-invite-schedules'] });
       onDone();
     },
@@ -68,6 +72,11 @@ export function InviteStackScheduler({ channel, orderedIds, onDone }: { channel:
   const chip = (on: boolean) => cn('rounded-full border px-3 py-1 text-sm font-semibold', on ? 'border-success bg-success/10 text-foreground' : 'border-border text-muted-foreground');
   return <div className="space-y-3">
     <label className="flex items-center gap-2 text-base">כמה לשלוח{!repeat && days.length > 1 ? ' בכל יום' : repeat ? ' בכל יום' : ''}<Input type="number" inputMode="numeric" min={1} max={200} className="h-10 w-24" value={count} onChange={e => setCount(e.target.value)} /></label>
+    <div role="group" aria-label="מתי לשלוח" className="flex gap-1.5">
+      <button type="button" aria-pressed={now} onClick={() => setNow(true)} className={cn(chip(now), 'flex items-center gap-1')}><Zap className="h-4 w-4" />עכשיו</button>
+      <button type="button" aria-pressed={!now} onClick={() => setNow(false)} className={cn(chip(!now), 'flex items-center gap-1')}><Clock className="h-4 w-4" />בשעות</button>
+    </div>
+    {!now && <>
     <div className="flex items-center justify-between gap-2 rounded-xl border border-border px-3 py-2">
       <span className="flex items-center gap-2 text-sm font-semibold"><Repeat className="h-4 w-4" />חוזר אוטומטית</span>
       <Switch checked={repeat} onCheckedChange={setRepeat} aria-label="תזמון חוזר" />
@@ -86,9 +95,10 @@ export function InviteStackScheduler({ channel, orderedIds, onDone }: { channel:
       {days.length > 1 && <label className="flex items-center gap-2 text-sm"><Checkbox checked={same} onCheckedChange={v => setSame(v === true)} />אותן שעות לכל הימים</label>}
       {same ? hoursRow(shared, setShared) : days.map(d => <div key={d.day}>{hoursRow({ from: d.from, to: d.to }, v => setDays(list => list.map(x => x.day === d.day ? { ...x, ...v } : x)), dayLabel(d.day))}</div>)}
     </div>}
-    <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Clock className="h-4 w-4 shrink-0" />{problem ?? `${total.toLocaleString('he-IL')} הזמנות${gap ? `, הודעה כל ${gap} דקות` : ''}${repeat ? ' בכל יום שנבחר' : ''}`}</p>
+    </>}
+    <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Clock className="h-4 w-4 shrink-0" />{problem ?? (now ? `${total.toLocaleString('he-IL')} הזמנות יוצאות עכשיו, לפני התור` : `${total.toLocaleString('he-IL')} הזמנות${gap ? `, הודעה כל ${gap} דקות` : ''}${repeat ? ' בכל יום שנבחר' : ''}`)}</p>
     <div className="flex justify-between gap-2"><Button variant="outline" onClick={onDone}>ביטול</Button>
-      <Button className="bg-success text-success-foreground hover:bg-success/90" disabled={!!problem || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : repeat ? 'שמירת תזמון חוזר' : `תזמון ${total.toLocaleString('he-IL')} הזמנות`}</Button></div>
+      <Button className="bg-success text-success-foreground hover:bg-success/90" disabled={!!problem || save.isPending} onClick={() => save.mutate()}>{save.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : now ? `שליחת ${total.toLocaleString('he-IL')} עכשיו` : repeat ? 'שמירת תזמון חוזר' : `תזמון ${total.toLocaleString('he-IL')} הזמנות`}</Button></div>
     <ActiveSchedules />
   </div>;
 }
@@ -114,7 +124,7 @@ export function InviteWaitingList({ items, names }: { items: QueueItem[]; names:
   const [ask, setAsk] = useState(false);
   const remove = useMutation({ mutationFn: (ids: string[]) => call<{ removed: number }>({ action: 'queue_remove', ids }), onSuccess: d => { toast.success(`${d.removed} הוסרו מהתור`); setPicked([]); setAsk(false); void qc.invalidateQueries({ queryKey: ['broker-invite-queue'] }); }, onError: (e: Error) => toast.error(e.message) });
   if (!waiting.length) return null;
-  const when = (i: QueueItem) => i.send_after ? `${dayLabel(ymd(new Date(i.send_after)))} ${new Date(i.send_after).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}` : queueStatusLabel[i.status];
+  const when = (i: QueueItem) => i.send_after && new Date(i.send_after).getFullYear() < 2001 ? 'עכשיו, ראשון בתור' : i.send_after ? `${dayLabel(ymd(new Date(i.send_after)))} ${new Date(i.send_after).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit' })}` : queueStatusLabel[i.status];
   const all = picked.length === waiting.length;
   return <div className="rounded-xl border border-border">
     <button type="button" aria-expanded={open} onClick={() => setOpen(v => !v)} className="flex w-full items-center justify-between gap-2 px-3 py-2.5 text-sm font-semibold"><span>ממתינים לשליחה ({waiting.length.toLocaleString('he-IL')})</span><ChevronDown className={cn('h-4 w-4 transition-transform', open && 'rotate-180')} /></button>

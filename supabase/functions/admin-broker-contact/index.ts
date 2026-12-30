@@ -13,12 +13,13 @@ import { contactReadFetch } from '../_shared/contactReadFetch.ts';
 import { eligibleInviteIds, assignWindows } from '../_shared/brokerInviteSchedule.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 
-reportDeployed('admin-broker-contact', '2026-12-28a');
+reportDeployed('admin-broker-contact', '2026-12-30a');
+const SEND_NOW = '2000-01-01T00:00:00.000Z';
 
 const schema = z.discriminatedUnion('action', [
   z.object({ action: z.literal('list'), scope: z.enum(['pending','sent']).optional() }),
   z.object({ action: z.literal('queue_list') }),
-  z.object({ action: z.literal('queue_add'), channel: z.enum(['whatsapp','email']), broker_ids: z.array(z.string().uuid()).min(1).max(1000), windows: z.array(z.object({ start: z.string().datetime(), end: z.string().datetime(), count: z.number().int().min(1).max(200) })).max(14).optional() }),
+  z.object({ action: z.literal('queue_add'), channel: z.enum(['whatsapp','email']), broker_ids: z.array(z.string().uuid()).min(1).max(1000), windows: z.array(z.object({ start: z.string().datetime(), end: z.string().datetime(), count: z.number().int().min(1).max(200) })).max(14).optional(), now: z.boolean().optional(), count: z.number().int().min(1).max(200).optional() }),
   z.object({ action: z.literal('queue_remove'), ids: z.array(z.string().uuid()).min(1).max(500) }),
   z.object({ action: z.literal('schedule_list') }),
   z.object({ action: z.literal('schedule_save'), channel: z.enum(['whatsapp','email']), daily_count: z.number().int().min(1).max(200), start_minute: z.number().int().min(0).max(1439), end_minute: z.number().int().min(1).max(1440), weekdays: z.array(z.number().int().min(0).max(6)).min(1).max(7) }),
@@ -218,21 +219,22 @@ const handleRequest = async (req: Request, signal?: AbortSignal): Promise<Respon
   if (input.action === 'queue_add') {
     const windows = input.windows ?? [];
     for (const w of windows) if (new Date(w.end) <= new Date(w.start) || new Date(w.end).getTime() < Date.now() || new Date(w.start).getTime() > Date.now() + 31 * 864e5) return json({ error: 'טווח שעות לא תקין' }, 400);
-    const want = windows.length ? windows.reduce((sum, w) => sum + w.count, 0) : Math.min(200, input.broker_ids.length);
+    const want = input.now ? (input.count ?? Math.min(200, input.broker_ids.length)) : windows.length ? windows.reduce((sum, w) => sum + w.count, 0) : Math.min(200, input.broker_ids.length);
     const ok = await eligibleInviteIds(admin, input.channel, input.broker_ids);
     if (!ok) return json({ error: 'בדיקת הזכאות נכשלה' }, 503);
     const chosen = ok.slice(0, want);
     if (!chosen.length) return json({ added: 0, batch_id: null });
     // A window that already started counts from now, so no send time lands in the past.
     const live = windows.map(w => ({ ...w, start: new Date(Math.max(Date.now(), new Date(w.start).getTime())).toISOString() }));
-    const rows = live.length ? assignWindows(chosen, live) : chosen.map(broker_id => ({ broker_id, send_after: null as string | null }));
+    // "Now": a send time before everything waiting, so these go out first, at the next dispatcher run, even outside the regular window.
+    const rows = input.now ? chosen.map(broker_id => ({ broker_id, send_after: SEND_NOW as string | null })) : live.length ? assignWindows(chosen, live) : chosen.map(broker_id => ({ broker_id, send_after: null as string | null }));
     const batch_id = crypto.randomUUID();
     let added = 0;
     for (const r of rows) {
       const { error } = await admin.from('broker_invite_queue').insert({ broker_id: r.broker_id, channel: input.channel, batch_id, created_by: caller.userId, send_after: r.send_after });
       if (!error) added++;
     }
-    await admin.from('audit_logs').insert({ actor_id: caller.userId, action: 'super_admin.broker_invite_queue_add', target_table: 'broker_invite_queue', target_id: batch_id, details: { channel: input.channel, added, windows: live.length } });
+    await admin.from('audit_logs').insert({ actor_id: caller.userId, action: 'super_admin.broker_invite_queue_add', target_table: 'broker_invite_queue', target_id: batch_id, details: { channel: input.channel, added, windows: live.length, now: input.now === true } });
     return json({ added, batch_id });
   }
   if (input.action === 'queue_remove') {
