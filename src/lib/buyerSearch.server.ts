@@ -75,9 +75,18 @@ export async function runBuyerSearch(db: SupabaseClient<Database>, jobId: string
     await db.from('leads').update({ preferences:JSON.parse(JSON.stringify({ ...(preferences ?? {}),chat_requirements:chatCriteria })) }).eq('id',job.lead_id).eq('workspace_owner_id',job.workspace_owner_id);
     const missing = missingCriticalCriteria(criteria);
     if (missing.length) { await save({ status:'failed',step:'חסרים נתונים קריטיים',error:`לא בוצע חיפוש: חסרים בכרטיס ${missing.join(', ')}. אין התאמה מדויקת בלי הנתונים האלה.`,criteria:JSON.parse(JSON.stringify(criteria)),lease_until:null }); return { claimed:true,matched:0,scanned:0 }; }
+    // What was already sent to this client, and what the client said about it: a property sent before (same ad or same details) is skipped unless its price dropped, and the reasons the client gave steer the search.
+    const { findSend, significantChange } = await import('./propertySendHistory');
+    let sends: import('./propertySendHistory').PropertySend[] = [];
+    // The history never blocks a search: without it every match is shown as before.
+    try { sends = ((await (db as any).from('lead_property_sends').select('id,lead_id,listing_id,source,external_id,url,fingerprint,snapshot,sent_at,response,response_note,responded_at').eq('lead_id',job.lead_id).eq('workspace_owner_id',job.workspace_owner_id).limit(500))?.data ?? []); } catch { sends = []; }
+    const feedback = sends.filter(s => s.response === 'rejected' && s.response_note?.trim()).map(s => s.response_note!.trim()).slice(0,8);
+    if (feedback.length) criteria = { ...criteria,client_feedback:feedback.join('; ') };
     await save({ criteria:JSON.parse(JSON.stringify(criteria)) });
     const consider = (property: BuyerProperty, key: string) => {
       if (seen.has(key)) return;
+      const earlier = sends.length ? findSend(property,sends) : null;
+      if (earlier && !significantChange(property,earlier)) { seen.add(key); return; }
       const match = buyerPropertyScore(criteria,property);
       if (match.eligible) { seen.add(key); matches.push(property); }
     };

@@ -17,7 +17,7 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { loadAgentPersona, renderPersonaPrompt } from "../_shared/persona.ts";
 import { enforceOwnerLaws, fetchOwnerBranding } from "../_shared/owner-laws.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("draft-property-share", "2026-12-30a");
+reportDeployed("draft-property-share", "2026-12-30b");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -88,9 +88,9 @@ Deno.serve(async (req) => {
     // A matched property for a buyer: the saved listing (current price and every detail) wins over what the match list carried.
     if (listing_id) {
       const { data: row } = await userClient.from("listings")
-        .select("property_title, asking_price, city, neighborhood, rooms, sqm, floor, parking, elevator, features, attributes, additional_details, long_description, description")
+        .select("property_title, address, asking_price, city, neighborhood, rooms, sqm, floor, parking, elevator, features, attributes, additional_details, long_description, description")
         .eq("id", listing_id).maybeSingle();
-      if (row) property = { ...property, title: row.property_title || property.title, price: row.asking_price ?? property.price, city: row.city || property.city,
+      if (row) property = { ...property, street: String(row.address || property.address || '').replace(/\d+[א-ת]?/g, '').replace(/\s+/g, ' ').trim() || null, title: row.property_title || property.title, price: row.asking_price ?? property.price, city: row.city || property.city,
         neighborhood: row.neighborhood || property.neighborhood, rooms: row.rooms ?? property.rooms, sqm: row.sqm ?? property.sqm, floor: row.floor, parking: row.parking, elevator: row.elevator,
         attributes: { ...(property.attributes ?? {}), ...((row.attributes as object) ?? {}), ...((row.additional_details as object) ?? {}), ...(((row.features as any)?.extras as object) ?? {}) },
         description: row.long_description || row.description || property.description };
@@ -99,7 +99,7 @@ Deno.serve(async (req) => {
     // Load the lead + recent history for personalization
     const { data: lead } = await admin
       .from("leads")
-      .select("id, full_name, city, interest_tag, preferences, lead_stage, loyalty_tier")
+      .select("id, full_name, gender, city, interest_tag, preferences, lead_stage, loyalty_tier")
       .eq("id", lead_id)
       .maybeSingle();
 
@@ -109,6 +109,12 @@ Deno.serve(async (req) => {
       .eq("lead_id", lead_id)
       .order("created_at", { ascending: false })
       .limit(8);
+
+    // The buyer's requirements as the last match search resolved them, and what the client said about properties sent before.
+    const { data: lastJob } = await admin.from("buyer_search_jobs").select("criteria").eq("lead_id", lead_id).order("created_at", { ascending: false }).limit(1).maybeSingle();
+    const { data: sentBefore } = await admin.from("lead_property_sends").select("snapshot, response, response_note").eq("lead_id", lead_id).order("sent_at", { ascending: false }).limit(10);
+    const feedbackLines = (sentBefore || []).filter((s: any) => s.response !== "none" || s.response_note)
+      .map((s: any) => `${s.response === "rejected" ? "rejected" : s.response === "interested" ? "interested" : "no answer"}: ${s.snapshot?.title || s.snapshot?.address || "property"}${s.response_note ? ` (client said: ${String(s.response_note).slice(0, 200)})` : ""}`);
 
     const historySummary = (recentMsgs || [])
       .reverse()
@@ -130,12 +136,14 @@ Deno.serve(async (req) => {
     const buyerMatch = style === "buyer_match";
     const systemPrompt = buyerMatch ? [
       "You are a senior Israeli real-estate broker writing a personal WhatsApp message in Hebrew to ONE buyer client, about one property you found for them.",
-      "The buyer must feel you searched especially for them, not that they got an automatic message.",
+      "Compare the property with the buyer's requirements (card preferences, search criteria and chat) before writing. The buyer must feel you searched especially for them.",
       "Structure, exactly:",
-      "1. One opening line by first name that ties the property to what this buyer is looking for (from their preferences and recent chat), e.g. 'היי הילה, מצאתי דירה במרכז הרצליה שנראית לי מתאימה למה שאת מחפשת.' Address the buyer in the right gender when the name makes it clear; otherwise use plural or neutral wording.",
-      "2. A blank line, then 4 to 7 bullet lines starting with '• ': rooms and size, floor out of total floors, balcony, safe room (ממ״ד), elevator, parking, storage, building type or condition and other real advantages, then 'מחיר מבוקש: X ₪' as the last bullet. Only details present in the data; put first what matters most to this buyer.",
-      "3. A blank line, then one or two sentences of honest professional opinion on why it is worth seeing for this buyer (address a drawback honestly if the data shows one), ending with a question proposing a viewing, e.g. 'מה דעתך שנקבע ביקור?'.",
-      "Hard rules: never invent a fact, price, address or feature; never mention another broker, office, agency, phone or link; no street number; no emojis; no markdown; no signature (it is added after); output only the message.",
+      "1. Open with 'היי' and the buyer's FIRST name only, then one natural sentence: rooms, property type, street name (never a house number), neighborhood and city, and why it can interest THIS buyer in particular (the advantages that match what they asked for). Example: 'היי הילה, מצאתי דירת 5 חדרים ברחוב הבנים במרכז הרצליה, שיכולה לעניין אותך במיוחד בזכות הגודל והחלוקה שלה.' Use the buyer's gender correctly; if unknown, phrase neutrally.",
+      "2. A blank line, then 4 to 6 bullet lines starting with '• ', most relevant to this buyer first: built size in sqm and balcony, floor out of total floors, safe room (ממ״ד), elevator, parking (say 'בטאבו' only if the data says so), master suite, storage, building condition (e.g. תמ״א). Size: use the saved 'Built area' value and call it 'מ״ר בנוי'; if the details also show a different total size, never present it without saying what it includes.",
+      "3. A blank line, then the asking price in words like 'המחיר המבוקש 3.35 מיליון ₪.' and, honestly, every gap from the buyer's requirements (above budget, a different building type, a missing must-have), with a short professional opinion, e.g. 'אומנם מעט מעל התקציב, אבל לדעתי שווה לבדוק אותה.'",
+      "4. A blank line, then a closing: offer to arrange a viewing if it interests them, and if not, ask what did not fit so you can refine the next search. Example: 'מצרף לך תמונות ופרטים. אשמח לתאם ביקור אם היא מעניינת אותך. ואם פחות, אשמח לדעת מה לא התאים לך בדירה, כדי שאוכל לדייק את החיפוש עבורך.'",
+      "If the client rejected earlier properties for a reason, take it into account (mention briefly how this one differs, only if true).",
+      "Hard rules: use only the facts given, never invent a fact, price, address or feature; never mention another broker, office, agency, phone or link; no house number; no emojis; no markdown; no signature (it is added after); output only the message.",
       personaBlock ? "\n" + personaBlock : "",
     ].join("\n") : [
       "You are a senior Israeli real-estate agent writing a WhatsApp message in Hebrew.",
@@ -154,6 +162,7 @@ Deno.serve(async (req) => {
     const userPrompt = [
       `Lead:`,
       `  Name: ${lead?.full_name || "—"}`,
+      `  Gender: ${lead?.gender || "unknown"}`,
       `  City: ${lead?.city || "—"}`,
       `  Interest tag: ${lead?.interest_tag || "—"}`,
       `  Stage: ${lead?.lead_stage || "—"}`,
@@ -167,6 +176,8 @@ Deno.serve(async (req) => {
       `  Size: ${(property.size_sqm ?? property.sqm) ? `${property.size_sqm ?? property.sqm} sqm` : "—"}`,
       `  Features: ${(property.features || []).slice(0, 6).join(", ") || "—"}`,
       ...(buyerMatch ? [
+        `  Street (no number): ${property.street || "—"}`,
+        `  Built area: ${(property.size_sqm ?? property.sqm) ? `${property.size_sqm ?? property.sqm} sqm` : "—"}`,
         `  Neighborhood: ${property.neighborhood || "—"}`,
         `  Floor: ${property.floor ?? (property.attributes?.floor ?? "—")}`,
         `  Parking: ${property.parking ?? "—"}  Elevator: ${property.elevator ?? "—"}`,
@@ -174,6 +185,12 @@ Deno.serve(async (req) => {
       ] : []),
       `  Description: ${(property.description || "").slice(0, 600)}`,
       ``,
+      ...(buyerMatch ? [
+        `Buyer search criteria (JSON): ${JSON.stringify((lastJob as any)?.criteria || {}).slice(0, 1500)}`,
+        `Earlier properties sent and the client's answers:`,
+        feedbackLines.join("\n") || "(none)",
+        ``,
+      ] : []),
       `Recent conversation (oldest → newest):`,
       historySummary || "(no prior messages)",
       ``,

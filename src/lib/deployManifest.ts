@@ -157,7 +157,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'transcribe-audio', rev: '2026-12-24k' },
   { name: 'meta-wa-webhook', rev: '2026-12-30e' },
   { name: 'public-listing-view', rev: '2026-12-30a' },
-  { name: 'draft-property-share', rev: '2026-12-30a' },
+  { name: 'draft-property-share', rev: '2026-12-30b' },
   { name: 'watermark-image', rev: '2026-12-27b' },
   { name: 'mirror-external-image', rev: '2026-12-27a' },
   { name: 'public-listings-board', rev: '2026-12-19a' },

@@ -4,6 +4,8 @@ import { ChevronDown, ThumbsDown, ThumbsUp } from 'lucide-react';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { cn } from '@/lib/utils';
+import { Input } from '@/components/ui/input';
+import { FieldEditActions } from '@/components/ui/field-edit-actions';
 import type { PropertySend } from '@/lib/propertySendHistory';
 
 /** Every property sent to this client, newest first. */
@@ -14,6 +16,19 @@ export function useLeadPropertySends(leadId: string) {
     staleTime: 30000,
     queryFn: async () => ((await (supabase as any).from('lead_property_sends').select('*').eq('lead_id', leadId).order('sent_at', { ascending: false }).limit(500)).data ?? []) as PropertySend[],
   });
+}
+
+/** What the client said about the property: saved on the card and used by the next search and the next message. */
+function FeedbackNote({ send, onSaved }: { send: PropertySend; onSaved: () => void }) {
+  const [value, setValue] = useState(send.response_note ?? '');
+  const save = async () => {
+    const { error } = await (supabase as any).from('lead_property_sends').update({ response_note: value.trim() || null }).eq('id', send.id);
+    if (error) { toast.error('שמירת המשוב נכשלה'); return; }
+    onSaved();
+  };
+  return <FieldEditActions className="mt-1" dirty={value.trim() !== (send.response_note ?? '').trim()} onSave={() => void save()} onCancel={() => setValue(send.response_note ?? '')}>
+    <Input aria-label="מה לא התאים ללקוח" placeholder={send.response === 'rejected' ? 'מה לא התאים?' : 'מה הלקוח אמר?'} className="h-9 text-sm" value={value} onChange={e => setValue(e.target.value)} />
+  </FieldEditActions>;
 }
 
 const when = (iso: string) => new Date(iso).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric', year: '2-digit' });
@@ -42,6 +57,7 @@ export function SentPropertiesHistory({ leadId }: { leadId: string }) {
         <span className="min-w-0 flex-1">
           <span className="block truncate text-sm font-medium">{s.snapshot?.title || s.snapshot?.address || 'נכס'}</span>
           <span className="block text-xs text-muted-foreground">נשלח {when(s.sent_at)}{s.snapshot?.price ? ` · ₪${Number(s.snapshot.price).toLocaleString('he-IL')}` : ''}{s.response === 'interested' ? ' · מעוניין' : s.response === 'rejected' ? ' · נפסל' : ''}</span>
+          {s.response !== 'none' && <FeedbackNote send={s} onSaved={() => void queryClient.invalidateQueries({ queryKey: ['lead-property-sends', leadId] })} />}
         </span>
         <button type="button" aria-pressed={s.response === 'interested'} aria-label="הלקוח מעוניין" title="מעוניין" onClick={() => void answer(s, 'interested')}
           className={cn('inline-flex h-8 w-8 items-center justify-center rounded-full', s.response === 'interested' ? 'bg-success text-success-foreground' : 'text-muted-foreground hover:bg-muted')}><ThumbsUp className="h-4 w-4" /></button>
