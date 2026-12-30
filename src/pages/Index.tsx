@@ -15,6 +15,7 @@ import { DashboardLiveFeed } from '@/components/dashboard/DashboardLiveFeed';
 import { SidebarRitaChat } from '@/components/sidebar/SidebarRitaChat';
 import { TypewriterBanner } from '@/components/public/TypewriterBanner';
 import { DashboardHomeTiles } from '@/components/dashboard/DashboardHomeTiles';
+import { FirstStepsCard } from '@/components/dashboard/FirstStepsCard';
 import { useTasksTotal } from '@/hooks/useTasksTotal';
 import { useCreditWallet } from '@/hooks/useSubscription';
 import {
@@ -348,6 +349,8 @@ const RealEstateDashboard = () => {
           panels={{ tasks: <TaskCubes summary={taskSummary} tours={toursCount.data} newClients={newClients.data} />, chats: <DashboardChatsPanel />, campaigns: <DashboardCampaignsPanel />, credits: <DashboardCreditsPanel />, signatures: <DashboardSignaturesPanel /> }}
         />
       </div>
+      {/* A new account sees its first three steps, until they are done or hidden. */}
+      <FirstStepsCard workspaceId={ownerId} />
       {/* Rotating tips under the buttons and above the activity list, in a thin light frame; X hides it until the next sign in. */}
       <div className="flex min-w-0"><TypewriterBanner brokersOnly={brokersOnly} framed /></div>
 

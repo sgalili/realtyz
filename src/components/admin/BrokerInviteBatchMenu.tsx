@@ -6,6 +6,7 @@ import { useServerFn } from '@tanstack/react-start';
 import { cn } from '@/lib/utils';
 import { inviteFunnelReport } from '@/lib/inviteFunnelReport.functions';
 import { applyFunnelRecommendations } from '@/lib/inviteFunnelApply.functions';
+import { accountReadyCandidates, type AccountReadyCandidate } from '@/lib/accountReadyCandidates.functions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -313,18 +314,22 @@ const readyBanner = (id: string) => (['A', 'B', 'C'] as const)[[...id].reduce((n
 function AccountReadySend() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
-  const cands = useQuery({ queryKey: ['account-ready-candidates'], staleTime: 60_000, queryFn: async () => {
-    const { data, error } = await (supabase as any).rpc('super_admin_account_ready_candidates');
-    if (error) throw error; return (data ?? []) as { broker_id: string; full_name: string | null; last_activity: string }[];
-  } });
+  const fetchCands = useServerFn(accountReadyCandidates);
+  const cands = useQuery({ queryKey: ['account-ready-candidates'], staleTime: 60_000, queryFn: () => fetchCands() });
+  // A clear "כן" is checked by default; any other human reply is shown with its words, for the Super Admin to decide.
+  const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
+  const [checkedOther, setCheckedOther] = useState<Set<string>>(new Set());
+  const isOn = (c: AccountReadyCandidate) => c.real_yes ? !unchecked.has(c.broker_id) : checkedOther.has(c.broker_id);
+  const toggle = (c: AccountReadyCandidate) => (c.real_yes ? setUnchecked : setCheckedOther)(prev => { const n = new Set(prev); if (n.has(c.broker_id)) n.delete(c.broker_id); else n.add(c.broker_id); return n; });
   const variants = useQuery({ queryKey: ['account-ready-variants'], staleTime: 60_000, queryFn: async () => {
     const { data, error } = await (supabase as any).rpc('super_admin_account_ready_variants');
     if (error) throw error; return (data ?? []) as ReadyVariant[];
   } });
   const list = cands.data ?? [];
+  const chosen = list.filter(isOn);
   const send = useMutation({
     mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke('welcome-whatsapp', { body: { action: 'account_ready', broker_ids: list.map(c => c.broker_id) } });
+      const { data, error } = await supabase.functions.invoke('welcome-whatsapp', { body: { action: 'account_ready', broker_ids: chosen.map(c => c.broker_id) } });
       if (error) { const body = await (error as any).context?.json?.().catch(() => null); throw new Error(body?.error === 'template_not_approved' ? 'התבנית עדיין ממתינה לאישור Meta' : 'השליחה נכשלה'); }
       return data as { sent: number; skipped: number };
     },
@@ -337,7 +342,7 @@ function AccountReadySend() {
   return <div className="space-y-1.5">
     <div className="flex items-center justify-between gap-2">
       <p className="text-sm font-semibold">החשבון שלך מוכן</p>
-      {list.length > 0 && <button type="button" className="text-xs font-semibold underline underline-offset-2" onClick={() => setOpen(o => !o)}>{open ? 'סגירה' : `${list.length} אמרו כן ולא נכנסו`}</button>}
+      {list.length > 0 && <button type="button" className="text-xs font-semibold underline underline-offset-2" onClick={() => setOpen(o => !o)}>{open ? 'סגירה' : `${list.filter(c => c.real_yes).length} אמרו כן ולא נכנסו`}</button>}
     </div>
     {rows.length > 0 && <div className="overflow-x-auto"><table className="min-w-full whitespace-nowrap text-xs tabular-nums [&_td]:px-3 [&_th]:px-3">
       <thead><tr className="border-b text-muted-foreground"><th className="py-1.5 text-right font-medium">באנר</th><th className="py-1.5 font-medium">נשלחו</th><th className="py-1.5 font-medium">ענו</th><th className="py-1.5 font-medium">נכנסו</th><th className="py-1.5 font-medium">הסרה</th></tr></thead>
@@ -351,10 +356,14 @@ function AccountReadySend() {
     </table></div>}
     {open && list.length > 0 && <div className="space-y-2">
       <ul className="max-h-48 overflow-y-auto overscroll-contain divide-y rounded-lg border text-xs">
-        {list.map(c => <li key={c.broker_id} className="flex items-center justify-between gap-2 px-2.5 py-1.5"><span className="truncate">{c.full_name || 'ללא שם'}</span><span className="shrink-0 text-muted-foreground">באנר {readyBanner(c.broker_id)}</span></li>)}
+        {list.map(c => <li key={c.broker_id}><label className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5">
+          <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#16a34a]" checked={isOn(c)} onChange={() => toggle(c)} />
+          <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.full_name || 'ללא שם'}</span><span className="block truncate text-muted-foreground">״{c.reply}״</span></span>
+          <span className="shrink-0 text-muted-foreground">באנר {readyBanner(c.broker_id)}</span>
+        </label></li>)}
       </ul>
-      <Button type="button" className="w-full" disabled={send.isPending} onClick={() => send.mutate()} style={{ backgroundColor: '#16a34a', color: '#fff' }}>
-        {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} אישור ושליחה ל {list.length}
+      <Button type="button" className="w-full" disabled={send.isPending || !chosen.length} onClick={() => send.mutate()} style={{ backgroundColor: '#16a34a', color: '#fff' }}>
+        {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} אישור ושליחה ל {chosen.length}
       </Button>
     </div>}
   </div>;
