@@ -105,7 +105,7 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
   const sourceContext = (context.source_context ?? {}) as Record<string, unknown>;
   const already = (sourceContext['info_sent'] ?? {}) as Record<string, string>;
   const fresh = [...new Set(input.items)].filter(item => !already[item]);
-  if (!fresh.length) return { success: true, status: 'sent', message: 'הקישור הזה כבר נשלח בשיחה הזאת ולא נשלח שוב. אמרי שהוא כבר בדרך, שהודעה מהמספר הרשמי מגיעה לפעמים תוך דקה או שתיים, ואל תשלחי שוב.' };
+  if (!fresh.length) return { success: true, status: 'sent', message: `הקישור הזה כבר נשלח בשיחה הזאת ולא נשלח שוב. אמרי במשפט אחד שכבר שלחת, ושאם זה לא מגיע הכול נמצא גם באתר טוֹרָאף${sourceContext['channel'] === 'app_voice' ? ' וגם בצ׳אט של ריטה באפליקציה' : ''}. אל תשלחי שוב.` };
   if (fresh.length !== input.items.length) { input.items = fresh as typeof input.items; message = buildRitaInfoMessage(name, input.items); }
   // An in-app voice call also gets the links in the caller's Rita chat, which works even when Meta holds a WhatsApp message back.
   const inApp = sourceContext['channel'] === 'app_voice' && typeof sourceContext['requested_by'] === 'string' && !!context.workspace_owner_id;
