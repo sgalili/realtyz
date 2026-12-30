@@ -1,3 +1,8 @@
+## Contact list transient deadline December 30
+- [x] Diagnose the reported 25s deadline from live timing logs; reserve more time for list reads by recovering stalled authorization GETs sooner, without replaying RPCs or writes.
+- [x] Add explicit retry to waiting, sent and import-history error views; retain prior successful rows.
+- [x] Focused regression tests passed; deployed the contact handler. Authenticated desktop/mobile loaded live lists with 200 and recovered a simulated 503 with one explicit retry, without page errors or sends. Preview build OK.
+
 ## Contact queue deadline recurrence December 20
 - [x] Added request-local bounded authorization/data transport with one GET recovery only, parent cancellation and unchanged mutation dispatch. Queue errors stop polling, retain explicit refresh and disable batch entry until data recovers.
 - [x] Thirty-five focused tests passed; contact handler deployed, unauthorized read rejected with 401. Signed-in desktop/mobile loaded all 184 queue rows with 200 and verified simulated deadline, disabled batch entry and explicit recovery without page errors, sends or data changes. Build OK; UI changes await publication.

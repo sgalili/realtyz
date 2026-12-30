@@ -10,7 +10,9 @@ export function contactReadFetch(parent: AbortSignal, transport: typeof fetch = 
       const cancel = () => controller.abort();
       parent.addEventListener('abort', cancel, { once: true });
       source?.addEventListener('abort', cancel, { once: true });
-      const timer = setTimeout(cancel, 8000);
+      // Two slow authorization GETs must leave room inside the 25s list deadline.
+      // RPCs and writes retain their original timeout and are never replayed.
+      const timer = setTimeout(cancel, method === 'GET' ? 4000 : 8000);
       try {
         const response = await transport(input, { ...init, signal: controller.signal });
         if (method === 'GET' && attempt === 0 && [502, 503, 504].includes(response.status)) {

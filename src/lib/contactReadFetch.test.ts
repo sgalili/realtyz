@@ -10,7 +10,7 @@ it('recovers a stalled authorization GET once within the contact deadline', asyn
     }))
     .mockResolvedValueOnce(new Response('{}'));
   const work = contactReadFetch(new AbortController().signal, transport)('https://example.test/auth');
-  await vi.advanceTimersByTimeAsync(8000);
+  await vi.advanceTimersByTimeAsync(4000);
   expect((await work).status).toBe(200);
   expect(transport).toHaveBeenCalledTimes(2);
 });
@@ -43,4 +43,35 @@ it('recovers a temporary GET response without treating denied access as success'
   const transport = vi.fn<typeof fetch>().mockResolvedValueOnce(new Response('{}', { status: 503 })).mockResolvedValueOnce(new Response('{}', { status: 403 }));
   expect((await contactReadFetch(new AbortController().signal, transport)('https://example.test/auth')).status).toBe(403);
   expect(transport).toHaveBeenCalledTimes(2);
+});
+it('recovers two sequential stalled authorization reads before the list deadline', async () => {
+  vi.useFakeTimers();
+  const stall: typeof fetch = (_input, init) => new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  });
+  const transport = vi.fn<typeof fetch>().mockImplementationOnce(stall)
+    .mockResolvedValueOnce(new Response('{}')).mockImplementationOnce(stall)
+    .mockResolvedValueOnce(new Response('{}'));
+  const read = contactReadFetch(new AbortController().signal, transport);
+  const started = Date.now();
+  const work = (async () => {
+    await read('https://example.test/auth');
+    return read('https://example.test/role');
+  })();
+  await vi.advanceTimersByTimeAsync(8000);
+  expect((await work).status).toBe(200);
+  expect(Date.now() - started).toBe(8000);
+  expect(transport).toHaveBeenCalledTimes(4);
+});
+it('keeps the eight-second RPC budget without replaying the POST', async () => {
+  vi.useFakeTimers();
+  const transport = vi.fn<typeof fetch>().mockImplementation((_input, init) => new Promise((_resolve, reject) => {
+    init?.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
+  }));
+  const work = contactReadFetch(new AbortController().signal, transport)('https://example.test/rpc', { method: 'POST' }).catch(error => error);
+  await vi.advanceTimersByTimeAsync(7999);
+  expect(transport.mock.calls[0]?.[1]?.signal?.aborted).toBe(false);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(await work).toMatchObject({ name: 'AbortError' });
+  expect(transport).toHaveBeenCalledTimes(1);
 });

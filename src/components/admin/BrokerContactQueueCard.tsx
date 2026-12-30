@@ -55,6 +55,10 @@ async function invoke<T>(fn: string, body: Record<string, unknown>): Promise<T> 
   return brokerWhatsAppRequest<T>(fn, body);
 }
 
+function ContactReadError({ error, retry }: { error: unknown; retry: () => void }) {
+  return <div className="space-y-2"><p role="alert" className="text-base text-destructive">{brokerUserError(error)}</p><Button variant="outline" onClick={retry}>ניסיון נוסף</Button></div>;
+}
+
 const DEFAULT_SUBJECT = (first: string) => first ? `היי ${first}, פרטים על המערכת לניהול נכסים ולידים` : 'פרטים על המערכת לניהול נכסים ולידים';
 const DEFAULT_EMAIL = (name: string) => firstContactBody('email').replace('{brokerName}', name);
 
@@ -399,7 +403,7 @@ function SendHistory({ search, active = true }: { search: ImportSearch; active?:
       </TabsList></Tabs>
       {group === 'broker' && <BrokerScannerPanel prioritySort={prioritySort} onPrioritySort={() => setPrioritySort(nextDiscoverySort)} />}
     </div>
-    {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : shown.length === 0 ? <p className="text-base text-muted-foreground">אין שליחות בלשונית זו.</p> :
+    {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <ContactReadError error={q.error} retry={() => void q.refetch()} /> : shown.length === 0 ? <p className="text-base text-muted-foreground">אין שליחות בלשונית זו.</p> :
       <ul className="space-y-3">{shown.slice(0, visibleCount).map(b => { const thread = threads.filter(t => t.user_id === b.user_id); const isOpen = openKey === b.user_id;
         const latest = thread[0];
         const steps = invitationTimeline(b, thread, (events.data ?? []).filter(e => e.broker_id === b.user_id));
@@ -483,7 +487,7 @@ export function ImportHistory({ search = emptyImportSearch, active = true }: { s
   useEffect(() => { if (active) selection?.reportVisible(ownersKey ? ownersKey.split(',') : []); }, [ownersKey, active]); // eslint-disable-line react-hooks/exhaustive-deps
   const kindTabs = <Tabs value={kind} onValueChange={v => setKind(v as 'broker' | 'developer')} dir="rtl" className="mb-3"><TabsList secondary className="grid w-full grid-cols-2"><TabsTrigger value="broker">מתווכים ({allImports.filter(i => i.kind === 'broker' && !isRemoved(i)).length})</TabsTrigger><TabsTrigger value="developer">יזמים ({allImports.filter(i => i.kind === 'developer' && !isRemoved(i)).length})</TabsTrigger></TabsList></Tabs>;
   if (q.isLoading) return <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />;
-  if (q.isError && !q.data) return <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p>;
+  if (q.isError && !q.data) return <ContactReadError error={q.error} retry={() => void q.refetch()} />;
   if (!items.length) return <div>{kindTabs}<p className="text-base text-muted-foreground">אין יבואים בלשונית זו.</p></div>;
   return <div>{kindTabs}<div className="overflow-x-auto rounded-xl border border-border/70">
     <table className="w-full min-w-[380px] text-right text-sm">
@@ -542,7 +546,7 @@ function PendingInvitations({ search, active = true }: { search: ImportSearch; a
       </TabsList></Tabs>
       {group === 'broker' && <BrokerScannerPanel filter={pendingFilter} onFilterChange={value => { if (!isReplyModeFilter(value) && !isDeliveryFilter(value) && !isReplySignalFilter(value)) setPendingFilter(value); }} filterCounts={counts} totalCount={filtered.length} />}
     </div>
-    {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <p role="alert" className="text-base text-destructive">{brokerUserError(q.error)}</p> : brokers.length === 0 ? <p className="text-base text-muted-foreground">אין חשבונות שממתינים להזמנה ראשונה.</p> :
+    {q.isLoading ? <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" /> : q.isError && !q.data ? <ContactReadError error={q.error} retry={() => void q.refetch()} /> : brokers.length === 0 ? <p className="text-base text-muted-foreground">אין חשבונות שממתינים להזמנה ראשונה.</p> :
       <ul className="space-y-3">{brokers.slice(0, visibleCount).map(b => <BrokerRow key={b.user_id} b={b} marketing={marketing.data?.get(b.user_id)} />)}</ul>}
     {visibleCount < brokers.length && <div className="flex justify-center"><Button variant="outline" onClick={() => setVisibleCount(count => count + 100)}>הצגת עוד ({brokers.length - visibleCount})</Button></div>}
   </div>;

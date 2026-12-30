@@ -140,3 +140,24 @@ it.each(['pending','sends'] as const)('keeps the same broker row mounted when th
   await act(async()=>{client.getQueryCache().find({queryKey:key})?.setState({status:'error',error:new TypeError('connection reset')});});
   expect(client.getQueryData(key)).toBe(data);expect(screen.getByText(account.full_name)).toBeVisible();
 });
+it.each(['pending', 'sends'] as const)('recovers the %s list only after explicit retry of an exhausted deadline', async view => {
+  sessionStorage.clear();
+  let failed = true;
+  state.invoke.mockImplementation((_name, { body }) => {
+    if (body.action === 'list' && (body.scope === 'sent') === (view === 'sends')) {
+      return Promise.resolve(failed
+        ? { data: { error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }, error: null }
+        : { data: { brokers: [account] }, error: null });
+    }
+    return Promise.resolve({ data: { items: [], brokers: [], job: null }, error: null });
+  });
+  render(<MemoryRouter><QueryClientProvider client={new QueryClient({ defaultOptions: { queries: { retry: false } } })}><BrokerContactQueueCard view={view} /></QueryClientProvider></MemoryRouter>);
+  expect(await screen.findByRole('alert')).toHaveTextContent('הטעינה ארכה יותר מהצפוי');
+  const listCalls = () => state.invoke.mock.calls.filter(([, options]) => options.body.action === 'list' && (options.body.scope === 'sent') === (view === 'sends'));
+  expect(listCalls()).toHaveLength(1);
+  failed = false;
+  fireEvent.click(screen.getByRole('button', { name: 'ניסיון נוסף' }));
+  expect(await screen.findByText(account.full_name)).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(listCalls()).toHaveLength(2);
+});
