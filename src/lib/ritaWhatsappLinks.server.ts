@@ -49,6 +49,7 @@ export const RITA_INFO_ITEMS = {
   signup: { label: 'כניסה והרשמה', url: 'https://toraff.co.il/auth' },
   faq: { label: 'שאלות ותשובות', url: 'https://toraff.co.il/faq' },
   home: { label: 'האתר של TORAFF', url: 'https://toraff.co.il' },
+  wallet: { label: 'הארנק שלך', url: 'https://toraff.co.il/wallet' },
 } as const;
 export type RitaInfoItem = keyof typeof RITA_INFO_ITEMS;
 
@@ -56,7 +57,9 @@ export const ritaWhatsappInfoSchema = z.object({
   rita_call_context_id: z.string().uuid(),
   lead_phone: z.string().min(7).max(40),
   first_name: z.string().trim().max(80).optional(),
-  items: z.array(z.enum(['pricing', 'signup', 'faq', 'home'])).min(1).max(4),
+  items: z.array(z.enum(['pricing', 'signup', 'faq', 'home', 'wallet'])).min(1).max(5),
+  /** chat: only into the caller's Rita chat in the app (in-app voice talks), no WhatsApp. */
+  deliver: z.enum(['whatsapp', 'chat']).optional(),
 }).strict();
 
 export const RITA_INFO_TEMPLATE = 'toraff_rita_checkin_v1';
@@ -104,17 +107,24 @@ export async function sendRitaWhatsappInfo(admin: RitaAdmin, raw: unknown) {
   // One send per link per call: a "not arrived yet" is a delivery delay, so a repeat request never sends it twice.
   const sourceContext = (context.source_context ?? {}) as Record<string, unknown>;
   const already = (sourceContext['info_sent'] ?? {}) as Record<string, string>;
+  const inApp = sourceContext['channel'] === 'app_voice' && typeof sourceContext['requested_by'] === 'string' && !!context.workspace_owner_id;
+  const putInChat = async (items: RitaInfoItem[]) => {
+    const chatText = ['הנה מה שביקשת בשיחה:', '', ...items.flatMap(key => [`${RITA_INFO_ITEMS[key].label}:`, RITA_INFO_ITEMS[key].url, ''])].join('\n').trim();
+    const threadId = typeof sourceContext['thread_id'] === 'string' ? sourceContext['thread_id'] : null;
+    await (admin as any).from('ai_drawer_history').insert({ user_id: sourceContext['requested_by'], workspace_owner_id: context.workspace_owner_id, role: 'assistant', content: chatText,
+      payload: { source: 'voice_info', channel: 'voice', rita_call_context_id: input.rita_call_context_id }, ...(threadId ? { thread_id: threadId } : {}) });
+  };
+  // Asked for the link "here in the chat": it goes only into the app chat, as a tappable link, every time it is asked.
+  if (input.deliver === 'chat') {
+    if (!inApp) return { success: false, status: 'failed', message: 'אין צ׳אט פתוח בשיחה הזאת. הציעי לשלוח בוואטסאפ במקום, ואל תגידי שנשלח.' };
+    await putInChat([...new Set(input.items)]);
+    return { success: true, status: 'in_app', message: 'הקישור מופיע עכשיו בצ׳אט של ריטה באפליקציה, כקישור שאפשר ללחוץ עליו. אמרי זאת במשפט אחד ואל תקריאי את הכתובת.' };
+  }
   const fresh = [...new Set(input.items)].filter(item => !already[item]);
   if (!fresh.length) return { success: true, status: 'sent', message: `הקישור הזה כבר נשלח בשיחה הזאת ולא נשלח שוב. אמרי במשפט אחד שכבר שלחת, ושאם זה לא מגיע הכול נמצא גם באתר טוֹרָאף${sourceContext['channel'] === 'app_voice' ? ' וגם בצ׳אט של ריטה באפליקציה' : ''}. אל תשלחי שוב.` };
   if (fresh.length !== input.items.length) { input.items = fresh as typeof input.items; message = buildRitaInfoMessage(name, input.items); }
   // An in-app voice call also gets the links in the caller's Rita chat, which works even when Meta holds a WhatsApp message back.
-  const inApp = sourceContext['channel'] === 'app_voice' && typeof sourceContext['requested_by'] === 'string' && !!context.workspace_owner_id;
-  if (inApp) {
-    const chatText = ['הנה מה שביקשת בשיחה:', '', ...input.items.flatMap(key => [`${RITA_INFO_ITEMS[key].label}:`, RITA_INFO_ITEMS[key].url, ''])].join('\n').trim();
-    const threadId = typeof sourceContext['thread_id'] === 'string' ? sourceContext['thread_id'] : null;
-    await (admin as any).from('ai_drawer_history').insert({ user_id: sourceContext['requested_by'], workspace_owner_id: context.workspace_owner_id, role: 'assistant', content: chatText,
-      payload: { source: 'voice_info', channel: 'voice', rita_call_context_id: input.rita_call_context_id }, ...(threadId ? { thread_id: threadId } : {}) });
-  }
+  if (inApp) await putInChat(input.items);
   const inAppLine = inApp ? ' הקישור מופיע עכשיו גם בצ׳אט של ריטה באפליקציה, אמרי זאת.' : '';
   const free = await send({ message });
   const sent = free.ok ? free : await send({ template_id: RITA_INFO_TEMPLATE, template_language: 'he', template_components: [{ type: 'body', parameters: [
