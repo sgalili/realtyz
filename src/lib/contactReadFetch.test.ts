@@ -2,6 +2,30 @@ import { afterEach, expect, it, vi } from 'vitest';
 import { contactReadFetch } from '../../supabase/functions/_shared/contactReadFetch';
 
 afterEach(() => vi.useRealTimers());
+it('recovers a cancelled database GET once and returns the saved queue', async () => {
+  const transport = vi.fn<typeof fetch>()
+    .mockResolvedValueOnce(new Response(JSON.stringify({ code: '57014' }), { status: 500 }))
+    .mockResolvedValueOnce(new Response(JSON.stringify([{ id: 'saved' }])));
+  const response = await contactReadFetch(new AbortController().signal, transport)('https://example.test/rest/v1/broker_invite_queue');
+  expect(await response.json()).toEqual([{ id: 'saved' }]);
+  expect(transport).toHaveBeenCalledTimes(2);
+});
+it.each(['42501', '42703', '42P01'])('does not replay permanent database GET error %s', async code => {
+  const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code }), { status: 500 }));
+  const response = await contactReadFetch(new AbortController().signal, transport)('https://example.test/rest/v1/broker_invite_queue');
+  expect(await response.json()).toEqual({ code });
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+it('does not replay a cancelled database write', async () => {
+  const transport = vi.fn<typeof fetch>().mockResolvedValue(new Response(JSON.stringify({ code: '57014' }), { status: 500 }));
+  expect((await contactReadFetch(new AbortController().signal, transport)('https://example.test/rest/v1/broker_invite_queue', { method: 'POST' })).status).toBe(500);
+  expect(transport).toHaveBeenCalledTimes(1);
+});
+it('stops after the second cancelled database read', async () => {
+  const transport = vi.fn<typeof fetch>().mockImplementation(async () => new Response(JSON.stringify({ code: '57014' }), { status: 500 }));
+  expect((await contactReadFetch(new AbortController().signal, transport)('https://example.test/rest/v1/broker_invite_queue')).status).toBe(500);
+  expect(transport).toHaveBeenCalledTimes(2);
+});
 it('recovers a stalled authorization GET once within the contact deadline', async () => {
   vi.useFakeTimers();
   const transport = vi.fn<typeof fetch>()

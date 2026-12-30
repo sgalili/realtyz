@@ -13,7 +13,7 @@ import { contactReadFetch } from '../_shared/contactReadFetch.ts';
 import { eligibleInviteIds, assignWindows } from '../_shared/brokerInviteSchedule.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
 
-reportDeployed('admin-broker-contact', '2026-12-30a');
+reportDeployed('admin-broker-contact', '2026-12-30b');
 const SEND_NOW = '2000-01-01T00:00:00.000Z';
 
 const schema = z.discriminatedUnion('action', [
@@ -208,8 +208,11 @@ const handleRequest = async (req: Request, signal?: AbortSignal): Promise<Respon
     const items = await readAllRows<any>((from, to) => {
       const query = admin.from('broker_invite_queue').select('id,broker_id,channel,batch_id,status,error,created_at,updated_at,send_after').order('created_at', { ascending: true }).order('id').range(from, to);
       return signal ? query.abortSignal(signal) : query;
-    }).catch(() => null);
-    if (!items) return json({ error: 'קריאת התור נכשלה' }, 503);
+    }).catch(error => {
+      console.error('[admin-broker-contact] queue read failed', { code: error?.code ?? error?.name ?? 'unknown', elapsed_ms: Date.now() - readStarted });
+      return null;
+    });
+    if (!items) return json({ error: 'קריאת התור נכשלה. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_queue_unavailable' }, 503);
     return json({ items });
   }
   if (input.action === 'queue_mark') {

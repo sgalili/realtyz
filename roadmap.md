@@ -1,3 +1,7 @@
+## Contact queue read failure December 30
+- [x] Recover a transient cancelled database GET once; preserve permanent failures, authorization and no mutation retries. Log the queue failure code without private data.
+- [x] Forty-nine focused tests passed; contact handler deployed. Signed-in desktop/mobile loaded all 880 live queue rows and recovered a simulated 503 only after explicit retry, without page errors or sends. Preview build OK.
+
 ## Broker email authorization December 30
 - [x] Confirm missing Authorization in email summary and sibling broker requests; explicitly attach the current session in all invitation entry points without retrying sends.
 - [x] Thirty authenticated request tests and fourteen contact card tests passed; signed-in desktop/mobile live email summaries returned 200 with the explicit bearer. No emails sent; preview build OK.

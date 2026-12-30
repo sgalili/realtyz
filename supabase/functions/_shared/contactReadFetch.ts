@@ -15,7 +15,10 @@ export function contactReadFetch(parent: AbortSignal, transport: typeof fetch = 
       const timer = setTimeout(cancel, method === 'GET' ? 4000 : 8000);
       try {
         const response = await transport(input, { ...init, signal: controller.signal });
-        if (method === 'GET' && attempt === 0 && [502, 503, 504].includes(response.status)) {
+        // Postgres query cancellation is transient, but other database errors must remain visible.
+        const cancelledRead = method === 'GET' && attempt === 0 && response.status === 500
+          && await response.clone().json().then(body => body?.code === '57014').catch(() => false);
+        if (method === 'GET' && attempt === 0 && ([502, 503, 504].includes(response.status) || cancelledRead)) {
           await response.body?.cancel();
           continue;
         }
