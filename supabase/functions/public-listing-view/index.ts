@@ -7,7 +7,7 @@ import { publicDeveloperDetails } from '../_shared/publicDeveloperDetails.ts';
 import { publicPricing, boardPublisherName, publisherDisplayKind, privatePublisherAvatar } from '../_shared/publicListingVisibility.ts';
 import { advertiserText, affiliatedOffice } from '../_shared/advertiserIdentity.ts';
 import { reportDeployed } from '../_shared/deployMark.ts';
-reportDeployed('public-listing-view', '2026-12-27a');
+reportDeployed('public-listing-view', '2026-12-30a');
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
@@ -199,7 +199,9 @@ Deno.serve(async (req) => {
       }
     }
     const attributionFor = (row: Record<string, any>) => {
-      if (!row.source || row.source === "manual") {
+      // An ad a broker imported (Yad2 etc.) shows that broker: the original advertiser's name, photo and logo are never shown.
+      const importedByBroker = (ownerRoles ?? []).some((item: any) => ["agent", "managing_broker", "lead_agent", "junior_agent"].includes(item.role));
+      if (!row.source || row.source === "manual" || importedByBroker) {
         const kind = publisherDisplayKind(row.features?.publisher_type ?? row.source_metadata?.publisher_kind, (ownerRoles ?? []).map(item => item.role));
         return { ...ownAttribution, publisher_kind: kind, broker_name: boardPublisherName(ownAttribution.broker_name ?? row.features?.contact_name, kind) };
       }

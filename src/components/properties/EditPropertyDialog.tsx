@@ -348,16 +348,16 @@ export function EditPropertyDialog({ property, open, onOpenChange, onSaved, inli
                      <Button
                       type="button"
                        variant="destructive" size="icon"
-                      onClick={() => setPhotos((prev) => prev.filter((u) => u !== url))}
+                      data-photo-action onClick={() => { setPhotos((prev) => prev.filter((u) => u !== url)); setDirty(true); }}
                        className="absolute top-1 left-1 h-6 w-6 rounded-full"
                        aria-label={`הסר תמונה ${i + 1}`}
                     >
                       <X className="h-3 w-3" />
                      </Button>
                      <div className="flex items-center justify-between gap-1 pt-1">
-                       <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={i === 0 || submitting} onClick={() => movePhoto(url, -1)} aria-label={`העבר תמונה ${i + 1} ימינה`} title="העבר ימינה"><ArrowRight className="h-3.5 w-3.5" /></Button>
+                       <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={i === 0 || submitting} data-photo-action onClick={() => { movePhoto(url, -1); setDirty(true); }} aria-label={`העבר תמונה ${i + 1} ימינה`} title="העבר ימינה"><ArrowRight className="h-3.5 w-3.5" /></Button>
                        <span className="text-xs text-muted-foreground tabular-nums">{i + 1}</span>
-                       <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={i === visiblePhotos.length - 1 || submitting} onClick={() => movePhoto(url, 1)} aria-label={`העבר תמונה ${i + 1} שמאלה`} title="העבר שמאלה"><ArrowLeft className="h-3.5 w-3.5" /></Button>
+                       <Button type="button" variant="ghost" size="icon" className="h-7 w-7 shrink-0" disabled={i === visiblePhotos.length - 1 || submitting} data-photo-action onClick={() => { movePhoto(url, 1); setDirty(true); }} aria-label={`העבר תמונה ${i + 1} שמאלה`} title="העבר שמאלה"><ArrowLeft className="h-3.5 w-3.5" /></Button>
                      </div>
                   </div>
                 ))}
