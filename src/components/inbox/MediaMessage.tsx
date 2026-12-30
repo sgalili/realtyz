@@ -185,6 +185,10 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
     if (!el) return;
     if (el.paused) {
       setLoading(true);
+      // Never play silently: a muted or zero-volume element (or one left at the end) still moves the bar.
+      el.muted = false;
+      el.volume = 1;
+      if (el.ended) el.currentTime = 0;
       void el
         .play()
         .then(() => setPlaying(true))
@@ -251,7 +255,7 @@ export function MediaMessage({ media }: { media: ChatMedia }) {
         <audio
           ref={ref as React.RefObject<HTMLAudioElement>}
           src={src}
-          preload="metadata"
+          preload="auto"
           className="hidden"
           onTimeUpdate={(e) => {
             const el = e.currentTarget;
