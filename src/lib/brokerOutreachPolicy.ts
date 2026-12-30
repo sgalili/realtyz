@@ -213,6 +213,21 @@ export function brokerQuickAccessText(firstName: string, gender: string | null, 
   return stripHebrewNiqqud(`מעולה${name ? ` ${name}` : ''}! 🎉\n${ready}\nהכול חינם: בלי מנוי, בלי התחייבות ובלי כרטיס אשראי.\nלחיצה אחת ${female ? 'ואת' : 'ואתה'} בפנים 👇`);
 }
 
+/** A first reply that asks "what?" or "who is this?" is confusion, not a yes. */
+export function isConfusedBrokerReply(text: string): boolean {
+  const t = String(text ?? '').trim().replace(/[.!\s]+$/u, '');
+  if (!t || t.length > 40) return false;
+  return /^(מה|מי|מי זה|מה זה|מי את|מי אתה|מי אתם|מה הקשר|לא הבנתי|למה|על מה|מאיפה|איך השגת|מה העניין|מה רצית)(\s|\?|$)/u.test(t) || /^[^\s]{1,6}\?+$/u.test(t);
+}
+
+/** The answer to that confusion: who is writing and what is ready, then the same account button. No "great!". */
+export function brokerQuickAccessExplainText(firstName: string, gender: string | null, draftCount: number) {
+  const female = normalizeRitaGender(gender) === 'female';
+  const name = firstOf(firstName);
+  const ready = draftCount > 0 ? (draftCount === 1 ? 'פתחתי לך חשבון, והנכס שלך מיד 2 כבר מחכה בו.' : `פתחתי לך חשבון, ו${draftCount} הנכסים שלך מיד 2 כבר מחכים בו.`) : 'פתחתי לך חשבון, והוא כבר מוכן ומחכה לך.';
+  return stripHebrewNiqqud(`היי${name ? ` ${name}` : ''} 🙂 אני ריטה, העוזרת הדיגיטלית של TORAFF, מערכת עבודה למתווכים.\n${ready}\nהכול חינם: בלי מנוי ובלי כרטיס אשראי.\nלכניסה לחשבון ${female ? 'לחצי' : 'לחץ'} כאן 👇`);
+}
+
 /** "Maybe another time": one friendly answer that takes the cost worry off the table, never more. */
 export function brokerMaybeLaterText(firstName: string, gender: string | null, draftCount: number) {
   const female = normalizeRitaGender(gender) === 'female';
