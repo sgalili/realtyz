@@ -34,7 +34,7 @@ import { WEB_UNLOCKER_ZONE, unlockerRequestOptions, rotationDiagnostics } from '
 import { IMPORT_DISCOVERY_BUDGET_MS } from '../_shared/importScanPolicy.ts';
 import { BUYER_FEED_BUDGET_MS, shouldEnrichSearchGallery } from '../_shared/buyerSearchPolicy.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
-reportDeployed("yad2-unlocker", "2026-12-22b");
+reportDeployed("yad2-unlocker", "2026-12-30a");
 const paceProvider = createProviderPacer();
 let providerRateLimit: ProviderRateLimitError | null = null;
 
@@ -1856,6 +1856,8 @@ async function traceGalleryPublisher(row: Scraped): Promise<void> {
     const verdict = await classifyListingMedia(row.photos[0], names.filter(Boolean).join(" / "), apiKey);
     if (!verdict) return;
     row.publisher = { ...publisher, gallery_logo_checked: true };
+    // A portrait of the original advertiser (broker or owner) is never imported into the gallery.
+    if (verdict.person && !verdict.logo) { row.photos = row.photos.slice(1); return; }
     if (verdict.logo && verdict.publisher_logo && !verdict.person && matchesAdvertiser(verdict.branding_name, names)) {
       Object.assign(row.publisher, {
         office_logo_url: row.photos[0], office_logo_source_url: row.photos[0],
