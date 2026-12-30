@@ -1,7 +1,10 @@
 import { PersonalWhatsAppGate } from '@/components/profile/PersonalWhatsAppGate';
 import { getPersonalWaProfile } from '@/lib/personalWhatsAppSetup.functions';
 import { sendViaOfficialWaba } from '@/lib/officialWa';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { Textarea } from '@/components/ui/textarea';
+import { sendRecord } from '@/lib/propertySendHistory';
+import type { BuyerProperty } from '@/lib/buyerMatching';
 import { useQuery } from '@tanstack/react-query';
 import { useServerFn } from '@tanstack/react-start';
 import { Loader2, Send } from 'lucide-react';
@@ -108,14 +111,41 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
   const windowOpen = !!serviceWindow.data;
   const brokerFirst = String((user?.user_metadata as { full_name?: string } | undefined)?.full_name ?? '').trim().split(/\s+/)[0] || 'המתווך';
 
+  // A client from the cards: Rita writes the message for this buyer (saved property details against the buyer's requirements, honest gaps, a viewing or feedback question). The broker edits it; the TORAFF link is added at the end.
+  const single = prepared.length === 1 ? prepared[0] : null;
+  const asBuyerProperty = (p: PreparedPropertyShare): BuyerProperty => ({ id: p.r.localId ?? p.r.key, source: p.r.localId ? 'crm' : String(p.r.source), title: p.r.title, address: p.r.address, city: p.r.city,
+    neighborhood: p.r.neighborhood ?? null, price: p.r.price, rooms: p.r.rooms, sqm: p.r.size_sqm, property_type: p.r.property_type, deal_type: p.r.listing_type, photos: p.r.photos ?? [], url: p.r.url,
+    attributes: (p.r.raw?.attributes as Record<string, unknown>) ?? {}, description: p.r.description ?? null, last_seen_at: null } as unknown as BuyerProperty);
+  const [draft, setDraft] = useState<string | null>(null);
+  const [drafting, setDrafting] = useState(false);
+  const leadId = lead.data?.id ?? null;
+  useEffect(() => {
+    setDraft(null);
+    if (!leadId || !single) return;
+    let cancelled = false;
+    setDrafting(true);
+    const r = single.r;
+    void supabase.functions.invoke('draft-property-share', { body: { lead_id: leadId, style: 'buyer_match', listing_id: r.localId ?? undefined,
+      property: { title: r.title, price: r.price, city: r.city, neighborhood: r.neighborhood, address: r.address, rooms: r.rooms, sqm: r.size_sqm, floor: r.floor, attributes: r.raw?.attributes, description: r.description } } })
+      .then(({ data }) => { if (!cancelled && typeof data?.draft === 'string' && data.draft.trim()) setDraft(data.draft.trim()); })
+      .catch(() => undefined)
+      .finally(() => { if (!cancelled) setDrafting(false); });
+    return () => { cancelled = true; };
+  }, [leadId, single?.url]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const personalText = useMemo(() => {
     if (!prepared.length) return '';
+    if (draft && single) {
+      const lines = draft.split('\n');
+      const withRita = (channel === 'official' ? 'rita' : identity) === 'rita' ? [lines[0], `כאן ריטה, העוזרת הדיגיטלית של ${brokerFirst}.`, ...lines.slice(1)] : lines;
+      return `${withRita.join('\n')}\n\n${single.url}`;
+    }
     const name = recipientName.trim() || null;
     const base = prepared.length === 1 ? buildPropertyShareMessage(prepared[0].r, prepared[0].url, name) : buildMultiPropertyShareMessage(prepared, name);
     if ((channel === 'official' ? 'rita' : identity) !== 'rita') return base;
     const [first, ...rest] = base.split('\n');
     return [first, `כאן ריטה, העוזרת הדיגיטלית של ${brokerFirst}.`, ...rest].join('\n').replace('שאני חושב ש', 'ש');
-  }, [prepared, recipientName, identity, brokerFirst, channel]);
+  }, [prepared, recipientName, identity, brokerFirst, channel, draft, single]);
   const officialFree = channel === 'official' && windowOpen;
   const text = channel === 'official' ? (officialFree ? personalText : officialPreview ?? '') : personalText;
   const attachments: ChatPreviewAttachment[] = prepared.map(p => ({
@@ -125,7 +155,7 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
     domain: (() => { try { return new URL(p.url).host; } catch { return 'toraff.co.il'; } })(),
   }));
   const phoneOk = !!personalWaContactId(recipientPhone);
-  const blocked = preparing || !text || !phoneOk || (channel === 'official' && !officialFree && !!officialUnavailable);
+  const blocked = preparing || drafting || !text || !phoneOk || (channel === 'official' && !officialFree && !!officialUnavailable);
 
   /** The conversation continues as chosen: saved on the client card (mode and name) when the client exists. */
   async function applyFollowup() {
@@ -153,6 +183,8 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
         window.open(waMeLink(recipientPhone, personalText), '_blank', 'noopener,noreferrer');
       }
       await applyFollowup().catch(() => undefined);
+      // Kept on the client card: when, what it looked like, and later the client's answer, so the buyer search skips it.
+      if (leadId && workspace) await (supabase as any).from('lead_property_sends').insert(prepared.map(p => ({ workspace_owner_id: workspace, lead_id: leadId, ...sendRecord(asBuyerProperty(p), p.r.localId) }))).then(() => undefined, () => undefined);
       setConfirming(false);
       onDone();
     } catch (error) {
@@ -191,8 +223,9 @@ export function WhatsAppShareComposer({ prepared, preparing, recipientName, reci
 
     <section className="space-y-1.5">
       <h3 className="text-sm font-bold">תצוגה מקדימה</h3>
-      {preparing
-        ? <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />מכינה את ההודעה…</div>
+      {draft && (channel !== 'official' || officialFree) ? <Textarea aria-label="נוסח ההודעה" dir="rtl" rows={9} className="text-base leading-6" value={draft} onChange={e => setDraft(e.target.value)} /> : null}
+      {preparing || drafting
+        ? <div role="status" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />{drafting ? 'ריטה מתאימה את הנוסח ללקוח…' : 'מכינה את ההודעה…'}</div>
         : channel === 'official' && !officialFree && officialUnavailable
           ? <p role="alert" className="text-sm text-destructive">{officialUnavailable}</p>
           : <WhatsAppChatPreview contactName={contactName} contactAvatar={contactAvatar} text={text} attachments={attachments} />}

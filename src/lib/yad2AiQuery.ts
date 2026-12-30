@@ -43,6 +43,8 @@ export function buildYad2AiQuery(criteria: Record<string, unknown>, originalText
   }
   if (text(criteria['view_type'])) parts.push(`נוף ${text(criteria['view_type'])}`);
   if (text(criteria['move_in_date'])) parts.push(`כניסה ${text(criteria['move_in_date'])}`);
+  // Why the client turned down properties sent before, so the next search avoids the same misses.
+  if (text(criteria['client_feedback'])) parts.push(`הלקוח פסל בעבר: ${text(criteria['client_feedback']).slice(0, 300)}`);
   const proximity = Array.isArray(criteria['proximity']) ? criteria['proximity'].map(text).filter(Boolean) : [];
   if (proximity.length) parts.push(`קרוב ל${proximity.join(', ')}`);
   const requirements = Array.isArray(criteria['requirements']) ? criteria['requirements'].map(text).filter(Boolean) : [text(criteria['requirements'])].filter(Boolean);
