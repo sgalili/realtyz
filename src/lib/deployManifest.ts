@@ -132,6 +132,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261229200000_personal_wa_inbound_to_inbox', what: 'וואטסאפ אישי: הודעות נכנסות מופיעות בצ׳אט הלקוח, כולל השלמה ל30 יום' },
   { name: '20261229210000_card_note_and_block', what: 'כרטיסי מטלות ולקוחות: הערה בכתב וחסימה מפניות ריטה' },
   { name: '20261229220000_personal_wa_media_to_inbox', what: 'תמונות, סרטונים וקבצים מוואטסאפ אישי מופיעים בצ׳אט הלקוח' },
+  { name: '20261230100000_wallet_on_new_profile', what: 'כל חשבון חדש, גם מייבוא, נוצר מיד עם ארנק: 20 קרדיטי מתנה ו־5 יומיים' },
   { name: '20261228130000_personal_wa_media_mov', what: 'סרטוני אייפון (MOV) בקמפיין וואטסאפ אישי' },
   { name: '20261228120000_personal_wa_group_lists', what: 'רשימות קבוצות וואטסאפ שמורות לקמפיינים' },
   { name: '20261228110000_personal_wa_media_100mb', what: 'קבצים מצורפים לקמפיין וואטסאפ אישי עד 100MB' },
