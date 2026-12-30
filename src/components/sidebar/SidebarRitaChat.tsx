@@ -354,7 +354,6 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       {closed ? (
         /* Closed: the handle on the footer's divider line, then the open text field with Rita's face, dictation and the voice call. */
         <>
-        {(voice.state !== 'idle') && <div className="space-y-1.5 pb-1 pt-3">{inlineBars}</div>}
         <div className="relative h-1">
           <div
             role="separator"
@@ -368,6 +367,8 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
             <DragGrip />
           </div>
         </div>
+        {/* During a voice talk its panel sits under the handle, so the handle stays on the divider line above it. */}
+        {(voice.state !== 'idle') && <div className="space-y-1.5 pb-1 pt-3">{inlineBars}</div>}
         {composerForm}
         </>
       ) : <>

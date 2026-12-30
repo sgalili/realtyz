@@ -64,6 +64,17 @@ export async function startRitaAppVoiceSession(args: { admin: RitaAdmin; userCli
   if (input.thread_id) history = history.eq('thread_id' as never, input.thread_id as never);
   const { data: recent } = await history.order('created_at', { ascending: false }).limit(10);
 
+  // The two AI call prices go into the call itself, from the live price list, so Rita never mixes them up or guesses.
+  const [{ data: callPrices }, { data: conv }] = await Promise.all([
+    (admin as any).from('action_pricing').select('action_key,price_agorot').in('action_key', ['ai_call_minute', 'ai_voice_app_minute']),
+    (admin as any).from('credit_conversion_settings').select('credits_per_ils').eq('id', true).maybeSingle(),
+  ]);
+  const perIls = Number((conv as { credits_per_ils?: number } | null)?.credits_per_ils) > 0 ? Number((conv as { credits_per_ils: number }).credits_per_ils) : 4;
+  const creditsOf = (key: string) => { const row = ((callPrices ?? []) as { action_key: string; price_agorot: number }[]).find(r => r.action_key === key); return row ? Math.round(Number(row.price_agorot) / 100 * perIls * 100) / 100 : null; };
+  const phoneCredits = creditsOf('ai_call_minute'), appCredits = creditsOf('ai_voice_app_minute');
+  const priceFacts = phoneCredits != null && appCredits != null
+    ? `מחירי שיחות AI מהמחירון החי (מותר לצטט): שיחת טלפון AI עולה ${phoneCredits} קרדיטים לדקה; שיחה קולית עם ריטה באפליקציה, כמו השיחה הזאת, עולה ${appCredits} קרדיטים לדקה. צ'אט בכתב עם ריטה אינו שיחה קולית. כששואלים כמה עולה שיחת AI בלי לפרט, אמרי את שני המחירים.`
+    : '';
   const agentName = officeProfile?.broker_byline?.trim() || officeProfile?.full_name?.trim() || 'TORAFF';
   const callRole: RitaCallRole = broker ? 'broker_support' : 'general_inbound';
   const variables = buildRitaDynamicVariables({
@@ -73,7 +84,7 @@ export async function startRitaAppVoiceSession(args: { admin: RitaAdmin; userCli
     fullName: me?.full_name ?? '',
     phone: me?.phone ?? '',
     source: 'app_voice',
-    instructions: appChatBackground((recent ?? []).reverse()),
+    instructions: [priceFacts, appChatBackground((recent ?? []).reverse())].filter(Boolean).join('\n\n'),
     callRole,
     gender: normalizeRitaGender(me?.gender),
   });

@@ -29,9 +29,9 @@ export function RitaCostConfirm({ icon, title, detail, pricePerMinute, actionLab
   );
 }
 
-/** Credits used so far, as a short number with ק׳ (two decimals at most, none when whole). */
+/** Credits used so far, as a short number with ק׳ to its left (two decimals at most, none when whole). */
 export function CreditsMeter({ value, className }: { value: number; className?: string }) {
-  return <span dir="ltr" className={cn('shrink-0 tabular-nums font-semibold', className)} aria-label={`${credits(value)} קרדיטים`}>{credits(value)} ק׳</span>;
+  return <span dir="ltr" className={cn('shrink-0 tabular-nums font-semibold', className)} aria-label={`${credits(value)} קרדיטים`}>ק׳ {credits(value)}</span>;
 }
 
 /** The running in-app voice call, styled like a live call (not a recording): a breathing orb, who talks, time, credits, mute and end. */
