@@ -25,10 +25,15 @@ export const accountReadyCandidates = createServerFn({ method: 'POST' }).middlew
     const ids = (journeys ?? []).map(j => j.broker_id as string);
     if (!ids.length) return [];
     const events: { broker_id: string; kind: string; detail: unknown; created_at: string }[] = [];
-    for (let i = 0; i < ids.length; i += 200) {
-      const { data, error: evError } = await admin.from('broker_outreach_events').select('broker_id,kind,detail,created_at').in('broker_id', ids.slice(i, i + 200)).limit(10000);
-      if (evError) throw evError;
-      events.push(...((data ?? []) as typeof events));
+    // Only the kinds this list needs, in small batches and pages, so no reply is cut off by the 1000 rows limit.
+    for (let i = 0; i < ids.length; i += 50) {
+      for (let from = 0; ; from += 1000) {
+        const { data, error: evError } = await admin.from('broker_outreach_events').select('broker_id,kind,detail,created_at')
+          .in('broker_id', ids.slice(i, i + 50)).in('kind', ['positive_reply', ...STOP]).order('created_at').range(from, from + 999);
+        if (evError) throw evError;
+        events.push(...((data ?? []) as typeof events));
+        if ((data ?? []).length < 1000) break;
+      }
     }
     const byBroker = new Map<string, typeof events>();
     for (const e of events) byBroker.set(e.broker_id, [...(byBroker.get(e.broker_id) ?? []), e]);

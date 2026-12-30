@@ -160,7 +160,6 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
   const { from, to } = useMemo(() => rangesSpan(range, custom), [range.join(), custom]);
   const data = useInviteFunnel(range, open, custom);
   const row = data.data;
-  const pct = (n: number, of: number) => of > 0 ? `${Math.round((n / of) * 100)}%` : '';
   const runReport = useServerFn(inviteFunnelReport);
   const label = rangesLabel(range, custom);
   // Every report stays in the history under the button, with its date and time, even after the page reloads.
@@ -186,15 +185,16 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
       <label className="grid gap-1"><span className="text-muted-foreground">מתאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.from} max={custom.to} onChange={e => { if (e.target.value) { setCustom({ ...custom, from: e.target.value }); report.reset(); } }} /></label>
       <label className="grid gap-1"><span className="text-muted-foreground">עד תאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.to} min={custom.from} onChange={e => { if (e.target.value) { setCustom({ ...custom, to: e.target.value }); report.reset(); } }} /></label>
     </div>}
+    {/* Who said yes and never signed in: first in the panel, so it is found without scrolling. */}
+    <AccountReadySend />
     {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !row || !Number(row.sent) ? <p className="text-sm text-muted-foreground">לא נשלחו הזמנות בטווח הזה</p> :
     <table className="w-full text-sm tabular-nums">
       <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => { const v = stepValue(row, k); const part = REPLY_PARTS.has(k); return <tr key={k} className={cn('border-b last:border-0', part && 'border-dashed')}>
         <td className="py-2"><span className={cn('flex items-center gap-2', part && 'ps-6 text-muted-foreground')}><Icon className="h-4 w-4 shrink-0" />{label}</span></td>
-        <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: part ? 15 : 17 }}>{v.toLocaleString('en-US')}</b>{k !== 'sent' && <span style={{ fontSize: 14 }} className="text-muted-foreground">&nbsp;{pct(v, part ? Number(row.replied ?? 0) : Number(row.sent ?? 0))}</span>}</span></td>
+        <td className="py-2 text-start"><span className="inline-flex items-baseline gap-[2px]"><b style={{ fontSize: part ? 15 : 17 }}>{v.toLocaleString('en-US')}</b></span></td>
       </tr>; })}</tbody>
     </table>}
     {!!row && Number(row.sent) > 0 && <FunnelVariants from={from} to={to} />}
-    <AccountReadySend />
     {history.length > 0 && <div className="space-y-2"><p className="text-sm font-semibold">דוחות קודמים</p>
       {history.map((h, n) => <div key={h.at} className="rounded-lg border border-border">
         <button type="button" aria-expanded={openReport === n} onClick={() => setOpenReport(openReport === n ? null : n)} className="flex w-full items-center justify-between gap-2 px-3 py-2 text-sm">
@@ -289,7 +289,8 @@ function FunnelVariants({ from, to }: { from: string | null; to: string | null }
   } });
   const rows = (q.data ?? []).filter(r => Number(r.sent) > 0);
   if (q.isError || rows.length < 2) return null;
-  const pct = (n: number, of: number) => of > 0 ? `${Math.round((Number(n) / Number(of)) * 100)}%` : '';
+  // Counts of brokers, not percentages.
+  const pct = (n: number, _of: number) => Number(n ?? 0).toLocaleString('en-US');
   return <div className="space-y-1.5 pt-3">
     <p className="text-sm font-semibold">השוואת גרסאות</p>
     <div className="overflow-x-auto"><table className="min-w-full whitespace-nowrap text-xs tabular-nums [&_td]:px-3 [&_th]:px-3">
@@ -337,8 +338,11 @@ function AccountReadySend() {
     onError: e => toast.error(e instanceof Error ? e.message : 'השליחה נכשלה'),
   });
   const rows = (variants.data ?? []).filter(r => Number(r.sent) > 0);
-  if (cands.isError || (!list.length && !rows.length)) return null;
-  const pct = (n: number, of: number) => of > 0 ? `${Math.round((Number(n) / Number(of)) * 100)}%` : '';
+  if (cands.isLoading) return <p className="text-sm text-muted-foreground">טוענת את מי שאמרו כן ולא נכנסו…</p>;
+  if (cands.isError) return <p role="alert" className="text-sm text-destructive">טעינת רשימת אמרו כן ולא נכנסו נכשלה</p>;
+  if (!list.length && !rows.length) return <p className="text-sm text-muted-foreground">אין כרגע מי שאמר כן ולא נכנס</p>;
+  // Counts of brokers, not percentages.
+  const pct = (n: number, _of: number) => Number(n ?? 0).toLocaleString('en-US');
   return <div className="space-y-1.5">
     <div className="flex items-center justify-between gap-2">
       <p className="text-sm font-semibold">החשבון שלך מוכן</p>
