@@ -139,6 +139,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261228100000_personal_wa_group_hours', what: 'ימים ושעות נפרדים לשליחה בקבוצות וואטסאפ' },
   { name: '20261227200000_auto_match_rounds', what: 'התאמות אוטומטיות 3 פעמים ביום, זיכרון נכסים שנשלחו או נדחו, ושעות הסריקה 9, 13 ו 18' },
   { name: '20261230130000_action_charge_type', what: 'חיוב קרדיטים על שיחות ריטה ופעולות' },
+  { name: '20261230150000_lead_property_sends', what: 'תיעוד נכסים שנשלחו ללקוח ותגובתו' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

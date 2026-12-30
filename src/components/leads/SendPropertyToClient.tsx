@@ -9,6 +9,7 @@ import { useDemoGuard } from '@/hooks/useDemoGuard';
 import { BrandIcon } from '@/components/BrandIcon';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
+import { sendRecord } from '@/lib/propertySendHistory';
 import type { BuyerProperty } from '@/lib/buyerMatching';
 
 type LinkKind = 'office' | 'original';
@@ -26,7 +27,7 @@ export function SendPropertyToClient({ leadId, property, ensureListing, onClose,
   const blockDemoAction = useDemoGuard();
   const leadQuery = useQuery({
     queryKey: ['send-property-lead', leadId],
-    queryFn: async () => (await supabase.from('leads').select('full_name, phone_number').eq('id', leadId).maybeSingle()).data as { full_name?: string | null; phone_number?: string | null } | null,
+    queryFn: async () => (await supabase.from('leads').select('full_name, phone_number, workspace_owner_id').eq('id', leadId).maybeSingle()).data as { full_name?: string | null; phone_number?: string | null; workspace_owner_id?: string | null } | null,
   });
   const lead = leadQuery.data;
   const fullName = lead?.full_name || 'הלקוח';
@@ -64,9 +65,11 @@ export function SendPropertyToClient({ leadId, property, ensureListing, onClose,
     try {
       // Never a link to another broker's ad: only the office's own page.
       let link = '';
+      let listingId: string | null = null;
       if (linkKind === 'office') {
         // Only now, on the broker's explicit send, a Yad2 property becomes an office property with its own page.
         const id = await ensureListing(property);
+        listingId = id;
         const { data: row } = await supabase.from('listings').select('slug').eq('id', id).maybeSingle();
         link = `${window.location.origin}/p/${(row as { slug?: string } | null)?.slug || id}`;
       }
@@ -75,6 +78,9 @@ export function SendPropertyToClient({ leadId, property, ensureListing, onClose,
         body: { lead_id: leadId, content, channel: 'whatsapp', phone_number: lead.phone_number, whatsapp_approval: { lead_id: leadId, content } },
       });
       if (error || (data as { success?: boolean } | null)?.success === false) throw new Error((data as { error?: string } | null)?.error || 'שליחת הנכס נכשלה. נסו שוב');
+      // Every send is kept on the client card: when, what it looked like and later the client's answer, so the next search skips it.
+      if (lead.workspace_owner_id) await (supabase as any).from('lead_property_sends').insert({ workspace_owner_id: lead.workspace_owner_id, lead_id: leadId, ...sendRecord(property, listingId) });
+      void queryClient.invalidateQueries({ queryKey: ['lead-property-sends', leadId] });
       if (followUp && user) {
         const when = new Date(Date.now() + 24 * 60 * 60 * 1000);
         await (supabase as any).from('scheduled_items').insert({

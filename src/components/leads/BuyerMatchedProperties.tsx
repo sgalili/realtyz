@@ -18,6 +18,8 @@ import { mergeBuyerSearchHistory } from '@/lib/buyerSearchHistory';
 import { Button } from '@/components/ui/button';
 import { SendPropertyToClient } from '@/components/leads/SendPropertyToClient';
 import { DailyScanControl } from '@/components/leads/DailyScanControl';
+import { SentPropertiesHistory, useLeadPropertySends } from '@/components/leads/SentPropertiesHistory';
+import { findSend, significantChange } from '@/lib/propertySendHistory';
 
 const sourceName = (source:string) => ({ yad2:'יד2',crm:'נכסי המשרד',madlan:'מדלן',facebook:'פייסבוק',network:'נכסי מתווכים',additional:'מקורות נוספים' }[source] ?? source);
 const price = (value:number | null) => value === null ? '' : `₪${value.toLocaleString('he-IL')}`;
@@ -124,7 +126,13 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   // The card's current details win over the ones the search ran with (ממ״ד made required after the search hides listings without one).
   const current = { ...criteria, ...Object.fromEntries(Object.entries(preferences ?? {}).filter(([k, v]) => typeof v === 'boolean' || ['rooms_min','rooms_max','budget_max','budget_min','sqm_min','sqm_max'].includes(k))) };
   const stillFits = (p: BuyerProperty) => { try { return !p.attributes || buyerPropertyScore(current, p).eligible; } catch { return true; } };
-  const matches = mergeBuyerSearchHistory(latestMatches.filter(stillFits), earlier.map(savedJob => ((Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]).filter(stillFits)));
+  const { data: sends = [] } = useLeadPropertySends(leadId);
+  const [showSent,setShowSent] = useState(false);
+  const allMatches = mergeBuyerSearchHistory(latestMatches.filter(stillFits), earlier.map(savedJob => ((Array.isArray(savedJob.matches) ? savedJob.matches : []) as unknown as BuyerProperty[]).filter(stillFits)));
+  // Already sent to this client (same ad or the same property details): hidden, unless the price dropped since; a property the client ruled out stays hidden the same way.
+  const sentInfo = new Map(allMatches.map(p => { const send = findSend(p, sends, imported[propertyKey(p)]); return [propertyKey(p), send ? { send, change: significantChange(p, send) } : null] as const; }));
+  const hiddenSent = allMatches.filter(p => { const info = sentInfo.get(propertyKey(p)); return !!info && !info.change; });
+  const matches = showSent ? allMatches : allMatches.filter(p => !hiddenSent.includes(p));
   // Earlier imports from these matches (before they were kept on the client): link them once, so they show in "נכסים ששמרתי ללקוח".
   const matchUrls = [...new Set(matches.filter(p => p.source === 'yad2' && p.url).map(p => p.url as string))].sort().join('|');
   useEffect(() => {
@@ -164,8 +172,10 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
   useEffect(() => { if (missingStep) window.dispatchEvent(new CustomEvent('client-match:missing', { detail: { leadId, error: missingStep } })); }, [missingStep, leadId]);
   return <section id={`buyer-matching-${leadId}`} className="space-y-2 scroll-mt-4" aria-label="איתור נכסים להתאמה">
     {active && <p role="status" aria-live="polite" className="flex items-center gap-2 rounded-md border border-primary bg-primary/10 p-2 text-lg text-primary"><Loader2 className="h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" /><span className="min-w-0 break-words">{`${job?.step || 'איתור נכסים'} · ${duration}`}</span></p>}
-    {lastChecked && <p className="text-sm text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(isNew).length.toLocaleString('he-IL')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
+    {lastChecked && <p className="text-sm text-muted-foreground">נבדק לאחרונה: {lastChecked.toLocaleString('he-IL',{dateStyle:'short',timeStyle:'short'})}{earlier.length > 0 ? ` · ${matches.filter(p => isNew(p) && !sentInfo.get(propertyKey(p))).length.toLocaleString('he-IL')} חדשים מאז הבדיקה הקודמת` : ''}</p>}
     {lastChecked && <DailyScanControl leadId={leadId} kind={kind} />}
+    <SentPropertiesHistory leadId={leadId} />
+    {hiddenSent.length > 0 && <button type="button" className="text-sm text-muted-foreground underline-offset-2 hover:underline" onClick={() => setShowSent(v => !v)}>{showSent ? 'הסתרת נכסים שכבר נשלחו' : `${hiddenSent.length.toLocaleString('he-IL')} נכסים שכבר נשלחו ללקוח הוסתרו · הצגה`}</button>}
     {/* Missing city or budget is not an error: the requirements box above asks for them, then searches. */}
     {!active && job?.status === 'failed' && job?.step !== 'חסרים נתונים קריטיים' && <div role="status" className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/30 bg-destructive/5 p-2 text-base text-destructive"><span className="min-w-0 break-words">{job.error || 'החיפוש נכשל'}</span><Button type="button" size="sm" variant="ghost" className="shrink-0 text-base text-destructive" onClick={() => trigger.mutate()}>ניסיון חוזר</Button></div>}
     {!active && job && (job.status === 'complete' || job.status === 'partial') && !matches.length && <p role="status" className="pb-16 text-base leading-7 text-muted-foreground">לא נמצאו נכסים מתאימים ביד2 או במאגר שלך לפי הדרישות בכרטיס.</p>}
@@ -184,8 +194,10 @@ export function BuyerMatchedProperties({ leadId,preferences,kind }: { leadId:str
               <ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground transition-transform duration-300 motion-reduce:transition-none ${isExpanded ? 'rotate-180' : ''}`} />
             </span>
             <span className="min-w-0 flex-1">
-              <span className="flex min-w-0 items-center gap-1.5">{isNew(property) && <span className="shrink-0 rounded-full bg-success px-2 py-0.5 text-[13px] font-semibold text-success-foreground">חדש</span>}<span className="block truncate text-base font-medium">{property.title || property.address}</span></span>
+              <span className="flex min-w-0 items-center gap-1.5">{isNew(property) && !sentInfo.get(key) && <span className="shrink-0 rounded-full bg-success px-2 py-0.5 text-[13px] font-semibold text-success-foreground">חדש</span>}<span className="block truncate text-base font-medium">{property.title || property.address}</span></span>
               <span className="mt-1 block text-sm text-muted-foreground">{[property.city,property.rooms ? `${property.rooms} חדרים` : '',sourceName(property.source)].filter(Boolean).join(' · ')}</span>
+              {(() => { const info = sentInfo.get(key); if (!info) return null; const d = new Date(info.send.sent_at).toLocaleDateString('he-IL', { day: 'numeric', month: 'numeric' });
+                return <span className={`mt-1 block text-sm font-semibold ${info.change ? 'text-[#c2410c]' : 'text-muted-foreground'}`}>{info.send.response === 'rejected' ? `נפסל ע״י הלקוח (נשלח ${d})` : `כבר נשלח ב־${d}`}{info.change ? ` · ${info.change}` : ''}</span>; })()}
               {!!property.match_mismatches?.length && <span className="mt-1 line-clamp-2 text-sm font-medium leading-6 text-foreground">התאמה חלקית: {property.match_mismatches.join(' · ')}</span>}
             </span>
             <span className="flex shrink-0 flex-col items-end gap-1">
