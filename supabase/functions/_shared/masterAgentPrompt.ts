@@ -62,8 +62,10 @@ export async function resolveAgentIdentity(opts: {
   leadFacing?: boolean;
   /** Owner id supplied by a trusted server-side dispatch. */
   workspaceOwnerId?: string | null;
+  /** Service dispatch only: the signed-in user a server-owned session (the in-app voice call) acts for. */
+  actorUserId?: string | null;
 }): Promise<ResolvedIdentity> {
-  const { supabaseUrl, anonKey, serviceKey, authHeader, leadFacing, workspaceOwnerId } = opts;
+  const { supabaseUrl, anonKey, serviceKey, authHeader, leadFacing, workspaceOwnerId, actorUserId } = opts;
   const bearer = String(authHeader ?? "").replace(/^Bearer\s+/i, "").trim();
   const isService = Boolean(serviceKey && bearer && bearer === serviceKey);
 
@@ -75,6 +77,32 @@ export async function resolveAgentIdentity(opts: {
       isService,
       reason: "lead-facing thread — external mode enforced",
     };
+  }
+
+  // A server-owned session that names the signed-in user (the in-app voice call): that user's own roles and
+  // workspace membership decide, exactly as a chat turn with their token would.
+  if (isService && actorUserId && workspaceOwnerId) {
+    try {
+      const { createClient } = await import("https://esm.sh/@supabase/supabase-js@2.49.4");
+      const admin = createClient(supabaseUrl, serviceKey!);
+      const { data: roleRows } = await admin.from("user_roles").select("role").eq("user_id", actorUserId);
+      const roles = (roleRows ?? []).map((r: any) => String(r?.role ?? "").toLowerCase()).filter(Boolean);
+      let membershipRole: string | null = null;
+      if (workspaceOwnerId !== actorUserId) {
+        const { data: membership } = await admin.from('workspace_memberships').select('role').eq('user_id', actorUserId).eq('workspace_owner_id', workspaceOwnerId).maybeSingle();
+        membershipRole = (membership?.role as string | null | undefined) ?? null;
+      }
+      const policy = resolveRitaActorPolicy({ actorUserId, workspaceOwnerId, roles, membershipRole });
+      return {
+        mode: policy.audience === 'internal' ? 'internal' : 'external',
+        userId: actorUserId,
+        roles,
+        isService: true,
+        reason: policy.audience === 'internal' ? `server session for a verified member: ${[...roles, membershipRole].filter(Boolean).join(',') || 'owner'}` : 'server session without workspace permission',
+      };
+    } catch (e) {
+      return { mode: "external", userId: null, roles: [], isService: true, reason: `actor verification failed: ${e instanceof Error ? e.message : String(e)}` };
+    }
   }
 
   if (isService) {

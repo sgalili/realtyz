@@ -17,10 +17,14 @@ const digits = (v: string | null | undefined) => String(v ?? '').replace(/\D/g, 
  * non-simulation) call they placed. Calls to leads stay lead-facing; others get
  * public knowledge only.
  */
-export function ritaCallScope(context: CallContext, ownerPhone: string | null): { mode: 'owner' | 'lead' | 'public'; owner: string | null } {
+export function ritaCallScope(context: CallContext, ownerPhone: string | null): { mode: 'owner' | 'lead' | 'public' | 'member'; owner: string | null; actor?: string } {
   const src = (context.source_context ?? {}) as Record<string, unknown>;
   const test = !!src['test_scenario'] || !!src['simulation_run'] || !!src['demo'];
   if (context.lead_id && context.workspace_owner_id) return { mode: 'lead', owner: context.workspace_owner_id };
+  // The in-app voice call was opened by a signed-in user in their active workspace (the server wrote both), so
+  // Rita's brain answers as that user, with that user's own roles and permissions, like the chat.
+  const requester = typeof src['requested_by'] === 'string' ? src['requested_by'] : '';
+  if (!test && src['channel'] === 'app_voice' && context.workspace_owner_id && /^[0-9a-f-]{36}$/i.test(requester)) return { mode: 'member', owner: context.workspace_owner_id, actor: requester };
   const verifiedOwner = !test && context.workspace_owner_id && src['requested_by'] === context.workspace_owner_id && ownerPhone && digits(ownerPhone) === digits(context.lead_phone)
     ? context.workspace_owner_id
     : null;
@@ -44,6 +48,19 @@ export async function answerRitaAppQuestion(admin: RitaAdmin, raw: unknown): Pro
   if (!url || !key) throw new Error('Rita backend unavailable');
   const body: Record<string, unknown> = { channel: 'voice', messages: [{ role: 'user', content: input.question }] };
   if (scope.mode === 'owner') body['workspace_owner_id'] = scope.owner;
+  if (scope.mode === 'member') {
+    body['workspace_owner_id'] = scope.owner;
+    body['actor_user_id'] = scope.actor;
+    // The same memory as the chat: the user's recent turns with Rita in this workspace (and thread), then the question.
+    const src = (ctx.source_context ?? {}) as Record<string, unknown>;
+    let history = admin.from('ai_drawer_history').select('role,content').eq('user_id', scope.actor!).eq('workspace_owner_id', scope.owner!);
+    if (typeof src['thread_id'] === 'string') history = history.eq('thread_id' as never, src['thread_id'] as never);
+    const { data: recent } = await history.order('created_at', { ascending: false }).limit(12);
+    const turns = ((recent ?? []) as Array<{ role: string | null; content: string | null }>).reverse()
+      .filter(r => r.content && (r.role === 'user' || r.role === 'assistant'))
+      .map(r => ({ role: r.role as 'user' | 'assistant', content: String(r.content).slice(0, 1500) }));
+    body['messages'] = [...turns, { role: 'user', content: input.question }];
+  }
   if (scope.mode === 'lead') { body['lead_id'] = ctx.lead_id; body['workspace_owner_id'] = scope.owner; }
   const res = await fetch(`${url}/functions/v1/ai-agent`, {
     method: 'POST', headers: { Authorization: `Bearer ${key}`, apikey: key, 'Content-Type': 'application/json' }, body: JSON.stringify(body),

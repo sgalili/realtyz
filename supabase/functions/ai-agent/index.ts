@@ -1,7 +1,7 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed('ai-agent', '2026-12-30a');
+reportDeployed('ai-agent', '2026-12-30b');
 import { transcribeAudioBytes } from "../_shared/ritaInboundMedia.ts";
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
@@ -1183,6 +1183,7 @@ async function handleRita(req: Request): Promise<Response> {
       authHeader: requestAuthHeader,
       leadFacing: Boolean(lead_id),
       workspaceOwnerId: currentOwnerId,
+      actorUserId: typeof body?.actor_user_id === 'string' && /^[0-9a-f-]{36}$/i.test(body.actor_user_id) ? body.actor_user_id : null,
     });
     const isInternalDashboard = !lead_id && identity.mode === "internal";
     const wsPersona = await fetchWorkspacePersona(supabase as any, currentOwnerId);

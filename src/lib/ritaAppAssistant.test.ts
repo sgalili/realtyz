@@ -18,4 +18,9 @@ describe('ritaCallScope', () => {
     expect(ritaCallScope({ ...base, source_context: { requested_by: 'trusted_service' } }, '0501234567').mode).toBe('public');
     expect(ritaCallScope({ ...base, source_context: { requested_by: owner, test_scenario: 'x' } }, '0501234567').mode).toBe('public');
   });
+  it('an in-app voice call answers as the signed-in user who opened it, with their own permissions', () => {
+    const r = ritaCallScope({ ...base, lead_phone: null, source_context: { requested_by: '33333333-3333-3333-3333-333333333333', channel: 'app_voice' } }, null);
+    expect(r.mode).toBe('member');
+    expect(r.actor).toBe('33333333-3333-3333-3333-333333333333');
+  });
 });
