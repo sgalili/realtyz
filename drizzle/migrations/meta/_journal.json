@@ -4775,6 +4775,13 @@
       "when": 1798633256999,
       "tag": "0680_action_charge_type",
       "breakpoints": true
+    },
+    {
+      "idx": 681,
+      "version": "7",
+      "when": 1798638034373,
+      "tag": "0681_lead_property_sends",
+      "breakpoints": true
     }
   ]
 }

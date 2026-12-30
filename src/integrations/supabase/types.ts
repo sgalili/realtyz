@@ -8647,6 +8647,69 @@ export type Database = {
           },
         ]
       }
+      lead_property_sends: {
+        Row: {
+          created_at: string
+          created_by: string | null
+          external_id: string | null
+          fingerprint: string | null
+          id: string
+          lead_id: string
+          listing_id: string | null
+          responded_at: string | null
+          response: string
+          response_note: string | null
+          sent_at: string
+          snapshot: NonNullable<Json>
+          source: string
+          url: string | null
+          workspace_owner_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          created_by?: string | null
+          external_id?: string | null
+          fingerprint?: string | null
+          id?: string
+          lead_id: string
+          listing_id?: string | null
+          responded_at?: string | null
+          response?: string
+          response_note?: string | null
+          sent_at?: string
+          snapshot?: NonNullable<Json>
+          source?: string
+          url?: string | null
+          workspace_owner_id: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string | null
+          external_id?: string | null
+          fingerprint?: string | null
+          id?: string
+          lead_id?: string
+          listing_id?: string | null
+          responded_at?: string | null
+          response?: string
+          response_note?: string | null
+          sent_at?: string
+          snapshot?: NonNullable<Json>
+          source?: string
+          url?: string | null
+          workspace_owner_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "lead_property_sends_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       lead_type_clicks: {
         Row: {
           created_at: string
