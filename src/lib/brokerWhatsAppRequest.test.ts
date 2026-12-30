@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from 'vitest';
-import { brokerWhatsAppRequest, BrokerInvitationSkipped, BrokerInvitationUnresolved } from './brokerWhatsAppRequest';
-const state=vi.hoisted(()=>({invoke:vi.fn()}));
-vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:state.invoke},auth:{getSession:async()=>({data:{session:{user:{id:'admin'},access_token:'test-session'}}})}}}));
+import { beforeEach, afterEach, expect, it, vi } from 'vitest';
+import { authenticatedBrokerInvoke, brokerWhatsAppRequest, BrokerInvitationSkipped, BrokerInvitationUnresolved } from './brokerWhatsAppRequest';
+const state=vi.hoisted(()=>({invoke:vi.fn(), getSession:vi.fn()}));
+vi.mock('@/integrations/supabase/client',()=>({supabase:{functions:{invoke:state.invoke},auth:{getSession:state.getSession}}}));
+beforeEach(() => { state.getSession.mockResolvedValue({ data: { session: { user: { id: 'admin' }, access_token: 'test-session' } }, error: null }); });
 afterEach(()=>{state.invoke.mockReset();vi.useRealTimers();});
 it('treats lifecycle skips as a no-send outcome, never success or a retry', async () => {
   state.invoke.mockResolvedValue({ data: { success: false, status: 'skipped', code: 'already_active', reason: 'already active' }, error: null });
@@ -13,7 +14,7 @@ it('recovers concurrent acceptance with a status read, never a second send', asy
     .mockResolvedValueOnce({ data: { success: true, status: 'accepted', message_id: 'wamid.saved' }, error: null });
   await expect(brokerWhatsAppRequest('admin-broker-invitation', { action: 'send', broker_id: 'broker', request_id: 'request' })).resolves.toMatchObject({ success: true, message_id: 'wamid.saved' });
   expect(state.invoke.mock.calls.map(([, options]) => options.body.action)).toEqual(['send', 'send_status']);
-  expect(state.invoke).toHaveBeenLastCalledWith('admin-broker-invitation', { body: { action: 'send_status', broker_id: 'broker', request_id: 'request' } });
+  expect(state.invoke).toHaveBeenLastCalledWith('admin-broker-invitation', { body: { action: 'send_status', broker_id: 'broker', request_id: 'request' }, headers: { Authorization: 'Bearer test-session' } });
 });
 it.each([null, { message: 'status read failed' }])('blocks unresolved requests even when the status read fails: %s', error => {
   state.invoke.mockResolvedValueOnce({ data: { success: false, status: 'unresolved', reason: 'בדקו היסטוריה' }, error: null })
@@ -56,8 +57,7 @@ it('shares concurrent identical contact reads but fetches fresh data after compl
   state.invoke.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const first = brokerWhatsAppRequest('admin-broker-contact', { action: 'list' });
   const second = brokerWhatsAppRequest('admin-broker-contact', { action: 'list' });
-  await Promise.resolve();
-  await Promise.resolve();
+  await vi.waitFor(() => expect(state.invoke).toHaveBeenCalledTimes(1));
   expect(state.invoke).toHaveBeenCalledTimes(1);
   finish?.({ data: { brokers: ['saved'] }, error: null });
   expect(await first).toEqual({ brokers: ['saved'] });
@@ -72,7 +72,7 @@ it.each(['queue_list', 'followups', 'wa_avatars'])('shares concurrent %s reads w
   state.invoke.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
   const first = brokerWhatsAppRequest('admin-broker-contact', { action });
   const second = brokerWhatsAppRequest('admin-broker-contact', { action });
-  await Promise.resolve(); await Promise.resolve();
+  await vi.waitFor(() => expect(state.invoke).toHaveBeenCalledTimes(1));
   expect(state.invoke).toHaveBeenCalledTimes(1);
   finish?.({ data: { items: ['saved'] }, error: null });
   expect(await first).toEqual({ items: ['saved'] });
@@ -90,7 +90,7 @@ it('bounds distinct contact reads to the existing four status slots', async () =
     releases.push(() => { active--; resolve({ data: { brokers: [] }, error: null }); });
   }));
   const work = Array.from({ length: 6 }, (_, i) => brokerWhatsAppRequest('admin-broker-contact', { action: 'list', scope: String(i) }));
-  await Promise.resolve(); await Promise.resolve();
+  await vi.waitFor(() => expect(state.invoke).toHaveBeenCalledTimes(4));
   expect(state.invoke).toHaveBeenCalledTimes(4);
   releases.splice(0).forEach(release => release());
   for (let i = 0; i < 12; i++) await Promise.resolve();
@@ -103,5 +103,20 @@ it('bounds distinct contact reads to the existing four status slots', async () =
 it('does not replay a contact queue deadline', async () => {
   state.invoke.mockResolvedValue({ data: null, error: { context: new Response(JSON.stringify({ error: 'הטעינה ארכה יותר מהצפוי. נסו שוב בעוד רגע.', retryable: false, code: 'admin_broker_contact_deadline' }), { status: 503 }) } });
   await expect(brokerWhatsAppRequest('admin-broker-contact', { action: 'queue_list' })).rejects.toBeInstanceOf(Error);
+  expect(state.invoke).toHaveBeenCalledTimes(1);
+});
+it.each(['summary', 'consent', 'send_batch'])('attaches the current session to email %s exactly once', async action => {
+  state.invoke.mockResolvedValue({ data: { eligible: 2 }, error: null });
+  await authenticatedBrokerInvoke('admin-broker-email-invitation', { action });
+  expect(state.invoke).toHaveBeenCalledExactlyOnceWith('admin-broker-email-invitation', { body: { action }, headers: { Authorization: 'Bearer test-session' } });
+});
+it.each([null, { access_token: '' }])('never submits an email without a session token: %s', async session => {
+  state.getSession.mockResolvedValue({ data: { session }, error: null });
+  await expect(authenticatedBrokerInvoke('admin-broker-email-invitation', { action: 'send_batch' })).rejects.toThrow('יש להתחבר מחדש כדי להמשיך');
+  expect(state.invoke).not.toHaveBeenCalled();
+});
+it('does not replay an email send rejected with 401', async () => {
+  state.invoke.mockResolvedValue({ data: null, error: { context: new Response(JSON.stringify({ error: 'unauthorized' }), { status: 401 }) } });
+  await expect(brokerWhatsAppRequest('admin-broker-email-invitation', { action: 'send_batch' })).rejects.toThrow();
   expect(state.invoke).toHaveBeenCalledTimes(1);
 });

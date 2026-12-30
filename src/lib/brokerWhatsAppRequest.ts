@@ -17,6 +17,13 @@ export async function withBrokerStatusSlot<T>(fn: () => Promise<T>): Promise<T> 
   try { return await fn(); } finally { statusActive--; statusWaiters.shift()?.(); }
 }
 
+/** Attach the current user session explicitly; never replay an action after a 401. */
+export async function authenticatedBrokerInvoke(fn: string, body: Record<string, unknown>) {
+  const { data: { session }, error } = await supabase.auth.getSession();
+  if (error || !session?.access_token) throw new Error('יש להתחבר מחדש כדי להמשיך');
+  return supabase.functions.invoke(fn, { body, headers: { Authorization: `Bearer ${session.access_token}` } });
+}
+
 /** Retry reads only; never replay saving, queue creation, sending or other mutations. */
 const contactReads = new Map<string, Promise<unknown>>();
 const contactReadActions = new Set(['list', 'history', 'imports', 'queue_list', 'followups', 'wa_avatars']);
@@ -46,13 +53,13 @@ async function performBrokerWhatsAppRequest<T = any>(fn: string, body: Record<st
     let reason: unknown;
     let scannerDeadline = false;
     try {
-      const { data, error } = await supabase.functions.invoke(fn, { body });
+      const { data, error } = await authenticatedBrokerInvoke(fn, body);
       if (!error && fn === 'admin-broker-invitation' && body.action === 'send' && data?.status === 'skipped') {
         throw new BrokerInvitationSkipped(data.reason || 'החשבון אינו ממתין להזמנה ראשונה');
       }
       if (!error && fn === 'admin-broker-invitation' && body.action === 'send' && data?.status === 'unresolved') {
         // A read may recover a concurrent acceptance; never repeat the send mutation.
-        const receipt = await supabase.functions.invoke(fn, { body: { action: 'send_status', broker_id: body.broker_id, request_id: body.request_id } });
+        const receipt = await authenticatedBrokerInvoke(fn, { action: 'send_status', broker_id: body.broker_id, request_id: body.request_id });
         if (!receipt.error && receipt.data?.success === true && receipt.data?.message_id) return receipt.data as T;
         throw new BrokerInvitationUnresolved(data.reason || 'לא ניתן לאשר אם ההזמנה נשלחה. יש לבדוק את היסטוריית השליחה לפני ניסיון נוסף.');
       }

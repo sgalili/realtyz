@@ -8,7 +8,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
-import { supabase } from '@/integrations/supabase/client';
+import { authenticatedBrokerInvoke } from '@/lib/brokerWhatsAppRequest';
 import { getBrokerOutreach, cancelBrokerOutreachCall, configureBrokerOutreach } from '@/lib/brokerOutreach.functions';
 import { canOverrideDemoCall } from '@/lib/brokerOutreachPolicy';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
@@ -32,7 +32,7 @@ export function BrokerOutreachPanel({brokerId}:{brokerId:string}) {
   const email=useMutation({mutationFn:async()=>{
     const p=state.data?.property;if(!p?.address||!p.city)throw new Error('אין כתובת ועיר ממודעת יד2 לפנייה אישית');
     const first=state.data?.profile.full_name?.split(/\s+/)[0]??'';
-    const {data,error}=await supabase.functions.invoke('admin-broker-email-invitation',{body:{action:'send_batch',broker_id:brokerId,limit:1,demo:true,outreach:true,message:`שלום ${first}, ראינו את המודעה שלך ב${p.address}, ${p.city}. TORAFF מרכזת נכסים, פניות, משימות וקמפיינים למתווכים. אפשר להתרשם ללא תשלום. אם מעניין לשמוע הסבר קצר של ריטה, אפשר להשיב למייל הזה. בכל הודעה יש קישור להסרה.`,subject:`${first}, היכרות קצרה עם TORAFF`}});
+    const {data,error}=await authenticatedBrokerInvoke('admin-broker-email-invitation',{action:'send_batch',broker_id:brokerId,limit:1,demo:true,outreach:true,message:`שלום ${first}, ראינו את המודעה שלך ב${p.address}, ${p.city}. TORAFF מרכזת נכסים, פניות, משימות וקמפיינים למתווכים. אפשר להתרשם ללא תשלום. אם מעניין לשמוע הסבר קצר של ריטה, אפשר להשיב למייל הזה. בכל הודעה יש קישור להסרה.`,subject:`${first}, היכרות קצרה עם TORAFF`});
     if(error||data?.error||data?.sent!==1)throw new Error(data?.error??'המייל לא נשלח; נדרשת הסכמת מייל מתועדת וכתובת תקינה');
   },onSuccess:()=>{setFeedback('המייל התקבל לשליחה. מסירה ותשובה טרם אומתו.');setChannel(null);void state.refetch();},onError:(e:Error)=>setFeedback(e.message)});
   if(!gate.enabled)return null;

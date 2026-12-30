@@ -45,7 +45,7 @@ it('deletes only the exact account after explicit permanent-deletion confirmatio
   fireEvent.click(await screen.findByRole('button', { name: 'מחיקת החשבון של Doli Idelson' }));
   expect(state.invoke).not.toHaveBeenCalledWith('super-admin-delete-users', expect.anything());
   fireEvent.click(screen.getByRole('button', { name: 'מחיקה לצמיתות' }));
-  await waitFor(() => expect(state.invoke).toHaveBeenCalledWith('super-admin-delete-users', { body: { user_ids: [account.user_id] } }));
+  await waitFor(() => expect(state.invoke).toHaveBeenCalledWith('super-admin-delete-users', { body: { user_ids: [account.user_id] }, headers: { Authorization: 'Bearer test-session' } }));
 });
 
 it('does not report deletion when the protected endpoint refuses it', async () => {
@@ -53,7 +53,7 @@ it('does not report deletion when the protected endpoint refuses it', async () =
   fireEvent.mouseDown(await screen.findByRole('tab', { name: /^מתווכים/ }));
   fireEvent.click(await screen.findByRole('button', { name: 'מחיקת החשבון של Doli Idelson' }));
   fireEvent.click(screen.getByRole('button', { name: 'מחיקה לצמיתות' }));
-  await waitFor(() => expect(state.invoke).toHaveBeenCalledWith('super-admin-delete-users', { body: { user_ids: [account.user_id] } }));
+  await waitFor(() => expect(state.invoke).toHaveBeenCalledWith('super-admin-delete-users', { body: { user_ids: [account.user_id] }, headers: { Authorization: 'Bearer test-session' } }));
   expect(screen.getByRole('dialog')).toBeTruthy();
 });
 

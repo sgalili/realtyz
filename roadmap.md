@@ -1,3 +1,7 @@
+## Broker email authorization December 30
+- [x] Confirm missing Authorization in email summary and sibling broker requests; explicitly attach the current session in all invitation entry points without retrying sends.
+- [x] Thirty authenticated request tests and fourteen contact card tests passed; signed-in desktop/mobile live email summaries returned 200 with the explicit bearer. No emails sent; preview build OK.
+
 ## Contact list transient deadline December 30
 - [x] Diagnose the reported 25s deadline from live timing logs; reserve more time for list reads by recovering stalled authorization GETs sooner, without replaying RPCs or writes.
 - [x] Add explicit retry to waiting, sent and import-history error views; retain prior successful rows.

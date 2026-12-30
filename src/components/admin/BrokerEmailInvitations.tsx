@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { authenticatedBrokerInvoke } from '@/lib/brokerWhatsAppRequest';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { FunctionsHttpError } from '@supabase/supabase-js';
 import { Mail, MailCheck } from 'lucide-react';
@@ -12,7 +13,7 @@ import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { hasNewAdminItems } from '@/lib/adminUserFilters';
 
 async function invoke(body: Record<string, unknown>) {
-  const { data, error } = await supabase.functions.invoke('admin-broker-email-invitation', { body });
+  const { data, error } = await authenticatedBrokerInvoke('admin-broker-email-invitation', body);
   if (error) {
     const d = error instanceof FunctionsHttpError ? await error.context.json().catch(() => null) : null;
     throw new Error(typeof d?.error === 'string' ? d.error : 'הפעולה נכשלה');
