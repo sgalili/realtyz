@@ -36,23 +36,34 @@ export function SendPropertyToClient({ leadId, property, ensureListing, onClose,
   const linkKind: LinkKind = canOffice ? 'office' : 'original';
   const facts = [property.city, property.neighborhood, property.rooms ? `${property.rooms} חדרים` : '', property.sqm ? `${property.sqm} מ״ר` : '', property.price ? `₪${property.price.toLocaleString('he-IL')}` : ''].filter(Boolean).join(' · ');
   const [message, setMessage] = useState('');
+  const [drafting, setDrafting] = useState(false);
+  // A personal draft for this buyer: the property's real details and current price, an honest line and a viewing question. The broker edits it before sending.
   useEffect(() => {
     if (!lead) return;
-    setMessage(current => current || `היי ${firstName}, מצאתי נכס שיכול להתאים לך:\n${property.title || property.address || 'נכס'}\n${facts}\nמה דעתך?`);
-  }, [lead, firstName, property.title, property.address, facts]);
+    let cancelled = false;
+    const fallback = `היי ${firstName}, מצאתי נכס שנראה לי מתאים למה שאת/ה מחפש/ת:\n${property.title || property.address || 'נכס'}\n${facts}\nמה דעתך שנקבע ביקור?`;
+    setDrafting(true);
+    void supabase.functions.invoke('draft-property-share', { body: { lead_id: leadId, style: 'buyer_match', listing_id: property.source === 'crm' ? property.id : undefined,
+      property: { title: property.title, price: property.price, city: property.city, neighborhood: property.neighborhood, rooms: property.rooms, sqm: property.sqm, attributes: property.attributes, description: property.description } } })
+      .then(({ data }) => { if (!cancelled) setMessage(current => current || (typeof data?.draft === 'string' && data.draft.trim() ? data.draft.trim() : fallback)); })
+      .catch(() => { if (!cancelled) setMessage(current => current || fallback); })
+      .finally(() => { if (!cancelled) setDrafting(false); });
+    return () => { cancelled = true; };
+  }, [lead, leadId, firstName, property.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const [followUp, setFollowUp] = useState(true);
   const [sending, setSending] = useState(false);
   const [sent, setSent] = useState(false);
   const linkPlaceholder = 'קישור לדף הנכס';
   // The preview link opens what the client will get: the office page of a CRM property, otherwise the ad itself.
-  const previewHref = property.source === 'crm' ? `/p/${property.id}` : property.url ?? '';
+  const previewHref = property.source === 'crm' ? `/p/${property.id}` : canOffice ? property.url ?? '' : '';
 
   const send = async () => {
     if (blockDemoAction('send-property')) return;
     if (!lead?.phone_number) { toast.error('ללקוח אין מספר וואטסאפ'); return; }
     setSending(true);
     try {
-      let link = property.url ?? '';
+      // Never a link to another broker's ad: only the office's own page.
+      let link = '';
       if (linkKind === 'office') {
         // Only now, on the broker's explicit send, a Yad2 property becomes an office property with its own page.
         const id = await ensureListing(property);
@@ -102,7 +113,8 @@ export function SendPropertyToClient({ leadId, property, ensureListing, onClose,
     <div>
       <label htmlFor={`send-property-${property.id}`} className="mb-1.5 block text-sm font-semibold">ההודעה (אפשר לערוך)</label>
       <div className="rounded-xl bg-[#e7ffdb] p-2.5 dark:bg-[#005c4b]/40">
-        <textarea id={`send-property-${property.id}`} rows={5} value={message} onChange={event => setMessage(event.target.value)} className="w-full resize-y bg-transparent text-base leading-7 text-foreground outline-none" />
+        {drafting && !message && <p className="flex items-center gap-1.5 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin" />מנסחת הודעה אישית…</p>}
+        <textarea id={`send-property-${property.id}`} rows={10} value={message} onChange={event => setMessage(event.target.value)} className="w-full resize-y bg-transparent text-base leading-7 text-foreground outline-none" />
         {previewHref ? <a href={previewHref} target="_blank" rel="noopener noreferrer" className="flex items-center gap-1.5 border-t border-black/10 pt-2 text-sm text-[#027eb5] hover:underline"><Link2 className="h-4 w-4" />{linkPlaceholder}</a> : <p className="flex items-center gap-1.5 border-t border-black/10 pt-2 text-sm text-[#027eb5]"><Link2 className="h-4 w-4" />{linkPlaceholder}</p>}
       </div>
     </div>
@@ -115,7 +127,7 @@ export function SendPropertyToClient({ leadId, property, ensureListing, onClose,
 
     <div className="flex items-center justify-between gap-2">
       <Button type="button" variant="ghost" onClick={onClose}>ביטול</Button>
-      <Button type="button" variant="success" className="gap-1.5" disabled={sending || !message.trim() || !lead?.phone_number} onClick={() => void send()}>{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}שליחה בוואטסאפ</Button>
+      <Button type="button" variant="success" className="gap-1.5" disabled={sending || drafting || !message.trim() || !lead?.phone_number} onClick={() => void send()}>{sending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Send className="h-4 w-4" />}שליחה בוואטסאפ</Button>
     </div>
     {leadQuery.isFetched && !lead?.phone_number && <p role="alert" className="text-sm text-destructive">ללקוח אין מספר וואטסאפ. יש להוסיף מספר בכרטיס.</p>}
   </section>;

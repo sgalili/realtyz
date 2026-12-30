@@ -16,6 +16,8 @@ import { requireCaller, enforceRequestScope } from "../_shared/authz.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { loadAgentPersona, renderPersonaPrompt } from "../_shared/persona.ts";
 import { enforceOwnerLaws, fetchOwnerBranding } from "../_shared/owner-laws.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed("draft-property-share", "2026-12-30a");
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -76,12 +78,23 @@ Deno.serve(async (req) => {
     const { data: { user } } = await userClient.auth.getUser();
     if (!user) return json({ error: "Unauthorized" }, 401);
 
-    const { lead_id, property } = await req.json().catch(() => ({} as any));
+    const { lead_id, property: rawProperty, listing_id, style } = await req.json().catch(() => ({} as any));
+    let property = rawProperty;
     if (!lead_id || !property) {
       return json({ error: "lead_id and property are required" }, 400);
     }
 
     const admin = createClient(SUPABASE_URL, SERVICE_KEY);
+    // A matched property for a buyer: the saved listing (current price and every detail) wins over what the match list carried.
+    if (listing_id) {
+      const { data: row } = await userClient.from("listings")
+        .select("property_title, asking_price, city, neighborhood, rooms, sqm, floor, parking, elevator, features, attributes, additional_details, long_description, description")
+        .eq("id", listing_id).maybeSingle();
+      if (row) property = { ...property, title: row.property_title || property.title, price: row.asking_price ?? property.price, city: row.city || property.city,
+        neighborhood: row.neighborhood || property.neighborhood, rooms: row.rooms ?? property.rooms, sqm: row.sqm ?? property.sqm, floor: row.floor, parking: row.parking, elevator: row.elevator,
+        attributes: { ...(property.attributes ?? {}), ...((row.attributes as object) ?? {}), ...((row.additional_details as object) ?? {}), ...(((row.features as any)?.extras as object) ?? {}) },
+        description: row.long_description || row.description || property.description };
+    }
 
     // Load the lead + recent history for personalization
     const { data: lead } = await admin
@@ -114,7 +127,17 @@ Deno.serve(async (req) => {
     );
     const personaBlock = renderPersonaPrompt(persona);
 
-    const systemPrompt = [
+    const buyerMatch = style === "buyer_match";
+    const systemPrompt = buyerMatch ? [
+      "You are a senior Israeli real-estate broker writing a personal WhatsApp message in Hebrew to ONE buyer client, about one property you found for them.",
+      "The buyer must feel you searched especially for them, not that they got an automatic message.",
+      "Structure, exactly:",
+      "1. One opening line by first name that ties the property to what this buyer is looking for (from their preferences and recent chat), e.g. 'היי הילה, מצאתי דירה במרכז הרצליה שנראית לי מתאימה למה שאת מחפשת.' Address the buyer in the right gender when the name makes it clear; otherwise use plural or neutral wording.",
+      "2. A blank line, then 4 to 7 bullet lines starting with '• ': rooms and size, floor out of total floors, balcony, safe room (ממ״ד), elevator, parking, storage, building type or condition and other real advantages, then 'מחיר מבוקש: X ₪' as the last bullet. Only details present in the data; put first what matters most to this buyer.",
+      "3. A blank line, then one or two sentences of honest professional opinion on why it is worth seeing for this buyer (address a drawback honestly if the data shows one), ending with a question proposing a viewing, e.g. 'מה דעתך שנקבע ביקור?'.",
+      "Hard rules: never invent a fact, price, address or feature; never mention another broker, office, agency, phone or link; no street number; no emojis; no markdown; no signature (it is added after); output only the message.",
+      personaBlock ? "\n" + personaBlock : "",
+    ].join("\n") : [
       "You are a senior Israeli real-estate agent writing a WhatsApp message in Hebrew.",
       "Tone: warm, professional, concise (max ~6 short lines).",
       "Goal: introduce ONE property to the lead and propose a viewing.",
@@ -141,8 +164,14 @@ Deno.serve(async (req) => {
       `  Price: ${formatPrice(property.price, property.currency)}`,
       `  City: ${property.city || "—"}`,
       `  Rooms: ${property.rooms ?? "—"}`,
-      `  Size: ${property.size_sqm ? `${property.size_sqm} sqm` : "—"}`,
+      `  Size: ${(property.size_sqm ?? property.sqm) ? `${property.size_sqm ?? property.sqm} sqm` : "—"}`,
       `  Features: ${(property.features || []).slice(0, 6).join(", ") || "—"}`,
+      ...(buyerMatch ? [
+        `  Neighborhood: ${property.neighborhood || "—"}`,
+        `  Floor: ${property.floor ?? (property.attributes?.floor ?? "—")}`,
+        `  Parking: ${property.parking ?? "—"}  Elevator: ${property.elevator ?? "—"}`,
+        `  Details (JSON): ${JSON.stringify(property.attributes || {}).slice(0, 1500)}`,
+      ] : []),
       `  Description: ${(property.description || "").slice(0, 600)}`,
       ``,
       `Recent conversation (oldest → newest):`,
