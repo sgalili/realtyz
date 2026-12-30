@@ -6,7 +6,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerMaybeLaterText, linkNudgeBrokerCall, brokerCallMissedText, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerQuickAccessExplainText, isConfusedBrokerReply, brokerMaybeLaterText, linkNudgeBrokerCall, brokerCallMissedText, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -257,7 +257,8 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     }
     // The first yes is the moment: the account button goes out at once (no second question), then the recording and the call offer.
     if(!whatsAppLoginLink)throw new Error('קישור הכניסה האישי אינו זמין; נדרש תיקון לפני שליחה');
-    const reply=brokerQuickAccessText(context.firstName,context.gender,context.draftCount);
+    // "What?" or "who is this?" gets a short explanation before the same button, never "great!".
+    const reply=(isConfusedBrokerReply(inbound.text)?brokerQuickAccessExplainText:brokerQuickAccessText)(context.firstName,context.gender,context.draftCount);
     const label=context.draftCount>0?BROKER_QUICK_ACCESS_LABEL:BROKER_CONTINUE_LABEL;
     let linkId:string;
     try{
