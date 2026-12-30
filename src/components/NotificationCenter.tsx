@@ -329,6 +329,7 @@ export default function NotificationCenter() {
         // Every message id of the chat is baselined, so the older ones in the
         // same burst can never produce a second toast later.
         alsoSeen: g.ids,
+        link: g.row.lead_id ? `/inbox?chat=${g.row.lead_id}&message=${g.row.id}` : null,
         msg: g.count > 1
           ? `${g.count} הודעות חדשות מ${g.row.leads?.full_name || 'לקוח'}`
           : `הודעה חדשה מ${g.row.leads?.full_name || 'לקוח'}`,
@@ -352,7 +353,10 @@ export default function NotificationCenter() {
       const ts = i.at ? new Date(i.at).getTime() : 0;
       if (!ts || Date.now() - ts > FRESH_WINDOW_MS) return;
       const category = i.id.startsWith('rita-') ? 'rita_sms_reply' : i.id.startsWith('lead-') ? 'new_lead' : tours.some((tour: any) => tour.id === i.id) ? 'tour' : 'inbound';
-      if (i.id.startsWith('template-') || allows(category)) toast(i.msg);
+      // A Super Admin visiting another broker's workspace gets no pop-up for that broker's clients:
+      // those alerts belong to the workspace owner and stay in the bell's workspace tab.
+      if (!i.id.startsWith('template-') && isSuperAdmin && !!workspaceOwnerId && workspaceOwnerId !== user?.id) return;
+      if (i.id.startsWith('template-') || allows(category)) toast(i.msg, i.link ? { action: { label: 'פתיחה', onClick: () => navigate(i.link) } } : undefined);
     });
     if (changed) {
       try {
@@ -362,7 +366,7 @@ export default function NotificationCenter() {
         localStorage.setItem(TOASTED_KEY, JSON.stringify(all));
       } catch { /* noop */ }
     }
-  }, [inbound, ritaSmsReplies, tours, newLeads, preferences, visitorAlerts]);
+  }, [inbound, ritaSmsReplies, tours, newLeads, preferences, visitorAlerts, isSuperAdmin, workspaceOwnerId, user?.id]);
 
 
 
