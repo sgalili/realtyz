@@ -1,7 +1,7 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed('ai-agent', '2026-12-30c');
+reportDeployed('ai-agent', '2026-12-30d');
 import { transcribeAudioBytes } from "../_shared/ritaInboundMedia.ts";
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
@@ -13,7 +13,7 @@ import { dryRunClient, plannedResults, type DryRunLog } from "../_shared/dryRunC
 /** Writes Rita would have made in a Super Admin replay (dry run), per request. */
 const dryRunLogs = new WeakMap<Request, DryRunLog>();
 import { safeTool, logToolFailure, GRACEFUL_TOOL_FALLBACK_HE, GRACEFUL_ACTION_FALLBACK_HE } from "../_shared/safeToolError.ts";
-import { fetchWorkspaceCrmCounts, renderCrmCountsAnswer } from "../_shared/crmCounts.ts";
+import { fetchWorkspaceCrmCounts, renderCrmCountsAnswer, renderCrmCountsBlock } from "../_shared/crmCounts.ts";
 import { cleanSqm } from "../_shared/measures.ts";
 import { CRM_ACTIONS_CONTRACT, executeCrmActions } from "../_shared/crmActions.ts";
 import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts';
@@ -2603,9 +2603,30 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
       // callers such as the WhatsApp webhook don't drop into a generic reply.
       const snapshot = await fetchWorkspaceCrmCounts(supabase as any, currentOwnerId);
       if (snapshot.ok) {
+        // A question with more than the counts (for example "how many clients and what does a call cost")
+        // must get every part answered, so the counts go back to the model as a fact for one more pass.
+        const countsAsked = String([...(messages as any[])].reverse().find((m: any) => m?.role === "user")?.content ?? "");
+        const restOfQuestion = countsAsked.replace(/כמה\s+(?:לקוחות|אנשי\s+קשר|נכסים|לידים|דירות)(?:\s+יש\s+לי)?(?:\s+במערכת)?/g, " ").replace(/[?,.!]/g, " ").trim();
+        let content = renderCrmCountsAnswer(snapshot.counts);
+        if (restOfQuestion.split(/\s+/).filter((w) => w.length > 1 && w !== "ו" ).length >= 3) {
+          const follow = await fetch("https://ai.gateway.lovable.dev/v1/chat/completions", {
+            method: "POST",
+            headers: { Authorization: `Bearer ${LOVABLE_API_KEY}`, "Content-Type": "application/json" },
+            body: JSON.stringify({
+              model: "google/gemini-3.8-flash",
+              max_tokens: 600,
+              messages: [
+                { role: "system", content: `${systemPrompt}\n\nהשעה עכשיו בישראל: ${israelNow()}.\n\n${renderCrmCountsBlock(snapshot.counts)}\n\nענה על כל חלקי השאלה האחרונה: את המספרים מהספירה למעלה, ואת שאר החלקים (למשל מחירים) רק מהמחירון ומהידע שבהקשר. אם אין לך נתון לחלק מסוים, אמור זאת במפורש. בלי JSON.${voiceTurn ? " זו שיחת טלפון: עברית מדוברת, משפט או שניים, בלי רשימות או קישורים." : ""}` },
+                ...outgoingMessages,
+              ],
+            }),
+          }).then((r) => r.ok ? r.json() : null).catch(() => null);
+          const text = String(follow?.choices?.[0]?.message?.content ?? "").trim();
+          if (text && !text.startsWith("{")) content = text;
+        }
         return new Response(JSON.stringify({
           type: "text",
-          content: renderCrmCountsAnswer(snapshot.counts),
+          content,
           live_data: {
             contacts: snapshot.counts.contacts,
             contacts_new_week: snapshot.counts.contactsNewWeek,
