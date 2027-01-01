@@ -4,6 +4,12 @@ import { setInventoryBrokersOnly } from '@/lib/inventoryCollection';
 
 export type PlatformMode = 'brokers_only' | 'full_marketplace';
 
+const MODE_CACHE_KEY = 'toraff-platform-mode';
+function cachedMode(): PlatformMode {
+  try { if (typeof window !== 'undefined' && window.localStorage.getItem(MODE_CACHE_KEY) === 'full_marketplace') return 'full_marketplace'; } catch { /* storage blocked */ }
+  return 'brokers_only';
+}
+
 export function usePlatformMode() {
   return useQuery({
     queryKey: ['platform-mode'],
@@ -13,8 +19,12 @@ export function usePlatformMode() {
       const data = rows?.[0];
       const mode = (data?.platform_mode as PlatformMode) ?? 'brokers_only';
       setInventoryBrokersOnly(mode !== 'full_marketplace');
+      try { window.localStorage.setItem(MODE_CACHE_KEY, mode); } catch { /* storage blocked */ }
       return mode;
     },
+    // Render at once with the last known mode (or the default) and correct it when the server answers:
+    // search engine renderers that never get the answer must still see the homepage, not a loader.
+    placeholderData: cachedMode,
     staleTime: 60_000,
   });
 }

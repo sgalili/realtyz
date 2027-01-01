@@ -12,7 +12,8 @@ import { usePlatformMode, type PlatformMode } from '@/hooks/usePlatformMode';
 
 export function PlatformModeToggle() {
   const qc = useQueryClient();
-  const { data: mode, isLoading } = usePlatformMode();
+  const { data: mode, isLoading: modeLoading, isPlaceholderData } = usePlatformMode();
+  const isLoading = modeLoading || isPlaceholderData;
   const save = useMutation({
     mutationFn: async (next: PlatformMode) => {
       const { data: u } = await supabase.auth.getUser();
