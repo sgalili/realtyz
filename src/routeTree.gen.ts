@@ -137,6 +137,8 @@ import { Route as SettingsSystemHealthRouteImport } from './routes/settings/syst
 import { Route as SettingsWhiteLabelRouteImport } from './routes/settings/white-label'
 import { Route as SignTokenRouteImport } from './routes/sign/$token'
 import { Route as SocialEngagementRouteImport } from './routes/social/engagement'
+import { Route as ToolsIndexRouteImport } from './routes/tools/index'
+import { Route as ToolsToolRouteImport } from './routes/tools/$tool'
 import { Route as TourConfirmTokenRouteImport } from './routes/tour-confirm/$token'
 import { Route as DotlovableOauthConsentRouteImport } from './routes/[.]lovable/oauth/consent'
 import { Route as ApiPublicContentDotjsonRouteImport } from './routes/api/public/content[.]json'
@@ -811,6 +813,16 @@ const SocialEngagementRoute = SocialEngagementRouteImport.update({
   path: '/social/engagement',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ToolsIndexRoute = ToolsIndexRouteImport.update({
+  id: '/tools/',
+  path: '/tools/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ToolsToolRoute = ToolsToolRouteImport.update({
+  id: '/tools/$tool',
+  path: '/tools/$tool',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const TourConfirmTokenRoute = TourConfirmTokenRouteImport.update({
   id: '/tour-confirm/$token',
   path: '/tour-confirm/$token',
@@ -1119,6 +1131,7 @@ export interface FileRoutesByFullPath {
   '/settings/white-label': typeof SettingsWhiteLabelRoute
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
+  '/tools/$tool': typeof ToolsToolRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
   '/brokers/': typeof BrokersIndexRoute
   '/d/': typeof DIndexRoute
@@ -1126,6 +1139,7 @@ export interface FileRoutesByFullPath {
   '/go/': typeof GoIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
+  '/tools/': typeof ToolsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
   '/api/public/content.md': typeof ApiPublicContentDotmdRoute
@@ -1282,6 +1296,7 @@ export interface FileRoutesByTo {
   '/settings/white-label': typeof SettingsWhiteLabelRoute
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
+  '/tools/$tool': typeof ToolsToolRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
   '/brokers': typeof BrokersIndexRoute
   '/d': typeof DIndexRoute
@@ -1289,6 +1304,7 @@ export interface FileRoutesByTo {
   '/go': typeof GoIndexRoute
   '/my-ads': typeof MyAdsIndexRoute
   '/properties': typeof PropertiesIndexRoute
+  '/tools': typeof ToolsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
   '/api/public/content.md': typeof ApiPublicContentDotmdRoute
@@ -1446,6 +1462,7 @@ export interface FileRoutesById {
   '/settings/white-label': typeof SettingsWhiteLabelRoute
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
+  '/tools/$tool': typeof ToolsToolRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
   '/brokers/': typeof BrokersIndexRoute
   '/d/': typeof DIndexRoute
@@ -1453,6 +1470,7 @@ export interface FileRoutesById {
   '/go/': typeof GoIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
+  '/tools/': typeof ToolsIndexRoute
   '/.lovable/oauth/consent': typeof DotlovableOauthConsentRoute
   '/api/public/content.json': typeof ApiPublicContentDotjsonRoute
   '/api/public/content.md': typeof ApiPublicContentDotmdRoute
@@ -1611,6 +1629,7 @@ export interface FileRouteTypes {
     | '/settings/white-label'
     | '/sign/$token'
     | '/social/engagement'
+    | '/tools/$tool'
     | '/tour-confirm/$token'
     | '/brokers/'
     | '/d/'
@@ -1618,6 +1637,7 @@ export interface FileRouteTypes {
     | '/go/'
     | '/my-ads/'
     | '/properties/'
+    | '/tools/'
     | '/.lovable/oauth/consent'
     | '/api/public/content.json'
     | '/api/public/content.md'
@@ -1774,6 +1794,7 @@ export interface FileRouteTypes {
     | '/settings/white-label'
     | '/sign/$token'
     | '/social/engagement'
+    | '/tools/$tool'
     | '/tour-confirm/$token'
     | '/brokers'
     | '/d'
@@ -1781,6 +1802,7 @@ export interface FileRouteTypes {
     | '/go'
     | '/my-ads'
     | '/properties'
+    | '/tools'
     | '/.lovable/oauth/consent'
     | '/api/public/content.json'
     | '/api/public/content.md'
@@ -1937,6 +1959,7 @@ export interface FileRouteTypes {
     | '/settings/white-label'
     | '/sign/$token'
     | '/social/engagement'
+    | '/tools/$tool'
     | '/tour-confirm/$token'
     | '/brokers/'
     | '/d/'
@@ -1944,6 +1967,7 @@ export interface FileRouteTypes {
     | '/go/'
     | '/my-ads/'
     | '/properties/'
+    | '/tools/'
     | '/.lovable/oauth/consent'
     | '/api/public/content.json'
     | '/api/public/content.md'
@@ -2101,6 +2125,7 @@ export interface RootRouteChildren {
   SettingsWhiteLabelRoute: typeof SettingsWhiteLabelRoute
   SignTokenRoute: typeof SignTokenRoute
   SocialEngagementRoute: typeof SocialEngagementRoute
+  ToolsToolRoute: typeof ToolsToolRoute
   TourConfirmTokenRoute: typeof TourConfirmTokenRoute
   BrokersIndexRoute: typeof BrokersIndexRoute
   DIndexRoute: typeof DIndexRoute
@@ -2108,6 +2133,7 @@ export interface RootRouteChildren {
   GoIndexRoute: typeof GoIndexRoute
   MyAdsIndexRoute: typeof MyAdsIndexRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
+  ToolsIndexRoute: typeof ToolsIndexRoute
   DotlovableOauthConsentRoute: typeof DotlovableOauthConsentRoute
   ApiPublicContentDotjsonRoute: typeof ApiPublicContentDotjsonRoute
   ApiPublicContentDotmdRoute: typeof ApiPublicContentDotmdRoute
@@ -3040,6 +3066,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SocialEngagementRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/tools/': {
+      id: '/tools/'
+      path: '/tools'
+      fullPath: '/tools/'
+      preLoaderRoute: typeof ToolsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/tools/$tool': {
+      id: '/tools/$tool'
+      path: '/tools/$tool'
+      fullPath: '/tools/$tool'
+      preLoaderRoute: typeof ToolsToolRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/tour-confirm/$token': {
       id: '/tour-confirm/$token'
       path: '/tour-confirm/$token'
@@ -3397,6 +3437,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsWhiteLabelRoute: SettingsWhiteLabelRoute,
   SignTokenRoute: SignTokenRoute,
   SocialEngagementRoute: SocialEngagementRoute,
+  ToolsToolRoute: ToolsToolRoute,
   TourConfirmTokenRoute: TourConfirmTokenRoute,
   BrokersIndexRoute: BrokersIndexRoute,
   DIndexRoute: DIndexRoute,
@@ -3404,6 +3445,7 @@ const rootRouteChildren: RootRouteChildren = {
   GoIndexRoute: GoIndexRoute,
   MyAdsIndexRoute: MyAdsIndexRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
+  ToolsIndexRoute: ToolsIndexRoute,
   DotlovableOauthConsentRoute: DotlovableOauthConsentRoute,
   ApiPublicContentDotjsonRoute: ApiPublicContentDotjsonRoute,
   ApiPublicContentDotmdRoute: ApiPublicContentDotmdRoute,

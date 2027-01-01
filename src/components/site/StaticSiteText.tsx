@@ -1,5 +1,7 @@
 import { CityIndexView, CityPageView } from '@/components/public/CityPageView';
 import { cityBySlug } from '@/lib/site/cityPages';
+import { ToolPageView, ToolsIndexView } from '@/components/public/CalculatorsView';
+import { toolBySlug } from '@/lib/site/calculators';
 import type { CityMarket } from '@/lib/cityMarket.functions';
 import { ABOUT_SECTIONS, LANDING_COPY, MACHINE_ENDPOINTS, PRODUCT_FEATURES, PUBLIC_FAQS, PUBLIC_PAGES, SITE, publicPage } from '@/lib/site/publicSiteContent';
 
@@ -17,6 +19,13 @@ export function StaticSiteText({ pathname, cityMarket }: { pathname: string; cit
     const city = cityMatch[1] ? cityBySlug(cityMatch[1]) : null;
     if (cityMatch[1] && !city) return null;
     return <div id="site-text" dir="rtl" lang="he">{city ? <CityPageView city={city} market={cityMarket ?? null} /> : <CityIndexView />}</div>;
+  }
+  // Calculators: the same page, with the default example worked out.
+  const toolMatch = /^\/tools\/?([a-z-]*)\/?$/.exec(pathname);
+  if (toolMatch) {
+    const tool = toolMatch[1] ? toolBySlug(toolMatch[1]) : null;
+    if (toolMatch[1] && !tool) return null;
+    return <div id="site-text" dir="rtl" lang="he">{tool ? <ToolPageView tool={tool} /> : <ToolsIndexView />}</div>;
   }
   const path = pathname === '/about-toraff' ? '/what-is-toraff' : pathname;
   const page = publicPage(path);

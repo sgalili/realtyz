@@ -1,3 +1,4 @@
+import { TOOL_PAGES, toolPath } from '@/lib/site/calculators';
 import { CITY_PAGES, cityLabel, cityPath } from './cityPages';
 import { ABOUT_SECTIONS, MACHINE_ENDPOINTS, PRODUCT_FEATURES, PUBLIC_FAQS, PUBLIC_PAGES, SITE, absoluteUrl } from './publicSiteContent';
 
@@ -20,7 +21,7 @@ const xml = (value: string) => value.replace(/&/g, '&amp;').replace(/</g, '&lt;'
 
 export function sitemapXml() {
   const urls = PUBLIC_PAGES.map(page => `  <url>\n    <loc>${xml(absoluteUrl(page.path))}</loc>\n    <lastmod>${page.updated}</lastmod>\n    <changefreq>${page.changefreq}</changefreq>\n    <priority>${page.priority.toFixed(1)}</priority>\n  </url>`).join('\n');
-  const cityUrls = ['/brokers', ...CITY_PAGES.map(cityPath)].map(path => `  <url>\n    <loc>${xml(absoluteUrl(path))}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`).join('\n');
+  const cityUrls = ['/brokers', ...CITY_PAGES.map(cityPath), '/tools', ...TOOL_PAGES.map(toolPath)].map(path => `  <url>\n    <loc>${xml(absoluteUrl(path))}</loc>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>`).join('\n');
   return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls}\n${cityUrls}\n</urlset>\n`;
 }
 
@@ -36,10 +37,11 @@ export function humansTxt() {
 
 export function llmsTxt() {
   const pages = PUBLIC_PAGES.map(page => `- [${page.label ?? 'דף הבית'}](${absoluteUrl(page.path)}): ${page.description}`).join('\n');
+  const tools = TOOL_PAGES.map(t => `- [${t.name}](${absoluteUrl(toolPath(t))}): ${t.description}`).join('\n');
   const cities = CITY_PAGES.map(c => `[${cityLabel(c)}](${absoluteUrl(cityPath(c))})`).join(', ');
   const machine = MACHINE_ENDPOINTS.map(item => `- [${item.path}](${SITE.origin}${item.path}): ${item.text}`).join('\n');
   const features = PRODUCT_FEATURES.map(feature => `- ${feature.name}: ${feature.text}`).join('\n');
-  return `# ${SITE.name}\n\n> ${SITE.description}\n\n${SITE.name} (${SITE.alternateName}) היא מערכת עבודה בעברית למתווכי נדל״ן ולמשרדי תיווך בישראל. ריטה, סוכנת ה-AI של המערכת, מסייעת בתוכן, בפניות ובמעקב, והמתווך מאשר כל פעולה חיצונית.\n\n## עמודים\n${pages}\n\n## מתווכים לפי עיר\n\n${cities}\n\n## מוצרים ויכולות\n${features}\n\n## תוכן למכונות\n${machine}\n\n## Optional\n- [כניסה והרשמה](${SITE.origin}/auth): הרשמה חינם עם קוד אימות לנייד\n`;
+  return `# ${SITE.name}\n\n> ${SITE.description}\n\n${SITE.name} (${SITE.alternateName}) היא מערכת עבודה בעברית למתווכי נדל״ן ולמשרדי תיווך בישראל. ריטה, סוכנת ה-AI של המערכת, מסייעת בתוכן, בפניות ובמעקב, והמתווך מאשר כל פעולה חיצונית.\n\n## עמודים\n${pages}\n\n## מתווכים לפי עיר\n\n${cities}\n\n## מחשבונים חינמיים\n${tools}\n\n## מוצרים ויכולות\n${features}\n\n## תוכן למכונות\n${machine}\n\n## Optional\n- [כניסה והרשמה](${SITE.origin}/auth): הרשמה חינם עם קוד אימות לנייד\n`;
 }
 
 /** The complete public content as Markdown: used by llms-full.txt and /api/public/content.md. */
