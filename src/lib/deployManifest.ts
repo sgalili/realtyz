@@ -141,6 +141,7 @@ export const MIGRATIONS: { name: string; what: string }[] = [
   { name: '20261230130000_action_charge_type', what: 'חיוב קרדיטים על שיחות ריטה ופעולות' },
   { name: '20261230150000_lead_property_sends', what: 'תיעוד נכסים שנשלחו ללקוח ותגובתו' },
   { name: '20270101100000_broker_login_reminder', what: 'תזכורת כניסה אחת למתווך שאמר כן ולא נכנס' },
+  { name: '20270101110000_broker_day2_value', what: 'הודעה למחרת הכניסה הראשונה על הנכס של המתווך' },
 ];
 
 /** rev changes whenever the function (or a shared file it uses) changes. */

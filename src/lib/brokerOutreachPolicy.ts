@@ -214,6 +214,17 @@ export function brokerLoginReminderText(firstName: string, gender: string | null
   return stripHebrewNiqqud(`${name ? `${name}, ` : ''}${waiting} 🙂\nהמספר שלך כבר ממולא: ${female ? 'לוחצת' : 'לוחץ'} על הכפתור, ${female ? 'מאשרת' : 'מאשר'}, והודעת הכניסה מגיעה לכאן בוואטסאפ.\nאם משהו לא מסתדר, ${female ? 'כתבי' : 'כתוב'} לי כאן ואעזור.`);
 }
 
+/** The day after the first login: real views of his listing when there are any, otherwise one tap to share it. Never an invented number. */
+export function brokerDay2ValueText(firstName: string, gender: string | null, place: string, views: number) {
+  const female = normalizeRitaGender(gender) === 'female';
+  const name = firstOf(firstName);
+  const hi = name ? `היי ${name} 🙂` : 'היי 🙂';
+  const body = views > 0
+    ? `העמוד של הנכס ${place} נצפה ${views === 1 ? 'פעם אחת' : `${views} פעמים`} מאז אתמול.\nעוד שליחה אחת ללקוח או לקבוצה, וזה רק גדל.`
+    : `הנכס ${place} כבר מחכה לך עם עמוד מעוצב ותמונות.\nלחיצה אחת ${female ? 'ואת שולחת' : 'ואתה שולח'} אותו ללקוח או לקבוצה בוואטסאפ.`;
+  return stripHebrewNiqqud(`${hi}\n${body}`);
+}
+
 export function brokerQuickAccessText(firstName: string, gender: string | null, draftCount: number) {
   const female = normalizeRitaGender(gender) === 'female';
   const name = firstOf(firstName);

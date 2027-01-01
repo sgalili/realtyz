@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
-import { Check, Home, Users, X } from 'lucide-react';
+import { Check, Home, Share2, Users, X } from 'lucide-react';
 import { useNavigate } from '@/lib/router-compat';
 import { supabase } from '@/integrations/supabase/client';
 import { OfficialWhatsAppIcon } from '@/components/social/BrandLogo';
@@ -9,6 +9,7 @@ import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { cn } from '@/lib/utils';
 
 const hiddenKey = (ws: string) => `toraff:first-steps-hidden:${ws}`;
+const sharedKey = (ws: string) => `toraff:first-steps-shared:${ws}`;
 
 /** The first three steps of a new account, each with its own button, until all are done (or X).
  *  A broker who just signed in sees what to do first instead of an empty dashboard. */
@@ -20,21 +21,27 @@ export function FirstStepsCard({ workspaceId }: { workspaceId: string | null | u
     queryKey: ['first-steps', workspaceId], enabled: !!workspaceId && !hidden, staleTime: 60_000,
     queryFn: async () => {
       const db = supabase as any;
-      const [ws, personal, leads, sent] = await Promise.all([
+      const [ws, personal, leads, sent, listing] = await Promise.all([
         db.from('workspace_whatsapp_settings').select('qr_status').eq('workspace_owner_id', workspaceId).maybeSingle(),
         db.from('personal_whatsapp_accounts').select('qr_status').eq('workspace_owner_id', workspaceId).eq('qr_status', 'connected').limit(1),
         db.from('leads').select('id', { count: 'exact', head: true }).eq('workspace_owner_id', workspaceId),
         db.from('messages').select('id, leads!inner(workspace_owner_id)', { count: 'exact', head: true }).eq('direction', 'outbound').eq('leads.workspace_owner_id', workspaceId),
+        db.from('listings').select('id').eq('workspace_owner_id', workspaceId).order('created_at', { ascending: false }).limit(1),
       ]);
       return {
         whatsapp: ws.data?.qr_status === 'connected' || (personal.data?.length ?? 0) > 0,
         clients: leads.count ?? 0,
         sent: (sent.count ?? 0) > 0,
+        listingId: (listing.data?.[0]?.id as string | undefined) ?? null,
       };
     },
   });
   if (!workspaceId || hidden || !q.data) return null;
+  const shared = (() => { try { return localStorage.getItem(sharedKey(workspaceId)) === '1'; } catch { return false; } })();
+  // A broker whose listings are already in starts with a result he can see: his listing, ready to send.
+  const shareStep = q.data.listingId ? [{ key: 'share', done: shared || q.data.sent, title: 'שיתוף הנכס שלך', hint: 'עמוד מעוצב עם תמונות, מוכן לשליחה בוואטסאפ', icon: <Share2 className="h-5 w-5" style={{ color: '#ff5fa8' }} />, go: () => { try { localStorage.setItem(sharedKey(workspaceId), '1'); } catch { /* private mode */ } navigate(`/properties/${q.data!.listingId}?share=1`); } }] : [];
   const steps = [
+    ...shareStep,
     { key: 'wa', done: q.data.whatsapp, title: 'חיבור וואטסאפ', hint: 'סריקה אחת, וכל השיחות עם הלקוחות נכנסות למערכת', icon: <OfficialWhatsAppIcon size={22} />, go: () => navigate('/profile?tab=connections') },
     { key: 'clients', done: q.data.clients >= 3, title: 'הוספת 3 לקוחות', hint: q.data.clients > 0 ? `יש ${q.data.clients} מתוך 3` : 'ידנית או בייבוא מהטלפון', icon: <Users className="h-5 w-5" style={{ color: '#f97316' }} />, go: () => navigate('/clients/all') },
     { key: 'send', done: q.data.sent, title: 'שליחת נכס ללקוח', hint: 'ריטה מתאימה נכס ושולחת אותו בוואטסאפ', icon: <Home className="h-5 w-5" style={{ color: '#16a34a' }} />, go: () => navigate('/clients/all?view=properties') },
