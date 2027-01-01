@@ -2,6 +2,8 @@ import { CityIndexView, CityPageView } from '@/components/public/CityPageView';
 import { cityBySlug } from '@/lib/site/cityPages';
 import { ToolPageView, ToolsIndexView } from '@/components/public/CalculatorsView';
 import { toolBySlug } from '@/lib/site/calculators';
+import { GuidePageView, GuidesIndexView } from '@/components/public/GuidesView';
+import { guideBySlug } from '@/lib/site/guides';
 import type { CityMarket } from '@/lib/cityMarket.functions';
 import { ABOUT_SECTIONS, LANDING_COPY, MACHINE_ENDPOINTS, PRODUCT_FEATURES, PUBLIC_FAQS, PUBLIC_PAGES, SITE, publicPage } from '@/lib/site/publicSiteContent';
 
@@ -26,6 +28,12 @@ export function StaticSiteText({ pathname, cityMarket }: { pathname: string; cit
     const tool = toolMatch[1] ? toolBySlug(toolMatch[1]) : null;
     if (toolMatch[1] && !tool) return null;
     return <div id="site-text" dir="rtl" lang="he">{tool ? <ToolPageView tool={tool} /> : <ToolsIndexView />}</div>;
+  }
+  const guideMatch = /^\/guides\/?([a-z-]*)\/?$/.exec(pathname);
+  if (guideMatch) {
+    const guide = guideMatch[1] ? guideBySlug(guideMatch[1]) : null;
+    if (guideMatch[1] && !guide) return null;
+    return <div id="site-text" dir="rtl" lang="he">{guide ? <GuidePageView guide={guide} /> : <GuidesIndexView />}</div>;
   }
   const path = pathname === '/about-toraff' ? '/what-is-toraff' : pathname;
   const page = publicPage(path);

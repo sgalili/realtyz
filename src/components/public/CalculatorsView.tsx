@@ -107,7 +107,7 @@ function SignupBox() {
 
 export function ToolPageView({ tool }: { tool: ToolPage }) {
   const Calc = CALCS[tool.slug];
-  return <div dir="rtl" className="min-h-[100dvh] bg-background text-foreground">
+  return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">
       <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">טוראף TORAFF</a> / <a href="/tools" className="hover:underline">מחשבונים למתווכים</a> / {tool.name}</nav>
@@ -131,7 +131,7 @@ export function ToolPageView({ tool }: { tool: ToolPage }) {
 }
 
 export function ToolsIndexView() {
-  return <div dir="rtl" className="min-h-[100dvh] bg-background text-foreground">
+  return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <h1 className="text-3xl font-black">מחשבונים חינמיים למתווכי נדל״ן</h1>

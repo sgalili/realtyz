@@ -108,6 +108,8 @@ import { Route as DemoTypeRouteImport } from './routes/demo/$type'
 import { Route as DeveloperUserIdRouteImport } from './routes/developer/$userId'
 import { Route as GoIndexRouteImport } from './routes/go/index'
 import { Route as GoCodeIdRouteImport } from './routes/go/$codeId'
+import { Route as GuidesIndexRouteImport } from './routes/guides/index'
+import { Route as GuidesSlugRouteImport } from './routes/guides/$slug'
 import { Route as ITokenRouteImport } from './routes/i/$token'
 import { Route as LCodeRouteImport } from './routes/l/$code'
 import { Route as LeadCrmLeadIdRouteImport } from './routes/lead-crm/$leadId'
@@ -668,6 +670,16 @@ const GoCodeIdRoute = GoCodeIdRouteImport.update({
   path: '/go/$codeId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const GuidesIndexRoute = GuidesIndexRouteImport.update({
+  id: '/guides/',
+  path: '/guides/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const GuidesSlugRoute = GuidesSlugRouteImport.update({
+  id: '/guides/$slug',
+  path: '/guides/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ITokenRoute = ITokenRouteImport.update({
   id: '/i/$token',
   path: '/i/$token',
@@ -1104,6 +1116,7 @@ export interface FileRoutesByFullPath {
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/i/$token': typeof ITokenRoute
   '/l/$code': typeof LCodeRoute
   '/lead-crm/$leadId': typeof LeadCrmLeadIdRoute
@@ -1137,6 +1150,7 @@ export interface FileRoutesByFullPath {
   '/d/': typeof DIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/tools/': typeof ToolsIndexRoute
@@ -1269,6 +1283,7 @@ export interface FileRoutesByTo {
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/i/$token': typeof ITokenRoute
   '/l/$code': typeof LCodeRoute
   '/lead-crm/$leadId': typeof LeadCrmLeadIdRoute
@@ -1302,6 +1317,7 @@ export interface FileRoutesByTo {
   '/d': typeof DIndexRoute
   '/demo': typeof DemoIndexRoute
   '/go': typeof GoIndexRoute
+  '/guides': typeof GuidesIndexRoute
   '/my-ads': typeof MyAdsIndexRoute
   '/properties': typeof PropertiesIndexRoute
   '/tools': typeof ToolsIndexRoute
@@ -1435,6 +1451,7 @@ export interface FileRoutesById {
   '/demo/$type': typeof DemoTypeRoute
   '/developer/$userId': typeof DeveloperUserIdRoute
   '/go/$codeId': typeof GoCodeIdRoute
+  '/guides/$slug': typeof GuidesSlugRoute
   '/i/$token': typeof ITokenRoute
   '/l/$code': typeof LCodeRoute
   '/lead-crm/$leadId': typeof LeadCrmLeadIdRoute
@@ -1468,6 +1485,7 @@ export interface FileRoutesById {
   '/d/': typeof DIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
+  '/guides/': typeof GuidesIndexRoute
   '/my-ads/': typeof MyAdsIndexRoute
   '/properties/': typeof PropertiesIndexRoute
   '/tools/': typeof ToolsIndexRoute
@@ -1602,6 +1620,7 @@ export interface FileRouteTypes {
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
+    | '/guides/$slug'
     | '/i/$token'
     | '/l/$code'
     | '/lead-crm/$leadId'
@@ -1635,6 +1654,7 @@ export interface FileRouteTypes {
     | '/d/'
     | '/demo/'
     | '/go/'
+    | '/guides/'
     | '/my-ads/'
     | '/properties/'
     | '/tools/'
@@ -1767,6 +1787,7 @@ export interface FileRouteTypes {
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
+    | '/guides/$slug'
     | '/i/$token'
     | '/l/$code'
     | '/lead-crm/$leadId'
@@ -1800,6 +1821,7 @@ export interface FileRouteTypes {
     | '/d'
     | '/demo'
     | '/go'
+    | '/guides'
     | '/my-ads'
     | '/properties'
     | '/tools'
@@ -1932,6 +1954,7 @@ export interface FileRouteTypes {
     | '/demo/$type'
     | '/developer/$userId'
     | '/go/$codeId'
+    | '/guides/$slug'
     | '/i/$token'
     | '/l/$code'
     | '/lead-crm/$leadId'
@@ -1965,6 +1988,7 @@ export interface FileRouteTypes {
     | '/d/'
     | '/demo/'
     | '/go/'
+    | '/guides/'
     | '/my-ads/'
     | '/properties/'
     | '/tools/'
@@ -2098,6 +2122,7 @@ export interface RootRouteChildren {
   DemoTypeRoute: typeof DemoTypeRoute
   DeveloperUserIdRoute: typeof DeveloperUserIdRoute
   GoCodeIdRoute: typeof GoCodeIdRoute
+  GuidesSlugRoute: typeof GuidesSlugRoute
   ITokenRoute: typeof ITokenRoute
   LCodeRoute: typeof LCodeRoute
   LeadCrmLeadIdRoute: typeof LeadCrmLeadIdRoute
@@ -2131,6 +2156,7 @@ export interface RootRouteChildren {
   DIndexRoute: typeof DIndexRoute
   DemoIndexRoute: typeof DemoIndexRoute
   GoIndexRoute: typeof GoIndexRoute
+  GuidesIndexRoute: typeof GuidesIndexRoute
   MyAdsIndexRoute: typeof MyAdsIndexRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   ToolsIndexRoute: typeof ToolsIndexRoute
@@ -2863,6 +2889,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GoCodeIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/guides/': {
+      id: '/guides/'
+      path: '/guides'
+      fullPath: '/guides/'
+      preLoaderRoute: typeof GuidesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/guides/$slug': {
+      id: '/guides/$slug'
+      path: '/guides/$slug'
+      fullPath: '/guides/$slug'
+      preLoaderRoute: typeof GuidesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/i/$token': {
       id: '/i/$token'
       path: '/i/$token'
@@ -3410,6 +3450,7 @@ const rootRouteChildren: RootRouteChildren = {
   DemoTypeRoute: DemoTypeRoute,
   DeveloperUserIdRoute: DeveloperUserIdRoute,
   GoCodeIdRoute: GoCodeIdRoute,
+  GuidesSlugRoute: GuidesSlugRoute,
   ITokenRoute: ITokenRoute,
   LCodeRoute: LCodeRoute,
   LeadCrmLeadIdRoute: LeadCrmLeadIdRoute,
@@ -3443,6 +3484,7 @@ const rootRouteChildren: RootRouteChildren = {
   DIndexRoute: DIndexRoute,
   DemoIndexRoute: DemoIndexRoute,
   GoIndexRoute: GoIndexRoute,
+  GuidesIndexRoute: GuidesIndexRoute,
   MyAdsIndexRoute: MyAdsIndexRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
   ToolsIndexRoute: ToolsIndexRoute,
