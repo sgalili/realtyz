@@ -398,9 +398,9 @@ function ScopedSidebarRitaChat({ identity, demo = false, composerOnly = false }:
       <div className="h-3 shrink-0" />
 
       {/* Clearing the chat: one short question, an optional V to make Rita forget it too, and one clear button. */}
-      {confirmClear && <div role="group" aria-label="ניקוי הצ׳אט" className="mx-1 mb-1.5 space-y-2 rounded-xl border border-border bg-card px-3 py-2 text-sm">
-        <div className="flex items-center gap-2"><span className="min-w-0 flex-1 font-semibold">לנקות את הצ׳אט מהמסך?</span><button type="button" aria-label="ביטול" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setConfirmClear(false)}><X className="h-4 w-4" /></button></div>
-        <label className="flex cursor-pointer items-center gap-2 text-[13px]"><Checkbox checked={forgetToo} onCheckedChange={value => setForgetToo(value === true)} />למחוק גם מהזיכרון של ריטה</label>
+      {confirmClear && <div role="group" aria-label="ניקוי הצ׳אט" className="mx-1 mb-1.5 space-y-2 rounded-xl border border-border px-3 py-2 text-sm" style={{ background: '#ffffff', color: '#0f172a' }}>
+        <div className="flex items-center gap-2"><span className="min-w-0 flex-1 font-semibold" style={{ color: '#0f172a' }}>לנקות את הצ׳אט מהמסך?</span><button type="button" aria-label="ביטול" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-muted-foreground hover:bg-muted" onClick={() => setConfirmClear(false)}><X className="h-4 w-4" /></button></div>
+        <label className="flex cursor-pointer items-center gap-2 text-[13px]" style={{ color: '#0f172a' }}><Checkbox checked={forgetToo} onCheckedChange={value => setForgetToo(value === true)} />למחוק גם מהזיכרון של ריטה</label>
         <Button type="button" size="sm" className="h-8 w-full rounded-full text-sm font-bold text-white" style={{ background: 'hsl(var(--destructive))' }} onClick={() => { setConfirmClear(false); clearChat(forgetToo); setForgetToo(false); }}><Eraser className="h-4 w-4" />ניקוי</Button>
       </div>}
       <div ref={conversationRef} data-testid="rita-mini-conversation" className="flex min-h-0 flex-col overflow-hidden" style={chatHeight == null ? undefined : { height: chatHeight }}>
