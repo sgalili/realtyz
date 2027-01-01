@@ -7,7 +7,7 @@ import { cn } from '@/lib/utils';
 import { inviteFunnelReport } from '@/lib/inviteFunnelReport.functions';
 import { applyFunnelRecommendations } from '@/lib/inviteFunnelApply.functions';
 import { accountReadyCandidates, type AccountReadyCandidate } from '@/lib/accountReadyCandidates.functions';
-import { loginReminderCandidates, sendLoginReminders } from '@/lib/loginReminder.functions';
+import { clickFollowupCandidates, loginReminderCandidates, sendLoginReminders } from '@/lib/loginReminder.functions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { useSuperAdminGate } from '@/hooks/useSuperAdminGate';
 import { brokerWhatsAppRequest } from '@/lib/brokerWhatsAppRequest';
-import { accountReadyTemplateMessage, readAccountReadyTemplate, registerAccountReadyTemplate, sendAccountReady } from '@/lib/accountReadyWhatsApp';
+import { accountReadyTemplateMessage, readAccountReadyTemplate, readClickFollowupTemplate, registerAccountReadyTemplate, registerClickFollowupTemplate, sendAccountReady, sendClickFollowup } from '@/lib/accountReadyWhatsApp';
 import { InviteStackScheduler, InviteWaitingList } from './InviteStackScheduler';
 import { batchCandidates, queueStatusLabel, type QueueChannel, type QueueItem } from '@/lib/brokerInviteQueue';
 import { usePendingInvitations, useSentBrokers, type ContactBroker } from './BrokerContactQueueCard';
@@ -190,6 +190,7 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
     {/* Who said yes and never signed in: first in the panel, so it is found without scrolling. */}
     <LoginReminderSend />
     <AccountReadySend />
+    <ClickFollowupSend />
     {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !row || !Number(row.sent) ? <p className="text-sm text-muted-foreground">לא נשלחו הזמנות בטווח הזה</p> :
     <table className="w-full text-sm tabular-nums">
       <tbody>{FUNNEL_STEPS.map(([k, label, Icon]) => { const v = stepValue(row, k); const part = REPLY_PARTS.has(k); return <tr key={k} className={cn('border-b last:border-0', part && 'border-dashed')}>
@@ -347,6 +348,55 @@ type ReadyVariant = { banner: string; sent: number; replied: number; logged_in: 
 const readyBanner = (id: string) => (['A', 'B', 'C'] as const)[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % 3];
 /** "Your account is ready" (image, property count, login button) to brokers who said yes and never signed in.
  *  The list shows first; nothing goes out until the green button with the count. Banners A/B/C rotate by broker. */
+/** Opened the login link and did not finish: one short help message with the phone already filled in.
+ *  Whoever got another message from us in the last 20 hours waits, and shows when they can get it. */
+function ClickFollowupSend() {
+  const qc = useQueryClient();
+  const [open, setOpen] = useState(false);
+  const fetchCands = useServerFn(clickFollowupCandidates);
+  const cands = useQuery({ queryKey: ['click-followup-candidates'], staleTime: 60_000, queryFn: () => fetchCands() });
+  const [unchecked, setUnchecked] = useState<Set<string>>(new Set());
+  const list = cands.data ?? [];
+  const ready = list.filter(c => !c.ready_at || Date.parse(c.ready_at) <= Date.now());
+  const chosen = ready.filter(c => !unchecked.has(c.broker_id));
+  const template = useQuery({ queryKey: ['click-followup-template'], enabled: open, retry: false, staleTime: 0, queryFn: readClickFollowupTemplate });
+  const register = useMutation({
+    mutationFn: registerClickFollowupTemplate,
+    onSuccess: status => { qc.setQueryData(['click-followup-template'], status); },
+    onError: e => toast.error(e instanceof Error ? e.message : 'הרישום נכשל'),
+  });
+  const send = useMutation({
+    mutationFn: () => sendClickFollowup(chosen.map(c => c.broker_id)),
+    onSuccess: d => { toast.success(`נשלחו ${d.sent}${d.skipped ? `, ${d.skipped} דולגו` : ''}`); setOpen(false); qc.invalidateQueries({ queryKey: ['click-followup-candidates'] }); },
+    onError: e => { toast.error(e instanceof Error ? e.message : 'השליחה נכשלה'); void template.refetch(); },
+  });
+  if (cands.isLoading || cands.isError || !list.length) return null;
+  const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
+  return <div className="space-y-1.5">
+    <div className="flex items-center justify-between gap-2">
+      <p className="text-sm font-semibold">לחצו ולא נכנסו</p>
+      <button type="button" className="text-xs font-semibold underline underline-offset-2" onClick={() => setOpen(o => !o)}>{open ? 'סגירה' : `${list.length} מתווכים`}</button>
+    </div>
+    {open && <div className="space-y-2">
+      <ul className="max-h-48 overflow-y-auto overscroll-contain divide-y rounded-lg border text-xs">
+        {list.map(c => { const waiting = !!c.ready_at && Date.parse(c.ready_at) > Date.now(); return <li key={c.broker_id}><label className={cn('flex items-center gap-2 px-2.5 py-1.5', waiting ? 'opacity-60' : 'cursor-pointer')}>
+          <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#16a34a]" disabled={waiting} checked={!waiting && !unchecked.has(c.broker_id)} onChange={() => setUnchecked(prev => { const n = new Set(prev); if (n.has(c.broker_id)) n.delete(c.broker_id); else n.add(c.broker_id); return n; })} />
+          <span className="min-w-0 flex-1 truncate font-semibold">{c.full_name || 'ללא שם'}</span>
+          <span className="shrink-0 text-muted-foreground">{waiting ? `אפשר מ${when(c.ready_at!)}` : `לחץ ${c.clicks > 1 ? `${c.clicks} פעמים` : 'פעם אחת'}`}</span>
+        </label></li>; })}
+      </ul>
+      {template.isPending ? <p className="text-xs text-muted-foreground">בודקת אישור תבנית…</p> : template.data !== 'APPROVED' && <div role="status" className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+        <span>{template.isError ? 'בדיקת התבנית נכשלה' : accountReadyTemplateMessage(template.data ?? 'UNKNOWN')}</span>
+        {template.data === 'NOT_REGISTERED' && <Button size="sm" variant="outline" disabled={register.isPending} onClick={() => register.mutate()}>שליחת התבנית לאישור</Button>}
+        <Button size="sm" variant="ghost" disabled={template.isFetching || register.isPending} onClick={() => void template.refetch()}>בדיקת אישור מחדש</Button>
+      </div>}
+      <Button type="button" className="w-full" disabled={send.isPending || !chosen.length || template.data !== 'APPROVED' || template.isFetching || register.isPending} onClick={() => send.mutate()} style={{ backgroundColor: '#16a34a', color: '#fff' }}>
+        {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} אישור ושליחה ל {chosen.length}
+      </Button>
+    </div>}
+  </div>;
+}
+
 function AccountReadySend() {
   const qc = useQueryClient();
   const [open, setOpen] = useState(false);
