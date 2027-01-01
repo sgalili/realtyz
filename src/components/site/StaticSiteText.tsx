@@ -1,4 +1,4 @@
-import { ABOUT_SECTIONS, MACHINE_ENDPOINTS, PRODUCT_FEATURES, PUBLIC_FAQS, PUBLIC_PAGES, SITE, publicPage } from '@/lib/site/publicSiteContent';
+import { ABOUT_SECTIONS, LANDING_COPY, MACHINE_ENDPOINTS, PRODUCT_FEATURES, PUBLIC_FAQS, PUBLIC_PAGES, SITE, publicPage } from '@/lib/site/publicSiteContent';
 
 /**
  * Plain HTML text of the public pages, sent in the server HTML so that crawlers and AI agents
@@ -12,6 +12,7 @@ export function StaticSiteText({ pathname }: { pathname: string }) {
   const page = publicPage(path);
   if (!page) return null;
   const isFaq = page.path === '/faq';
+  const isLanding = page.path === '/landing';
   return (
     <div id="site-text" dir="rtl" lang="he">
       <header>
@@ -31,8 +32,8 @@ export function StaticSiteText({ pathname }: { pathname: string }) {
         {page.path === '/' && <p>{SITE.description}</p>}
         {!isFaq && (
           <section>
-            <h2>מה זה {SITE.name}</h2>
-            {ABOUT_SECTIONS.map(section => (
+            <h2>{isLanding ? 'ניהול לקוחות ונכסים למתווכים' : `מה זה ${SITE.name}`}</h2>
+            {(isLanding ? LANDING_COPY.sections : ABOUT_SECTIONS).map(section => (
               <article key={section.title}>
                 <h3>{section.title}</h3>
                 <p>{section.text}</p>
@@ -52,7 +53,7 @@ export function StaticSiteText({ pathname }: { pathname: string }) {
         )}
         <section>
           <h2>שאלות ותשובות</h2>
-          {(isFaq ? PUBLIC_FAQS : PUBLIC_FAQS.slice(0, 5)).map(item => (
+          {(isLanding ? LANDING_COPY.faq : isFaq ? PUBLIC_FAQS : PUBLIC_FAQS.slice(0, 5)).map(item => (
             <article key={item.q}>
               <h3>{item.q}</h3>
               <p>{item.a}</p>

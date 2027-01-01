@@ -1,3 +1,7 @@
+## Broker explanation search copy January 1
+- [x] Updated the existing landing copy and metadata around broker CRM and property management; replaced unsupported numeric results and pricing claims with documented capabilities and a pricing link.
+- [x] Desktop/mobile verified title, explanatory sections, FAQ expansion, pricing link and no overflow or page errors. JavaScript-disabled check verified matching landing-specific content and unchanged canonical. Preview build OK; publication remains the owner's action.
+
 ## Contact queue read failure December 30
 - [x] Recover a transient cancelled database GET once; preserve permanent failures, authorization and no mutation retries. Log the queue failure code without private data.
 - [x] Forty-nine focused tests passed; contact handler deployed. Signed-in desktop/mobile loaded all 880 live queue rows and recovered a simulated 503 only after explicit retry, without page errors or sends. Preview build OK.

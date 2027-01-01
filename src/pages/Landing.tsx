@@ -8,9 +8,7 @@ import {
   AccordionTrigger,
 } from '@/components/ui/accordion';
 import { ArrowLeft, Check } from 'lucide-react';
-import { FREE_CONTACTS, FREE_PROPERTIES } from '@/lib/pricing';
-import { BONUS_CREDITS_DEFAULT, bonusCreditsLine, type BonusCredits, useBonusCredits } from '@/hooks/useBonusCredits';
-import CreditsSection from '@/components/landing/CreditsSection';
+import { LANDING_COPY } from '@/lib/site/publicSiteContent';
 import ScheduleDemoDialog from '@/components/landing/ScheduleDemoDialog';
 import { cn } from '@/lib/utils';
 import { BrandLogo } from '@/components/social/BrandLogo';
@@ -40,79 +38,79 @@ const FEATURES = [
   {
     image: imgPublishing,
     title: 'ייבוא נכסים מיד2',
-    body: 'מדביקים קישור והנכסים שלכם נכנסים למערכת עם תמונות ופרטים, מוכנים לעבודה.',
+    body: 'מדביקים קישור מיד2 ובודקים את פרטי הנכס והתמונות המיובאים לפני המשך העבודה.',
   },
   {
     image: imgAutoPost,
     title: 'פרסום בפייסבוק מהענן',
-    body: 'פרסום לעמוד הפרטי, לעמוד העסקי ולקבוצות, עם חשבונות נפרדים ובלי להשאיר את המחשב פתוח.',
+    body: 'מכינים תוכן לנכס ומפרסמים לפייסבוק דרך החיבור הקיים, בהתאם להרשאות ולאחר אישור.',
   },
   {
     image: imgCalendar,
     title: 'משימות וסיורים',
-    body: 'כל המשימות, המעקבים והסיורים של היום במקום אחד, עם תזכורות בזמן.',
+    body: 'מרכזים משימות, מעקבים וסיורים של המשרד במקום אחד.',
   },
   {
     image: imgOmnichannel,
     title: 'חתימה דיגיטלית',
-    body: 'שולחים ללקוח הסכם תיווך או טופס הזמנת ביקור, והוא חותם מהטלפון בתוך דקה.',
+    body: 'מעלים מסמך, בוחרים לקוח ושולחים לחתימה לאחר אישור. עוקבים אחר מצב החתימה במערכת.',
   },
   {
     image: imgAutoPost,
     title: 'יצירת קמפיינים ופרסום אוטומטי',
-    body: 'ה-AI כותב את הקמפיין לנכס, מתזמן בלחיצה אחת ומפרסם ישירות לקבוצות פייסבוק ולאינסטגרם.',
+    body: 'ריטה מסייעת בהכנת תוכן לנכס. בוחרים ערוץ ונמענים, עורכים ומאשרים לפני פרסום.',
   },
   {
     image: imgOmnichannel,
     title: 'שיחות מכל האפליקציות והרשתות',
-    body: 'ווטסאפ, SMS, אימייל ורשתות חברתיות בתיבה אחת מסונכרנת - כל השיחה של הלקוח במקום אחד.',
+    body: 'מרכזים שיחות מהערוצים המחוברים לצד פרטי הלקוח והיסטוריית המעקב.',
   },
 
   {
     image: imgVoice,
-    title: 'עוזר AI בווטסאפ - גם בהודעות קוליות',
-    body: 'מנהלים את כל העסק מהווטסאפ: שולחים הקלטה קולית או טקסט, מבקשים סטטיסטיקות, מפעילים מבצע ופותחים משימות בזמן אמת.',
+    title: 'ריטה בוואטסאפ ובהודעות קוליות',
+    body: 'מבקשים מריטה מידע על העבודה במשרד ועזרה בהכנת תוכן ומשימות, בטקסט או בהודעה קולית.',
   },
   {
     image: imgGoogleSync,
-    title: 'סנכרון גוגל דו-כיווני',
-    body: 'Gmail ויומן גוגל מסונכרנים בזמן אמת - חלונות פנויים אמיתיים, בלי כפל פגישות ובלי מיילים שנעלמים.',
+    title: 'חיבור ליומן גוגל',
+    body: 'מחברים את יומן גוגל מתוך ההגדרות ומשלבים פגישות וסיורים בניהול היום, לפי החיבור וההרשאות.',
   },
   {
     image: imgAi,
-    title: 'אימון AI פשוט ומיידי',
-    body: 'מזינים את הידע, הטון והכללים של המשרד - וה-"מוח" של הסוכן מתעדכן מיד, בלי מפתחים ובלי הגדרות מסובכות.',
+    title: 'ידע וכללי המשרד לריטה',
+    body: 'מוסיפים לריטה ידע וכללי ניסוח של המשרד כדי לסייע בהכנת תוכן מתאים.',
   },
   {
     image: imgVoice,
-    title: 'טייס אוטומטי 24/7',
-    body: 'ברכות אוטומטיות, תזכורות ומעקבים - מסנן, מדרג ומחמם כל לקוח חדש, גם ב-3 לפנות בוקר.',
+    title: 'טיוטות ומעקב עם ריטה',
+    body: 'ריטה מסייעת בבירור צרכים ובהכנת תשובות. בחצי אוטומט הטיוטות ממתינות לעריכה ולאישור שלכם.',
   },
   {
     image: imgMatchmaking,
     title: 'התאמת נכסים חכמה',
-    body: 'מנוע התאמה שמצליב העדפות מול מלאי חי מיד2 והומלי ומציע את הנכס הנכון לכל לקוח.',
+    body: 'משווים נכסים לדרישות של קונה או שוכר ובוחנים התאמות ופערים לפני פנייה ללקוח.',
   },
   {
     image: imgAnalytics,
     title: 'סיכומי שיחות ותובנות',
-    body: 'כל שיחה מסוכמת, מתויגת ומייצרת משימת המשך - עם תמונת מצב עסקית מלאה בכל רגע.',
+    body: 'נעזרים בסיכומי שיחות ובתובנות כדי לבדוק מה נאמר ולהחליט על משימת ההמשך.',
   },
   {
     image: imgOmnichannel,
     title: 'שליטה מלאה של המתווך',
-    body: 'תור אישורים, כפתור עצירה מיידי ותיעוד של כל פעולה שה-AI ביצע. אתם תמיד מחליטים.',
+    body: 'בודקים את הנמען ואת נוסח ההודעה לפני אישור שליחה. ריטה מסייעת בהכנה, וההחלטה נשארת אצלכם.',
   },
 ];
 
 
 const WHATSAPP_POWERS = [
-  'שליחת הודעת פתיחה אוטומטית לכל לקוח חדש בשניות',
-  'תזכורות ומעקבים אוטומטיים בלי לזכור כלום',
-  'שיחה עם ה-AI בהקלטה קולית או בטקסט - ישר מהווטסאפ',
-  'בקשת סטטיסטיקות ודוחות מיידיים ("מה קרה השבוע?")',
-  'הפעלת מבצע או קמפיין נכסים בהודעה אחת',
-  'פתיחת משימות ותיאום סיורים תוך כדי נסיעה',
+  'עיון בפרטי הלקוח ובהיסטוריית השיחות',
+  'הכנת טיוטות הודעה לעריכה ולאישור',
+  'בקשת עזרה מריטה בטקסט או בהודעה קולית',
+  'ריכוז הערות ומשימות להמשך המעקב',
+  'הכנת תוכן לנכסים ולקמפיינים',
+  'אישור הנמען והנוסח לפני שליחה',
 ];
 
 const INCLUDED = [
@@ -129,93 +127,6 @@ const INCLUDED = [
   'משימות, סיורים וחתימה דיגיטלית',
   'משתמשים וצוות',
 ];
-
-const freeTiles = (credits: BonusCredits) => [
-  { image: imgOmnichannel, label: `${FREE_CONTACTS} לקוחות` },
-  { image: imgPublishing, label: `${FREE_PROPERTIES} נכסים` },
-  { image: imgAi, label: `${credits.welcome} קרדיטים מתנה ועוד ${credits.daily} בכל יום` },
-];
-
-const faq = (credits: BonusCredits): { q: string; a: string }[] => [
-  {
-    q: 'איך המחירים עובד?',
-    a: `אין מנוי חודשי. מקבלים ${bonusCreditsLine(credits)}, וכשצריך יותר טוענים חבילת קרדיטים עם בונוס שגדל לפי גודל החבילה. כל פעולה בתשלום, כמו פרסום, SMS או הודעת WhatsApp, נגרעת מהארנק לפי המחירון.`,
-  },
-  {
-    q: 'מה זה "מגע קרדיט" (T.C) ואיך הוא נספר?',
-    a: 'מגע אחד = פעולה אחת של ה-AI מול ליד: תשובה בוואטסאפ, SMS, אימייל, שיחה קולית, הודעה טלפונית מוקלטת או מענה לתגובה. שיחת וואטסאפ שלמה נספרת כמגע אחד בחלון של 24 שעות, גם אם הוחלפו בה עשרות הודעות.',
-  },
-  {
-    q: 'כמה מגעים כלולים?',
-    a: '15 מגעים לכל ליד בכל חודש, בכל הערוצים, כלולים לכל משתמש, גם בשימוש החינמי. המכסה נמדדת לכל ליד בנפרד ומתאפסת בתחילת כל חודש קלנדרי.',
-  },
-  {
-    q: 'איך מחושב חיוב על חריגה מהמגעים?',
-    a: 'החיוב הוא לפי ליד ולא לפי נפח מצטבר: כל ליד שעבר את מכסת 15 המגעים באותו חודש מחויב ב-0.05 ₪ נוספים, ללא תלות בכמה מגעים נוספים בוצעו מולו. לדוגמה, 40 לקוחות שחרגו = 2 ₪ בסך הכול. הסכום נגרע מארנק הקרדיטים שניתן לטעון בתוך המערכת בכל רגע.',
-  },
-  {
-    q: 'על מה כן משלמים בנפרד?',
-    a: 'כל פעולה שה-AI מבצע כלולה במכסת המגעים. חיוב נפרד חל רק על הפצה פרטית שאתם יוזמים בעצמכם, לפי תעריף: SMS 0.01 ₪ להודעה, וואטסאפ 0.20 ₪ לחלון שיחה של 24 שעות, שיחת AI קולית 1 ₪ לדקה, הודעה טלפונית מוקלטת 0.20 ₪ לשיחה ואימייל 0.01 ₪ להודעה. המחירים אינם כוללים מע"מ.',
-  },
-  {
-    q: 'האם יש התחייבות או חוזה?',
-    a: 'אין. אין מנוי ואין חיוב קבוע. משלמים רק על קרדיטים שבוחרים לטעון.',
-  },
-  {
-    q: 'צריך לבטל משהו כשמפסיקים להשתמש?',
-    a: 'לא. אין חיוב חוזר, אז אין מה לבטל. הקרדיטים שטענתם נשארים בארנק.',
-  },
-  {
-    q: 'האם יש החזר כספי?',
-    a: 'לא. איננו מעניקים החזרים על קרדיטים שנרכשו.',
-  },
-  {
-    q: 'מה כולל השימוש החינמי?',
-    a: `${FREE_CONTACTS} לקוחות, ${FREE_PROPERTIES} נכסים, ${bonusCreditsLine(credits)} וכל יכולות ה-AI פתוחות, ללא הגבלת זמן וללא כרטיס אשראי.`,
-  },
-  {
-    q: 'צריך כרטיס אשראי כדי להתחיל?',
-    a: 'לא. נרשמים ונכנסים למערכת מיד. כרטיס אשראי נדרש רק כשטוענים קרדיטים.',
-  },
-  {
-    q: 'אפשר לטעון קרדיטים בכל רגע?',
-    a: 'כן. הטעינה נכנסת לארנק מיד, כולל הבונוס של החבילה.',
-  },
-  {
-    q: 'מה קורה אם עברתי את מגבלת הלקוחות או הנכסים?',
-    a: 'המערכת מתריעה ומציעה לטעון קרדיטים. הנתונים הקיימים נשמרים.',
-  },
-  {
-    q: 'איך מתחברים לווטסאפ?',
-    a: 'המערכת עובדת עם WhatsApp Business API הרשמי של Meta. החיבור מוגדר עבורכם, וההודעות היוצאות והנכנסות מרוכזות בתיבה אחת בתוך המערכת.',
-  },
-  {
-    q: 'ה-AI שולח הודעות ללידים בלי אישור שלי?',
-    a: 'אתם שולטים במלואו. יש תור אישורים לפני שליחה, כפתור עצירה מיידי לכל פעולות ה-AI, ויומן פעילות שמתעד כל פעולה שבוצעה.',
-  },
-  {
-    q: 'איך המערכת מפרסמת לפייסבוק ולאינסטגרם?',
-    a: 'דרך ממשקי Meta הרשמיים: ה-AI מכין את הקמפיין ואת התגובה הראשונה, אתם מאשרים, והמערכת מתזמנת ומפרסמת לעמודים, לקבוצות ולאינסטגרם.',
-  },
-  {
-    q: 'האם המידע של הלקוחות שלי מבודד ומאובטח?',
-    a: 'כן. בידוד מלא ברמת סביבת עבודה (Row Level Security), הצפנה בתעבורה ובמנוחה, הרשאות לפי תפקיד, אימות דו-שלבי ויומני ביקורת. איננו מוכרים נתונים ואיננו חושפים אותם למשתמשים אחרים.',
-  },
-  {
-    q: 'אפשר לייבא נתונים מ-Excel או ממערכת אחרת?',
-    a: 'כן. יש ייבוא CSV/XLSX עם מיפוי כותרות בעברית, זיהוי כפילויות אוטומטי, וכן סנכרון מלאי חי מיד2 ומ-Homely.',
-  },
-  {
-    q: 'אפשר להוסיף את הצוות שלי?',
-    a: 'כן. מוסיפים משתמשים עם הרשאות לפי תפקיד, פיקוח ויומן פעילות.',
-  },
-  {
-    q: 'מה קורה לנתונים שלי אם אני מפסיק להשתמש?',
-    a: 'הנתונים נשארים שלכם. ניתן לייצא הכול ל-CSV/XLSX בכל עת, וגם לאחר סגירת החשבון נשמרת אפשרות ייצוא לתקופה סבירה לפני מחיקה.',
-  },
-];
-
-
 
 function useCounter(target: number, ms = 700) {
   const [value, setValue] = useState(target);
@@ -267,9 +178,7 @@ function Reveal({ children, delay = 0, className }: { children: React.ReactNode;
 
 /** Landing sections (hero → FAQ) shared by the landing page and the broker post-signup welcome. */
 export function LandingContent() {
-  const bonusCredits = useBonusCredits().data ?? BONUS_CREDITS_DEFAULT;
-  const FAQ = faq(bonusCredits);
-  const FREE_TILES = freeTiles(bonusCredits);
+  const FAQ = LANDING_COPY.faq;
   return (
     <>
       {/* ───────── Hero ───────── */}
@@ -283,20 +192,20 @@ export function LandingContent() {
         <div className="mx-auto w-full max-w-6xl px-4 pb-3 pt-3 text-center sm:pt-5">
           <Reveal delay={80}>
             <h1 className="mx-auto max-w-4xl text-4xl font-extrabold leading-[1.15] tracking-tight sm:text-6xl">
-              <span className="landing-title-gradient block">AI למתווכים וסוכנויות נדל״ן</span>
-              <span className="landing-gradient-text block">טייס אוטומטי על סטרואידים.</span>
+              <span className="landing-title-gradient block">{LANDING_COPY.heading}</span>
+              <span className="landing-gradient-text block">{LANDING_COPY.subheading}</span>
             </h1>
             <p className="mx-auto mt-5 max-w-3xl text-center text-base sm:text-xl leading-relaxed text-muted-foreground">
-              {' TORAFF היא מערכת ההפעלה המלאה של המתווך: נכסים, לקוחות, ריטה עוזרת ה AI בווטסאפ, ייבוא מיד2, פרסום בפייסבוק מהענן לעמודים פרטיים, עסקיים וקבוצות עם חשבונות נפרדים, משימות וחתימה דיגיטלית. הכל במקום אחד.'}
+              {LANDING_COPY.description}
             </p>
           </Reveal>
 
           {/* Metric cards */}
           <div className="mx-auto mt-5 grid w-full max-w-4xl grid-cols-3 gap-2 sm:gap-3">
             {[
-              { value: '+ 320%', label: 'מענה ללידים חדשים' },
-              { value: '\u00a0+15 שעות', label: 'חיסכון שבועי למתווך' },
-              { value: '99.4%', label: 'מעורבות והמרה' },
+              { value: 'לקוחות', label: 'דרישות ושיחות בכרטיס אחד' },
+              { value: 'נכסים', label: 'מלאי והתאמות ללקוחות' },
+              { value: 'מעקב', label: 'משימות וסיורים' },
             ].map((m) => (
               <div
                 key={m.value}
@@ -327,10 +236,10 @@ export function LandingContent() {
         <div className="mx-auto w-full max-w-6xl px-4">
           <Reveal>
             <h2 className="landing-title-gradient text-center text-3xl font-extrabold tracking-tight sm:text-4xl">
-              מערכת אחת שמחליפה את כולם!
+              ניהול לקוחות ונכסים למתווכים
             </h2>
             <p className="mx-auto mt-4 max-w-3xl text-center text-lg text-muted-foreground">
-              אין יותר צורך במנויים נפרדים לכתיבה או תזמון קמפיינים בכל הרשתות, ניהול נכסים, ניהול לקוחות, שליחת הודעות, ניהול יומן, דוחות, ועוד... TORAFF היא לוח בקרה אחד שכולל את כל הכלים שמתווך צריך בעידן ה AI. הכל הולך להשתנות!
+              במקום לנהל את פרטי הנכס, דרישות הלקוח והמעקב בנפרד, מרכזים אותם ב־TORAFF. כרטיסי הלקוחות, הנכסים, השיחות והמשימות זמינים באותה סביבת עבודה בעברית.
             </p>
           </Reveal>
 
@@ -344,6 +253,19 @@ export function LandingContent() {
         </div>
       </section>
 
+
+      <section className="pb-10 pt-4">
+        <div className="mx-auto w-full max-w-6xl px-4 grid gap-5 sm:grid-cols-3">
+          {LANDING_COPY.sections.map(section => (
+            <Reveal key={section.title}>
+              <article className="h-full rounded-2xl border border-border/70 bg-card p-5">
+                <h2 className="text-xl font-extrabold text-primary">{section.title}</h2>
+                <p className="mt-3 text-base leading-relaxed text-muted-foreground">{section.text}</p>
+              </article>
+            </Reveal>
+          ))}
+        </div>
+      </section>
 
       {/* ───────── Features (image cards, no icons) ───────── */}
       <section id="features" className="pb-10 pt-0">
@@ -391,15 +313,15 @@ export function LandingContent() {
               <div className="flex items-center justify-start gap-3">
                 <BrandLogo platform="whatsapp" size={40} className="shrink-0" />
                 <h2 className="landing-title-gradient mt-4 text-3xl font-extrabold tracking-tight sm:text-4xl">
-                  מנהלים את כל העסק מהווטסאפ
+                  שיחות ומעקב בוואטסאפ
                 </h2>
               </div>
               <p className="mt-2 text-base font-semibold text-muted-foreground">
-                מופעל באמצעות ווטסאפ רשמי של מטא.
+                מחברים את הוואטסאפ מתוך הגדרות החיבורים.
               </p>
               <p className="mt-4 text-lg leading-relaxed text-muted-foreground">
-                שולחים הודעה קולית או טקסט, וה-AI מבצע: בודק סטטוס לקוח, שולף סטטיסטיקות,
-                פותח משימות ומתאם סיורים בזמן אמת.
+                מבקשים מריטה עזרה בטקסט או בהודעה קולית, בודקים את פרטי הלקוח
+                ומכינים את הצעד הבא. שליחה ללקוח דורשת אישור לנמען ולנוסח.
               </p>
             </div>
           </Reveal>
@@ -423,10 +345,9 @@ export function LandingContent() {
       <section id="free" className="border-t border-border/60 py-10">
         <div className="mx-auto w-full max-w-4xl px-4 text-center">
           <Reveal>
-            <h2 className="landing-title-gradient text-3xl font-extrabold tracking-tight sm:text-4xl">מסלול חינם</h2>
+            <h2 className="landing-title-gradient text-3xl font-extrabold tracking-tight sm:text-4xl">התחלה והדגמה</h2>
             <p className="mx-auto mt-4 max-w-xl text-lg text-muted-foreground">
-              {FREE_CONTACTS} לקוחות, {FREE_PROPERTIES} נכסים, כל יכולות ה-AI פתוחות.
-              ללא הגבלת זמן, ללא כרטיס אשראי, בלי שיחת מכירה.
+              ההרשמה חינם. מכירים את סביבת העבודה ובודקים אילו כלים וחיבורים מתאימים למשרד שלכם.
             </p>
           </Reveal>
           <Reveal delay={200}>
@@ -450,7 +371,13 @@ export function LandingContent() {
           </Button>
         </ScheduleDemoDialog>
       </div>
-      <CreditsSection />
+      <section className="border-t border-border/60 py-8 text-center">
+        <div className="mx-auto max-w-3xl px-4">
+          <h2 className="landing-title-gradient text-3xl font-extrabold">מחירים וקרדיטים</h2>
+          <p className="mt-3 text-lg text-muted-foreground">פעולות בתשלום מחויבות בקרדיטים לפי המחירון המוצג לפני הביצוע. לחיבורים נפרדים עשויים להיות תנאים ותשלום נוספים.</p>
+          <Link to="/commission-mechanism" className="mt-4 inline-block font-semibold underline">למחירים וקרדיטים</Link>
+        </div>
+      </section>
 
 
       {/* ───────── FAQ ───────── */}
