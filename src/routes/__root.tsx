@@ -1,3 +1,4 @@
+import type { CityMarket } from '@/lib/cityMarket.functions';
 import { useEffect } from "react";
 import type { QueryClient } from "@tanstack/react-query";
 import {
@@ -89,6 +90,7 @@ const JS_FLAG_STYLE = ".js #site-text{display:none!important}#site-text{max-widt
 
 function RootShell({ children }: { children: React.ReactNode }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const cityMarket = useRouterState({ select: (state) => (state.matches.find(m => m.routeId === '/brokers/$city')?.loaderData as { market?: CityMarket | null } | undefined)?.market ?? null });
   return (
     <html lang="he" dir="rtl" suppressHydrationWarning>
       <head>
@@ -97,7 +99,7 @@ function RootShell({ children }: { children: React.ReactNode }) {
         <HeadContent />
       </head>
       <body>
-        <StaticSiteText pathname={pathname} />
+        <StaticSiteText pathname={pathname} cityMarket={cityMarket} />
         <div id="root">{children}</div>
         <Scripts />
       </body>
