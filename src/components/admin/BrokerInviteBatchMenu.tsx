@@ -7,6 +7,7 @@ import { cn } from '@/lib/utils';
 import { inviteFunnelReport } from '@/lib/inviteFunnelReport.functions';
 import { applyFunnelRecommendations } from '@/lib/inviteFunnelApply.functions';
 import { accountReadyCandidates, type AccountReadyCandidate } from '@/lib/accountReadyCandidates.functions';
+import { loginReminderCandidates, sendLoginReminders } from '@/lib/loginReminder.functions';
 import { toast } from 'sonner';
 import { supabase } from '@/integrations/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -187,6 +188,7 @@ function InviteFunnelDialog({ open, onOpenChange, range, setRange }: { open: boo
       <label className="grid gap-1"><span className="text-muted-foreground">עד תאריך</span><input type="date" className="h-10 rounded-md border bg-background px-2" value={custom.to} min={custom.from} onChange={e => { if (e.target.value) { setCustom({ ...custom, to: e.target.value }); report.reset(); } }} /></label>
     </div>}
     {/* Who said yes and never signed in: first in the panel, so it is found without scrolling. */}
+    <LoginReminderSend />
     <AccountReadySend />
     {data.isLoading ? <p className="text-sm text-muted-foreground">טוענת…</p> : data.isError ? <p className="text-sm text-destructive">טעינת המשפך נכשלה</p> : !row || !Number(row.sent) ? <p className="text-sm text-muted-foreground">לא נשלחו הזמנות בטווח הזה</p> :
     <table className="w-full text-sm tabular-nums">
@@ -306,6 +308,38 @@ function FunnelVariants({ from, to }: { from: string | null; to: string | null }
         <td className="py-1.5" style={{ color: '#ea580c' }}>{pct(r.opted_out, r.sent)}</td>
       </tr>)}</tbody>
     </table></div>
+  </div>;
+}
+
+/** A free reminder, with the number already filled at sign in, to who got the login button and did not sign in,
+ *  while their own last message is under 23 hours old. The list shows first; nothing goes out until the green button. */
+function LoginReminderSend() {
+  const qc = useQueryClient();
+  const fetchCands = useServerFn(loginReminderCandidates);
+  const sendFn = useServerFn(sendLoginReminders);
+  const cands = useQuery({ queryKey: ['login-reminder-candidates'], staleTime: 30_000, refetchInterval: 60_000, queryFn: () => fetchCands() });
+  const [off, setOff] = useState<Set<string>>(new Set());
+  const list = cands.data ?? [];
+  const chosen = list.filter(c => !off.has(c.broker_id));
+  const send = useMutation({
+    mutationFn: () => sendFn({ data: { ids: chosen.map(c => c.broker_id) } }),
+    onSuccess: d => { toast.success(`נשלחו ${d.sent}${d.skipped ? `, ${d.skipped} דולגו` : ''}`); qc.invalidateQueries({ queryKey: ['login-reminder-candidates'] }); },
+    onError: e => toast.error(e instanceof Error ? e.message : 'השליחה נכשלה'),
+  });
+  if (!list.length) return null;
+  const until = (iso: string) => new Date(iso).toLocaleTimeString('he-IL', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Jerusalem' });
+  return <div className="space-y-1.5">
+    <p className="text-sm font-semibold">תזכורת כניסה</p>
+    <ul className="max-h-48 overflow-y-auto overscroll-contain divide-y rounded-lg border text-xs">
+      {list.map(c => <li key={c.broker_id}><label className="flex cursor-pointer items-center gap-2 px-2.5 py-1.5">
+        <input type="checkbox" className="h-4 w-4 shrink-0 accent-[#16a34a]" checked={!off.has(c.broker_id)} onChange={() => setOff(prev => { const n = new Set(prev); if (n.has(c.broker_id)) n.delete(c.broker_id); else n.add(c.broker_id); return n; })} />
+        <span className="min-w-0 flex-1"><span className="block truncate font-semibold">{c.full_name || 'ללא שם'}</span><span className="block truncate text-muted-foreground">״{c.last_text}״</span></span>
+        <span className="shrink-0 tabular-nums text-muted-foreground">עד {until(c.closes_at)}</span>
+      </label></li>)}
+    </ul>
+    <Button type="button" className="w-full" disabled={send.isPending || !chosen.length} onClick={() => send.mutate()} style={{ backgroundColor: '#16a34a', color: '#fff' }}>
+      {send.isPending ? <Loader2 className="h-4 w-4 animate-spin" /> : <Check className="h-4 w-4" />} אישור ושליחה ל {chosen.length}
+    </Button>
   </div>;
 }
 
