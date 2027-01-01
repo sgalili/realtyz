@@ -49,7 +49,7 @@ export const cityBySlug = (slug: string) => CITY_PAGES.find(c => c.slug === slug
 export const cityLabel = (c: CityPage) => c.short ?? c.name;
 export const cityPath = (c: CityPage) => `/brokers/${c.slug}`;
 
-export const cityTitle = (c: CityPage) => `מערכת למתווכי נדל״ן ב${cityLabel(c)} | TORAFF`;
+export const cityTitle = (c: CityPage) => `מערכת למתווכי נדל״ן ב${cityLabel(c)} | טוראף TORAFF`;
 export const cityDescription = (c: CityPage) => `TORAFF למתווכים ב${cityLabel(c)}: ריטה עונה ללקוחות בוואטסאפ, ייבוא נכסים מיד2, CRM, קמפיינים והתאמת קונים. הרשמה חינם, בלי מנוי.`;
 
 export function cityFaqs(c: CityPage) {

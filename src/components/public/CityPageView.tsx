@@ -34,7 +34,7 @@ export function CityPageView({ city, market }: { city: CityPage; market: CityMar
   return <div dir="rtl" className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-5xl space-y-10 px-4 py-8">
-      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">TORAFF</a> / <a href="/brokers" className="hover:underline">מתווכים לפי עיר</a> / {name}</nav>
+      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">טוראף TORAFF</a> / <a href="/brokers" className="hover:underline">מתווכים לפי עיר</a> / {name}</nav>
       <section className="space-y-4 text-center">
         <h1 className="text-3xl font-black leading-tight sm:text-4xl">{`מערכת עבודה למתווכי נדל״ן ב${name}`}</h1>
         <p className="mx-auto max-w-2xl text-lg text-muted-foreground">{`הנכסים שלך ב${name}, הלקוחות והפניות במקום אחד. ריטה, העוזרת החכמה, עונה ללקוחות בוואטסאפ ואתה רק מאשר.`}</p>

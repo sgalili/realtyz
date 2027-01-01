@@ -54,7 +54,7 @@ export function contentMarkdown() {
 export function contentJson() {
   return {
     name: SITE.name,
-    alternateName: SITE.alternateName,
+    alternateName: [...SITE.alternateNames],
     url: `${SITE.origin}/`,
     language: SITE.language,
     tagline: SITE.tagline,

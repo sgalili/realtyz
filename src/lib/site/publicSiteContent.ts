@@ -9,8 +9,10 @@ export const SITE = {
   origin: 'https://toraff.co.il',
   name: 'TORAFF',
   alternateName: 'טוראף',
+  /** Every way people type the name, so a Hebrew search for the brand finds the site. */
+  alternateNames: ['טוראף', 'טוראף נדל״ן', 'טוראף למתווכים', 'Toraff'],
   tagline: 'המערכת היחידה שכל מתווך חייב',
-  description: 'TORAFF וריטה, סוכנת ה-AI שלך: ניהול נכסים ולידים, קמפיינים, מטלות, חתימות דיגיטליות וכלים למתווכי נדל״ן במקום אחד.',
+  description: 'TORAFF (טוראף) וריטה, סוכנת ה-AI שלך: ניהול נכסים ולידים, קמפיינים, מטלות, חתימות דיגיטליות וכלים למתווכי נדל״ן במקום אחד.',
   locale: 'he_IL',
   language: 'he',
   logo: 'https://toraff.co.il/icon-512.png',
@@ -75,8 +77,8 @@ export const LANDING_COPY = {
 } as const;
 
 export const PUBLIC_PAGES: PublicPage[] = [
-  { path: '/', title: 'TORAFF | מערכת ההפעלה למתווכי נדל״ן', description: SITE.description, priority: 1, changefreq: 'weekly', updated: UPDATED },
-  { path: '/what-is-toraff', label: 'מה זה TORAFF', title: 'מה זה TORAFF | TORAFF | מערכת ההפעלה למתווכי נדל״ן', description: 'הכירו את TORAFF למתווכים: נכסים, ייבוא מיד2, לקוחות, ריטה, קמפיינים, מטלות וחתימות דיגיטליות.', priority: 0.9, changefreq: 'monthly', updated: UPDATED },
+  { path: '/', title: 'טוראף TORAFF | מערכת ההפעלה למתווכי נדל״ן', description: SITE.description, priority: 1, changefreq: 'weekly', updated: UPDATED },
+  { path: '/what-is-toraff', label: 'מה זה TORAFF', title: 'מה זה טוראף (TORAFF) | מערכת ההפעלה למתווכי נדל״ן', description: 'הכירו את TORAFF למתווכים: נכסים, ייבוא מיד2, לקוחות, ריטה, קמפיינים, מטלות וחתימות דיגיטליות.', priority: 0.9, changefreq: 'monthly', updated: UPDATED },
   { path: '/landing', label: 'CRM למתווכים ותוכנה לניהול נכסים', title: LANDING_COPY.title, description: LANDING_COPY.description, priority: 0.9, changefreq: 'monthly', updated: '2027-01-01' },
   { path: '/faq', label: 'שאלות ותשובות', title: 'שאלות ותשובות | TORAFF | מערכת ההפעלה למתווכי נדל״ן', description: 'תשובות על סביבת העבודה למתווכים, התחברות בקוד, מרחב הדגמה, ניהול נכסים ולידים וקרדיטים.', priority: 0.8, changefreq: 'monthly', updated: UPDATED },
   { path: '/pricing', label: 'מחירים', title: 'מחירים שירותים וקרדיטים | TORAFF | מערכת ההפעלה למתווכי נדל״ן', description: 'מידע על מחירים וקרדיטים לכלי העבודה למתווכים ב-TORAFF.', priority: 0.8, changefreq: 'monthly', updated: UPDATED },
