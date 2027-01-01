@@ -602,7 +602,7 @@ function PersonalTab() {
 function WorkspaceTab() {
   const queryClient = useQueryClient();
   const { user } = useAuth();
-  const { activeWorkspace, activeWorkspaceId } = useWorkspace();
+  const { activeWorkspace, activeWorkspaceId, refresh: refreshWorkspaces } = useWorkspace();
   const { refresh: refreshBrand } = useWhiteLabel();
   const ownerId = activeWorkspaceId;
   const [agencyName, setAgencyName] = useState('');
@@ -690,7 +690,7 @@ function WorkspaceTab() {
           if (metadataError) throw metadataError;
         }
       }
-      if (field === 'logo_url') setLogoUrl(value);
+      if (field === 'logo_url') { setLogoUrl(value); void refreshWorkspaces(); }
       await notifySaved();
       if (field !== 'logo_url' && alive.current) toast.success('העדכון נשמר');
       return true;
