@@ -6,7 +6,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerQuickAccessExplainText, isConfusedBrokerReply, brokerMaybeLaterText, linkNudgeBrokerCall, brokerCallMissedText, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerLoginReminderText, brokerQuickAccessExplainText, isConfusedBrokerReply, brokerMaybeLaterText, linkNudgeBrokerCall, brokerCallMissedText, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -62,6 +62,38 @@ export async function scheduleBrokerDemo(admin: Admin, brokerId: string) {
   const { data: queued, error } = await admin.rpc('arm_rita_broker_demo', { _broker: brokerId });
   if (error) throw error;
   if (queued) await outreachEvent(admin, brokerId, 'call_scheduled', { provider: 'elevenlabs' });
+}
+
+/** One WhatsApp reminder an hour after the login button; it checks again before sending and is dropped once he signs in. */
+async function queueBrokerLoginReminder(admin: Admin, brokerId: string, phone: string, senderId: string|null){
+  if(!senderId)return;
+  const {error}=await admin.from('broker_outreach_recovery_jobs').upsert({job_key:`login_reminder:${brokerId}`,kind:'login_reminder',workspace_owner_id:brokerId,phone,sender_owner_id:senderId,status:'pending',due_at:new Date(Date.now()+60*60_000).toISOString()},{onConflict:'job_key',ignoreDuplicates:true});
+  if(error)console.error('[broker-login-reminder] queue',error.message);
+}
+
+/** Sends the hour-later login reminder once, only while he has not signed in, did not opt out and is inside the 24 hour reply window. */
+export async function sendBrokerLoginReminder(admin: Admin, brokerId: string, senderId: string): Promise<{sent:boolean;status:string}> {
+  const {data:j,error}=await admin.from('broker_outreach_journeys').select('enabled,opted_out_at,first_otp_login_at,run_started_at,outreach_message_id').eq('broker_id',brokerId).maybeSingle();
+  if(error)throw error;
+  if(!j||!j.enabled||j.opted_out_at||j.first_otp_login_at)return {sent:false,status:'not_needed'};
+  const {data:onb}=await admin.from('admin_broker_onboarding').select('first_login_at,invitation_link_token').eq('user_id',brokerId).maybeSingle();
+  if(onb?.first_login_at)return {sent:false,status:'signed_in'};
+  if(!onb?.invitation_link_token)return {sent:false,status:'no_link'};
+  const {data:stops}=await scopeBrokerRun(admin.from('broker_outreach_events').select('kind').eq('broker_id',brokerId).in('kind',['opt_out','decline_farewell_sent','login_link_declined','login_link_reminder_sent','first_otp_login']),j.run_started_at).limit(1);
+  if(stops?.length)return {sent:false,status:'stopped'};
+  const {data:contact}=await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',brokerId).eq('workspace_owner_id',brokerId).maybeSingle();
+  const phone=contact?.whatsapp_phone;
+  if(!phone)return {sent:false,status:'no_phone'};
+  // A free message is allowed only within 24 hours of his last message; a margin keeps it safely inside.
+  const {data:last}=await admin.from('visitor_whatsapp_messages').select('created_at').eq('phone',phone).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(!last||Date.parse(last.created_at)<Date.now()-23*3600_000)return {sent:false,status:'window_closed'};
+  const context=await loadBrokerRitaContext(admin,brokerId);
+  const link=shortInvitationLink(publicSiteOrigin(process.env['PUBLIC_SITE_URL']??''),onb.invitation_link_token);
+  const message=brokerLoginReminderText(context.firstName,context.gender,context.draftCount);
+  const label=context.draftCount>0?BROKER_QUICK_ACCESS_LABEL:BROKER_CONTINUE_LABEL;
+  const id=await orderedRitaSend(admin,{flow:`broker-login-reminder:${brokerId}`,step:'text',phone,owner:senderId,payload:invitationPayload(brokerId,j.outreach_message_id,{phone_number:phone,message,cta_url:link,cta_label:label})},payload=>officialOutreachSend(admin,senderId,payload));
+  await outreachEvent(admin,brokerId,'login_link_reminder_sent',{message_id:id,body:message});
+  return {sent:true,status:'sent'};
 }
 
 function invitationPayload(brokerId: string, outreachId: string | null | undefined, payload: Record<string, unknown>) {
@@ -271,6 +303,7 @@ export async function sendBrokerVoice(admin: Admin, brokerId: string, inbound?: 
     await outreachEvent(admin,brokerId,'initial_reply_accepted',{message_id:linkId,inbound_message_id:inbound.messageId,body:reply,permission_version:2,first_yes:true});
     await outreachEvent(admin,brokerId,'login_link_requested',{inbound_message_id:inbound.messageId,text:inbound.text,explicit_confirmation:true,first_yes:true,question_message_id:linkId});
     await outreachEvent(admin,brokerId,'login_link_accepted',{message_id:linkId,first_yes:true});
+    await queueBrokerLoginReminder(admin,brokerId,inbound.phone,j.created_by);
     const {error:replySaveError}=await admin.from('visitor_whatsapp_messages').update({reply,state:'sent'}).eq('message_id',inbound.messageId).eq('phone',inbound.phone);
     if(replySaveError)console.error('[broker-first-yes] reply save',replySaveError.message);
     await admin.from('broker_outreach_journeys').update({voice_status:'pending',last_error:null,updated_at:new Date().toISOString()}).eq('broker_id',brokerId).eq('outreach_message_id',j.outreach_message_id);
