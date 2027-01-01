@@ -206,6 +206,14 @@ export const BROKER_CONTINUE_LABEL = 'להמשך';
 export const BROKER_MAYBE_LATER_BUTTON = 'בעצם כן, תראי לי';
 const firstOf = (name: string) => name.trim().split(/\s+/)[0] || '';
 
+/** The one reminder an hour after the login button: the number is already filled, one tap and the login message arrives here. */
+export function brokerLoginReminderText(firstName: string, gender: string | null, draftCount: number) {
+  const female = normalizeRitaGender(gender) === 'female';
+  const name = firstOf(firstName);
+  const waiting = draftCount > 0 ? `${draftCount === 1 ? 'הנכס שלך מחכה' : `${draftCount} הנכסים שלך מחכים`} לך במערכת` : 'החשבון שלך מחכה לך';
+  return stripHebrewNiqqud(`${name ? `${name}, ` : ''}${waiting} 🙂\nהמספר שלך כבר ממולא: ${female ? 'לוחצת' : 'לוחץ'} על הכפתור, ${female ? 'מאשרת' : 'מאשר'}, והודעת הכניסה מגיעה לכאן בוואטסאפ.\nאם משהו לא מסתדר, ${female ? 'כתבי' : 'כתוב'} לי כאן ואעזור.`);
+}
+
 export function brokerQuickAccessText(firstName: string, gender: string | null, draftCount: number) {
   const female = normalizeRitaGender(gender) === 'female';
   const name = firstOf(firstName);
