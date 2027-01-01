@@ -1103,3 +1103,4 @@
 - 2027-01-01: עמודי הערים: השורש מרונדר data-only ולכן הגוף ריק בשרת. StaticSiteText מציג עכשיו את CityPageView עם נתוני השוק מה-loader בנתיבי /brokers, כך שסורקים בלי JavaScript קוראים את כל העמוד.
 - 2027-01-01: השם העברי טוראף לחיפוש: כותרת דף הבית 'טוראף TORAFF', התיאור 'TORAFF (טוראף)', עמוד מה זה, עמודי הערים, og:site_name, ו-alternateName מערך (SITE.alternateNames) ב-Organization וב-WebSite, וגם בטקסט הסטטי לסורקים.
 - 2027-01-01: דף הבית הוצג ריק בסורק של גוגל (Search Console): RootRoute חיכה ל-usePlatformMode, ובלי תשובה מ-Supabase נשאר PageLoader. עכשיו placeholderData מהמטמון המקומי או brokers_only, כך שהדף מוצג מיד. PlatformModeToggle מחכה לנתון האמיתי (isPlaceholderData).
+- 2027-01-01: IndexNow (Bing, Yandex ועוד): קובץ מפתח ציבורי public/34cc0a516a4440f4918e13228c4ac365.txt. שליחת כתובות: POST ל-api.indexnow.org עם host toraff.co.il, המפתח ו-keyLocation לקובץ.
