@@ -44,6 +44,12 @@ export function GuidePageView({ guide }: { guide: Guide }) {
           <p className="text-lg text-muted-foreground">{guide.description}</p>
           <p className="text-xs text-muted-foreground">{`עודכן ב${dateHe(guide.updated)}`}</p>
         </div>
+        {guide.table && <div className="overflow-x-auto rounded-2xl border border-border">
+          <table className="w-full text-sm">
+            <thead><tr className="bg-muted">{guide.table.cols.map((c, i) => <th key={i} scope="col" className="p-3 text-right font-bold" style={i === guide.table!.cols.length - 1 ? { color: '#16a34a' } : undefined}>{c}</th>)}</tr></thead>
+            <tbody>{guide.table.rows.map(r => <tr key={r[0]} className="border-t border-border">{r.map((cell, i) => i === 0 ? <th key={i} scope="row" className="p-3 text-right font-semibold">{cell}</th> : <td key={i} className="p-3" style={i === r.length - 1 ? { color: '#15803d', fontWeight: 600 } : undefined}>{cell}</td>)}</tr>)}</tbody>
+          </table>
+        </div>}
         {guide.sections.map(s => <section key={s.h} className="space-y-3">
           <h2 className="text-2xl font-bold">{s.h}</h2>
           {s.p?.map(t => <p key={t} className="leading-relaxed">{t}</p>)}
@@ -69,7 +75,7 @@ export function GuidesIndexView() {
     <Header />
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
       <h1 className="text-3xl font-black">מדריכים למתווכי נדל״ן</h1>
-      <p className="text-lg text-muted-foreground">כל מה שמתווך צריך לדעת: ניהול לקוחות, מענה לפניות, וואטסאפ, הזמנת תיווך, בלעדיות ופרסום נכסים.</p>
+      <p className="text-lg text-muted-foreground">כל מה שמתווך צריך לדעת: ניהול לקוחות, מענה לפניות, וואטסאפ, הזמנת תיווך, בלעדיות, פרסום נכסים והשוואות.</p>
       <GuideList />
       <section className="space-y-3"><h2 className="text-lg font-bold">מחשבונים חינמיים</h2>
         <div className="flex flex-wrap gap-2">{TOOL_PAGES.map(t => <a key={t.slug} href={toolPath(t)} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted">{t.name}</a>)}</div>
