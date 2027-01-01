@@ -870,6 +870,13 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
     return next;
   } });
   // Who answered "no" or asked for removal: no reminder button for them.
+  // Who answered the invitation as a person (an automatic reply alone does not count): only they may get a reminder.
+  // The law allows one request to someone who never answered, so the reminder button is blocked for them.
+  const repliedUsers = useQuery({ queryKey: ['admin-replied-brokers'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
+    const { data, error } = await supabase.from('broker_outreach_events').select('broker_id').in('kind', ['positive_reply', 'initial_reply_accepted', 'login_link_requested', 'maybe_later_reply_sent', 'reply_handoff_failed', 'reply_fallback_sent', 'first_otp_login']).limit(10000);
+    if (error) return null;
+    return new Set((data ?? []).map(r => r.broker_id as string));
+  } });
   const declinedUsers = useQuery({ queryKey: ['admin-declined-brokers'], staleTime: 60_000, refetchInterval: 120_000, queryFn: async () => {
     const { data, error } = await supabase.from('broker_outreach_events').select('broker_id').eq('kind', 'opt_out').is('detail->>lifted_at', null).limit(1000);
     if (error) return new Set<string>();
@@ -1208,7 +1215,8 @@ export function UsersCommandCenter({ accounts: rawAccounts, loginFilter = 'all',
                 <span className="min-w-0 flex-1">{firstInvite && !queuedAt ? <b>עדיין לא נשלחה הזמנה</b> : <><span className="text-muted-foreground">הצעד הבא: </span><b>{NEXT_STEP_LABEL[step]}</b></>}</span>
                 {phone && <WaWindowTimer lastInbound={waWindow.data?.get(a.id) ?? null} />}
                 {phone && !queuedAt && declinedUsers.data?.has(a.id) && <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">{a.gender === 'female' ? 'ענתה שלא מעוניינת' : 'ענה שלא מעוניין'}</span>}
-                {phone && !queuedAt && !declinedUsers.data?.has(a.id) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
+                {phone && !queuedAt && !declinedUsers.data?.has(a.id) && waitingUser && !firstInvite && !repliedUsers.data?.has(a.id) && <span className="shrink-0 rounded-md bg-muted px-2 py-1 text-xs text-muted-foreground">{a.gender === 'female' ? 'לא ענתה להזמנה' : 'לא ענה להזמנה'}</span>}
+                {phone && !queuedAt && !declinedUsers.data?.has(a.id) && (!waitingUser || firstInvite || !!repliedUsers.data?.has(a.id)) && <Button size="sm" className="h-auto min-h-7 shrink-0 flex-col gap-0 bg-success px-2.5 py-0.5 text-xs leading-tight text-success-foreground hover:bg-success/90" onClick={() => setNudge({ account: a, status: nudgeOf(s), credits, step })}>{waitingUser ? (firstInvite ? 'הזמנה' : 'תזכורת') : 'לצעד הבא'}{autoReminders.data?.get(a.id) && <AutoCountdown at={autoReminders.data.get(a.id)!} />}</Button>}
               </div>
               {queuedAt ? <p className="font-semibold">ההזמנה של ריטה מתוזמנת ל{new Date(queuedAt).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' })}</p>
                 : open && <p className="text-foreground/80">{sentInvite && <span className="font-semibold text-success">ההזמנה נשלחה {ago(sentInvite.created_at)}. הבאה בתור: </span>}"{preview}"</p>}
