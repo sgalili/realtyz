@@ -13,7 +13,7 @@ import { LEGACY_WELCOME_TEMPLATE_NAME, PERSONAL_WELCOME_BODY, WELCOME_BODY, WELC
 import { FIRST_CONTACT_WHATSAPP_V4, FIRST_CONTACT_V2_BUTTONS, invitationTemplateName } from '../_shared/brokerInvitationTemplate.ts';
 import { LOGIN_CTA_LABEL, createTrackedLink, loginLinkLines } from '../_shared/trackedLink.ts';
 
-reportDeployed('welcome-whatsapp', '2026-12-25c');
+reportDeployed('welcome-whatsapp', '2027-01-01a');
 
 /** Brokers who said yes and never signed in: an image of Rita with the house, their property count ("12 נכסים" or "נכס אחד") and a tracked login button. */
 const ACCOUNT_READY_TEMPLATE = 'toraff_broker_account_ready_v1';
@@ -30,7 +30,7 @@ const CHECKIN_TEMPLATE = 'toraff_rita_checkin_v1';
 const CHECKIN_LINE = 'שמחה שהצטרפת! אני עונה ללקוחות שלך בוואטסאפ, מנטרת קבוצות, מפרסמת לפייסבוק ומתאימה נכסים ללידים. הכי מהיר להתחיל: לכתוב לי כאן "תעלי את הנכסים שלי".';
 
 const schema = z.object({
-  action: z.enum(['run', 'kick', 'status', 'register', 'register_reminder', 'settings', 'account_ready', 'account_ready_status', 'register_account_ready']),
+  action: z.enum(['run', 'kick', 'status', 'register', 'register_reminder', 'settings', 'account_ready', 'account_ready_status', 'register_account_ready', 'click_followup', 'click_followup_status', 'register_click_followup']),
   broker_ids: z.array(z.string().uuid()).max(100).optional(),
   dry_run: z.boolean().optional(),
   enabled: z.boolean().optional(),
@@ -186,6 +186,60 @@ Deno.serve(async req => {
         if (logError) console.error('[account-ready] transcript', logError.message);
         out.push({ id, variant, sent: true });
       } catch (e) { out.push({ id, variant, error: (e instanceof Error ? e.message : String(e)).slice(0, 200) }); }
+    }
+    return json({ results: out, sent: out.filter(r => r.sent).length, skipped: out.filter(r => r.skipped).length });
+  }
+
+  // Brokers who opened the login link and did not finish: one short help message, the phone already filled in on the page.
+  // Never within 20 hours of another message from us, never twice, never to someone who signed in, asked to stop or is blocked.
+  const CLICK_FOLLOWUP_TEMPLATE = 'toraff_broker_login_help_v1';
+  const CLICK_FOLLOWUP_BODY = 'היי {{1}}, כאן ריטה מTORAFF 🙂\n\nראיתי שפתחת את הקישור לחשבון שלך, אבל הכניסה לא הושלמה.\n\nהמספר שלך כבר ממולא בעמוד: לוחצים על הכפתור, מאשרים, והודעת הכניסה מגיעה לכאן בוואטסאפ.\n\nאם משהו נתקע, אפשר לכתוב לי כאן ואעזור.';
+  if (input.action === 'click_followup_status') return json({ status: await statusOf(CLICK_FOLLOWUP_TEMPLATE) });
+  if (input.action === 'register_click_followup') {
+    try {
+      const now = await statusOf(CLICK_FOLLOWUP_TEMPLATE);
+      if (now !== 'NOT_REGISTERED') return json({ status: now });
+      const t = await call(`${cfg!.waba_id}/message_templates`, { name: CLICK_FOLLOWUP_TEMPLATE, language: 'he', category: 'UTILITY', components: [
+        { type: 'BODY', text: CLICK_FOLLOWUP_BODY, example: { body_text: [['ישראל']] } },
+        { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'כניסה לחשבון', url: 'https://toraff.co.il/l/{{1}}', example: ['https://toraff.co.il/l/abc123def'] }] },
+      ] });
+      return json({ status: String(t.status ?? 'PENDING') });
+    } catch { return json({ error: 'לא ניתן לשלוח את התבנית לאישור כרגע. נסו שוב מאוחר יותר.' }, 502); }
+  }
+  if (input.action === 'click_followup') {
+    const ids = [...new Set(input.broker_ids ?? [])];
+    if (!ids.length) return json({ error: 'broker_ids required' }, 400);
+    const approved = input.dry_run ? 'SKIPPED' : await statusOf(CLICK_FOLLOWUP_TEMPLATE);
+    if (!input.dry_run && approved !== 'APPROVED') return json({ error: 'template_not_approved', status: approved }, 409);
+    const recent = new Date(Date.now() - 20 * 3600_000).toISOString();
+    const out: Record<string, unknown>[] = [];
+    for (const id of ids) {
+      const [{ data: p }, { data: j }, { count: stop }, { count: fresh }] = await Promise.all([
+        admin.from('profiles').select('full_name,phone').eq('id', id).maybeSingle(),
+        admin.from('broker_outreach_journeys').select('first_otp_login_at,opted_out_at').eq('broker_id', id).maybeSingle(),
+        admin.from('broker_outreach_events').select('id', { count: 'exact', head: true }).eq('broker_id', id).in('kind', ['click_followup_sent', 'first_otp_login', 'opt_out', 'decline_farewell_sent', 'login_link_declined']),
+        admin.from('broker_outreach_events').select('id', { count: 'exact', head: true }).eq('broker_id', id).gte('created_at', recent).in('kind', ['account_ready_sent', 'login_link_reminder_sent', 'day2_value_sent', 'login_link_accepted']),
+      ]);
+      const phone = intlPhone(p?.phone);
+      const name = firstNameOf(p?.full_name) || 'שוב';
+      const text = CLICK_FOLLOWUP_BODY.replace('{{1}}', name);
+      if (!phone || j?.first_otp_login_at || j?.opted_out_at || (stop ?? 0) > 0 || (fresh ?? 0) > 0 || await contactBlocked(admin, phone, { userId: id })) { out.push({ id, skipped: true }); continue; }
+      if (input.dry_run) { out.push({ id, text }); continue; }
+      try {
+        const local = `0${phone.slice(3)}`;
+        const code = (await createTrackedLink(admin as never, { path: `/auth?phone=${encodeURIComponent(local)}`, source: 'click_followup', userId: id })).split('/l/')[1] ?? '';
+        if (!code) throw new Error('login link');
+        const sent = await call(`${cfg!.phone_number_id}/messages`, { messaging_product: 'whatsapp', to: phone, type: 'template', template: { name: CLICK_FOLLOWUP_TEMPLATE, language: { code: 'he' }, components: [
+          { type: 'body', parameters: [{ type: 'text', text: name }] },
+          { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: code }] },
+        ] } });
+        const messageId = String(sent?.messages?.[0]?.id ?? '');
+        if (!messageId) throw new Error('no message id');
+        await admin.from('broker_outreach_events').insert({ broker_id: id, workspace_owner_id: id, event_key: `click_followup_sent:${id}`, kind: 'click_followup_sent', detail: { message_id: messageId } });
+        const { error: logError } = await admin.rpc('record_rita_whatsapp_message', { _phone: phone, _role: 'assistant', _content: text, _external_id: messageId, _kind: 'reminder' });
+        if (logError) console.error('[click-followup] transcript', logError.message);
+        out.push({ id, sent: true });
+      } catch (e) { out.push({ id, error: (e instanceof Error ? e.message : String(e)).slice(0, 200) }); }
     }
     return json({ results: out, sent: out.filter(r => r.sent).length, skipped: out.filter(r => r.skipped).length });
   }

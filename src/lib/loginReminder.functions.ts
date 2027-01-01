@@ -60,3 +60,40 @@ export const sendLoginReminders = createServerFn({ method: 'POST' }).middleware(
     }
     return { sent, skipped: skipped.length };
   });
+
+export type ClickFollowupCandidate = { broker_id: string; full_name: string | null; clicked_at: string; clicks: number; ready_at: string | null };
+
+/** Brokers who opened their login link in the last 14 days and never signed in: who may get one short help message.
+ *  ready_at is set when another message from us went out in the last 20 hours; they wait until then. Nothing is sent from here. */
+export const clickFollowupCandidates = createServerFn({ method: 'POST' }).middleware([requireSupabaseAuth])
+  .handler(async ({ context }): Promise<ClickFollowupCandidate[]> => {
+    await requireSuperAdmin(context);
+    const { supabaseAdmin: admin } = await import('@/integrations/supabase/client.server');
+    const since = new Date(Date.now() - 14 * 24 * 3600_000).toISOString();
+    const { data: clicks, error } = await admin.from('link_clicks').select('user_id,clicked_at').not('user_id', 'is', null).gte('clicked_at', since).in('source', ['broker_invitation', 'nudge_login']).order('clicked_at', { ascending: false }).limit(5000);
+    if (error) throw error;
+    const byUser = new Map<string, { at: string; n: number }>();
+    for (const c of clicks ?? []) { const u = c.user_id as string; const cur = byUser.get(u); if (cur) cur.n++; else byUser.set(u, { at: c.clicked_at as string, n: 1 }); }
+    const ids = [...byUser.keys()];
+    const out: ClickFollowupCandidate[] = [];
+    const recentCut = Date.now() - 20 * 3600_000;
+    for (let i = 0; i < ids.length; i += 100) {
+      const chunk = ids.slice(i, i + 100);
+      const [{ data: journeys }, { data: events }, { data: profiles }] = await Promise.all([
+        admin.from('broker_outreach_journeys').select('broker_id,first_otp_login_at,opted_out_at').in('broker_id', chunk),
+        admin.from('broker_outreach_events').select('broker_id,kind,created_at').in('broker_id', chunk).in('kind', ['click_followup_sent', 'first_otp_login', 'opt_out', 'decline_farewell_sent', 'login_link_declined', 'account_ready_sent', 'login_link_reminder_sent', 'day2_value_sent', 'login_link_accepted']),
+        admin.from('profiles').select('id,full_name,last_sign_in_at').in('id', chunk),
+      ]);
+      const journey = new Map((journeys ?? []).map(j => [j.broker_id as string, j]));
+      const profile = new Map((profiles ?? []).map(p => [p.id as string, p]));
+      for (const id of chunk) {
+        const j = journey.get(id);
+        if (!j || j.first_otp_login_at || j.opted_out_at || (profile.get(id) as { last_sign_in_at?: string | null } | undefined)?.last_sign_in_at) continue;
+        const mine = (events ?? []).filter(e => e.broker_id === id);
+        if (mine.some(e => ['click_followup_sent', 'first_otp_login', 'opt_out', 'decline_farewell_sent', 'login_link_declined'].includes(e.kind as string))) continue;
+        const lastOut = mine.map(e => Date.parse(e.created_at as string)).filter(t => t >= recentCut).sort((a, b) => b - a)[0];
+        out.push({ broker_id: id, full_name: (profile.get(id)?.full_name as string | null) ?? null, clicked_at: byUser.get(id)!.at, clicks: byUser.get(id)!.n, ready_at: lastOut ? new Date(lastOut + 20 * 3600_000).toISOString() : null });
+      }
+    }
+    return out.sort((a, b) => (a.ready_at ? 1 : 0) - (b.ready_at ? 1 : 0) || b.clicked_at.localeCompare(a.clicked_at));
+  });

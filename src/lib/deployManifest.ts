@@ -150,7 +150,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   'meta-dm-webhook', 'sms-019-webhook', 'sms-inbound-webhook', 'cloud-social-inbox', 'community-broadcast',
   'elevenlabs-agent-sync', 'finalize-text', 'generate-content', 'generate-outreach-message', 'simulate-lead-enquiry', 'suggest-comment-reply',
 ].map(name => ({ name, rev: '2026-12-17' })).concat(
-  ['welcome-whatsapp'].map(name => ({ name, rev: '2026-12-25c' })),
+  ['welcome-whatsapp'].map(name => ({ name, rev: '2027-01-01a' })),
   { name: 'meeting-reminder-cron', rev: '2026-12-20a' },
   { name: 'rita-window-nudge', rev: '2026-12-27a' },
   { name: 'ai-agent', rev: '2026-12-30e' },

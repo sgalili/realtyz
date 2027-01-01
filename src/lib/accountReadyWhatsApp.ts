@@ -32,3 +32,19 @@ export async function sendAccountReady(brokerIds: string[]): Promise<{ sent: num
   if (status !== 'APPROVED') throw new Error(accountReadyTemplateMessage(status));
   return invoke({ action: 'account_ready', broker_ids: brokerIds });
 }
+/** "Opened the link and did not finish": its own template, checked live before every send. */
+export async function readClickFollowupTemplate(): Promise<string> {
+  const data = await invoke({ action: 'click_followup_status' });
+  return typeof data?.status === 'string' ? data.status : 'UNKNOWN';
+}
+
+export async function registerClickFollowupTemplate(): Promise<string> {
+  const data = await invoke({ action: 'register_click_followup' });
+  return typeof data?.status === 'string' ? data.status : 'UNKNOWN';
+}
+
+export async function sendClickFollowup(brokerIds: string[]): Promise<{ sent: number; skipped: number }> {
+  const status = await readClickFollowupTemplate();
+  if (status !== 'APPROVED') throw new Error(accountReadyTemplateMessage(status));
+  return invoke({ action: 'click_followup', broker_ids: brokerIds });
+}
