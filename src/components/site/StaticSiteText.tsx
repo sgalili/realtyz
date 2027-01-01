@@ -1,3 +1,6 @@
+import { CityIndexView, CityPageView } from '@/components/public/CityPageView';
+import { cityBySlug } from '@/lib/site/cityPages';
+import type { CityMarket } from '@/lib/cityMarket.functions';
 import { ABOUT_SECTIONS, LANDING_COPY, MACHINE_ENDPOINTS, PRODUCT_FEATURES, PUBLIC_FAQS, PUBLIC_PAGES, SITE, publicPage } from '@/lib/site/publicSiteContent';
 
 /**
@@ -7,7 +10,14 @@ import { ABOUT_SECTIONS, LANDING_COPY, MACHINE_ENDPOINTS, PRODUCT_FEATURES, PUBL
  * "js" class (inline script in the root shell) and this block is hidden, so people never
  * see it. The copy is the same public copy the pages show.
  */
-export function StaticSiteText({ pathname }: { pathname: string }) {
+export function StaticSiteText({ pathname, cityMarket }: { pathname: string; cityMarket?: CityMarket | null }) {
+  // City pages: the same markup the page shows, with the market numbers the server loaded.
+  const cityMatch = /^\/brokers\/?([a-z-]*)\/?$/.exec(pathname);
+  if (cityMatch) {
+    const city = cityMatch[1] ? cityBySlug(cityMatch[1]) : null;
+    if (cityMatch[1] && !city) return null;
+    return <div id="site-text" dir="rtl" lang="he">{city ? <CityPageView city={city} market={cityMarket ?? null} /> : <CityIndexView />}</div>;
+  }
   const path = pathname === '/about-toraff' ? '/what-is-toraff' : pathname;
   const page = publicPage(path);
   if (!page) return null;
