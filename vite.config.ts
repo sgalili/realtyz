@@ -39,5 +39,26 @@ export default defineConfig({
     plugins: [mcpPlugin()],
     server: { hmr: { overlay: false } },
     define: { "import.meta.env.VITE_APP_SOURCE": JSON.stringify(sourceFingerprint()) },
+    // The browser bundle came out as hundreds of tiny files (about 350 on the homepage). Google's renderer
+    // stops loading files past its budget, a lazy import failed and the page rendered blank for Google.
+    // Libraries go in one shared file and small app pieces are merged, so a page needs far fewer requests.
+    environments: {
+      client: {
+        build: {
+          rolldownOptions: {
+            output: {
+              codeSplitting: {
+                groups: [
+                  // Each icon was its own file: all icons in one small file.
+                  { name: "icons", test: /node_modules[\\/]lucide-react[\\/]/ },
+                  // The shared UI building blocks (buttons, inputs, dialogs) in one file.
+                  { name: "ui", test: /src[\\/]components[\\/]ui[\\/]/ },
+                ],
+              },
+            },
+          },
+        },
+      },
+    },
   },
 });
