@@ -18,7 +18,7 @@ export const SITE = {
   logo: 'https://toraff.co.il/icon-512.png',
   ogImage: 'https://toraff.co.il/og-brokers.png',
   /** Official social profiles. Add each verified profile URL here; it feeds schema.org sameAs and the footer of llms.txt. */
-  socialProfiles: [] as string[],
+  socialProfiles: ['https://g.page/r/CT2g9PL6Ub8sEBM'] as string[],
 } as const;
 
 /** The broker introduction slides, shared with the "מה זה TORAFF" page. */
