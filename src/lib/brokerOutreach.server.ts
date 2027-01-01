@@ -6,7 +6,7 @@ import { selectOutreachSender } from './outreachSender';
 import { sendRitaOpening, orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
 import { readRitaPlatformMode } from '../../supabase/functions/_shared/ritaBrokerMessaging';
 import { acceptsInvitedBrokerCall } from './invitedBrokerPolicy';
-import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerLoginReminderText, brokerQuickAccessExplainText, isConfusedBrokerReply, brokerMaybeLaterText, linkNudgeBrokerCall, brokerCallMissedText, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
+import { shortBrokerDemoCall, invitedBrokerDemoCall, brokerVoiceIntro, brokerPostInviteText, brokerQuickAccessText, brokerLoginReminderText, brokerDay2ValueText, brokerQuickAccessExplainText, isConfusedBrokerReply, brokerMaybeLaterText, linkNudgeBrokerCall, brokerCallMissedText, BROKER_QUICK_ACCESS_LABEL, BROKER_CONTINUE_LABEL, BROKER_MAYBE_LATER_BUTTON, brokerFollowupText, stripHebrewNiqqud, BROKER_LOGIN_CTA_LABEL, brokerDialingText, brokerPostCallMessages, brokerPostCallSummary, brokerSimulationAck, brokerSignedInAck, brokerLoginLinkPendingAck, brokerLoginLinkDeclined, brokerLoginLinkQuestion, brokerDeclineFarewell, brokerRemovalConfirmation, brokerAlternativeCallOffer, brokerAutoReplyNudge, BROKER_LINK_BUTTON_TITLE, brokerVoiceCallFollowup, BROKER_CALL_BUTTON_TITLE } from './brokerOutreachPolicy';
 import { invitedBrokerCallStage } from './invitedBrokerPolicy';
 import { isSimulationOpeningText } from '../../supabase/functions/_shared/simulationOpening';
 import type { Json } from '@/integrations/supabase/types';
@@ -93,6 +93,46 @@ export async function sendBrokerLoginReminder(admin: Admin, brokerId: string, se
   const label=context.draftCount>0?BROKER_QUICK_ACCESS_LABEL:BROKER_CONTINUE_LABEL;
   const id=await orderedRitaSend(admin,{flow:`broker-login-reminder:${brokerId}`,step:'text',phone,owner:senderId,payload:invitationPayload(brokerId,j.outreach_message_id,{phone_number:phone,message,cta_url:link,cta_label:label})},payload=>officialOutreachSend(admin,senderId,payload));
   await outreachEvent(admin,brokerId,'login_link_reminder_sent',{message_id:id,body:message});
+  return {sent:true,status:'sent'};
+}
+
+/** Queues the day-two message for 21 hours after his last WhatsApp message, so it stays inside the reply window. */
+export async function queueBrokerDay2Value(admin: Admin, brokerId: string){
+  const {data:j}=await admin.from('broker_outreach_journeys').select('created_by').eq('broker_id',brokerId).maybeSingle();
+  const {data:contact}=await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',brokerId).eq('workspace_owner_id',brokerId).maybeSingle();
+  if(!j?.created_by||!contact?.whatsapp_phone)return;
+  const {data:last}=await admin.from('visitor_whatsapp_messages').select('created_at').eq('phone',contact.whatsapp_phone).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(!last)return;
+  const due=Math.max(Date.parse(last.created_at)+21*3600_000,Date.now()+2*3600_000);
+  if(due>Date.parse(last.created_at)+23*3600_000)return;
+  const {error}=await admin.from('broker_outreach_recovery_jobs').upsert({job_key:`day2_value:${brokerId}`,kind:'day2_value',workspace_owner_id:brokerId,phone:contact.whatsapp_phone,sender_owner_id:j.created_by,status:'pending',due_at:new Date(due).toISOString()},{onConflict:'job_key',ignoreDuplicates:true});
+  if(error)console.error('[broker-day2] queue',error.message);
+}
+
+/** Sends the day-two message once: skipped if he already shared or sent, opted out, or the reply window closed. */
+export async function sendBrokerDay2Value(admin: Admin, brokerId: string, senderId: string): Promise<{sent:boolean;status:string}> {
+  const {data:j,error}=await admin.from('broker_outreach_journeys').select('enabled,opted_out_at,first_otp_login_at,outreach_message_id').eq('broker_id',brokerId).maybeSingle();
+  if(error)throw error;
+  if(!j||!j.enabled||j.opted_out_at||!j.first_otp_login_at)return {sent:false,status:'not_needed'};
+  const {data:stops}=await admin.from('broker_outreach_events').select('kind').eq('broker_id',brokerId).in('kind',['opt_out','decline_farewell_sent','day2_value_sent']).limit(1);
+  if(stops?.length)return {sent:false,status:'stopped'};
+  const {count:sends}=await admin.from('lead_property_sends' as never).select('id',{count:'exact',head:true}).eq('workspace_owner_id',brokerId);
+  if((sends??0)>0)return {sent:false,status:'already_active'};
+  const {data:listing}=await admin.from('listings').select('id,address,neighborhood,city').eq('workspace_owner_id',brokerId).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(!listing)return {sent:false,status:'no_listing'};
+  const {data:contact}=await admin.from('broker_whatsapp_contacts').select('whatsapp_phone').eq('broker_id',brokerId).eq('workspace_owner_id',brokerId).maybeSingle();
+  const phone=contact?.whatsapp_phone;
+  if(!phone)return {sent:false,status:'no_phone'};
+  const {data:last}=await admin.from('visitor_whatsapp_messages').select('created_at').eq('phone',phone).order('created_at',{ascending:false}).limit(1).maybeSingle();
+  if(!last||Date.parse(last.created_at)<Date.now()-23*3600_000)return {sent:false,status:'window_closed'};
+  const {count:views}=await admin.from('listing_stat_events').select('id',{count:'exact',head:true}).eq('listing_id',listing.id).eq('event_type','view').gte('created_at',j.first_otp_login_at);
+  const street=String(listing.address??'').replace(/\d+[א-ת]?/g,'').replace(/\s+/g,' ').trim();
+  const place=[street?`ברחוב ${street.replace(/^רחוב\s+/,'')}`:'',listing.neighborhood?`ב${listing.neighborhood}`:'',listing.city?`ב${listing.city}`:''].filter(Boolean).slice(0,2).join(' ')||'שלך';
+  const context=await loadBrokerRitaContext(admin,brokerId);
+  const message=brokerDay2ValueText(context.firstName,context.gender,place,views??0);
+  const link=`${publicSiteOrigin(process.env['PUBLIC_SITE_URL']??'')}/properties/${listing.id}?share=1`;
+  const id=await orderedRitaSend(admin,{flow:`broker-day2:${brokerId}`,step:'text',phone,owner:senderId,payload:invitationPayload(brokerId,j.outreach_message_id,{phone_number:phone,message,cta_url:link,cta_label:'לשיתוף הנכס'})},payload=>officialOutreachSend(admin,senderId,payload));
+  await outreachEvent(admin,brokerId,'day2_value_sent',{message_id:id,body:message,views:views??0,listing_id:listing.id});
   return {sent:true,status:'sent'};
 }
 

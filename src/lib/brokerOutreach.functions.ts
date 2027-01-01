@@ -141,6 +141,8 @@ export const completeBrokerOutreachLogin=createServerFn({method:'POST'}).middlew
   // Rita greets the broker on the other side right away; a failure never blocks the login.
   try{const {sendBrokerLoginWelcome}=await import('./brokerOutreach.server');await sendBrokerLoginWelcome(supabaseAdmin,context.userId);}
   catch(e){console.error('[broker-login] welcome failed',e instanceof Error?e.message:e);}
+  try{const {queueBrokerDay2Value}=await import('./brokerOutreach.server');await queueBrokerDay2Value(supabaseAdmin,context.userId);}
+  catch(e){console.error('[broker-login] day2 queue failed',e instanceof Error?e.message:e);}
   await scheduleBrokerDemo(supabaseAdmin,context.userId);
   const {data:roles,error:re}=await supabaseAdmin.from('user_roles').select('user_id').eq('role','super_admin');
   if(re)throw re;

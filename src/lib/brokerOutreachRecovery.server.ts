@@ -1,7 +1,7 @@
 import type { Database } from '@/integrations/supabase/types';
 import { getRitaRuntime, type RitaAdmin } from './ritaVoiceSecurity.server';
 import { processVerifiedRitaPostCall } from './ritaVoiceWebhook.server';
-import { sendBrokerPostCall, continueBrokerLoginSequence, sendBrokerVoice, updateBrokerLoginRecovery, sendBrokerLoginReminder } from './brokerOutreach.server';
+import { sendBrokerPostCall, continueBrokerLoginSequence, sendBrokerVoice, updateBrokerLoginRecovery, sendBrokerLoginReminder, sendBrokerDay2Value } from './brokerOutreach.server';
 import { readBrokerLinkPermission } from './brokerLinkPermission.server';
 import { scopeBrokerRun } from './brokerJourneyRun';
 import { orderedRitaSend } from '../../supabase/functions/_shared/ritaOpeningFlow';
@@ -155,6 +155,11 @@ export async function runBrokerOutreachRecovery(admin: RitaAdmin) {
       else if (job.kind === 'login_reminder') {
         if (!job.sender_owner_id) throw new Error('Missing authorized invitation sender');
         const r = await sendBrokerLoginReminder(admin as never, job.workspace_owner_id, job.sender_owner_id);
+        await saveJob(admin, job, { status: r.sent ? 'accepted' : 'cancelled', last_error: r.sent ? null : r.status });
+      }
+      else if (job.kind === 'day2_value') {
+        if (!job.sender_owner_id) throw new Error('Missing authorized invitation sender');
+        const r = await sendBrokerDay2Value(admin as never, job.workspace_owner_id, job.sender_owner_id);
         await saveJob(admin, job, { status: r.sent ? 'accepted' : 'cancelled', last_error: r.sent ? null : r.status });
       }
       else await sendNonresponseReminder(admin, job);
