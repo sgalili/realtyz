@@ -94,6 +94,8 @@ import { Route as WhatIsToraffRouteImport } from './routes/what-is-toraff'
 import { Route as WhatsappScanRouteImport } from './routes/whatsapp-scan'
 import { Route as AgencyUserIdRouteImport } from './routes/agency/$userId'
 import { Route as BrokerUserIdRouteImport } from './routes/broker/$userId'
+import { Route as BrokersIndexRouteImport } from './routes/brokers/index'
+import { Route as BrokersCityRouteImport } from './routes/brokers/$city'
 import { Route as ClientsAllRouteImport } from './routes/clients/all'
 import { Route as ClientsBuyersRouteImport } from './routes/clients/buyers'
 import { Route as ClientsLandlordsRouteImport } from './routes/clients/landlords'
@@ -594,6 +596,16 @@ const BrokerUserIdRoute = BrokerUserIdRouteImport.update({
   path: '/broker/$userId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const BrokersIndexRoute = BrokersIndexRouteImport.update({
+  id: '/brokers/',
+  path: '/brokers/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BrokersCityRoute = BrokersCityRouteImport.update({
+  id: '/brokers/$city',
+  path: '/brokers/$city',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ClientsAllRoute = ClientsAllRouteImport.update({
   id: '/clients/all',
   path: '/clients/all',
@@ -1070,6 +1082,7 @@ export interface FileRoutesByFullPath {
   '/whatsapp-scan': typeof WhatsappScanRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/brokers/$city': typeof BrokersCityRoute
   '/clients/all': typeof ClientsAllRoute
   '/clients/buyers': typeof ClientsBuyersRoute
   '/clients/landlords': typeof ClientsLandlordsRoute
@@ -1107,6 +1120,7 @@ export interface FileRoutesByFullPath {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
+  '/brokers/': typeof BrokersIndexRoute
   '/d/': typeof DIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
@@ -1231,6 +1245,7 @@ export interface FileRoutesByTo {
   '/whatsapp-scan': typeof WhatsappScanRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/brokers/$city': typeof BrokersCityRoute
   '/clients/all': typeof ClientsAllRoute
   '/clients/buyers': typeof ClientsBuyersRoute
   '/clients/landlords': typeof ClientsLandlordsRoute
@@ -1268,6 +1283,7 @@ export interface FileRoutesByTo {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
+  '/brokers': typeof BrokersIndexRoute
   '/d': typeof DIndexRoute
   '/demo': typeof DemoIndexRoute
   '/go': typeof GoIndexRoute
@@ -1393,6 +1409,7 @@ export interface FileRoutesById {
   '/whatsapp-scan': typeof WhatsappScanRoute
   '/agency/$userId': typeof AgencyUserIdRoute
   '/broker/$userId': typeof BrokerUserIdRoute
+  '/brokers/$city': typeof BrokersCityRoute
   '/clients/all': typeof ClientsAllRoute
   '/clients/buyers': typeof ClientsBuyersRoute
   '/clients/landlords': typeof ClientsLandlordsRoute
@@ -1430,6 +1447,7 @@ export interface FileRoutesById {
   '/sign/$token': typeof SignTokenRoute
   '/social/engagement': typeof SocialEngagementRoute
   '/tour-confirm/$token': typeof TourConfirmTokenRoute
+  '/brokers/': typeof BrokersIndexRoute
   '/d/': typeof DIndexRoute
   '/demo/': typeof DemoIndexRoute
   '/go/': typeof GoIndexRoute
@@ -1556,6 +1574,7 @@ export interface FileRouteTypes {
     | '/whatsapp-scan'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/brokers/$city'
     | '/clients/all'
     | '/clients/buyers'
     | '/clients/landlords'
@@ -1593,6 +1612,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
+    | '/brokers/'
     | '/d/'
     | '/demo/'
     | '/go/'
@@ -1717,6 +1737,7 @@ export interface FileRouteTypes {
     | '/whatsapp-scan'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/brokers/$city'
     | '/clients/all'
     | '/clients/buyers'
     | '/clients/landlords'
@@ -1754,6 +1775,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
+    | '/brokers'
     | '/d'
     | '/demo'
     | '/go'
@@ -1878,6 +1900,7 @@ export interface FileRouteTypes {
     | '/whatsapp-scan'
     | '/agency/$userId'
     | '/broker/$userId'
+    | '/brokers/$city'
     | '/clients/all'
     | '/clients/buyers'
     | '/clients/landlords'
@@ -1915,6 +1938,7 @@ export interface FileRouteTypes {
     | '/sign/$token'
     | '/social/engagement'
     | '/tour-confirm/$token'
+    | '/brokers/'
     | '/d/'
     | '/demo/'
     | '/go/'
@@ -2040,6 +2064,7 @@ export interface RootRouteChildren {
   WhatsappScanRoute: typeof WhatsappScanRoute
   AgencyUserIdRoute: typeof AgencyUserIdRoute
   BrokerUserIdRoute: typeof BrokerUserIdRoute
+  BrokersCityRoute: typeof BrokersCityRoute
   ClientsAllRoute: typeof ClientsAllRoute
   ClientsBuyersRoute: typeof ClientsBuyersRoute
   ClientsLandlordsRoute: typeof ClientsLandlordsRoute
@@ -2077,6 +2102,7 @@ export interface RootRouteChildren {
   SignTokenRoute: typeof SignTokenRoute
   SocialEngagementRoute: typeof SocialEngagementRoute
   TourConfirmTokenRoute: typeof TourConfirmTokenRoute
+  BrokersIndexRoute: typeof BrokersIndexRoute
   DIndexRoute: typeof DIndexRoute
   DemoIndexRoute: typeof DemoIndexRoute
   GoIndexRoute: typeof GoIndexRoute
@@ -2713,6 +2739,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BrokerUserIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/brokers/': {
+      id: '/brokers/'
+      path: '/brokers'
+      fullPath: '/brokers/'
+      preLoaderRoute: typeof BrokersIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/brokers/$city': {
+      id: '/brokers/$city'
+      path: '/brokers/$city'
+      fullPath: '/brokers/$city'
+      preLoaderRoute: typeof BrokersCityRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/clients/all': {
       id: '/clients/all'
       path: '/clients/all'
@@ -3320,6 +3360,7 @@ const rootRouteChildren: RootRouteChildren = {
   WhatsappScanRoute: WhatsappScanRoute,
   AgencyUserIdRoute: AgencyUserIdRoute,
   BrokerUserIdRoute: BrokerUserIdRoute,
+  BrokersCityRoute: BrokersCityRoute,
   ClientsAllRoute: ClientsAllRoute,
   ClientsBuyersRoute: ClientsBuyersRoute,
   ClientsLandlordsRoute: ClientsLandlordsRoute,
@@ -3357,6 +3398,7 @@ const rootRouteChildren: RootRouteChildren = {
   SignTokenRoute: SignTokenRoute,
   SocialEngagementRoute: SocialEngagementRoute,
   TourConfirmTokenRoute: TourConfirmTokenRoute,
+  BrokersIndexRoute: BrokersIndexRoute,
   DIndexRoute: DIndexRoute,
   DemoIndexRoute: DemoIndexRoute,
   GoIndexRoute: GoIndexRoute,
