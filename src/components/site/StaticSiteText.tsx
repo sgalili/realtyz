@@ -26,7 +26,7 @@ export function StaticSiteText({ pathname, cityMarket }: { pathname: string; cit
   return (
     <div id="site-text" dir="rtl" lang="he">
       <header>
-        <p><a href="/">{SITE.name}</a>: {SITE.tagline}</p>
+        <p><a href="/">{SITE.name} ({SITE.alternateName})</a>: {SITE.tagline}</p>
         <nav aria-label="עמודים ציבוריים">
           <ul>
             {PUBLIC_PAGES.map(item => (
@@ -37,7 +37,7 @@ export function StaticSiteText({ pathname, cityMarket }: { pathname: string; cit
         </nav>
       </header>
       <main>
-        <h1>{page.label ?? `${SITE.name}: ${SITE.tagline}`}</h1>
+        <h1>{page.label ?? `${SITE.alternateName} ${SITE.name}: ${SITE.tagline}`}</h1>
         <p>{page.description}</p>
         {page.path === '/' && <p>{SITE.description}</p>}
         {!isFaq && (

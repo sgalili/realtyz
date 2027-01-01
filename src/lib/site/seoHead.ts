@@ -13,7 +13,7 @@ export function organizationLd() {
     '@type': 'Organization',
     '@id': `${SITE.origin}/#organization`,
     name: SITE.name,
-    alternateName: SITE.alternateName,
+    alternateName: [...SITE.alternateNames],
     url: `${SITE.origin}/`,
     logo: SITE.logo,
     description: SITE.description,
@@ -27,7 +27,7 @@ export function websiteLd() {
     '@type': 'WebSite',
     '@id': `${SITE.origin}/#website`,
     name: SITE.name,
-    alternateName: SITE.alternateName,
+    alternateName: [...SITE.alternateNames],
     url: `${SITE.origin}/`,
     inLanguage: SITE.language,
     publisher: { '@id': `${SITE.origin}/#organization` },
@@ -72,7 +72,7 @@ export function faqLd() {
 export function siteRootHeadExtras() {
   return {
     meta: [
-      { property: 'og:site_name', content: SITE.name },
+      { property: 'og:site_name', content: `${SITE.name} טוראף` },
       { property: 'og:locale', content: SITE.locale },
       { property: 'og:image:alt', content: `${SITE.name}, ${SITE.tagline}` },
     ],
