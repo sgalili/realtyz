@@ -374,7 +374,10 @@ function ClickFollowupSend() {
   const when = (iso: string) => new Date(iso).toLocaleString('he-IL', { weekday: 'long', hour: '2-digit', minute: '2-digit' });
   return <div className="space-y-1.5">
     <div className="flex items-center justify-between gap-2">
-      <p className="text-sm font-semibold">לחצו ולא נכנסו</p>
+      <div className="flex items-center gap-2">
+        {open && ready.length > 0 && <input type="checkbox" aria-label="בחירת כולם" className="h-4 w-4 shrink-0 accent-[#16a34a]" checked={chosen.length === ready.length} onChange={() => setUnchecked(chosen.length === ready.length ? new Set(ready.map(c => c.broker_id)) : new Set())} />}
+        <p className="text-sm font-semibold">לחצו ולא נכנסו</p>
+      </div>
       <button type="button" className="text-xs font-semibold underline underline-offset-2" onClick={() => setOpen(o => !o)}>{open ? 'סגירה' : `${list.length} מתווכים`}</button>
     </div>
     {open && <div className="space-y-2">
