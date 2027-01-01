@@ -31,7 +31,7 @@ function CityLinks({ current }: { current?: string }) {
 export function CityPageView({ city, market }: { city: CityPage; market: CityMarket | null }) {
   const name = cityLabel(city);
   const faqs = cityFaqs(city);
-  return <div dir="rtl" className="min-h-[100dvh] bg-background text-foreground">
+  return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-5xl space-y-10 px-4 py-8">
       <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">טוראף TORAFF</a> / <a href="/brokers" className="hover:underline">מתווכים לפי עיר</a> / {name}</nav>
@@ -96,7 +96,7 @@ export function CityPageView({ city, market }: { city: CityPage; market: CityMar
 }
 
 export function CityIndexView() {
-  return <div dir="rtl" className="min-h-[100dvh] bg-background text-foreground">
+  return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-5xl space-y-6 px-4 py-8">
       <h1 className="text-3xl font-black">מערכת למתווכי נדל״ן בכל הארץ</h1>
