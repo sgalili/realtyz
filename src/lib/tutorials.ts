@@ -30,6 +30,8 @@ export type TutorialSlide = {
   celebrate?: boolean;
   /** The green call to action: opens a page (to), or just closes so the user can start right here. */
   action?: { label: Gendered; to?: string };
+  /** The help screen: tour, questions, calculators and guides by topic, in place of the body's buttons. */
+  hub?: boolean;
 };
 export type Tutorial = { id: string; title: string; slides: TutorialSlide[] };
 

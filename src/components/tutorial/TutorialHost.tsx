@@ -9,6 +9,7 @@ import * as DialogPrimitive from '@radix-ui/react-dialog';
 import { SpotlightOverlay, useTargetRect } from '@/components/explainer/SpotlightOverlay';
 import { EXPLAINER_ICONS, ExplainerMedallion, posesForSlides } from '@/components/explainer/explainerVisuals';
 import { ExplainerVideo } from '@/components/explainer/ExplainerVideo';
+import { HelpHub } from './HelpHub';
 import '@/components/explainer/explainer.css';
 import { useExplainerGender } from '@/hooks/useExplainerGender';
 import { EXPLAINER_BUTTONS, genderText, type ExplainerGender, type Gendered } from '@/lib/explainerText';
@@ -149,11 +150,16 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
   useEffect(() => { onIndex(current); }, [current]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (slide.celebrate) celebrate(900, 'gold'); }, [slide.celebrate, current]);
   // Auto advance every 8 seconds; any interaction restarts the clock.
+  // A pause (finger on the card, video, questions) freezes the clock and the running line together; a new step starts both from zero.
+  const leftRef = useRef(AUTO_ADVANCE_MS);
+  useEffect(() => { leftRef.current = AUTO_ADVANCE_MS; }, [current]);
+  const stopped = paused || held || drag !== 0 || !!slide.hub;
   useEffect(() => {
-    if (total < 2 || paused || held || reduced) return;
-    const id = window.setTimeout(() => { setAnimate(true); setPos((p) => p + 1); }, AUTO_ADVANCE_MS);
-    return () => window.clearTimeout(id);
-  }, [pos, paused, held, total, reduced]);
+    if (total < 2 || stopped || reduced) return;
+    const started = Date.now();
+    const id = window.setTimeout(() => { setAnimate(true); setPos((p) => p + 1); }, leftRef.current);
+    return () => { window.clearTimeout(id); leftRef.current = Math.max(0, leftRef.current - (Date.now() - started)); };
+  }, [pos, stopped, total, reduced]);
   // Touch events on phones (touch-action: pan-y keeps vertical scrolling for the browser), mouse pointer events on desktop.
   const startSwipe = (x: number, y: number) => {
     swipeRef.current = { x, y, axis: null, width: cardRef.current?.offsetWidth || 320 };
@@ -189,6 +195,10 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
     if (dx > 0 && pos < total) setPos(pos + 1);
     else if (dx < 0 && pos > 0) setPos(pos - 1);
   };
+  const width = cardRef.current?.offsetWidth || 320;
+  const live = current + Math.max(-1, Math.min(1, drag / width));
+  /** How much of the wide shape line k has right now (1 on the current step), following the finger while dragging. */
+  const lineShare = (k: number) => { const d = Math.abs(live - k); return Math.max(0, 1 - Math.min(d, total - d)); };
   const go = (next: number) => {
     setAnimate(true);
     if (next < 0) { setAnimate(false); setPos(total); requestAnimationFrame(() => requestAnimationFrame(() => { setAnimate(true); setPos(total - 1); })); return; }
@@ -254,6 +264,7 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
                           </details>
                         ) : null}
                         {s.video && <ExplainerVideo src={s.video} label={t(s.title)} onOpenChange={setPaused} />}
+                        {s.hub && <HelpHub onTour={() => { if (!swipedRef.current) go(k + 1); }} onOpen={(to) => { if (swipedRef.current) return; onDone(); navigate(to); }} />}
                         {s.cta && <p className="explainer-cta-line"><Rich text={t(s.cta)} /></p>}
                         {s.action?.to && (() => { const visual = s.icon ? EXPLAINER_ICONS[s.icon] : null; const Icon = visual?.Icon; return <div className="flex justify-center pt-1"><button type="button" className={cn('explainer-action inline-flex h-11 items-center gap-2 rounded-full px-6 text-base font-bold', visual ? 'text-white shadow-[inset_0_1px_0_rgba(255,255,255,.35),0_3px_0_rgba(0,0,0,.25)] [text-shadow:0_1px_1px_rgba(0,0,0,.35)] active:translate-y-px' : 'btn-green-3d')} style={visual ? { background: visual.color } : undefined} onClick={() => { if (swipedRef.current) return; const to = s.action!.to!; onDone(); navigate(to); }}>{Icon && <Icon className="h-5 w-5 shrink-0" aria-hidden />}{t(s.action.label)}</button></div>; })()}
                       </div>
@@ -266,7 +277,7 @@ export function ExplainerCard({ tutorial, index, onIndex, gender, onDone, onNeve
                   <button type="button" className="explainer-arrow" onClick={() => go(pos - 1)} aria-label={EXPLAINER_BUTTONS.prev}><ChevronRight className="h-4 w-4" /></button>
                   {/* The lines fill from left to right: step one on the left, passed steps full, the current one filling until the next step. */}
                   <div className="explainer-lines" dir="ltr" role="tablist" aria-label="שלבים">
-                    {tutorial.slides.map((_, k) => <button key={k} type="button" role="tab" aria-selected={k === current} aria-label={`שלב ${k + 1}`} data-on={k === current ? '' : undefined} data-done={k < current ? '' : undefined} data-run={k === current && !paused && !held && !reduced ? '' : undefined} onClick={() => go(k)}><span key={k === current ? `${pos}-${paused}-${held}` : k} /></button>)}
+                    {tutorial.slides.map((_, k) => { const on = lineShare(k); return <button key={k} type="button" role="tab" aria-selected={k === current} aria-label={`שלב ${k + 1}`} data-on={k === current ? '' : undefined} data-done={k < current ? '' : undefined} data-run={k === current && !reduced && !slide.hub ? '' : undefined} onClick={() => go(k)}><span key={k === current ? current : k} style={{ width: 14 + 14 * on, transition: drag ? 'none' : undefined, animationPlayState: stopped ? 'paused' : undefined }} /></button>; })}
                   </div>
                   <button type="button" className="explainer-arrow" onClick={() => go(pos + 1)} aria-label={EXPLAINER_BUTTONS.next}><ChevronLeft className="h-4 w-4" /></button>
                 </div>
