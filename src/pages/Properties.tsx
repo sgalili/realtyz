@@ -1,6 +1,7 @@
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
 import { ImportSourcesPanel } from '@/components/import/ImportSourcesPanel';
 import { cn } from '@/lib/utils';
+import { useAddingProperty } from '@/lib/addPropertyState';
 import { PropertyToolbar } from '@/components/properties/PropertyToolbar';
 import { useServerFn } from '@tanstack/react-start';
 import { interpretPropertySearch } from '@/lib/propertySearchInterpretation.functions';
@@ -280,6 +281,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   const [addOpen, setAddOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  const addingProperty = useAddingProperty();
   // The hero plus menu's "תוכנת CRM אחרת" opens that source's steps in the page's import panel.
   const [crmRequest, setCrmRequest] = useState<{ key: 'crm'; n: number } | null>(null);
   useEffect(() => {
@@ -646,7 +648,8 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   // The search row starts collapsed; the tools-row magnify button expands it smoothly.
   const [searchOpen, setSearchOpen] = useState<boolean>(() => !!q.trim());
   const [searchFocused, setSearchFocused] = useState(false);
-  const searchExpanded = searchFocused || q.trim().length > 0;
+  // The search field stays one line high, focused or not.
+  const searchExpanded = false;
   const searchInputRef = useRef<HTMLTextAreaElement | null>(null);
   const toggleSearchOpen = (open: boolean) => {
     setSearchOpen(open);
@@ -1074,7 +1077,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
       <BrokerOnboardingCue key={activeWorkspaceId} workspaceId={activeWorkspaceId} />
 
       {/* Compact unified control bar */}
-      <div className={`relative z-40 !mb-[-2px] shrink-0 ${brokersOnly && !searchOpen && !demo && tabsToggleSlot ? 'hidden' : ''}`}>
+      <div className={`relative z-40 !mb-[-2px] shrink-0 ${(brokersOnly && !searchOpen && !demo && tabsToggleSlot) || addingProperty ? 'hidden' : ''}`}>
 
 
 
@@ -1128,7 +1131,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
               ))}
 
               <textarea
-                rows={brokersOnly && activeSources.includes('yad2') ? 2 : 1}
+                rows={1}
                 ref={searchInputRef}
                 value={yad2Status?.tone === 'busy' ? '' : q}
                 readOnly={yad2Status?.tone === 'busy'}
@@ -1154,7 +1157,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
                 }}
                 placeholder={yad2Status?.tone === 'busy' ? 'סורק פרטים…' : filterChips.length ? 'הוסף מילות חיפוש…' : brokersOnly && activeSources.includes('yad2') ? 'איתור נכסים ביד2' : 'חיפוש נכסים'}
                 aria-label="חיפוש נכסים"
-                className={`min-w-0 flex-1 bg-transparent text-right text-sm outline-hidden transition-[height,padding] duration-200 placeholder:text-muted-foreground ${searchExpanded ? 'min-h-16 resize-y px-2 py-2' : brokersOnly && activeSources.includes('yad2') ? 'min-h-14 resize-y py-1' : 'h-7 resize-none'}`}
+                className={`min-w-0 flex-1 bg-transparent text-right text-sm outline-hidden transition-[height,padding] duration-200 placeholder:text-muted-foreground ${searchExpanded ? 'min-h-16 resize-y px-2 py-2' : 'h-7 resize-none'}`}
                 dir="rtl"
                />
               <Button
@@ -1297,7 +1300,7 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
         <div aria-hidden={!searchOpen || filtersOpen} className={`${filtersOpen ? 'invisible pointer-events-none' : ''} grid transition-[grid-template-rows,opacity] duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] motion-reduce:transition-none ${searchOpen ? "grid-rows-[1fr] opacity-100" : "pointer-events-none grid-rows-[0fr] opacity-0"}`}>
           <div className="min-h-0 overflow-hidden">
             <div className={`mb-2 mt-1 flex items-center justify-between gap-2 text-[13px] transition-transform duration-[420ms] ease-[cubic-bezier(0.22,1,0.36,1)] will-change-transform ${searchOpen ? "translate-y-0" : "-translate-y-2"}`}>
-          <div className="flex min-w-0 flex-wrap items-center gap-2.5">
+          <div className={cn("flex min-w-0 flex-wrap items-center gap-2.5", brokersOnly && "hidden")}>
         <div role="group" aria-label="מקורות חיפוש" className="flex shrink-0 items-center gap-2.5">
           {availableSources.map(source => <Button key={source} variant="ghost" size="sm" aria-label={sourceLabel(source)} title={sourceLabel(source)} aria-pressed={activeSources.includes(source)} onClick={() => toggleSource(source)} className={`h-8 shrink-0 gap-1 px-0 text-[13px] hover:bg-transparent hover:text-inherit ${activeSources.includes(source) ? 'font-bold text-foreground' : 'font-normal text-muted-foreground/40'}`}>
             <span className="whitespace-nowrap">{sourceLabel(source)}</span>
