@@ -1,7 +1,7 @@
 import { loadRitaCrossChannelBlock } from "../_shared/ritaCrossChannel.ts";
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed('ai-agent', '2026-12-30e');
+reportDeployed('ai-agent', '2027-01-02a');
 import { transcribeAudioBytes } from "../_shared/ritaInboundMedia.ts";
 import { RITA_DATA_INTAKE_DIRECTIVE, RITA_PROPERTY_GUIDE_DIRECTIVE, attachmentText, isTextLikeAttachment } from "../_shared/ritaDataIntake.ts";
 import { PROPERTY_FIND_INTENT, buildDualSearchBlock, dualMatches, isYad2Row, parseDualFilters, requestedCount, type DualRow } from "../_shared/dualPropertySearch.ts";
@@ -21,6 +21,7 @@ import { isClientCardWriteTurn } from '../_shared/clientWriteIntent.ts';
 import { extractActionEnvelopes, extractTeamQuestions, stripRawJson, summarizeCrmResults, tourFollowUpPrompt } from "../_shared/agentOutput.ts";
 import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
 import { ritaAppGuideBlock, loadRitaAccountContext } from "../_shared/ritaAppMap.ts";
+import { ritaKnowledgeBlock } from "../_shared/ritaKnowledgeLibrary.ts";
 import { notifyRitaTeamQuestion, ritaConfusionQuestion } from "../_shared/ritaLearning.ts";
 import { crmResultLinks, leadCardLink, leadMessageLink, propertyLink, renderScheduleAnswer, type ScheduleRow } from "../_shared/ritaActionLinks.ts";
 import { CRM_TOOL_DEFS, PUBLIC_PROPERTY_TOOL_DEFS, NATIVE_TOOLS_CONTRACT, hasNativeToolCall, nativeToolArguments, toolCallsToActions } from "../_shared/crmTools.ts";
@@ -2063,8 +2064,12 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
 [[כפתור: תווית קצרה עד 20 תווים | https://toraff.co.il/...]]
 והקישור יוצג ככפתור. אם כבר יש שורת בחירה, אל תוסיפי כפתור קישור.
 ` : '';
+    // Knowledge center: the articles and calculators that match the latest message, in every channel. Broker facing
+    // with links and the index; with a broker's client only quiet use, no links to TORAFF.
+    const knowledgeText = (Array.isArray(messages) ? messages : []).filter((m: any) => m?.role === 'user' && typeof m.content === 'string').slice(-2).map((m: any) => String(m.content)).join('\n');
+    const knowledgeBlock = ritaKnowledgeBlock(isInternalDashboard ? 'broker' : 'lead', knowledgeText);
     const systemPrompt = RITA_WHATSAPP_APPROVAL_RULE + '\n\n' + (ritaChatStyle ? ritaChatStyle + '\n\n' : '') + masterDirective + "\n\n" + (brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE) + "\n\n" + livePriceBlock + "\n\n" + (systemRulesBlock ? systemRulesBlock + "\n\n" : "") + (isInternalDashboard
-      ? MASTER_AGENT_PROMPT + (appGuideBlock ? "\n\n" + appGuideBlock : "") + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
+      ? MASTER_AGENT_PROMPT + (appGuideBlock ? "\n\n" + appGuideBlock : "") + "\n\n" + knowledgeBlock + "\n\n" + CRM_ACTIONS_CONTRACT + "\n\n" + RITA_DATA_INTAKE_DIRECTIVE + "\n\n" + RITA_PROPERTY_GUIDE_DIRECTIVE + (crossChannelBlock ? "\n\n" + crossChannelBlock : "") + (webtivBlock ? "\n\n" + webtivBlock : "") + (marketIntelBlock ? "\n\n" + marketIntelBlock : "")
 
       : SCHEMA_CONTEXT
           .replace("{{CAMPAIGN_CONTEXT}}", campaignContext)
@@ -2073,6 +2078,7 @@ ${liveDataBlock || "LIVE WORKSPACE SNAPSHOT לא נטען. ענה עדיין כ�
           + (identityBlock ? "\n\n" + identityBlock : "")
           + "\n\n" + dealTypeBlock
           + "\n\n" + stageHatBlock
+          + "\n\n" + knowledgeBlock
           + "\n\n" + channelBlock
           + "\n\n" + compliance
           + (matchingBlock ? "\n\n" + matchingBlock : "")

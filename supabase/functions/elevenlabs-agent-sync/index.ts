@@ -2,6 +2,9 @@
 // Creates the agent on first run, updates it on subsequent runs.
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.49.4";
 import { loadAgentPersona, renderPersonaPrompt } from "../_shared/persona.ts";
+import { ritaKnowledgeBlock } from "../_shared/ritaKnowledgeLibrary.ts";
+import { reportDeployed } from "../_shared/deployMark.ts";
+reportDeployed('elevenlabs-agent-sync', '2027-01-02a');
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -35,6 +38,8 @@ function buildSystemPrompt(personaBlock: string, language: string, agentName: st
 מטרת העל של השיחה: להישמע מקצועי, להציג את אנגלו סכסון בסטנדרט הגבוה ביותר, ולגרום ללקוח לספק ברצון את מפרט הדרישות המלא שלו כדי שנוכל לסגור איתו סיור בנכס.
 
 אם הלקוח מבקש משהו שמחייב אישור אנושי (משפטי, חוזי, מחיר סופי, משא ומתן מורכב) — אמור שתחזיר אליו ${agentName} אישית, והפעל את הכלי request_callback בעדיפות גבוהה.
+
+${ritaKnowledgeBlock('lead', '')}
 
 ${personaBlock}`;
 }

@@ -8,6 +8,7 @@ import { fetchGlobalMasterBlock } from '../_shared/system-rules.ts';
 import { createResponsesCall } from './responses.ts';
 import { getLovableAiGatewayResponseHeaders } from './run-id.ts';
 import { conversationHistory } from './history.ts';
+import { ritaKnowledgeBlock } from '../_shared/ritaKnowledgeLibrary.ts';
 import { recipientProfileGender } from '../_shared/personalLanguage.ts';
 import { genderPromptBlock } from '../_shared/hebrewGender.ts';
 import { conversationTools } from './tools.ts';
@@ -15,7 +16,7 @@ import { claimAndExecute } from './actions.ts';
 import { RITA_WHATSAPP_APPROVAL_RULE } from '../_shared/ritaWhatsAppApproval.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { stripStrayReplyPrefix } from "../_shared/ritaReplyClean.ts";
-reportDeployed('rita-conversation', '2026-12-30e');
+reportDeployed('rita-conversation', '2027-01-02a');
 import { ritaLivePriceBlock } from "../_shared/ritaLivePrices.ts";
 
 const bodySchema = z.object({
@@ -127,7 +128,9 @@ Deno.serve(async req => {
     const { data: actorRoles } = await client.from('user_roles').select('role').eq('user_id', actor);
     const brokerMessaging = useBrokerMessaging(await readRitaPlatformMode(client),
       (actorRoles ?? []).some((row: { role: string }) => row.role === 'broker'));
-    const platformKnowledge = `${brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE}\n${await ritaLivePriceBlock(admin, false)}`;
+    // Knowledge center: a reply to a broker's client uses it quietly; a peer or group chat may link the article.
+    const knowledgeText = [prompt, ...history.slice(-2).map(row => row.content)].join('\n');
+    const platformKnowledge = `${brokerMessaging ? RITA_BROKER_KNOWLEDGE : RITA_PLATFORM_KNOWLEDGE}\n${await ritaLivePriceBlock(admin, false)}\n${ritaKnowledgeBlock(kind === 'lead' ? 'lead' : 'broker', knowledgeText)}`;
     const identityIds = [...new Set([actor, ...(kind === 'peer' ? [target] : []), ...history.map(row => row.sender_id).filter((id): id is string => !!id)])];
     const grammar = (await Promise.all(identityIds.map(async id => {
       const reader = { from: (_table: 'profiles') => ({ select: (fields: string) => ({ eq: (field: string, value: string) => ({ maybeSingle: async () => {
