@@ -155,7 +155,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'meeting-reminder-cron', rev: '2026-12-20a' },
   { name: 'rita-window-nudge', rev: '2026-12-27a' },
   { name: 'ai-agent', rev: '2027-01-02a' },
-  { name: 'fb-session-vault', rev: '2027-01-02c' },
+  { name: 'fb-session-vault', rev: '2027-01-02d' },
   { name: 'rita-conversation', rev: '2027-01-02a' },
   { name: 'visitor-rita', rev: '2027-01-02a' },
   { name: 'transcribe-audio', rev: '2026-12-24k' },
