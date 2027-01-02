@@ -21,8 +21,9 @@ import {
 } from '../_shared/waAvatarDiagnostics.ts';
 import { reportDeployed } from "../_shared/deployMark.ts";
 import { safeFetch, readCapped } from "../_shared/safeFetch.ts";
+import { avatarRequestFetch, boundedAvatarMap, withAvatarDeadline } from '../_shared/avatarRequestBudget.ts';
 
-reportDeployed("fetch-wa-avatars", "2026-12-23a");
+reportDeployed("fetch-wa-avatars", "2027-01-02a");
 
 /** WhatsApp's photo links are signed and expire within days (the oe= parameter, a hex unix time). */
 const TEMP_AVATAR_HOSTS = ['pps.whatsapp.net', 'mmg.whatsapp.net'];
@@ -36,9 +37,9 @@ function tempAvatarExpired(url: string): boolean {
 }
 
 /** Copies a photo into our own storage, so it never expires; null when the image cannot be read. */
-async function storeAvatar(admin: any, ownerId: string, leadId: string, url: string): Promise<string | null> {
+async function storeAvatar(admin: any, ownerId: string, leadId: string, url: string, signal?: AbortSignal): Promise<string | null> {
   try {
-    const image = await safeFetch(url, { httpsOnly: true, timeoutMs: 8000, signal: AbortSignal.timeout(8000) });
+    const image = await safeFetch(url, { httpsOnly: true, timeoutMs: 8000, signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(8000)]) : AbortSignal.timeout(8000) });
     const contentType = image.headers.get('content-type')?.split(';')[0]?.trim() ?? '';
     const extension = ({ 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' } as Record<string, string>)[contentType];
     if (!image.ok || !extension) { await image.body?.cancel(); return null; }
@@ -87,17 +88,21 @@ const unsupported = (reason: string, results: WaAvatarDiagnostic[] = []) =>
   });
 
 /** Return a precise connection state without exposing instance IDs or tokens. */
-async function authorizedCreds(admin: any, ownerId: string): Promise<{ creds: GreenCreds | null; reason: 'credentials_missing' | 'unauthorized' }> {
+async function authorizedCreds(admin: any, ownerId: string, fetcher: typeof fetch = fetch): Promise<{ creds: GreenCreds | null; reason: 'credentials_missing' | 'unauthorized' | 'rate_limited' }> {
   let found = false;
+  const seen = new Set<string>();
   // Scanner credentials stay separate and are never used for avatar lookups.
   const candidates = [await resolveGreenCreds(admin, ownerId), await resolveGreenCreds(admin, null)];
   for (const creds of candidates) {
     if (!creds) continue;
+    if (seen.has(creds.instance_id)) continue;
+    seen.add(creds.instance_id);
     found = true;
     try {
-      const res = await fetch(`${safeGreenBase(creds.api_url)}/waInstance${creds.instance_id}/getStateInstance/${creds.token}`, { signal: AbortSignal.timeout(8000) });
+      const res = await fetcher(`${safeGreenBase(creds.api_url)}/waInstance${creds.instance_id}/getStateInstance/${creds.token}`, { signal: AbortSignal.timeout(8000) });
       const data: any = await res.json().catch(() => ({}));
       if (!res.ok || data?.stateInstance !== 'authorized') console.warn('[fetch-wa-avatars] getStateInstance', { source: creds.source, http: res.status, state: data?.stateInstance ?? null });
+      if (res.status === 429) return { creds: null, reason: 'rate_limited' };
       if (res.ok && data?.stateInstance === 'authorized') return { creds, reason: 'unauthorized' };
     } catch { /* try the platform fallback */ }
   }
@@ -136,17 +141,17 @@ async function persistForOwner(admin: any, ownerId: string, row: LeadRow, result
     .eq('phone_number', row.phone_number)).error;
 }
 
-async function syncLead(admin: any, ownerId: string, creds: GreenCreds, row: LeadRow): Promise<WaAvatarDiagnostic> {
+async function syncLead(admin: any, ownerId: string, creds: GreenCreds, row: LeadRow, fetcher: typeof fetch = fetch, signal?: AbortSignal): Promise<WaAvatarDiagnostic> {
   const base = baseResult(row);
   if (!base.normalized_phone) {
     const result: WaAvatarDiagnostic = { ...base, status: 'invalid_phone', reason: INVALID_WHATSAPP_PHONE_REASON };
     await persistForOwner(admin, ownerId, row, result);
     return result;
   }
-  const lookup = await fetchGreenAvatarDetailed(creds, `${base.normalized_phone}@c.us`);
+  const lookup = await fetchGreenAvatarDetailed(creds, `${base.normalized_phone}@c.us`, fetcher);
   let result: WaAvatarDiagnostic = { ...base, status: lookup.status, reason: lookup.reason };
   // Our own copy of the photo; WhatsApp's link only as a stopgap when the copy fails (the sweep retries it).
-  const stored = lookup.url ? await storeAvatar(admin, ownerId, row.id, lookup.url) : null;
+  const stored = lookup.url ? await storeAvatar(admin, ownerId, row.id, lookup.url, signal) : null;
   const saveError = await persistForOwner(admin, ownerId, row, result, stored ?? lookup.url ?? undefined);
   if (saveError) {
     result = { ...base, status: 'save_failed', reason: AVATAR_SAVE_FAILED_REASON };
@@ -212,9 +217,11 @@ async function runJob(admin: any, creds: GreenCreds, jobId: string, force: boole
   }
 }
 
-Deno.serve(async (req) => {
+async function handleRequest(req: Request, signal: AbortSignal) {
   if (req.method === 'OPTIONS') return new Response('ok', { headers: corsHeaders });
-  const caller = await requireCaller(req, ['user', 'service', 'cron']);
+  const fetcher = avatarRequestFetch(signal);
+  const stopAt = Date.now() + 18000;
+  const caller = await requireCaller(req, ['user', 'service', 'cron'], fetcher);
   if (caller instanceof Response) return caller;
   if (req.method !== 'POST') return json({ error: 'method_not_allowed' }, 405);
 
@@ -225,7 +232,7 @@ Deno.serve(async (req) => {
     const url = Deno.env.get('SUPABASE_URL');
     const key = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY');
     if (!url || !key) return json({ error: 'backend_unavailable', reason: 'שירות שמירת התמונות אינו זמין.' }, 503);
-    const admin = createClient(url, key);
+    const admin = createClient(url, key, { global: { fetch: fetcher } });
 
     // Scheduled sweep: every client photo still on a temporary WhatsApp link is copied to our storage
     // (or fetched again when the link already expired). Read-only towards WhatsApp, never sends a message.
@@ -238,18 +245,25 @@ Deno.serve(async (req) => {
       for (const row of (stale ?? []) as (LeadRow & { workspace_owner_id: string })[]) byOwner.set(row.workspace_owner_id, [...(byOwner.get(row.workspace_owner_id) ?? []), row]);
       let copied = 0, refetched = 0, cleared = 0;
       for (const [owner, rows] of byOwner) {
+        if (Date.now() >= stopAt || signal.aborted) break;
         let creds: GreenCreds | null | undefined;
         for (const row of rows) {
+          if (Date.now() >= stopAt || signal.aborted) break;
           const url = row.profile_picture_url!;
-          const stored = tempAvatarExpired(url) ? null : await storeAvatar(admin, owner, row.id, url);
+          const stored = tempAvatarExpired(url) ? null : await storeAvatar(admin, owner, row.id, url, signal);
           if (stored) {
             await admin.from('leads').update({ profile_picture_url: stored }).eq('id', row.id).eq('workspace_owner_id', owner).eq('profile_picture_url', url);
             copied++;
             continue;
           }
-          if (creds === undefined) creds = (await authorizedCreds(admin, owner)).creds;
+          if (creds === undefined) {
+            const connection = await authorizedCreds(admin, owner, fetcher);
+            if (connection.reason === 'rate_limited' && !connection.creds) break;
+            creds = connection.creds;
+          }
           if (creds) {
-            const result = await syncLead(admin, owner, creds, row);
+            const result = await syncLead(admin, owner, creds, row, fetcher, signal);
+            if (result.status === 'rate_limited') break;
             if (result.status === 'updated') { refetched++; continue; }
           }
           // An expired link only shows a broken image: the initials show until a photo is found again.
@@ -285,7 +299,8 @@ Deno.serve(async (req) => {
 
     const force = body.force === true;
     if (body.all === true) {
-      const { creds, reason } = await authorizedCreds(admin, ownerId);
+      const { creds, reason } = await authorizedCreds(admin, ownerId, fetcher);
+      if (!creds && reason === 'rate_limited') return unsupported('טעינת התמונות מוגבלת זמנית. ניתן לנסות שוב מאוחר יותר.');
       if (!creds) return unsupported(avatarConnectionDiagnostic(reason).reason);
       const { data: live } = await admin.from('wa_avatar_sync_jobs').select('*').eq('workspace_owner_id', ownerId).in('status', ['queued', 'running']).order('created_at', { ascending: false }).limit(1);
       const running = (live ?? [])[0] as any;
@@ -295,7 +310,8 @@ Deno.serve(async (req) => {
       const { count } = await totalQuery;
       const { data: job, error: jobErr } = await admin.from('wa_avatar_sync_jobs').insert({ workspace_owner_id: ownerId, started_by: userId, status: 'queued', force_refresh: force, total: count ?? 0 }).select('*').maybeSingle();
       if (jobErr || !job) return json({ success: false, error: 'avatar_job_create_failed', reason: 'לא ניתן להתחיל סנכרון תמונות כעת.' }, 500);
-      const task = runJob(admin, creds, (job as any).id, force, ownerId);
+      // Background work must not inherit the finished HTTP request's cancellation.
+      const task = runJob(createClient(url, key), creds, (job as any).id, force, ownerId);
       const runtime = (globalThis as any).EdgeRuntime;
       if (runtime?.waitUntil) runtime.waitUntil(task);
       else task.catch(() => {});
@@ -313,25 +329,31 @@ Deno.serve(async (req) => {
     if (error) return json({ success: false, error: 'contacts_load_failed', reason: 'לא ניתן לטעון את רשימת אנשי הקשר לצורך סנכרון התמונות.' }, 500);
     const rows = (data ?? []) as LeadRow[];
 
-    const { creds, reason: connectionReason } = await authorizedCreds(admin, ownerId);
+    const { creds, reason: connectionReason } = await authorizedCreds(admin, ownerId, fetcher);
     if (!creds) {
+      if (connectionReason === 'rate_limited') return unsupported('טעינת התמונות מוגבלת זמנית. ניתן לנסות שוב מאוחר יותר.');
       const results = await syncWithoutConnection(admin, ownerId, rows, connectionReason);
       return unsupported(avatarConnectionDiagnostic(connectionReason).reason, results);
     }
 
-    const results: WaAvatarDiagnostic[] = new Array(rows.length);
-    let nextIndex = 0;
-    const workers = Array.from({ length: Math.min(4, rows.length) }, async () => {
-      while (nextIndex < rows.length) {
-        const index = nextIndex++;
-        const row = rows[index];
-        if (row) results[index] = await syncLead(admin, ownerId, creds, row);
-      }
+    const completed = await boundedAvatarMap(rows,
+      row => syncLead(admin, ownerId!, creds, row, fetcher, signal),
+      result => Date.now() >= stopAt || signal.aborted || result?.status === 'rate_limited');
+    const results = rows.map((row, index): WaAvatarDiagnostic => completed[index] ?? {
+      ...baseResult(row), status: 'network_error', reason: 'טעינת התמונה לא הושלמה. ניתן לנסות שוב מאוחר יותר.',
     });
-    await Promise.all(workers);
-    return json({ success: true, supported: true, provider: 'green-api', credential_source: creds.source, ...summary(results.filter(Boolean)) });
+    return json({ success: true, supported: true, partial: completed.filter(Boolean).length < rows.length, provider: 'green-api', credential_source: creds.source, ...summary(results) });
   } catch (error) {
+    if (signal.aborted) return avatarTimeout();
     console.error('fetch-wa-avatars failed', error);
     return json({ success: false, error: 'avatar_sync_failed', reason: 'סנכרון התמונות נכשל לפני קבלת תוצאות מלאות. ניתן לנסות שוב.' }, 500);
   }
-});
+}
+
+const avatarTimeout = () => json({ success: true, supported: false, partial: true, code: 'avatar_sync_timeout', reason: 'טעינת התמונות ארכה יותר מהצפוי. התמונות הקיימות נשמרו. ניתן לנסות שוב מאוחר יותר.', ...summary([]) });
+
+Deno.serve(req => withAvatarDeadline(signal =>
+    handleRequest(req, signal).catch(() => {
+      console.warn('[fetch-wa-avatars] request failed', { timed_out: signal.aborted });
+      return avatarTimeout();
+    }), avatarTimeout));

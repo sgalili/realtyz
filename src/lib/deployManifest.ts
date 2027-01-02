@@ -176,7 +176,7 @@ export const FUNCTIONS: { name: string; rev: string }[] = [
   { name: 'green-instances-watch', rev: '2026-12-27a' },
   { name: 'broker-whatsapp-scanner', rev: '2026-12-27b' },
   { name: 'broker-whatsapp-scanner-webhook', rev: '2026-12-27b' },
-  { name: 'fetch-wa-avatars', rev: '2026-12-23a' },
+  { name: 'fetch-wa-avatars', rev: '2027-01-02a' },
   { name: 'rita-live', rev: '2026-12-30a' },
   { name: 'share-property-view', rev: '2026-12-23a' },
   { name: 'task-suggest', rev: '2026-12-25a' },

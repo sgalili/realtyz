@@ -1,3 +1,7 @@
+## WhatsApp avatar timeout January 2
+- [x] Bound avatar HTTP requests to 25 seconds and stop new reads after a provider throttle, retaining saved photos and authorization; no automatic retries.
+- [x] Twelve focused tests passed, latest preview build OK and final handler redeployed. Authenticated desktop/mobile chat rendered a mocked avatar-timeout fallback without page errors; a deployed empty selection returned 200 without provider reads or writes. Direct browser Cloud networking stalled, so the check relayed reads through the sandbox connection. Actual photo retrieval under the provider throttle remains unverified.
+
 ## Broker explanation search copy January 1
 - [x] Updated the existing landing copy and metadata around broker CRM and property management; replaced unsupported numeric results and pricing claims with documented capabilities and a pricing link.
 - [x] Desktop/mobile verified title, explanatory sections, FAQ expansion, pricing link and no overflow or page errors. JavaScript-disabled check verified matching landing-specific content and unchanged canonical. Preview build OK; publication remains the owner's action.

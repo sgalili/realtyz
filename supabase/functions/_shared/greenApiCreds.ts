@@ -175,12 +175,13 @@ export interface GreenAvatarLookup {
 export async function fetchGreenAvatarDetailed(
   creds: { instance_id: string; token: string; api_url?: string },
   chatId: string,
+  fetcher: typeof fetch = fetch,
 ): Promise<GreenAvatarLookup> {
   const call = async (method: string): Promise<{ httpStatus: number; body: any; networkError: boolean }> => {
     const ctl = new AbortController();
     const timer = setTimeout(() => ctl.abort(), 8_000);
     try {
-      const res = await fetch(
+      const res = await fetcher(
         `${safeGreenBase(creds.api_url)}/waInstance${creds.instance_id}/${method}/${creds.token}`,
         {
           method: "POST",
