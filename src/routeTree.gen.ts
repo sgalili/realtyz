@@ -52,6 +52,7 @@ import { Route as JoinRouteImport } from './routes/join'
 import { Route as KnowledgeRouteImport } from './routes/knowledge'
 import { Route as LandingRouteImport } from './routes/landing'
 import { Route as LeadsRouteImport } from './routes/leads'
+import { Route as LearnRouteImport } from './routes/learn'
 import { Route as LiveActivityRouteImport } from './routes/live-activity'
 import { Route as LiveConversationsRouteImport } from './routes/live-conversations'
 import { Route as LlmsFullDottxtRouteImport } from './routes/llms-full[.]txt'
@@ -388,6 +389,11 @@ const LandingRoute = LandingRouteImport.update({
 const LeadsRoute = LeadsRouteImport.update({
   id: '/leads',
   path: '/leads',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnRoute = LearnRouteImport.update({
+  id: '/learn',
+  path: '/learn',
   getParentRoute: () => rootRouteImport,
 } as any)
 const LiveActivityRoute = LiveActivityRouteImport.update({
@@ -1064,6 +1070,7 @@ export interface FileRoutesByFullPath {
   '/knowledge': typeof KnowledgeRoute
   '/landing': typeof LandingRoute
   '/leads': typeof LeadsRoute
+  '/learn': typeof LearnRoute
   '/live-activity': typeof LiveActivityRoute
   '/live-conversations': typeof LiveConversationsRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
@@ -1231,6 +1238,7 @@ export interface FileRoutesByTo {
   '/knowledge': typeof KnowledgeRoute
   '/landing': typeof LandingRoute
   '/leads': typeof LeadsRoute
+  '/learn': typeof LearnRoute
   '/live-activity': typeof LiveActivityRoute
   '/live-conversations': typeof LiveConversationsRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
@@ -1399,6 +1407,7 @@ export interface FileRoutesById {
   '/knowledge': typeof KnowledgeRoute
   '/landing': typeof LandingRoute
   '/leads': typeof LeadsRoute
+  '/learn': typeof LearnRoute
   '/live-activity': typeof LiveActivityRoute
   '/live-conversations': typeof LiveConversationsRoute
   '/llms-full.txt': typeof LlmsFullDottxtRoute
@@ -1568,6 +1577,7 @@ export interface FileRouteTypes {
     | '/knowledge'
     | '/landing'
     | '/leads'
+    | '/learn'
     | '/live-activity'
     | '/live-conversations'
     | '/llms-full.txt'
@@ -1735,6 +1745,7 @@ export interface FileRouteTypes {
     | '/knowledge'
     | '/landing'
     | '/leads'
+    | '/learn'
     | '/live-activity'
     | '/live-conversations'
     | '/llms-full.txt'
@@ -1902,6 +1913,7 @@ export interface FileRouteTypes {
     | '/knowledge'
     | '/landing'
     | '/leads'
+    | '/learn'
     | '/live-activity'
     | '/live-conversations'
     | '/llms-full.txt'
@@ -2070,6 +2082,7 @@ export interface RootRouteChildren {
   KnowledgeRoute: typeof KnowledgeRoute
   LandingRoute: typeof LandingRoute
   LeadsRoute: typeof LeadsRoute
+  LearnRoute: typeof LearnRoute
   LiveActivityRoute: typeof LiveActivityRoute
   LiveConversationsRoute: typeof LiveConversationsRoute
   LlmsFullDottxtRoute: typeof LlmsFullDottxtRoute
@@ -2495,6 +2508,13 @@ declare module '@tanstack/react-router' {
       path: '/leads'
       fullPath: '/leads'
       preLoaderRoute: typeof LeadsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn': {
+      id: '/learn'
+      path: '/learn'
+      fullPath: '/learn'
+      preLoaderRoute: typeof LearnRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/live-activity': {
@@ -3398,6 +3418,7 @@ const rootRouteChildren: RootRouteChildren = {
   KnowledgeRoute: KnowledgeRoute,
   LandingRoute: LandingRoute,
   LeadsRoute: LeadsRoute,
+  LearnRoute: LearnRoute,
   LiveActivityRoute: LiveActivityRoute,
   LiveConversationsRoute: LiveConversationsRoute,
   LlmsFullDottxtRoute: LlmsFullDottxtRoute,
