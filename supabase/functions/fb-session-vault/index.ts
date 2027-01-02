@@ -19,7 +19,7 @@ import { acceptsFacebookConnectionRequest } from "../_shared/facebookConnectionP
 import { handleGroupFetchRequest } from "../_shared/cloudCallbacks.ts";
 import { safeEqual } from "../_shared/authz.ts";
 import { pullGoLoginSession } from "../_shared/goLoginSessionSync.ts";
-reportDeployed('fb-session-vault', '2027-01-02c');
+reportDeployed('fb-session-vault', '2027-01-02d');
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -203,8 +203,13 @@ Deno.serve(async (req) => {
           await new Promise((r) => setTimeout(r, 4000));
           w = await launch(profileId);
           if (w.status === 403 && (await w.clone().text().catch(() => "")).includes("runByAnotherUser")) {
-            await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: 403, errorMessage: "GoLogin profile is open elsewhere and could not be stopped", context: { step: "launch", workspace_owner_id: owner, profile_id: profileId } });
-            return json({ error: "remote_forbidden", reason: "profile_in_use", message: "חלון החיבור פתוח כרגע במקום אחר, למשל באפליקציית GoLogin במחשב. סגרו אותו שם ונסו שוב." }, 200);
+            // Still held after the stop: set the stuck profile aside under another name (kept, not deleted) and open a fresh one,
+            // so the broker is never blocked. Facebook may ask to confirm the new device once.
+            const stuck = profileId;
+            await fetch("https://api.gologin.com/browser/name/many", { method: "PATCH", headers: h, signal: AbortSignal.timeout(10000), body: JSON.stringify([{ id: stuck, name: `${toraffProfileName(owner)}-stuck` }]) }).catch(() => null);
+            await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: 403, errorMessage: "GoLogin profile stayed open elsewhere; a new profile was created in its place", context: { step: "launch", workspace_owner_id: owner, stuck_profile_id: stuck } });
+            profileId = await createProfile();
+            w = await launch(profileId);
           }
         } else {
           w = new Response(first, { status: w.status, headers: w.headers });
