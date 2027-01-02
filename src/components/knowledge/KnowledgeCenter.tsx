@@ -1,3 +1,4 @@
+import { Link } from '@/lib/router-compat';
 import { useMemo, useState } from 'react';
 import { BookOpen, Briefcase, Calculator, ChevronDown, GitCompareArrows, Landmark, Megaphone, Scale, Search, Users } from 'lucide-react';
 import { GUIDES, guidePath, type Guide } from '@/lib/site/guides';
@@ -18,10 +19,10 @@ const CATEGORY_LOOK: Record<KnowledgeCategoryKey, { icon: typeof Users; color: s
 const normalize = (s: string) => s.replace(/[״"׳']/g, '').toLowerCase();
 
 function ArticleLink({ guide }: { guide: Guide }) {
-  return <li><a href={guidePath(guide)} className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-[15px] leading-6 hover:bg-muted">
+  return <li><Link to={guidePath(guide)} className="flex items-start gap-2 rounded-lg px-2 py-1.5 text-[15px] leading-6 hover:bg-muted">
     <BookOpen className="mt-1 h-4 w-4 shrink-0" style={{ color: '#06b6c4' }} aria-hidden />
     <span>{guide.title}</span>
-  </a></li>;
+  </Link></li>;
 }
 
 export function KnowledgeCenter() {
@@ -85,7 +86,7 @@ export function KnowledgeCenter() {
           <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl" style={{ backgroundColor: '#16a34a1a' }}><Calculator className="h-5 w-5" style={{ color: '#16a34a' }} aria-hidden /></span>
           <h2 className="text-lg font-bold">מחשבונים חינמיים</h2>
         </div>
-        <div className="flex flex-wrap gap-2">{TOOL_PAGES.map(t => <a key={t.slug} href={toolPath(t)} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium hover:bg-muted">{t.name}</a>)}</div>
+        <div className="flex flex-wrap gap-2">{TOOL_PAGES.map(t => <Link key={t.slug} to={toolPath(t)} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm font-medium hover:bg-muted">{t.name}</Link>)}</div>
       </section>}
     </>}
   </div>;
