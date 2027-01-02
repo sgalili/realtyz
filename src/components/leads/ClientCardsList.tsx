@@ -36,9 +36,19 @@ export type ClientCardLead = {
 
 type LastMessage = { lead_id: string; content: string | null; direction: string | null; channel: string | null; created_at: string; status: string | null; raw?: Record<string, any> | null; meta?: Record<string, any> | null; byRita?: boolean };
 
+/** Every last message read so far: a card never loses its line while a new page or a refresh is loading. */
+const lastMessageCache: Record<string, LastMessage> = {};
 /** The last message with each client: one call for the whole visible page. */
 function useLastMessages(ids: string[]) {
+  const query = useQueryLastMessages(ids);
+  if (query.data) Object.assign(lastMessageCache, query.data);
+  const merged: Record<string, LastMessage> = {};
+  for (const id of ids) { const m = query.data?.[id] ?? lastMessageCache[id]; if (m) merged[id] = m; }
+  return { ...query, data: merged };
+}
+function useQueryLastMessages(ids: string[]) {
   return useQuery({
+    placeholderData: previous => previous,
     queryKey: ['leads-last-message', ids],
     enabled: ids.length > 0,
     staleTime: 20_000,
