@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronDown, ClipboardPaste, Database, FileSpreadsheet, HelpCircle, Send, Upload } from 'lucide-react';
+import { ChevronDown, ClipboardPaste, Database, FileSpreadsheet, Send, Upload } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { Textarea } from '@/components/ui/textarea';
 import { cn } from '@/lib/utils';
@@ -20,7 +20,6 @@ export const CLIENT_IMPORT_SOURCES: { key: ImportSource; title: string }[] = [
   { key: 'excel', title: 'קובץ אקסל או CSV' },
   { key: 'crm', title: 'תוכנת CRM אחרת' },
   { key: 'paste', title: 'הדבקת רשימה' },
-  { key: 'other', title: 'אחר' },
 ];
 
 const GREEN = 'hsl(var(--success))';
@@ -65,14 +64,13 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
     setText(''); setSource(null); setOpen(false);
   };
 
-  const sources: { key: Source; title: string; icon: React.ReactNode }[] = [
-    { key: 'whatsapp', title: 'אנשי קשר מהוואטסאפ האישי', icon: <span style={{ color: "#25D366" }}><WhatsAppIcon className="h-5 w-5" /></span> },
-    { key: 'excel', title: 'קובץ אקסל או CSV', icon: <FileSpreadsheet className="h-5 w-5" style={{ color: GREEN }} /> },
-    { key: 'crm', title: 'תוכנת CRM אחרת', icon: <Database className="h-5 w-5 text-[hsl(214_90%_48%)]" /> },
-    ...(properties ? [{ key: 'yad2' as Source, title: 'יד 2', icon: <span className="flex h-5 w-5 items-center justify-center rounded bg-[#ff7100] text-[9px] font-black text-white">יד2</span> }] : []),
-    { key: 'paste', title: 'הדבקת רשימה', icon: <ClipboardPaste className="h-5 w-5 text-[#ff5fa8]" /> },
-    { key: 'other', title: 'אחר', icon: <HelpCircle className="h-5 w-5 text-muted-foreground" /> },
-  ];
+  const WHATSAPP = { key: 'whatsapp' as Source, title: 'אנשי קשר מהוואטסאפ האישי', icon: <span style={{ color: "#25D366" }}><WhatsAppIcon className="h-5 w-5" /></span> };
+  const EXCEL = { key: 'excel' as Source, title: 'קובץ אקסל או CSV', icon: <FileSpreadsheet className="h-5 w-5" style={{ color: GREEN }} /> };
+  const CRM = { key: 'crm' as Source, title: 'תוכנת CRM אחרת', icon: <Database className="h-5 w-5 text-[hsl(214_90%_48%)]" /> };
+  const YAD2 = { key: 'yad2' as Source, title: 'יד 2', icon: <span className="flex h-5 w-5 items-center justify-center rounded bg-[#ff7100] text-[9px] font-black text-white">יד2</span> };
+  const PASTE = { key: 'paste' as Source, title: 'הדבקת רשימה', icon: <ClipboardPaste className="h-5 w-5 text-[#ff5fa8]" /> };
+  // Properties come automatically only from Yad2 or another CRM; clients from everything but Yad2.
+  const sources: { key: Source; title: string; icon: React.ReactNode }[] = properties ? [YAD2, CRM] : [WHATSAPP, EXCEL, CRM, PASTE];
 
   const choose = (key: Source) => {
     setSource(key); setCrm(null); setText('');
