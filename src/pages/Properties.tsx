@@ -280,6 +280,13 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
   const [addOpen, setAddOpen] = useState(false);
   const [manualOpen, setManualOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
+  // The hero plus menu's "תוכנת CRM אחרת" opens that source's steps in the page's import panel.
+  const [crmRequest, setCrmRequest] = useState<{ key: 'crm'; n: number } | null>(null);
+  useEffect(() => {
+    const on = () => setCrmRequest(r => ({ key: 'crm', n: (r?.n ?? 0) + 1 }));
+    window.addEventListener('properties:import-crm', on);
+    return () => window.removeEventListener('properties:import-crm', on);
+  }, []);
   const [homelyBulkOpen, setHomelyBulkOpen] = useState(false);
   const [quickLinkSeed, setQuickLinkSeed] = useState<string | null>(null);
   const [selectedListingIds, setSelectedListingIds] = useState<Set<string>>(new Set());
@@ -1326,12 +1333,13 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
             })()}
             <p className="text-lg font-semibold text-foreground">{found ? 'עדיין אין נכסים שמצאתי' : lockedDeal === 'sale' ? 'עדיין אין נכסים למכירה' : lockedDeal === 'rent' ? 'עדיין אין נכסים להשכרה' : 'עדיין אין נכסים'}</p>
             <div className="flex w-full justify-center">
-              <ImportSourcesPanel importFirst label="ייבוא נכסים אוטומטית" plural={found ? 'נכסים שמצאתי' : lockedDeal === 'sale' ? 'נכסים למכירה' : lockedDeal === 'rent' ? 'נכסים להשכרה' : 'נכסים'} properties onPickFile={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { target: found ? 'found' : lockedDeal ?? 'sale' } }))}
+              <ImportSourcesPanel importFirst label="ייבוא נכסים אוטומטית" plural={found ? 'נכסים שמצאתי' : lockedDeal === 'sale' ? 'נכסים למכירה' : lockedDeal === 'rent' ? 'נכסים להשכרה' : 'נכסים'} properties openSource={crmRequest} onPickFile={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { target: found ? 'found' : lockedDeal ?? 'sale' } }))}
                 addButton={<PublicListingPublisher label="הוספת נכס ידנית" triggerClassName="!h-12 !w-full !rounded-md !border !border-border !bg-background !px-2 !text-[17px] !font-semibold !text-foreground hover:!bg-muted" />} />
             </div>
           </div>
         ) : (
           <>
+            {crmRequest && <div className="flex justify-center px-4 pb-3"><ImportSourcesPanel importFirst label="ייבוא נכסים אוטומטית" plural="נכסים" properties openSource={crmRequest} onPickFile={() => undefined} /></div>}
             {viewMode === 'table' ? (
 
               <ManagedBoardTable

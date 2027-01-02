@@ -1111,3 +1111,4 @@
 - 2027-01-01: מדריכים למתווכים: /guides ו-/guides/$slug, שישה מאמרים ב-src/lib/site/guides.ts (CRM, מענה מהיר, וואטסאפ, הזמנת תיווך, בלעדיות, קבוצות), עם Article/FAQ/Breadcrumb, בטקסט לסורקים, במפת האתר וב-llms.txt. באג: styles.css מסתיר כל h1 בתוך main (main h1 display:none) לטובת PageHero; עמודים ציבוריים עם כותרת משלהם חייבים data-no-hero-wave על העוטף. נוסף לעמודי הערים, המחשבונים והמדריכים.
 - 2027-01-01: עמודי השוואה (בתוך guides.ts, שדה table): toraff-vs-excel, real-estate-crm-vs-generic-crm, ai-assistant-vs-manual-whatsapp. השוואה מול קטגוריות בלבד, בלי שמות של מתחרים.
 - 2027-01-02: תפריט ייבוא: בנכסים רק יד 2 ותוכנת CRM אחרת; בלקוחות וואטסאפ, אקסל, CRM והדבקה (בלי יד 2 ואחר), גם בתפריט הפלוס בהירו.
+- 2027-01-02: פלוס בכותרת של נכסים למכירה/להשכרה (/clients/sellers|landlords?view=properties): תפריט נכסים בלבד, יד 2, תוכנת CRM אחרת (אירוע properties:import-crm פותח את שלבי ה-CRM בפאנל הייבוא של Properties) והזנה ידנית.

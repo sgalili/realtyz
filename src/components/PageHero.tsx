@@ -1,6 +1,6 @@
 import { CreditCoins } from '@/components/icons/CreditCoins';
 import { GoogleCalendarHeroButton } from '@/components/calendar/GoogleCalendarHeroButton';
-import { LayoutDashboard, Link2, Pencil, Phone, Upload, MessageSquare, Gift, HelpCircle, MessageSquareText, PenLine, Settings, Share2, Users, Info, ShieldCheck } from 'lucide-react';
+import { LayoutDashboard, Database, Link2, Pencil, Phone, Upload, MessageSquare, Gift, HelpCircle, MessageSquareText, PenLine, Settings, Share2, Users, Info, ShieldCheck } from 'lucide-react';
 import { CLIENT_IMPORT_SOURCES } from '@/components/import/ImportSourcesPanel';
 import { BrandIcon } from '@/components/BrandIcon';
 import { ToolCountBadge } from '@/components/tasks/TaskBellIcon';
@@ -221,6 +221,30 @@ function PropertiesHeroAddButton() {
         {connected && !brokersOnly && <DropdownMenuItem onClick={() => dispatch("homely")} className="gap-2">
           <FileSpreadsheet className="h-4 w-4" /> סנכרון מלא מהומלי
         </DropdownMenuItem>}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** Sale or rent properties of a client type list: the plus adds properties only, from Yad2, another CRM or by hand. */
+function OwnerPropertiesHeroAddButton({ deal }: { deal: 'sale' | 'rent' | undefined }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button size="icon" variant="ghost" className="h-9 w-9 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="הוספת נכס">
+          <Plus className="!h-5 !w-5" strokeWidth={2.5} />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end">
+        <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'yad2', yad2Only: true, target: deal } }))} className="gap-2">
+          <span className="flex h-4 w-4 items-center justify-center rounded bg-[#ff7100] text-[7px] font-black text-white">יד2</span> יד 2
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => window.dispatchEvent(new Event('properties:import-crm'))} className="gap-2">
+          <Database className="h-4 w-4 text-[hsl(214_90%_48%)]" /> תוכנת CRM אחרת
+        </DropdownMenuItem>
+        <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'manual', target: deal } }))} className="gap-2">
+          <Pencil className="h-4 w-4" /> הזנה ידנית
+        </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
   );
@@ -1063,7 +1087,9 @@ export function PageHero() {
           )}
           {/* The add property panel open outside /properties: the plus becomes the way back through its steps. */}
           {addingProperty && location.pathname !== '/properties' && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
-          {isCrmPage && !clientCardOpen && !addingProperty && !/^\/lead-crm\/[^/]+/.test(location.pathname) && <LeadsHeroAddButton />}
+          {isCrmPage && !clientCardOpen && !addingProperty && !/^\/lead-crm\/[^/]+/.test(location.pathname) && (searchParams.get('view') === 'properties'
+            ? <OwnerPropertiesHeroAddButton deal={clientPageKindFromPath(location.pathname) === 'seller' ? 'sale' : clientPageKindFromPath(location.pathname) === 'landlord' ? 'rent' : undefined} />
+            : <LeadsHeroAddButton />)}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           {ritaChatHero?.onBack && location.pathname.startsWith('/super-admin') && <Button size="icon" variant="ghost" onClick={ritaChatHero.onBack} aria-label={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} title={ritaChatHero.backLabel ?? "חזרה לצ'אטים ושיחות עם ריטה"} className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
