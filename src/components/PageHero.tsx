@@ -986,15 +986,15 @@ export function PageHero() {
                     const here = (path: string) => { const [p, q] = path.split('?'); if (location.pathname !== p) return false; const want = new URLSearchParams(q ?? '').get('view'); return !want || want === (view ?? 'clients'); };
                     const groups: { title: string; path: string; entity: EntityIconKey; count: number | undefined; subs: { title: string; path: string; entity: EntityIconKey; count: number | undefined }[] }[] = [
                       { title: 'לקוחות', path: '/clients/all', entity: 'clients', count: sidebarCounts?.clients, subs: [
-                        { title: 'מוכרים', path: '/clients/sellers?view=clients', entity: 'sellers', count: sidebarCounts?.sellerClients },
-                        { title: 'קונים', path: '/clients/buyers', entity: 'buyers', count: sidebarCounts?.buyers },
-                        { title: 'משכירים', path: '/clients/landlords?view=clients', entity: 'landlords', count: sidebarCounts?.landlordClients },
-                        { title: 'שוכרים', path: '/clients/renters', entity: 'renters', count: sidebarCounts?.renters },
+                        { title: 'מוכרים', path: '/clients/all?kind=seller', entity: 'sellers', count: sidebarCounts?.sellerClients },
+                        { title: 'קונים', path: '/clients/all?kind=buyer', entity: 'buyers', count: sidebarCounts?.buyers },
+                        { title: 'משכירים', path: '/clients/all?kind=landlord', entity: 'landlords', count: sidebarCounts?.landlordClients },
+                        { title: 'שוכרים', path: '/clients/all?kind=renter', entity: 'renters', count: sidebarCounts?.renters },
                       ] },
                       { title: 'נכסים', path: '/clients/all?view=properties', entity: 'properties', count: undefined, subs: [
-                        { title: 'נכסים למכירה', path: '/clients/sellers?view=properties', entity: 'saleProperties', count: sidebarCounts?.sellers },
-                        { title: 'נכסים להשכרה', path: '/clients/landlords?view=properties', entity: 'rentProperties', count: sidebarCounts?.landlords },
-                        { title: 'נכסים שמצאתי', path: '/properties/found', entity: 'foundProperties', count: sidebarCounts?.foundListings },
+                        { title: 'נכסים למכירה', path: '/clients/all?view=properties&deal=sale', entity: 'saleProperties', count: sidebarCounts?.sellers },
+                        { title: 'נכסים להשכרה', path: '/clients/all?view=properties&deal=rent', entity: 'rentProperties', count: sidebarCounts?.landlords },
+                        { title: 'נכסים שמצאתי', path: '/clients/all?view=properties&deal=found', entity: 'foundProperties', count: sidebarCounts?.foundListings },
                       ] },
                     ];
                     // Each page shows only its own family: properties pages the three property kinds, client pages the clients.

@@ -7,7 +7,7 @@ export const BROKER_HOME = '/properties';
 export function brokerPropertiesPath(counts?: { sellers?: number; landlords?: number } | null): string {
   const sale = counts?.sellers ?? 0;
   const rent = counts?.landlords ?? 0;
-  if (sale > 0 && rent === 0) return '/clients/sellers?view=properties';
-  if (rent > 0 && sale === 0) return '/clients/landlords?view=properties';
+  if (sale > 0 && rent === 0) return '/clients/all?view=properties&deal=sale';
+  if (rent > 0 && sale === 0) return '/clients/all?view=properties&deal=rent';
   return '/clients/all?view=properties';
 }

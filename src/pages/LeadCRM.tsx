@@ -684,6 +684,21 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   useEffect(() => {
     if (urlSide) setLeadKinds(leadKindsForSide(urlSide, leadKindOptions.map((o) => o.v)));
   }, [urlSide, leadKindOptions]);
+  // ?kind=seller (or several, comma separated): the one clients page opens with those type tags chosen.
+  const urlKinds = allClients ? new URLSearchParams(routeLocation.search).get('kind') : null;
+  useEffect(() => {
+    if (!urlKinds) return;
+    const valid = urlKinds.split(',').filter(k => leadKindOptions.some(o => o.v === k)) as LeadKind[];
+    if (valid.length) setLeadKinds(valid);
+  }, [urlKinds, leadKindOptions]);
+  // The client type pages are gone: each opens the one clients page with its tag chosen (a card address keeps its card).
+  useEffect(() => {
+    if (!lockedKind || new URLSearchParams(routeLocation.search).get('view') === 'properties') return;
+    const params = new URLSearchParams(routeLocation.search);
+    params.delete('view');
+    params.set('kind', lockedKind);
+    navigate(`/clients/all?${params.toString()}`, { replace: true, state: routeLocation.state });
+  }, [lockedKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const currentSide = activeLeadSide(leadKinds, leadKindOptions.map((o) => o.v));
   const selectSide = (side: LeadSide) => {
     const params = new URLSearchParams(routeLocation.search);
@@ -2130,6 +2145,10 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
   // Clients and properties are fully separate pages: only ?view=properties shows the properties, with no tabs between them.
   const ownerView: 'properties' | 'clients' = savedOwnerView === 'properties' ? 'properties' : 'clients';
   void peopleCount; void propertiesCount;
+  // Sale and rent properties have no pages of their own: the one properties page opens with that tag chosen.
+  useEffect(() => {
+    if (ownerView === 'properties' && (lockedKind === 'seller' || lockedKind === 'landlord')) navigate(`/clients/all?view=properties&deal=${lockedKind === 'seller' ? 'sale' : 'rent'}`, { replace: true });
+  }, [ownerView, lockedKind]); // eslint-disable-line react-hooks/exhaustive-deps
   const propertiesTabLabel = lockedKind === 'seller' ? 'נכסים למכירה' : lockedKind === 'landlord' ? 'נכסים להשכרה' : 'נכסים';
   // Kept in the URL (no new hook this deep in the component): ?deal=sale|rent.
   // Several labels at once, like the client type labels: ?deal=sale,found.
