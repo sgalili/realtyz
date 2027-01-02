@@ -19,7 +19,7 @@ import { acceptsFacebookConnectionRequest } from "../_shared/facebookConnectionP
 import { handleGroupFetchRequest } from "../_shared/cloudCallbacks.ts";
 import { safeEqual } from "../_shared/authz.ts";
 import { pullGoLoginSession } from "../_shared/goLoginSessionSync.ts";
-reportDeployed('fb-session-vault', '2027-01-02b');
+reportDeployed('fb-session-vault', '2027-01-02c');
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -193,7 +193,23 @@ Deno.serve(async (req) => {
         ...(profileId !== row?.remote_profile_id ? { cookies_encrypted: null, expires_at: null, last_verified_at: null } : {}),
       }, { onConflict: "workspace_owner_id" });
       if (profileSaveError) throw new Error("profile_save_failed");
-      const w = await launch(profileId);
+      let w = await launch(profileId);
+      // A cloud window left open (an earlier connection, a scan or a test) keeps the profile "run by another user":
+      // stop that run and open it once more, so the broker is never stuck behind a window nobody sees.
+      if (w.status === 403) {
+        const first = await w.text().catch(() => "");
+        if (first.includes("runByAnotherUser")) {
+          await fetch(`https://api.gologin.com/browser/${profileId}/web`, { method: "DELETE", headers: h, signal: AbortSignal.timeout(15000) }).catch(() => null);
+          await new Promise((r) => setTimeout(r, 4000));
+          w = await launch(profileId);
+          if (w.status === 403 && (await w.clone().text().catch(() => "")).includes("runByAnotherUser")) {
+            await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: 403, errorMessage: "GoLogin profile is open elsewhere and could not be stopped", context: { step: "launch", workspace_owner_id: owner, profile_id: profileId } });
+            return json({ error: "remote_forbidden", reason: "profile_in_use", message: "חלון החיבור פתוח כרגע במקום אחר, למשל באפליקציית GoLogin במחשב. סגרו אותו שם ונסו שוב." }, 200);
+          }
+        } else {
+          w = new Response(first, { status: w.status, headers: w.headers });
+        }
+      }
       if (!w.ok) {
         console.error("gologin web launch failed", w.status);
         if (w.status === 402) throw Object.assign(new Error("web_402"), { billing: { step: "launch", body: (await w.text().catch(() => "")).slice(0, 300) } });
