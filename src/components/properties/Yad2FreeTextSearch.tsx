@@ -59,10 +59,10 @@ export function Yad2FreeTextSearch({ onImport, importing, initialQuery = '' }: {
   return (
     <div className="space-y-3" dir="rtl">
       <div className="relative">
-        <Textarea singleLine aria-label="חיפוש חופשי ביד2" value={query} onChange={e => setQuery(e.target.value)} maxLength={300}
+        <Textarea singleLine dictation={false} emoji={false} aria-label="חיפוש חופשי ביד2" value={query} onChange={e => setQuery(e.target.value)} maxLength={300}
           onKeyDown={e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); void run(); } }}
           placeholder="חיפוש חופשי ביד2" className="text-[16px]" />
-        {!query && <span aria-hidden="true" key={example} className="pointer-events-none absolute inset-y-0 right-3 left-20 flex items-center truncate text-[15px] text-muted-foreground animate-in fade-in duration-500">לדוגמה: {EXAMPLES[example]}</span>}
+        {!query && <span aria-hidden="true" key={example} className="pointer-events-none absolute inset-y-0 right-3 left-10 flex items-center truncate text-[15px] text-muted-foreground animate-in fade-in duration-500">לדוגמה: {EXAMPLES[example]}</span>}
       </div>
       {demo
         ? <p className="flex h-11 items-center justify-center rounded-md bg-muted text-base font-semibold text-muted-foreground">חיפוש ביד2 (לא פעיל בהדגמה)</p>
