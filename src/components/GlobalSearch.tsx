@@ -15,7 +15,7 @@ const PROPERTY_QUICK_LINK = { label: 'נכסים', path: '/properties', icon: EN
 
 const QUICK_LINKS = [
   { label: 'לוח בקרה', path: '/command-center', icon: LayoutDashboard },
-  { label: 'קונים', path: '/clients/buyers', icon: ENTITY_ICONS.buyers.icon },
+  { label: 'קונים', path: '/clients/all?kind=buyer', icon: ENTITY_ICONS.buyers.icon },
   PROPERTY_QUICK_LINK,
   { label: 'תיבת הודעות', path: '/inbox', icon: MessageSquare },
   { label: 'שידור לקהילה', path: '/broadcast', icon: Radio },

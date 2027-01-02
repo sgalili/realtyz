@@ -489,14 +489,14 @@ export function AppSidebar({ tutorialHighlightPath }: { tutorialHighlightPath?: 
                   const isClients = item.url === '/clients/all';
                   const shown = audience === 'professional' && !!counts;
                   const subs: { path: string; title: string; count?: number; entity: EntityIconKey }[] = isClients ? [
-                    { path: '/clients/sellers?view=clients', title: 'מוכרים', entity: 'sellers' as EntityIconKey, count: counts?.sellerClients },
-                    { path: '/clients/buyers', title: 'קונים', entity: 'buyers' as EntityIconKey, count: counts?.buyers },
-                    { path: '/clients/landlords?view=clients', title: 'משכירים', entity: 'landlords' as EntityIconKey, count: counts?.landlordClients },
-                    { path: '/clients/renters', title: 'שוכרים', entity: 'renters' as EntityIconKey, count: counts?.renters },
+                    { path: '/clients/all?kind=seller', title: 'מוכרים', entity: 'sellers' as EntityIconKey, count: counts?.sellerClients },
+                    { path: '/clients/all?kind=buyer', title: 'קונים', entity: 'buyers' as EntityIconKey, count: counts?.buyers },
+                    { path: '/clients/all?kind=landlord', title: 'משכירים', entity: 'landlords' as EntityIconKey, count: counts?.landlordClients },
+                    { path: '/clients/all?kind=renter', title: 'שוכרים', entity: 'renters' as EntityIconKey, count: counts?.renters },
                   ] : [
-                    { path: '/clients/sellers?view=properties', title: 'נכסים למכירה', entity: 'saleProperties' as EntityIconKey, count: counts?.sellers },
-                    { path: '/clients/landlords?view=properties', title: 'נכסים להשכרה', entity: 'rentProperties' as EntityIconKey, count: counts?.landlords },
-                    { path: '/properties/found', title: 'נכסים שמצאתי', entity: 'foundProperties' as EntityIconKey, count: counts?.foundListings },
+                    { path: '/clients/all?view=properties&deal=sale', title: 'נכסים למכירה', entity: 'saleProperties' as EntityIconKey, count: counts?.sellers },
+                    { path: '/clients/all?view=properties&deal=rent', title: 'נכסים להשכרה', entity: 'rentProperties' as EntityIconKey, count: counts?.landlords },
+                    { path: '/clients/all?view=properties&deal=found', title: 'נכסים שמצאתי', entity: 'foundProperties' as EntityIconKey, count: counts?.foundListings },
                   ];
                   const total = isClients ? (counts?.clients ?? subs.reduce((a, b) => a + (b.count ?? 0), 0)) : subs.reduce((a, b) => a + (b.count ?? 0), 0);
                   return (

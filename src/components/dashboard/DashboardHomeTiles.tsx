@@ -89,13 +89,13 @@ export function DashboardHomeTiles({ tasks, panels }: { tasks: number | undefine
   const found = c?.foundListings;
   const open = (to: string) => navigate(to);
 
-  const saleProps: Tile = { key: 'sale', icon: ENTITY_ICONS.saleProperties.icon, label: 'נכסים למכירה', hint: 'כל הנכסים למכירה במשרד', to: '/clients/sellers?view=properties', color: ENTITY_ICONS.saleProperties.color, count: platformView ? platform?.sale : c?.sellers };
-  const rentProps: Tile = { key: 'rent', icon: ENTITY_ICONS.rentProperties.icon, label: 'נכסים להשכרה', hint: 'כל הנכסים להשכרה במשרד', to: '/clients/landlords?view=properties', color: ENTITY_ICONS.rentProperties.color, count: platformView ? platform?.rent : c?.landlords };
-  const foundProps: Tile = { key: 'found', icon: ENTITY_ICONS.foundProperties.icon, label: 'נכסים שמצאתי', hint: 'מודעות שייבאת מיד2 בלי בעלים: דירות שראית או ששמרת עבור קונים', to: '/properties/found', color: ENTITY_ICONS.foundProperties.color, count: found };
-  const buyers: Tile = { key: 'buyers', icon: ENTITY_ICONS.buyers.icon, label: 'קונים', hint: 'לקוחות שמחפשים לקנות', to: '/clients/buyers', color: ENTITY_ICONS.buyers.color, count: c?.buyers };
-  const sellers: Tile = { key: 'sellers', icon: ENTITY_ICONS.sellers.icon, label: 'מוכרים', hint: 'בעלי נכסים למכירה', to: '/clients/sellers?view=clients', color: ENTITY_ICONS.sellers.color, count: c?.sellerClients };
-  const renters: Tile = { key: 'renters', icon: ENTITY_ICONS.renters.icon, label: 'שוכרים', hint: 'לקוחות שמחפשים לשכור', to: '/clients/renters', color: ENTITY_ICONS.renters.color, count: c?.renters };
-  const landlords: Tile = { key: 'landlords', icon: ENTITY_ICONS.landlords.icon, label: 'משכירים', hint: 'בעלי נכסים להשכרה', to: '/clients/landlords?view=clients', color: ENTITY_ICONS.landlords.color, count: c?.landlordClients };
+  const saleProps: Tile = { key: 'sale', icon: ENTITY_ICONS.saleProperties.icon, label: 'נכסים למכירה', hint: 'כל הנכסים למכירה במשרד', to: '/clients/all?view=properties&deal=sale', color: ENTITY_ICONS.saleProperties.color, count: platformView ? platform?.sale : c?.sellers };
+  const rentProps: Tile = { key: 'rent', icon: ENTITY_ICONS.rentProperties.icon, label: 'נכסים להשכרה', hint: 'כל הנכסים להשכרה במשרד', to: '/clients/all?view=properties&deal=rent', color: ENTITY_ICONS.rentProperties.color, count: platformView ? platform?.rent : c?.landlords };
+  const foundProps: Tile = { key: 'found', icon: ENTITY_ICONS.foundProperties.icon, label: 'נכסים שמצאתי', hint: 'מודעות שייבאת מיד2 בלי בעלים: דירות שראית או ששמרת עבור קונים', to: '/clients/all?view=properties&deal=found', color: ENTITY_ICONS.foundProperties.color, count: found };
+  const buyers: Tile = { key: 'buyers', icon: ENTITY_ICONS.buyers.icon, label: 'קונים', hint: 'לקוחות שמחפשים לקנות', to: '/clients/all?kind=buyer', color: ENTITY_ICONS.buyers.color, count: c?.buyers };
+  const sellers: Tile = { key: 'sellers', icon: ENTITY_ICONS.sellers.icon, label: 'מוכרים', hint: 'בעלי נכסים למכירה', to: '/clients/all?kind=seller', color: ENTITY_ICONS.sellers.color, count: c?.sellerClients };
+  const renters: Tile = { key: 'renters', icon: ENTITY_ICONS.renters.icon, label: 'שוכרים', hint: 'לקוחות שמחפשים לשכור', to: '/clients/all?kind=renter', color: ENTITY_ICONS.renters.color, count: c?.renters };
+  const landlords: Tile = { key: 'landlords', icon: ENTITY_ICONS.landlords.icon, label: 'משכירים', hint: 'בעלי נכסים להשכרה', to: '/clients/all?kind=landlord', color: ENTITY_ICONS.landlords.color, count: c?.landlordClients };
 
   // Until the counts arrive every tile shows, so nothing jumps in later.
   const loaded = !!c;
