@@ -327,6 +327,10 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   inlineOpenRef.current = inline && open;
   // Inline: the panel opens under the hero, so it scrolls into view.
   useEffect(() => { if (inline && open) requestAnimationFrame(() => { const el = inlinePanel.current; if (!el) return; pageScroller(el).scrollBy({ top: el.getBoundingClientRect().top - labelsBottom() - 8, behavior: 'smooth' }); }); }, [inline, open]);
+  const startManualForm = () => {
+    setImportSlide(false); setManualDeal(false); setStep(1); setReviewMode(true); setExpandedStep('step-1');
+    setFields(current => ({ ...current, dealType: '' }));
+  };
   const openNewPublication = (yad2Entry = false) => {
     resetEntryNavigation();
     manualWanted.current = !yad2Entry;
@@ -336,8 +340,8 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     const path = typeof window === 'undefined' ? '' : window.location.pathname;
     setImportTarget(path.startsWith('/properties/found') ? 'found' : path.startsWith('/clients/landlords') || path.startsWith('/clients/renters') ? 'rent' : 'sale');
     if (yad2Entry) { setYad2Only(true); setTargetChosen(true); setImportOption('yad2'); setImportCard('single'); setYad2Mode('url'); }
-    // Add property goes straight to manual entry.
-    else if (knownPublisherRole) { setImportSlide(false); setManualDeal(true); }
+    // Add property goes straight to the form: the deal type card open, nothing chosen yet.
+    else if (knownPublisherRole) startManualForm();
     setOpen(true);
   };
   // The header-mounted instance also opens from other entry points (e.g. the + menu on My Properties).
@@ -363,7 +367,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     if (!open || !knownPublisherRole || rolePicked || step !== 0 || importSlide || manualDeal || reviewMode) return;
     setFields(current => ({ ...current, publisherType: knownPublisherRole, ownerDeclarationAccepted: false }));
     setRolePicked(true);
-    if (manualWanted.current && !yad2Only) setManualDeal(true); else setImportSlide(true);
+    if (manualWanted.current && !yad2Only) startManualForm(); else setImportSlide(true);
   }, [open, knownPublisherRole, rolePicked, step, importSlide, reviewMode, pricingOnly]);
   // After sign-in, reopen the import screen and continue a guest's pending Yad2 import.
   const resumedImport = useRef(false);
@@ -1227,7 +1231,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const stepBackRef = useRef<() => void>(() => {});
   stepBackRef.current = () => {
     if (publishing || importing) return;
-    if (!canStepBack || (yad2Only && step === 0 && !reviewMode && !manualDeal)) { onMainOpenChange(false); return; }
+    if (!canStepBack || (inline && importSlide && step === 0 && !reviewMode && !manualDeal && (!pickTarget || targetChosen)) || (manualWanted.current && (reviewMode || step > 0 || manualDeal))) { onMainOpenChange(false); return; }
             setConfirming(false);
             // Back walks: form → sale/rent → import options → role choice (only when the role was asked).
             if (reviewMode || step > 0) { setReviewMode(false); setStep(0); setImportSlide(false); setManualDeal(true); return; }
@@ -1241,7 +1245,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   useEffect(() => {
     if (!inline) return;
     const visible = open && !entryPending;
-    announceAddProperty(visible, manualDeal || step > 0 || reviewMode ? 'הוספת נכס ידנית' : yad2Only || (importSlide && (!pickTarget || targetChosen)) ? 'ייבוא מיד 2' : 'הוספת נכס חדש');
+    announceAddProperty(visible, manualDeal || step > 0 || reviewMode ? 'הוספת נכס חדש' : yad2Only || (importSlide && (!pickTarget || targetChosen)) ? 'ייבוא מיד 2' : 'הוספת נכס חדש');
     const back = () => stepBackRef.current();
     window.addEventListener(ADD_PROPERTY_BACK_EVENT, back);
     return () => { window.removeEventListener(ADD_PROPERTY_BACK_EVENT, back); if (visible) announceAddProperty(false); };
@@ -1271,7 +1275,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
             setSeeker(false); setRolePicked(false); setImportSlide(false);
           }}><ArrowRight className="h-5 w-5" /></Button>}
           <MainTitle inline={inline}>
-            {pricingOnly ? <span>{brokersOnlyMode ? 'מחיר' : 'מחיר והגדרת תגמולים'}</span> : reviewMode ? 'פרסום מודעה' : step > 0 ? `${step} / 8 · ${step === 8 && brokersOnlyMode ? 'מחיר' : STEP_TITLES[step]}` : importSlide && pickTarget ? '' : STEP_TITLES[step]}
+            {pricingOnly ? <span>{brokersOnlyMode ? 'מחיר' : 'מחיר והגדרת תגמולים'}</span> : reviewMode ? (brokersOnlyMode ? 'הוספת נכס' : 'פרסום מודעה') : step > 0 ? `${step} / 8 · ${step === 8 && brokersOnlyMode ? 'מחיר' : STEP_TITLES[step]}` : importSlide && pickTarget ? '' : STEP_TITLES[step]}
           </MainTitle>
           {pricingOnly && <p className="text-sm text-muted-foreground">{(fields.importedListing as { property_title?: string } | undefined)?.property_title || [addressLine, fields.city].filter(Boolean).join(', ')}</p>}
         </DialogHeader>
@@ -1343,7 +1347,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
             <div className="flex w-full flex-col items-stretch justify-end gap-3 sm:flex-row sm:items-center">
               {!canPublish && <span className="text-xs text-destructive" role="status">חסר: {missingPublish.join(' · ')}</span>}
               <Button type="button" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()} className="shrink-0 bg-success text-[18px] font-bold text-success-foreground hover:bg-success/90">
-                {publishing ? <><Loader2 className="h-4 w-4 animate-spin" /> מפרסם…</> : user ? 'פרסום הנכס' : 'הרשמה ופרסום'}
+                {publishing ? <><Loader2 className="h-4 w-4 animate-spin" /> מפרסם…</> : user ? (brokersOnlyMode ? 'שמירת נכס' : 'פרסום הנכס') : 'הרשמה ופרסום'}
               </Button>
             </div>
           ) : !reviewMode && step > 1 ? (
@@ -1441,7 +1445,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
         {!brokersOnlyMode && allLeadPricesZero(fields) && <ZeroLeadPriceWarning />}
         {renderStep(8)}
         {user && !brokersOnlyMode && <AccountLeadBudget key={activeWorkspaceId} ownerId={activeWorkspaceId} />}
-        <div className="flex justify-between gap-2"><Button variant="outline" disabled={publishing} onClick={() => setConfirming(false)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()}>{publishing ? 'מפרסם…' : brokersOnlyMode ? 'פרסום הנכס' : 'שמירת מחירים ופרסום'}</Button></div>
+        <div className="flex justify-between gap-2"><Button variant="outline" disabled={publishing} onClick={() => setConfirming(false)}>ביטול</Button><Button className="bg-success text-success-foreground hover:bg-success/90" disabled={publishing || !canPublish} title={canPublish ? undefined : `עדיין חסרים: ${missingPublish.join(' · ')}`} onClick={() => void submit()}>{publishing ? 'מפרסם…' : brokersOnlyMode ? 'שמירת נכס' : 'שמירת מחירים ופרסום'}</Button></div>
       </DialogContent></Dialog>
     </MaybeDialog>
     </>

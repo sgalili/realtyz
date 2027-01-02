@@ -1337,7 +1337,10 @@ export default function Properties({ lockedDeal, ownOnly = !!lockedDeal, hideBan
             <p className="text-lg font-semibold text-foreground">{found ? 'עדיין אין נכסים שמצאתי' : lockedDeal === 'sale' ? 'עדיין אין נכסים למכירה' : lockedDeal === 'rent' ? 'עדיין אין נכסים להשכרה' : 'עדיין אין נכסים'}</p>
             <div className="flex w-full justify-center">
               <ImportSourcesPanel importFirst label="ייבוא נכסים אוטומטית" plural={found ? 'נכסים שמצאתי' : lockedDeal === 'sale' ? 'נכסים למכירה' : lockedDeal === 'rent' ? 'נכסים להשכרה' : 'נכסים'} properties openSource={crmRequest} onPickFile={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { target: found ? 'found' : lockedDeal ?? 'sale' } }))}
-                addButton={<PublicListingPublisher label="הוספת נכס ידנית" triggerClassName="!h-12 !w-full !rounded-md !border !border-border !bg-background !px-2 !text-[17px] !font-semibold !text-foreground hover:!bg-muted" />} />
+                addButton={brokersOnly
+                  // Brokers: the form opens in the page itself, under the hero, not in a popup.
+                  ? <Button type="button" variant="outline" className="h-12 w-full rounded-md px-2 text-[17px] font-semibold" onClick={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'manual' } }))}>הוספת נכס ידנית</Button>
+                  : <PublicListingPublisher label="הוספת נכס ידנית" triggerClassName="!h-12 !w-full !rounded-md !border !border-border !bg-background !px-2 !text-[17px] !font-semibold !text-foreground hover:!bg-muted" />} />
             </div>
           </div>
         ) : (
