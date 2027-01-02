@@ -1,3 +1,5 @@
+import { Link } from '@/lib/router-compat';
+import wordmark from '@/assets/toraff-wordmark.webp';
 import { useState, type ReactElement } from 'react';
 import { Calculator, Home, Landmark, Percent, Sparkles } from 'lucide-react';
 import { TOOL_PAGES, brokerCommission, mortgagePayment, purchaseTax, shekel, toolPath, type ToolPage, type ToolSlug } from '@/lib/site/calculators';
@@ -13,8 +15,8 @@ const ICONS: Record<ToolSlug, { icon: typeof Calculator; color: string }> = {
 function Header() {
   return <header className="border-b border-border bg-card">
     <div className="mx-auto flex min-h-16 max-w-3xl items-center justify-between gap-3 px-4">
-      <a href="/" className="text-2xl font-black italic tracking-tight" style={{ color: '#dc2626' }}>TORAFF</a>
-      <a href="/auth?mode=signup" className="rounded-full px-4 py-2 text-sm font-bold" style={GREEN}>הצטרפות חינם</a>
+      <Link to="/" aria-label="TORAFF, דף הבית"><img src={wordmark} alt="TORAFF" width={1296} height={240} loading="eager" decoding="async" style={{ aspectRatio: '1296 / 240' }} className="block h-7 w-auto" /></Link>
+      <Link to="/auth?mode=signup" className="rounded-full px-4 py-2 text-sm font-bold" style={GREEN}>הצטרפות חינם</Link>
     </div>
   </header>;
 }
@@ -91,9 +93,9 @@ const CALCS: Record<ToolSlug, () => ReactElement> = { commission: CommissionCalc
 
 function ToolLinks({ current }: { current?: ToolSlug }) {
   return <div className="grid gap-3 sm:grid-cols-3">
-    {TOOL_PAGES.filter(t => t.slug !== current).map(t => { const I = ICONS[t.slug]; return <a key={t.slug} href={toolPath(t)} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:shadow-md">
+    {TOOL_PAGES.filter(t => t.slug !== current).map(t => { const I = ICONS[t.slug]; return <Link key={t.slug} to={toolPath(t)} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 hover:shadow-md">
       <I.icon className="h-6 w-6 shrink-0" style={{ color: I.color }} aria-hidden /><span className="font-bold">{t.name}</span>
-    </a>; })}
+    </Link>; })}
   </div>;
 }
 
@@ -101,7 +103,7 @@ function SignupBox() {
   return <section className="space-y-3 rounded-2xl border border-border bg-card p-6 text-center">
     <h2 className="text-xl font-bold">מתווך? ריטה עובדת בשבילך</h2>
     <p className="text-sm text-muted-foreground">ריטה, העוזרת החכמה של טוראף, עונה ללקוחות בוואטסאפ, מייבאת את הנכסים שלך מיד2 ומנהלת את הלקוחות. בחינם.</p>
-    <a href="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><Sparkles className="h-5 w-5" aria-hidden />הצטרפות חינם</a>
+    <Link to="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><Sparkles className="h-5 w-5" aria-hidden />הצטרפות חינם</Link>
   </section>;
 }
 
@@ -110,7 +112,7 @@ export function ToolPageView({ tool }: { tool: ToolPage }) {
   return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">
-      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">טוראף TORAFF</a> / <a href="/tools" className="hover:underline">מחשבונים למתווכים</a> / {tool.name}</nav>
+      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><Link to="/" className="hover:underline">טוראף TORAFF</Link> / <Link to="/tools" className="hover:underline">מחשבונים למתווכים</Link> / {tool.name}</nav>
       <section className="space-y-2">
         <h1 className="text-3xl font-black leading-tight">{tool.name}</h1>
         <p className="text-muted-foreground">{tool.intro}</p>

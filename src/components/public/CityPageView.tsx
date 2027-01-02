@@ -1,3 +1,5 @@
+import { Link } from '@/lib/router-compat';
+import wordmark from '@/assets/toraff-wordmark.webp';
 import { Bot, Building2, CheckCircle2, Home, Megaphone, MessageCircle, Sparkles, Users } from 'lucide-react';
 import { CITY_PAGES, cityFaqs, cityLabel, cityPath, type CityPage } from '@/lib/site/cityPages';
 import type { CityMarket } from '@/lib/cityMarket.functions';
@@ -16,15 +18,15 @@ const price = (n: number | null) => n ? `₪${n.toLocaleString('en-US')}` : null
 function Header() {
   return <header className="border-b border-border bg-card">
     <div className="mx-auto flex min-h-16 max-w-5xl items-center justify-between gap-3 px-4">
-      <a href="/" className="text-2xl font-black italic tracking-tight" style={{ color: '#dc2626' }}>TORAFF</a>
-      <a href="/auth?mode=signup" className="rounded-full px-4 py-2 text-sm font-bold" style={GREEN}>הצטרפות חינם</a>
+      <Link to="/" aria-label="TORAFF, דף הבית"><img src={wordmark} alt="TORAFF" width={1296} height={240} loading="eager" decoding="async" style={{ aspectRatio: '1296 / 240' }} className="block h-7 w-auto" /></Link>
+      <Link to="/auth?mode=signup" className="rounded-full px-4 py-2 text-sm font-bold" style={GREEN}>הצטרפות חינם</Link>
     </div>
   </header>;
 }
 
 function CityLinks({ current }: { current?: string }) {
   return <nav aria-label="ערים" className="flex flex-wrap gap-2">
-    {CITY_PAGES.filter(c => c.slug !== current).map(c => <a key={c.slug} href={cityPath(c)} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted">{cityLabel(c)}</a>)}
+    {CITY_PAGES.filter(c => c.slug !== current).map(c => <Link key={c.slug} to={cityPath(c)} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted">{cityLabel(c)}</Link>)}
   </nav>;
 }
 
@@ -34,11 +36,11 @@ export function CityPageView({ city, market }: { city: CityPage; market: CityMar
   return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-5xl space-y-10 px-4 py-8">
-      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">טוראף TORAFF</a> / <a href="/brokers" className="hover:underline">מתווכים לפי עיר</a> / {name}</nav>
+      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><Link to="/" className="hover:underline">טוראף TORAFF</Link> / <Link to="/brokers" className="hover:underline">מתווכים לפי עיר</Link> / {name}</nav>
       <section className="space-y-4 text-center">
         <h1 className="text-3xl font-black leading-tight sm:text-4xl">{`מערכת עבודה למתווכי נדל״ן ב${name}`}</h1>
         <p className="mx-auto max-w-2xl text-lg text-muted-foreground">{`הנכסים שלך ב${name}, הלקוחות והפניות במקום אחד. ריטה, העוזרת החכמה, עונה ללקוחות בוואטסאפ ואתה רק מאשר.`}</p>
-        <a href="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><Sparkles className="h-5 w-5" aria-hidden />הצטרפות חינם</a>
+        <Link to="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><Sparkles className="h-5 w-5" aria-hidden />הצטרפות חינם</Link>
         <p className="text-xs text-muted-foreground">בלי מנוי ובלי כרטיס אשראי</p>
       </section>
 
@@ -60,14 +62,14 @@ export function CityPageView({ city, market }: { city: CityPage; market: CityMar
       {market && market.published.length > 0 && <section className="space-y-4">
         <h2 className="text-2xl font-bold">{`נכסים שפורסמו ב${name}`}</h2>
         <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-          {market.published.map(l => <a key={l.id} href={`/properties/${l.id}`} className="overflow-hidden rounded-2xl border border-border bg-card hover:shadow-md">
+          {market.published.map(l => <Link key={l.id} to={`/properties/${l.id}`} className="overflow-hidden rounded-2xl border border-border bg-card hover:shadow-md">
             {l.image ? <img src={l.image} alt={l.title} loading="lazy" className="aspect-[4/3] w-full object-cover" /> : <div className="flex aspect-[4/3] items-center justify-center bg-muted"><Home className="h-8 w-8 text-muted-foreground" aria-hidden /></div>}
             <div className="space-y-1 p-3">
               {price(l.price) && <p className="text-lg font-black tabular-nums">{price(l.price)}</p>}
               <p className="truncate text-sm font-semibold">{l.title}</p>
               <p className="text-xs text-muted-foreground">{[l.rooms ? `${l.rooms} חדרים` : null, l.sqm ? `${l.sqm} מ״ר` : null, l.neighborhood].filter(Boolean).join(' · ')}</p>
             </div>
-          </a>)}
+          </Link>)}
         </div>
       </section>}
 
@@ -84,7 +86,7 @@ export function CityPageView({ city, market }: { city: CityPage; market: CityMar
         <ul className="mx-auto max-w-md space-y-1 text-right text-sm">
           {['20 קרדיטים בהצטרפות ועוד 5 בכל יום', 'הנכסים שלך נכנסים לבד', 'ריטה מתחילה לענות ללקוחות מהיום הראשון'].map(t => <li key={t} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: '#16a34a' }} aria-hidden />{t}</li>)}
         </ul>
-        <a href="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><MessageCircle className="h-5 w-5" aria-hidden />הצטרפות חינם</a>
+        <Link to="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><MessageCircle className="h-5 w-5" aria-hidden />הצטרפות חינם</Link>
       </section>
 
       <section className="space-y-3">
@@ -102,7 +104,7 @@ export function CityIndexView() {
       <h1 className="text-3xl font-black">מערכת למתווכי נדל״ן בכל הארץ</h1>
       <p className="text-lg text-muted-foreground">בחרו עיר, וראו מה TORAFF וריטה עושות בשביל מתווכים באזור שלכם.</p>
       <CityLinks />
-      <a href="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><Sparkles className="h-5 w-5" aria-hidden />הצטרפות חינם</a>
+      <Link to="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><Sparkles className="h-5 w-5" aria-hidden />הצטרפות חינם</Link>
     </main>
   </div>;
 }
