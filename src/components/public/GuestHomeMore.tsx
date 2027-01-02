@@ -1,4 +1,4 @@
-import { ArrowLeft, CircleHelp, Eye, Info, MessageCircle, TriangleAlert, UserPlus } from 'lucide-react';
+import { ArrowLeft, GraduationCap, CircleHelp, Eye, Info, MessageCircle, TriangleAlert, UserPlus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button } from '@/components/ui/button';
 import { Link } from '@/lib/router-compat';
@@ -7,6 +7,7 @@ import { FaqTopicList, useRoleFaqs } from '@/components/faq/FaqDialog';
 import { RitaAvatar } from '@/components/RitaAvatar';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { humanSupportLink } from '@/lib/humanSupport';
+import { FeaturedGuidesLinks } from './FeaturedGuidesLinks';
 
 /** Inline, so no theme or global rule can turn it grey. */
 const GREEN = { backgroundColor: '#29a845', color: '#ffffff', opacity: 1 } as const;
@@ -42,6 +43,9 @@ export function GuestHomeMore({ onRita }: { onRita: () => void }) {
     <Card icon={<Info className="text-destructive" />} title="מה זה TORAFF?">
       <p className="text-base leading-relaxed text-muted-foreground">TORAFF היא סביבת העבודה למתווכי נדל״ן ולמשרדי תיווך: הנכסים, הלקוחות, השיחות והמשימות במערכת אחת בעברית, עם ריטה, סוכנת ה־AI שעונה, מסננת ומשווקת בשבילך. בלי מנוי חודשי, משלמים רק על מה שמשתמשים.</p>
       <Link to="/about-toraff" className="mt-3 inline-flex items-center gap-1 text-base font-semibold text-primary hover:underline">להכיר את TORAFF<ArrowLeft className="h-4 w-4" aria-hidden="true" /></Link>
+    </Card>
+    <Card icon={<GraduationCap style={{ color: '#7c3aed' }} />} title="מדריכים ומחשבונים למתווכים">
+      <FeaturedGuidesLinks />
     </Card>
     <Card icon={<CircleHelp className="text-primary" />} title="שאלות ותשובות">
       <FaqTopicList items={generalFaqs} prefix="home" hideAbout />

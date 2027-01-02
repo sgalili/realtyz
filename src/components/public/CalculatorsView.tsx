@@ -1,4 +1,6 @@
 import { Link } from '@/lib/router-compat';
+import { FeaturedGuidesLinks } from './FeaturedGuidesLinks';
+import { TOOL_GUIDES } from '@/lib/site/featuredGuides';
 import wordmark from '@/assets/toraff-wordmark.webp';
 import { useState, type ReactElement } from 'react';
 import { Calculator, Home, Landmark, Percent, Sparkles } from 'lucide-react';
@@ -126,6 +128,7 @@ export function ToolPageView({ tool }: { tool: ToolPage }) {
           <p className="mt-2 text-sm text-muted-foreground">{f.a}</p>
         </details>)}
       </section>
+      {TOOL_GUIDES[tool.slug] && <section className="space-y-3"><h2 className="text-lg font-bold">להעמיק בנושא</h2><FeaturedGuidesLinks guides={TOOL_GUIDES[tool.slug]} more={false} /></section>}
       <SignupBox />
       <section className="space-y-3"><h2 className="text-lg font-bold">מחשבונים נוספים</h2><ToolLinks current={tool.slug} /></section>
     </main>
@@ -139,6 +142,7 @@ export function ToolsIndexView() {
       <h1 className="text-3xl font-black">מחשבונים חינמיים למתווכי נדל״ן</h1>
       <p className="text-lg text-muted-foreground">עמלת תיווך, מס רכישה ומשכנתא. חישוב מהיר, בלי הרשמה.</p>
       <ToolLinks />
+      <section className="space-y-3"><h2 className="text-lg font-bold">מדריכים מעשיים למתווכים</h2><FeaturedGuidesLinks /></section>
       <SignupBox />
     </main>
   </div>;
