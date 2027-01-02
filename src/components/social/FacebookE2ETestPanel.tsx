@@ -289,9 +289,9 @@ function FacebookE2ETestPanelContent() {
               <Select value={mode.target?.id ?? ''} disabled={running}
                 onValueChange={(id) => { const g = groups.find((x) => x.id === id); if (g) update({ ...mode, target: { id: g.id, name: g.group_name ?? '', url: g.group_url }, queueRowId: null }); }}>
                 <SelectTrigger><SelectValue placeholder="בחירת קבוצת בדיקה אחת" /></SelectTrigger>
-                <SelectContent>{groups.map((g) => (
-                  <SelectItem key={g.id} value={g.id}>
-                    <span className="flex min-w-0 items-center gap-2">
+                <SelectContent className="w-[var(--radix-select-trigger-width)] max-w-[calc(100vw-1.5rem)]">{groups.map((g) => (
+                  <SelectItem key={g.id} value={g.id} className="min-w-0">
+                    <span className="flex min-w-0 max-w-full items-center gap-2 overflow-hidden">
                       <FacebookGroupAvatar src={g.group_icon} className="h-6 w-6" iconClassName="h-3 w-3" />
                       <span className="min-w-0 truncate">{cleanGroupName(g.group_name) ?? g.id} · {g.page_id ? pages.find(page => page.id === g.page_id)?.name || `עמוד ${g.page_id}` : 'פרופיל אישי'}</span>
                     </span>
