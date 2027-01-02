@@ -262,7 +262,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const [confirming, setConfirming] = useState(false);
   const [marketingInfoOpen, setMarketingInfoOpen] = useState(false);
   const [importUrl, setImportUrl] = useState('');
-  const [importCard, setImportCard] = useState<'agency' | 'single' | null>(null);
+  const [importCard, setImportCard] = useState<'agency' | 'single' | 'none' | null>(null);
   const [importing, setImporting] = useState(false);
   const [imported, setImported] = useState<Record<string, any> | null>(null);
   const [reviewMode, setReviewMode] = useState(false);
@@ -994,7 +994,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
           {step === 0 && importSlide && (
             <div className={cn("flex h-full flex-col space-y-4", !inline && "min-h-[55dvh] justify-center")}>
               <div className="space-y-4 pt-1">
-                  {pickTarget && !targetChosen && <div className="space-y-2.5">
+                  {pickTarget && !targetChosen && <div className={cn("space-y-2.5", inline && "flex min-h-[calc(100dvh-16rem)] flex-col justify-center")}>
                     <p className="text-center text-[19px] font-semibold">איזה נכס מוסיפים?</p>
                     <div role="radiogroup" aria-label="סוג הנכס" className="grid grid-cols-3 gap-2">
                       {([['sale', 'נכס למכירה', 'saleProperties'], ['rent', 'נכס להשכרה', 'rentProperties'], ['found', 'נכס שמצאתי', 'foundProperties']] as const).map(([value, label, entity]) => { const E = ENTITY_ICONS[entity]; const on = false; return (
@@ -1010,7 +1010,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                     <Button type="button" variant="outline" className="h-16 text-base font-bold" aria-expanded={importOption === 'mine'} onClick={() => setImportOption('mine')}>הנכסים שלי ({readyProperties?.length ?? 0})</Button>
                   </div>}
                   {(!pickTarget || targetChosen) && (!showImportChoices || importOption === 'yad2') && (
-                    <CollapsibleCard title="יבוא מודעה בודדת מיד 2" open={importCard === 'single' || importing} onToggle={() => setImportCard(c => c === 'single' ? null : 'single')}>
+                    <CollapsibleCard title="יבוא מודעה בודדת מיד 2" open={importCard === 'single' || importCard === null || importing} onToggle={() => setImportCard(c => c === 'single' || c === null ? 'none' : 'single')}>
                                             <div role="tablist" className="grid grid-cols-2 gap-1 rounded-md bg-muted p-1">
                         <button type="button" role="tab" aria-selected={yad2Mode === 'url'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'url' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('url')}>קישור למודעה</button>
                         <button type="button" role="tab" aria-selected={yad2Mode === 'search'} className={`rounded px-2 py-1.5 text-sm font-semibold ${yad2Mode === 'search' ? 'bg-background shadow-xs' : 'text-muted-foreground'}`} onClick={() => setYad2Mode('search')}>חיפוש חופשי ביד2</button>
@@ -1052,9 +1052,9 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
                       {importing && <div role="status" aria-live="polite" className="flex items-center gap-2 text-sm text-muted-foreground"><Loader2 className="h-4 w-4 animate-spin motion-reduce:animate-none" />{importStage}</div>}
                     </CollapsibleCard>
                   )}
-                  {(!pickTarget || targetChosen) && (fields.publisherType === 'broker' || fields.publisherType === 'developer') && (!showImportChoices || importOption === 'yad2') && <Yad2AgencyImport publisherType={fields.publisherType} open={importCard === 'agency'} onToggle={() => setImportCard(c => c === 'agency' ? null : 'agency')} />}
+                  {(!pickTarget || targetChosen) && (fields.publisherType === 'broker' || fields.publisherType === 'developer') && (!showImportChoices || importOption === 'yad2') && <Yad2AgencyImport publisherType={fields.publisherType} open={importCard === 'agency'} onToggle={() => setImportCard(c => c === 'agency' ? 'none' : 'agency')} />}
                   {(!pickTarget || targetChosen) && showImportChoices && importOption === 'mine' && <MyPropertiesPicker key={draftScope} />}
-                  {(!pickTarget || targetChosen) && !yad2Only && <Button type="button" variant="outline" className="mx-auto mt-6 block h-12 w-full max-w-xs text-[17px] font-semibold" onClick={() => { setPublishError(''); setImportSlide(false); setImportOption(null); setManualDeal(true); if (importTarget !== 'found') setFields(f => ({ ...f, dealType: importTarget })); }}>הזנה ידנית בלי יבוא</Button>}
+                  {(!pickTarget || targetChosen) && !yad2Only && !inline && <Button type="button" variant="outline" className="mx-auto mt-6 block h-12 w-full max-w-xs text-[17px] font-semibold" onClick={() => { setPublishError(''); setImportSlide(false); setImportOption(null); setManualDeal(true); if (importTarget !== 'found') setFields(f => ({ ...f, dealType: importTarget })); }}>הזנה ידנית בלי יבוא</Button>}
 
                 </div>
             </div>
@@ -1227,7 +1227,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   const stepBackRef = useRef<() => void>(() => {});
   stepBackRef.current = () => {
     if (publishing || importing) return;
-    if (!canStepBack) { onMainOpenChange(false); return; }
+    if (!canStepBack || (yad2Only && step === 0 && !reviewMode && !manualDeal)) { onMainOpenChange(false); return; }
             setConfirming(false);
             // Back walks: form → sale/rent → import options → role choice (only when the role was asked).
             if (reviewMode || step > 0) { setReviewMode(false); setStep(0); setImportSlide(false); setManualDeal(true); return; }
@@ -1241,11 +1241,11 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
   useEffect(() => {
     if (!inline) return;
     const visible = open && !entryPending;
-    announceAddProperty(visible, yad2Only ? 'ייבוא נכס מיד 2' : manualDeal || step > 0 || reviewMode ? 'הוספת נכס ידנית' : 'הוספת נכס חדש');
+    announceAddProperty(visible, manualDeal || step > 0 || reviewMode ? 'הוספת נכס ידנית' : yad2Only || (importSlide && (!pickTarget || targetChosen)) ? 'ייבוא מיד 2' : 'הוספת נכס חדש');
     const back = () => stepBackRef.current();
     window.addEventListener(ADD_PROPERTY_BACK_EVENT, back);
     return () => { window.removeEventListener(ADD_PROPERTY_BACK_EVENT, back); if (visible) announceAddProperty(false); };
-  }, [inline, open, entryPending, yad2Only, manualDeal, step, reviewMode]);
+  }, [inline, open, entryPending, yad2Only, manualDeal, step, reviewMode, importSlide, pickTarget, targetChosen]);
   // Everything below the open inline panel fades to white and can't be touched.
   const [fadeTop, setFadeTop] = useState<number | null>(null);
   useEffect(() => {
@@ -1399,7 +1399,7 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     <MaybeDialog inline={inline} open={open && !entryPending} onOpenChange={onMainOpenChange}>
       {inline ? (open && !entryPending && <div ref={inlinePanel} dir="rtl" data-publisher-inline className="relative mx-auto flex w-full max-w-2xl flex-col pb-2 pt-1 animate-in fade-in slide-in-from-top-2 duration-300">
         {mainBody}
-        {fadeTop !== null && createPortal(<div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-30 bg-white/90" style={{ top: fadeTop }} onClick={e => e.stopPropagation()} />, document.body)}
+        {fadeTop !== null && createPortal(<div aria-hidden="true" className="fixed inset-x-0 bottom-0 z-30 bg-background" style={{ top: fadeTop }} onClick={e => e.stopPropagation()} />, document.body)}
       </div>) : <DialogContent dir="rtl" onOpenAutoFocus={event => event.preventDefault()} onClick={event => event.stopPropagation()} className={cn("h-[100dvh] w-screen max-w-none translate-x-[-50%] translate-y-[-50%] grid grid-rows-[auto_auto_minmax(0,1fr)_auto] gap-0 overflow-hidden rounded-none border-0 p-4 sm:rounded-none sm:p-6 [&>button:last-child]:top-4 [&>button:last-child]:left-4 [&>button:last-child]:right-auto [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:top-6 sm:[&>button:last-child]:left-6", pricingOnly && "!flex !flex-col !overflow-y-auto mx-auto h-[calc(100dvh-2rem)] w-[calc(100%-1rem)] max-w-2xl rounded-2xl bg-muted sm:rounded-2xl [&>button:last-child]:left-auto [&>button:last-child]:right-4 [&>button:last-child]:top-4 [&>button:last-child]:flex [&>button:last-child]:h-10 [&>button:last-child]:w-10 [&>button:last-child]:items-center [&>button:last-child]:justify-center sm:[&>button:last-child]:right-6 sm:[&>button:last-child]:top-6", pricingOnly && adminOnlyEdit && !adminUnlocked && "grid-rows-[auto_minmax(0,1fr)]")}>
         {mainBody}
       </DialogContent>}

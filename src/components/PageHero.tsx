@@ -451,6 +451,8 @@ function resolvePageTitle(pathname: string): string {
   return found;
 }
 
+/** The property lists, switched between from the hero's title menu: moving between them shows no back arrow. */
+const PROPERTY_LIST_PAGES = /^\/(?:properties(?:\/found)?\/?(?:\?|$)|clients\/(?:all|sellers|landlords)\/?\?(?:.*&)?view=properties)/;
 const MAIN_PAGES = /^\/(?:demo\/[^/]+\/?)?(?:$|dashboard\/?$|properties\/?$|properties\/found\/?$|clients\/[^/]+\/?$|lead-crm\/?$|campaigns\/?$|inbox\/?$|command-center\/?$|tasks\/?$|wallet\/?$|posts\/?$|signatures\/?$|calendar\/?$|profile\/?$|referral\/?$|our-clients\/?$|public-listings\/?$)/;
 
 export function PageHero() {
@@ -834,7 +836,7 @@ export function PageHero() {
           {isAdminUsers && <HeroSearchToggle open={false} label="חיפוש משתמשים" controls="admin-users-search" emptyKey="admin-users" onClick={() => window.dispatchEvent(new Event('admin-users:search'))} />}
           {isAdminImport && <EventHeroSearchButton prefix="admin-broker-import" toggleEvent="admin-broker-import:search" label="חיפוש בייבוא ובשליחות" />}
           {access.projects && location.pathname === '/developer-dashboard' && <HeroSearchToggle emptyKey="developer-projects" open={searchParams.get('search') === '1'} label="חיפוש פרויקטים" controls="developer-project-search" onClick={() => setSearchParams(current => { const next = new URLSearchParams(current); if (next.get('search') === '1') next.delete('search'); else next.set('search', '1'); return next; }, { replace: true })} />}
-          {access.properties && location.pathname === '/properties' && <PropertiesHeroSearchButton />}
+          {access.properties && /^\/properties(\/found)?\/?$/.test(location.pathname) && !addingProperty && <PropertiesHeroSearchButton />}
           {(location.pathname === '/affiliate' || location.pathname.startsWith('/affiliate-network')) && <AffiliateProgramHelp />}
           {false && isMyAdsPage && (
             <Button
@@ -849,7 +851,7 @@ export function PageHero() {
             </Button>
           )}
           {/^\/clients\/(sellers|landlords|all)\/?$/.test(location.pathname) && searchParams.get('view') !== 'clients' && !searchParams.get('lead') && !clientCardOpen
-            ? <PropertiesHeroSearchButton />
+            ? !addingProperty && <PropertiesHeroSearchButton />
             : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
           {ritaChatsList && <RitaChatsHeroSearchButton />}
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
@@ -1128,7 +1130,7 @@ export function PageHero() {
           {dashboardDestination === location.pathname && <Button size="icon" variant="ghost" aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground" onClick={() => void goBackToOrigin()}><ArrowLeft className="!h-7 !w-7" /></Button>}
           {/* The general way back, leftmost and pointing left; any specific back arrow wins over it. */}
           {/* The Yad2 finds page: a way back to the dashboard. */}
-          {/\/properties\/found\/?$/.test(location.pathname) && !addingProperty && <Button size="icon" variant="ghost" onClick={() => navigate('/dashboard')} aria-label="חזרה ללוח הבקרה" title="חזרה ללוח הבקרה" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
+          {/\/properties\/found\/?$/.test(location.pathname) && !addingProperty && heroBackTarget && !PROPERTY_LIST_PAGES.test(heroBackTarget) && <Button size="icon" variant="ghost" onClick={() => navigate(heroBackTarget)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
           {showGeneralBack && <Button size="icon" variant="ghost" data-general-back="1" onClick={() => navigate(heroBackTarget!)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
         </div>
       </div>
