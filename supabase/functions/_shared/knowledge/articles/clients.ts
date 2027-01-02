@@ -1,4 +1,4 @@
-import type { Guide } from '../guides';
+import type { Guide } from '../guides.ts';
 
 // Knowledge center articles: clients and sales (category 'clients').
 // Plain text only: no hyphens or dashes in the Hebrew copy.

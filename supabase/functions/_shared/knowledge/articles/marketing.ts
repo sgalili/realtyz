@@ -1,4 +1,4 @@
-import type { Guide } from '../guides';
+import type { Guide } from '../guides.ts';
 
 // Marketing and advertising articles for real estate brokers (knowledge center, category: marketing).
 // Plain text only: no hyphens or dashes in the Hebrew copy.

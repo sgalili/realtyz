@@ -6,6 +6,7 @@ import { sendRitaOpening, orderedRitaSend } from './ritaOpeningFlow.ts';
 import { isPersonalWaSetupRequest, personalWaSetupReply } from './personalWaOnboarding.ts';
 import { stripStrayReplyPrefix } from './ritaReplyClean.ts';
 import { ritaAppGuideBlock, ritaAccountContextLine } from './ritaAppMap.ts';
+import { ritaKnowledgeBlock } from './ritaKnowledgeLibrary.ts';
 import { ritaLearnedAnswersBlock } from './ritaLivePrices.ts';
 import { notifyRitaTeamQuestion, ritaConfusionQuestion } from './ritaLearning.ts';
 
@@ -107,7 +108,8 @@ export async function handleVisitorWhatsApp(admin: any, input: {
     ]);
     const knownBroker = await knownBrokerContext(admin, input.phone);
     // Brokers get the shared app map and the team's learned answers; confusion or a repeated question goes to the Super Admin bell.
-    const brokerGuide = brokerOnly ? `\n${ritaAppGuideBlock()}\n${await ritaLearnedAnswersBlock(admin)}` : '';
+    const knowledgeText = messages.filter((m: { role: string }) => m.role === 'user').slice(-2).map((m: { content: string }) => m.content).join('\n');
+    const brokerGuide = brokerOnly ? `\n${ritaAppGuideBlock()}\n${ritaKnowledgeBlock('broker', knowledgeText)}\n${await ritaLearnedAnswersBlock(admin)}` : `\n${ritaKnowledgeBlock('lead', knowledgeText)}`;
     if (brokerOnly) {
       const confusion = ritaConfusionQuestion(messages.filter((m: { role: string }) => m.role === 'user').map((m: { content: string }) => m.content), [input.name]);
       if (confusion) void notifyRitaTeamQuestion(admin, { question: confusion, channel: 'וואטסאפ רשמי' });

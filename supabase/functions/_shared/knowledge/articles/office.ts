@@ -1,4 +1,4 @@
-import type { Guide } from '../guides';
+import type { Guide } from '../guides.ts';
 
 export const OFFICE_ARTICLES: Guide[] = [
   {

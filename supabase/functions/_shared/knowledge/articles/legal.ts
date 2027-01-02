@@ -1,4 +1,4 @@
-import type { Guide } from '../guides';
+import type { Guide } from '../guides.ts';
 
 const DISCLAIMER = 'המידע במאמר הוא מידע כללי ואינו ייעוץ משפטי. בכל מקרה ספציפי כדאי להתייעץ עם עורך דין שמתמחה במקרקעין.';
 
