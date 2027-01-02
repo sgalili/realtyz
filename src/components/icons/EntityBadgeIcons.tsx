@@ -29,13 +29,13 @@ const YELLOW = '#eab308';
 export const SalePropertyIcon = badged(Home, Tag, 'top', BLUE);
 /** Properties for rent: a house with the landlords' yellow key in its top right corner. */
 export const RentPropertyIcon = badged(Home, KeySquare, 'top', YELLOW);
-/** Renters: the client figure with the landlords' yellow key in its bottom right corner. */
-export const RenterIcon = badged(UserRound, KeySquare, 'bottom', YELLOW);
+/** Renters: the client figure in yellow with an orange key in its bottom right corner. */
+export const RenterIcon = badged(UserRound, KeySquare, 'bottom', 'hsl(var(--sale))');
 /** Found properties: a house with the check magnifier in its top right corner, all in the hero's blue. */
 export const FoundPropertyIcon = badged(Home, SearchCheck, 'top');
 /** Sellers: the client figure in green with the blue sale tag in its bottom right corner. */
 export const SellerIcon = badged(UserRound, Tag, 'bottom', BLUE);
 /** Buyers: the client figure in blue with a green magnifier in its bottom right corner. */
 export const BuyerIcon = badged(UserRound, Search, 'bottom', 'hsl(var(--success))');
-/** Landlords: the client figure in yellow with an orange house in its bottom right corner. */
-export const LandlordIcon = badged(UserRound, Home, 'bottom', 'hsl(var(--sale))');
+/** Landlords: the client figure in orange with a yellow house in its bottom right corner. */
+export const LandlordIcon = badged(UserRound, Home, 'bottom', YELLOW);

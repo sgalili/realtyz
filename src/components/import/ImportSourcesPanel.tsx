@@ -6,6 +6,7 @@ import { cn } from '@/lib/utils';
 import { WhatsAppIcon } from '@/components/properties/WhatsAppIcon';
 import { useRitaWorkspaceIdentity } from '@/hooks/useRitaWorkspaceIdentity';
 import { toast } from 'sonner';
+import { WhatsAppContactsImport } from './WhatsAppContactsImport';
 
 /** The real estate CRMs brokers move from: their export file goes in through the Excel step. */
 // The brokerage CRMs Israeli brokers use most (research, December 2026): Homely / Webtiv first.
@@ -102,9 +103,7 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
               {source === s.key && (
                 <div className="space-y-2.5 px-3 pb-3">
                   {s.key === 'whatsapp' && (
-                    <Button type="button" size="lg" className="h-11 w-full gap-2 text-base font-semibold" style={{ backgroundColor: GREEN, color: '#fff' }} onClick={() => askRita(`ריטה, אני רוצה לייבא ${plural} מאנשי הקשר בוואטסאפ האישי שלי. תציגי לי את אנשי הקשר לבחירה.`)}>
-                      <Send className="h-5 w-5" />בחירת אנשי קשר עם ריטה
-                    </Button>
+                    <WhatsAppContactsImport plural={plural} />
                   )}
                   {s.key === 'excel' && fileButton('בחירת קובץ')}
                   {s.key === 'crm' && (
@@ -122,7 +121,7 @@ export function ImportSourcesPanel({ label, plural, properties = false, onPickFi
                   )}
                   {(s.key === 'paste' || s.key === 'other') && (
                     <>
-                      <Textarea dir="rtl" autoFocus rows={s.key === 'paste' ? 5 : 3} value={text} onChange={e => setText(e.target.value)} placeholder={s.key === 'paste' ? 'שם וטלפון בכל שורה' : 'מאיפה לייבא?'} className="text-[15px]" />
+                      <Textarea dir="rtl" dictation={false} emoji={false} autoFocus rows={s.key === 'paste' ? 5 : 3} value={text} onChange={e => setText(e.target.value)} placeholder={s.key === 'paste' ? 'שם וטלפון בכל שורה' : 'מאיפה לייבא?'} className="text-[15px]" />
                       <Button type="button" size="lg" disabled={!text.trim()} className="h-11 w-full gap-2 text-base font-semibold" style={{ backgroundColor: GREEN, color: '#fff' }} onClick={() => askRita(s.key === 'paste'
                         ? `ריטה, תייבאי בבקשה את ${plural} מהרשימה הזו:\n${text.trim()}`
                         : `ריטה, אני רוצה לייבא ${plural} ממקור אחר: ${text.trim()}. אם אין דרך אוטומטית, תעבירי את הבקשה לצוות TORAFF.`)}>

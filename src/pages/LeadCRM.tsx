@@ -9,7 +9,7 @@ import { buildClientChatNavigation } from '@/lib/clientChatNavigation';
 import { lazy, Suspense, type ReactNode } from 'react';
 import { useSidebarCounts } from '@/hooks/useSidebarCounts';
 import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
-import { useAddingProperty } from '@/lib/addPropertyState';
+import { ADD_PROPERTY_BACK_EVENT, announceAddProperty, useAddingProperty } from '@/lib/addPropertyState';
 import { ImportSourcesPanel, type ImportSource } from '@/components/import/ImportSourcesPanel';
 const OwnerPropertiesPage = lazy(() => import('@/pages/Properties'));
 // The chats page in embedded mode: only this client's WhatsApp conversation, inside the card's tool panel.
@@ -2132,6 +2132,15 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
   const messageSentiment = getSentimentFromMessages(activeVoterMessages);
   const managedLeadOpen = showFullClientCard(user?.id, activeWorkspaceId, selectedVoter, selectedVoterId);
+  // The new contact form opens in the page: the header reads "הוספת איש קשר" and its arrow closes the form.
+  const addContactInline = addVoterOpen && !embeddedLeadId && !managedLeadOpen;
+  useEffect(() => {
+    if (!addContactInline) return;
+    announceAddProperty(true, 'הוספת איש קשר');
+    const back = () => setAddVoterOpen(false);
+    window.addEventListener(ADD_PROPERTY_BACK_EVENT, back);
+    return () => { window.removeEventListener(ADD_PROPERTY_BACK_EVENT, back); announceAddProperty(false); };
+  }, [addContactInline]);
   const ownerKind = lockedKind === 'seller' || lockedKind === 'landlord' || (allClients && !lockedKind);
   const { data: ownerCounts } = useSidebarCounts();
   // While a property is being added the deal tags hide: the add panel has the screen to itself.
@@ -2302,10 +2311,16 @@ const LeadCRM = ({ activityOnly = false, embeddedLeadId, onEmbeddedClose, locked
 
       {/* Sellers and landlords: the same properties page as My Properties (only this deal), with a switch to the clients list. */}
       {/* All clients, properties tab: sale / rent chips under the tabs, like the client type chips. */}
-      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div data-sticky-labels role="toolbar" aria-label="סינון נכסים" className={`${addingProperty ? 'hidden ' : ''}scrollbar-none sticky top-0 z-20 -mx-[15px] -mb-[10px] -mt-[10px] flex bg-background px-[15px] py-2.5 flex-nowrap items-center justify-center gap-1.5 overflow-x-auto`}>
+      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && <div data-sticky-labels role="toolbar" aria-label="סינון נכסים" className={`${addingProperty ? 'hidden ' : ''}scrollbar-none sticky top-0 z-20 -mx-[15px] -mb-[10px] -mt-[10px] flex bg-background shadow-[0_-14px_0_hsl(var(--background))] px-[15px] py-2.5 flex-nowrap items-center justify-center gap-1.5 overflow-x-auto`}>
         <span data-view-toggle-slot className="flex shrink-0 empty:hidden" />
         {([['sale', 'למכירה', ownerCounts?.sellers, 'saleProperties'], ['rent', 'להשכרה', ownerCounts?.landlords, 'rentProperties'], ['found', 'נכסים שמצאתי', ownerCounts?.foundListings, 'foundProperties']] as const).map(([deal, label, n, entity]) => { const on = propertyDeals.includes(deal); const E = ENTITY_ICONS[entity as EntityIconKey]; return <button key={deal} type="button" aria-pressed={on} onClick={() => togglePropertyDeal(deal)} className={`inline-flex h-7 shrink-0 items-center gap-1 rounded-full border px-2.5 text-xs font-medium transition-colors ${on ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}><E.icon className={`h-3.5 w-3.5 ${on ? '' : E.color}`} aria-hidden /><span className="tabular-nums">{n ?? 0}</span> {label}</button>; })}
       </div>}
+      {/* Only "נכסים שמצאתי" chosen: one short line on what they are, how to add one and how to tie it to a client. */}
+      {!embeddedLeadId && !selectedVoterId && allClients && !lockedKind && ownerView === 'properties' && !managedLeadOpen && !addingProperty && propertyDeals.length === 1 && propertyDeals[0] === 'found' && (
+        <p className="mx-auto mt-3 max-w-xl rounded-lg bg-muted/60 px-3 py-2 text-center text-[13px] leading-5 text-muted-foreground">
+          מודעות מיד 2 ששמרת לקונים ולשוכרים. להוספה: <button type="button" className="font-semibold text-primary underline underline-offset-2" onClick={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'yad2', yad2Only: true, target: 'found' } }))}>נכס שמצאתי ביד 2</button>. לשיוך ללקוח: פותחים את הנכס ולוחצים "שיוך ללקוח".
+        </p>
+      )}
       {/* Add Lead: inside the page, not a popup. A real row is inserted only after the broker fills the form. */}
       {addVoterOpen && <NewLeadDialog inline={!embeddedLeadId && !managedLeadOpen} open onOpenChange={setAddVoterOpen} {...(isClientPageKind(lockedKind) ? { lockedKind } : {})} />}
       {!addVoterOpen && !embeddedLeadId && !selectedVoterId && ownerKind && ownerView === 'properties' && !managedLeadOpen && <Suspense fallback={<p role="status" className="py-8 text-center text-muted-foreground">טוען נכסים…</p>}><OwnerPropertiesPage key={lockedKind ?? 'all'} lockedDeal={lockedKind === 'seller' ? 'sale' : lockedKind === 'landlord' ? 'rent' : undefined} deals={lockedKind === 'seller' || lockedKind === 'landlord' ? undefined : propertyDeals} ownOnly hideBanner /></Suspense>}

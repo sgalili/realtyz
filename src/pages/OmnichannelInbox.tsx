@@ -832,6 +832,19 @@ const OmnichannelInbox = ({ embeddedLeadId, embeddedName }: { embeddedLeadId?: s
           )
         );
       }
+      // Rita's conversation with this client (chat_history) is the same source the client card's last line reads:
+      // the chat always shows it too, so a message on the card is never missing here.
+      let merged = out;
+      if (selectedThread.ids.length > 0) {
+        const { data: history } = await (supabase.from('chat_history') as any).select('id, lead_id, role, content, created_at')
+          .in('lead_id', selectedThread.ids).order('created_at', { ascending: true }).limit(1000);
+        const rows = ((history ?? []) as { id: string; lead_id: string; role: string | null; content: string | null; created_at: string | null }[])
+          .filter(h => h.content && h.created_at && (h.role === 'user' || h.role === 'assistant'))
+          .map(h => ({ id: `history:${h.id}`, lead_id: h.lead_id, direction: h.role === 'user' ? 'inbound' : 'outbound', sender_type: h.role === 'user' ? 'lead' : 'ai',
+            content: h.content, channel: 'whatsapp', platform: 'whatsapp', created_at: h.created_at as string, metadata: { rita_history: true } }));
+        if (rows.length) merged = mergeRitaHistory(out, rows as any[]);
+      }
+      out.length = 0; out.push(...merged);
       // Rita's own WhatsApp conversation with this person lives apart: a Super Admin in their own workspace sees it here too.
       if (ritaHistory.enabled && workspaceScope === user?.id) {
         let phones: string[] = [...selectedThread.phones];

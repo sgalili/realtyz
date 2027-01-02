@@ -239,6 +239,10 @@ function OwnerPropertiesHeroAddButton({ deal }: { deal: 'sale' | 'rent' | undefi
         <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'yad2', yad2Only: true, target: deal } }))} className="gap-2">
           <span className="flex h-4 w-4 items-center justify-center rounded bg-[#ff7100] text-[7px] font-black text-white">יד2</span> יד 2
         </DropdownMenuItem>
+        {/* An ad seen on Yad2 and kept for buyers or renters, with no seller or landlord client behind it. */}
+        <DropdownMenuItem onClick={() => window.dispatchEvent(new CustomEvent('public-publisher:open', { detail: { entry: 'yad2', yad2Only: true, target: 'found' } }))} className="gap-2">
+          {(() => { const E = ENTITY_ICONS.foundProperties; return <E.icon className={`h-4 w-4 ${E.color}`} />; })()} נכס שמצאתי ביד 2
+        </DropdownMenuItem>
         <DropdownMenuItem onClick={() => window.dispatchEvent(new Event('properties:import-crm'))} className="gap-2">
           <Database className="h-4 w-4 text-[hsl(214_90%_48%)]" /> תוכנת CRM אחרת
         </DropdownMenuItem>
@@ -852,7 +856,7 @@ export function PageHero() {
           )}
           {/^\/clients\/(sellers|landlords|all)\/?$/.test(location.pathname) && searchParams.get('view') !== 'clients' && !searchParams.get('lead') && !clientCardOpen
             ? !addingProperty && <PropertiesHeroSearchButton />
-            : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && <LeadsHeroSearchButton />}
+            : /^\/clients\/(all|buyers|sellers|landlords|renters)\/?$/.test(location.pathname) && !searchParams.get('lead') && !clientCardOpen && !addingProperty && <LeadsHeroSearchButton />}
           {ritaChatsList && <RitaChatsHeroSearchButton />}
           {/* The global Rita on/off switch was removed from the hero on every page: automation is set per client card. */}
           {/* A user's chat in Super Admin: Rita's mode for this person, the same size and place as Rita's button elsewhere in the hero. */}
@@ -1090,7 +1094,7 @@ export function PageHero() {
           {/* The add property panel open outside /properties: the plus becomes the way back through its steps. */}
           {addingProperty && location.pathname !== '/properties' && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event(ADD_PROPERTY_BACK_EVENT))} className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white" aria-label="חזרה בהוספת הנכס" title="חזרה"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
           {isCrmPage && !clientCardOpen && !addingProperty && !/^\/lead-crm\/[^/]+/.test(location.pathname) && (searchParams.get('view') === 'properties'
-            ? <OwnerPropertiesHeroAddButton deal={clientPageKindFromPath(location.pathname) === 'seller' ? 'sale' : clientPageKindFromPath(location.pathname) === 'landlord' ? 'rent' : undefined} />
+            ? <OwnerPropertiesHeroAddButton deal={clientPageKindFromPath(location.pathname) === 'seller' || searchParams.get('deal') === 'sale' ? 'sale' : clientPageKindFromPath(location.pathname) === 'landlord' || searchParams.get('deal') === 'rent' ? 'rent' : undefined} />
             : <LeadsHeroAddButton />)}
           {/* CRM back appears only for an explicit internal origin; direct sidebar entry has none. */}
           {location.pathname.startsWith('/clients/') && clientCardOpen && <Button size="icon" variant="ghost" onClick={() => window.dispatchEvent(new Event('client-card:back'))} aria-label="חזרה לרשימה" title="חזרה לרשימה" className="h-10 w-10 rounded-full text-primary-foreground hover:bg-primary-foreground/15 hover:text-primary-foreground"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.5} /></Button>}
@@ -1131,7 +1135,7 @@ export function PageHero() {
           {/* The general way back, leftmost and pointing left; any specific back arrow wins over it. */}
           {/* The Yad2 finds page: a way back to the dashboard. */}
           {/\/properties\/found\/?$/.test(location.pathname) && !addingProperty && heroBackTarget && !PROPERTY_LIST_PAGES.test(heroBackTarget) && <Button size="icon" variant="ghost" onClick={() => navigate(heroBackTarget)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
-          {showGeneralBack && <Button size="icon" variant="ghost" data-general-back="1" onClick={() => navigate(heroBackTarget!)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
+          {showGeneralBack && !addingProperty && <Button size="icon" variant="ghost" data-general-back="1" onClick={() => navigate(heroBackTarget!)} aria-label="חזרה למסך הקודם" title="חזרה למסך הקודם" className="h-10 w-10 rounded-full text-white hover:bg-white/15 hover:text-white"><ArrowLeft className="!h-7 !w-7" strokeWidth={2.2} /></Button>}
         </div>
       </div>
       {clientHeroIdentity && (

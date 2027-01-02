@@ -1,3 +1,4 @@
+import { ENTITY_ICONS, type EntityIconKey } from '@/lib/entityIcons';
 import { PropertyAttributeControls } from '@/components/properties/PropertyAttributeControls';
 import { propertyTypeOptions, formattedNumber } from '@/lib/propertyAttributes';
 import { parseBuyerBudget } from '@/lib/buyerBudget';
@@ -426,10 +427,7 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
   const content = (
       <>
         {inline
-          ? <div className="sticky top-0 z-40 -mx-4 flex items-center justify-between gap-2 border-b border-border bg-background px-4 pt-3 pb-2">
-              <h2 className="flex min-h-11 min-w-0 items-center gap-2 text-lg font-semibold">{titleNode}</h2>
-              <Button type="button" variant="ghost" size="icon" className="h-11 w-11 shrink-0" aria-label="סגירה" title="סגירה" onClick={close} disabled={saving}><X className="h-5 w-5" /></Button>
-            </div>
+          ? null
           : <DialogHeader className="sticky top-0 z-40 -mx-6 px-6 pt-4 pb-3 bg-background border-b border-border">
               <DialogTitle className="flex min-h-11 items-center gap-2 pe-10">{titleNode}</DialogTitle>
             </DialogHeader>}
@@ -444,8 +442,10 @@ export default function NewLeadDialog({ open, onOpenChange, defaultDealType = 's
                   role="radio"
                   aria-checked={leadKind === k.v}
                   onClick={() => pickKind(k.v)}
-                  className={`h-9 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
+                  className={`inline-flex h-9 items-center justify-center gap-1 rounded-md border text-sm font-medium transition-colors ${leadKind === k.v ? 'border-primary bg-primary text-primary-foreground' : 'border-border bg-background text-foreground hover:bg-muted'}`}
                 >
+                  {/* The same client type icons as the dashboard. */}
+                  {(() => { const entity = ({ seller: 'sellers', buyer: 'buyers', landlord: 'landlords', renter: 'renters' } as Record<string, EntityIconKey>)[k.v]; if (!entity) return null; const E = ENTITY_ICONS[entity]; return <E.icon className={`h-4 w-4 shrink-0 ${leadKind === k.v ? '' : E.color}`} aria-hidden />; })()}
                   {gender === 'female' ? ({seller:'מוכרת',landlord:'משכירה',trader:'משקיעה',renter:'שוכרת',broker:'מתווכת'} as Record<string,string>)[k.v] ?? k.l : k.l}
                 </button>
               ))}

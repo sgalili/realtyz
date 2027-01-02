@@ -338,7 +338,9 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
     setFields(current => ({ ...current, publisherType: knownPublisherRole, ownerDeclarationAccepted: false }));
     if (knownPublisherRole) { setRolePicked(true); setImportSlide(true); }
     const path = typeof window === 'undefined' ? '' : window.location.pathname;
-    setImportTarget(path.startsWith('/properties/found') ? 'found' : path.startsWith('/clients/landlords') || path.startsWith('/clients/renters') ? 'rent' : 'sale');
+    // The one properties page: a single chosen tag (?deal=found|rent|sale) decides where an import lands.
+    const deal = typeof window === 'undefined' ? '' : new URLSearchParams(window.location.search).get('deal') ?? '';
+    setImportTarget(deal === 'found' || path.startsWith('/properties/found') ? 'found' : deal === 'rent' || path.startsWith('/clients/landlords') || path.startsWith('/clients/renters') ? 'rent' : 'sale');
     if (yad2Entry) { setYad2Only(true); setTargetChosen(true); setImportOption('yad2'); setImportCard('single'); setYad2Mode('url'); }
     // Add property goes straight to the form: the deal type card open, nothing chosen yet.
     else if (knownPublisherRole) startManualForm();
@@ -1274,9 +1276,10 @@ function ScopedPublicListingPublisher({ autoResume = false, disabled = false, re
             if (importSlide && !knownPublisherRole) { setImportSlide(false); setRolePicked(false); return; }
             setSeeker(false); setRolePicked(false); setImportSlide(false);
           }}><ArrowRight className="h-5 w-5" /></Button>}
-          <MainTitle inline={inline}>
+          {/* In the page the header already says "הוספת נכס חדש": the form itself has no heading. */}
+          {!(inline && reviewMode && brokersOnlyMode && !pricingOnly) && <MainTitle inline={inline}>
             {pricingOnly ? <span>{brokersOnlyMode ? 'מחיר' : 'מחיר והגדרת תגמולים'}</span> : reviewMode ? (brokersOnlyMode ? 'הוספת נכס' : 'פרסום מודעה') : step > 0 ? `${step} / 8 · ${step === 8 && brokersOnlyMode ? 'מחיר' : STEP_TITLES[step]}` : importSlide && pickTarget ? '' : STEP_TITLES[step]}
-          </MainTitle>
+          </MainTitle>}
           {pricingOnly && <p className="text-sm text-muted-foreground">{(fields.importedListing as { property_title?: string } | undefined)?.property_title || [addressLine, fields.city].filter(Boolean).join(', ')}</p>}
         </DialogHeader>
 
