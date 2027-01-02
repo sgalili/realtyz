@@ -2,6 +2,7 @@ import { createFileRoute, notFound } from '@tanstack/react-router';
 import { guideBySlug, guidePath } from '@/lib/site/guides';
 import { GuidePageView } from '@/components/public/GuidesView';
 import { SITE, absoluteUrl } from '@/lib/site/publicSiteContent';
+import { KNOWLEDGE_CATEGORIES } from '@/lib/site/knowledgeCategories';
 
 const ld = (data: unknown) => ({ type: 'application/ld+json', children: JSON.stringify(data).replace(/</g, '\\u003c') });
 
@@ -26,7 +27,7 @@ export const Route = createFileRoute('/guides/$slug')({
       ],
       links: [{ rel: 'canonical', href: url }],
       scripts: [
-        ld({ '@context': 'https://schema.org', '@type': 'Article', headline: guide.title, description: guide.description, inLanguage: 'he', datePublished: guide.updated, dateModified: guide.updated, mainEntityOfPage: url, image: SITE.ogImage, author: { '@type': 'Organization', name: SITE.name, url: `${SITE.origin}/` }, publisher: { '@type': 'Organization', name: SITE.name, url: `${SITE.origin}/` } }),
+        ld({ '@context': 'https://schema.org', '@type': 'Article', headline: guide.title, description: guide.description, inLanguage: 'he', datePublished: guide.updated, dateModified: guide.updated, mainEntityOfPage: url, image: SITE.ogImage, author: { '@type': 'Organization', name: SITE.name, url: `${SITE.origin}/` }, publisher: { '@id': `${SITE.origin}/#organization` }, articleSection: KNOWLEDGE_CATEGORIES.find(c => c.key === guide.category)?.title, isPartOf: { '@id': `${SITE.origin}/#website` } }),
         ld({ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [
           { '@type': 'ListItem', position: 1, name: SITE.name, item: `${SITE.origin}/` },
           { '@type': 'ListItem', position: 2, name: 'מדריכים למתווכים', item: absoluteUrl('/guides') },

@@ -1,4 +1,5 @@
 import { Link } from '@/lib/router-compat';
+import { FeaturedGuidesLinks } from './FeaturedGuidesLinks';
 import wordmark from '@/assets/toraff-wordmark.webp';
 import { Bot, Building2, CheckCircle2, Home, Megaphone, MessageCircle, Sparkles, Users } from 'lucide-react';
 import { CITY_PAGES, cityFaqs, cityLabel, cityPath, type CityPage } from '@/lib/site/cityPages';
@@ -87,6 +88,11 @@ export function CityPageView({ city, market }: { city: CityPage; market: CityMar
           {['20 קרדיטים בהצטרפות ועוד 5 בכל יום', 'הנכסים שלך נכנסים לבד', 'ריטה מתחילה לענות ללקוחות מהיום הראשון'].map(t => <li key={t} className="flex items-center gap-2"><CheckCircle2 className="h-4 w-4 shrink-0" style={{ color: '#16a34a' }} aria-hidden />{t}</li>)}
         </ul>
         <Link to="/auth?mode=signup" className="inline-flex items-center gap-2 rounded-full px-6 py-3 text-base font-bold" style={GREEN}><MessageCircle className="h-5 w-5" aria-hidden />הצטרפות חינם</Link>
+      </section>
+
+      <section className="space-y-3">
+        <h2 className="text-lg font-bold">מדריכים מעשיים למתווכים</h2>
+        <FeaturedGuidesLinks />
       </section>
 
       <section className="space-y-3">
