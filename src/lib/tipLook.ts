@@ -1,4 +1,4 @@
-import { Bell, Gift, HelpCircle, Home, Lightbulb, Megaphone, MessageCircle, MessagesSquare, Sparkles, UserRound, Wallet, type LucideIcon } from 'lucide-react';
+import { Bell, Gift, HelpCircle, Home, Lightbulb, Megaphone, MessageCircle, MessagesSquare, Sparkles, UserRound, Wallet, type LucideIcon, GraduationCap } from 'lucide-react';
 import { HandSignature } from '@/components/icons/HandSignature';
 
 type Look = { icon: LucideIcon; color: string; words: string[] };
@@ -13,6 +13,7 @@ const LOOKS: { match: (path: string) => boolean; look: Look }[] = [
   { match: p => p.startsWith('/referral') || p.startsWith('/invite'), look: { icon: Gift, color: '#ff5fa8', words: ['הזמינו', 'מתווכים חברים', 'חברים'] } },
   { match: p => p.startsWith('/wallet'), look: { icon: Wallet, color: '#16a34a', words: ['קרדיטים', 'ארנק'] } },
   { match: p => p.startsWith('/profile'), look: { icon: UserRound, color: '#06b6c4', words: ['פרופיל'] } },
+  { match: p => p.startsWith('/learn') || p.startsWith('/guides'), look: { icon: GraduationCap, color: '#7c3aed', words: ['מרכז הידע', 'מדריכים'] } },
   { match: p => p.startsWith('/faq') || p.startsWith('/what-is'), look: { icon: HelpCircle, color: '#2563eb', words: ['שאלות'] } },
   { match: p => p.startsWith('/auth'), look: { icon: Sparkles, color: '#16a34a', words: ['נרשמים חינם', 'נרשמים', 'הרשמה'] } },
 ];

@@ -27,7 +27,7 @@ const ROUTE_TITLES: Record<string, string> = {
   '/command-center': 'מטלות', '/signatures': 'חתימות דיגיטליות', '/inbox': 'צ׳אטים',
   '/profile': 'הפרופיל שלי', '/auth': 'כניסה והרשמה', '/wallet': 'קרדיטים',
   '/faq': 'שאלות ותשובות', '/about-toraff': 'מה זה TORAFF', '/what-is-toraff': 'מה זה TORAFF',
-  '/terms': 'תנאי שימוש', '/privacy-policy': 'מדיניות פרטיות',
+  '/terms': 'תנאי שימוש', '/privacy-policy': 'מדיניות פרטיות', '/learn': 'מרכז הידע',
 };
 
 const BROKER_VISITOR_DESCRIPTIONS: Record<string, string> = {

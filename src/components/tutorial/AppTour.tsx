@@ -30,6 +30,8 @@ export function buildAppTour(menus: { path: string; title: string }[]): Tutorial
   if (!seen.has(tutorialForPath('/social-connect')?.id ?? '')) {
     slides.splice(1, 0, { icon: 'whatsapp', title: 'הצעד שמדליק הכול', body: 'מחברים את הוואטסאפ האישי שלך בדקה, וכל הכלים מתחילים לעבוד בשבילך: קמפיינים, מענה אוטומטי וניטור קבוצות. בלי להחליף מספר.', action: { label: 'לחיבור הוואטסאפ', to: '/campaigns?tab=broadcast&channel=whatsapp&wa=personal' } });
   }
+  // The knowledge center right after the opening, so a broker looking for an answer does not walk the whole tour.
+  slides.splice(slides[1]?.icon === 'whatsapp' ? 2 : 1, 0, { icon: 'guide', medallion: 'icon', title: 'מרכז הידע למתווכים', body: 'יותר ממאה מדריכים מעשיים בחמישה נושאים: לקוחות ומכירה, שיווק נכסים, חוזים ורגולציה, מיסוי ומימון, וניהול משרד. עם חיפוש ומחשבונים חינמיים.', action: { label: 'למרכז הידע', to: '/learn' } });
   slides.push({ icon: 'auto', medallion: 'pointing', title: 'ואני תמיד כאן', body: 'בכל מסך יש סימן שאלה שפותח את ההסבר מחדש, ואני בתפריט הצדדי לכל בקשה.', cta: 'יאללה, לעבודה.', celebrate: true });
   return { id: 'tour:app', title: 'סיור במערכת', slides };
 }

@@ -1,6 +1,7 @@
 import { BookOpen, Calculator, Sparkles } from 'lucide-react';
 import { GUIDES, guidePath, type Guide } from '@/lib/site/guides';
-import { TOOL_PAGES, toolPath } from '@/lib/site/calculators';
+import { KnowledgeCenter } from '@/components/knowledge/KnowledgeCenter';
+import { KNOWLEDGE_CATEGORIES } from '@/lib/site/knowledgeCategories';
 
 // Broker guides. Plain markup only: the same view is sent in the server HTML for search engines.
 const GREEN = { backgroundColor: '#16a34a', color: '#ffffff' } as const;
@@ -16,9 +17,12 @@ function Header() {
 
 const dateHe = (iso: string) => new Date(`${iso}T12:00:00Z`).toLocaleDateString('he-IL', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Asia/Jerusalem' });
 
-function GuideList({ current }: { current?: string }) {
+/** Up to six more articles from the same group of the knowledge center. */
+function GuideList({ current }: { current: Guide }) {
+  const same = GUIDES.filter(g => g.slug !== current.slug && g.category === current.category);
+  const list = (same.length ? same : GUIDES.filter(g => g.slug !== current.slug)).slice(0, 6);
   return <ul className="space-y-2">
-    {GUIDES.filter(g => g.slug !== current).map(g => <li key={g.slug}><a href={guidePath(g)} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 hover:shadow-md">
+    {list.map(g => <li key={g.slug}><a href={guidePath(g)} className="flex items-start gap-3 rounded-2xl border border-border bg-card p-4 hover:shadow-md">
       <BookOpen className="mt-0.5 h-5 w-5 shrink-0" style={{ color: '#06b6c4' }} aria-hidden />
       <span><span className="block font-bold">{g.title}</span><span className="block text-sm text-muted-foreground">{g.description}</span></span>
     </a></li>)}
@@ -37,7 +41,7 @@ export function GuidePageView({ guide }: { guide: Guide }) {
   return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-3xl space-y-8 px-4 py-8">
-      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">טוראף TORAFF</a> / <a href="/guides" className="hover:underline">מדריכים למתווכים</a></nav>
+      <nav aria-label="פירורי לחם" className="text-xs text-muted-foreground"><a href="/" className="hover:underline">טוראף TORAFF</a> / <a href="/guides" className="hover:underline">מרכז הידע למתווכים</a></nav>
       <article className="space-y-6">
         <div className="space-y-2">
           <h1 className="text-3xl font-black leading-tight">{guide.title}</h1>
@@ -55,7 +59,7 @@ export function GuidePageView({ guide }: { guide: Guide }) {
           {s.p?.map(t => <p key={t} className="leading-relaxed">{t}</p>)}
           {s.list && <ul className="list-disc space-y-1.5 pr-5 leading-relaxed">{s.list.map(t => <li key={t}>{t}</li>)}</ul>}
         </section>)}
-        {guide.tool && <a href={guide.tool.href} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 font-bold hover:shadow-md"><Calculator className="h-5 w-5 shrink-0" style={{ color: '#16a34a' }} aria-hidden />{guide.tool.label}</a>}
+        {[...(guide.tool ? [guide.tool] : []), ...(guide.tools ?? [])].map(t => <a key={t.href + t.label} href={t.href} className="flex items-center gap-3 rounded-2xl border border-border bg-card p-4 font-bold hover:shadow-md">{t.href.startsWith('/tools') ? <Calculator className="h-5 w-5 shrink-0" style={{ color: '#16a34a' }} aria-hidden /> : <Sparkles className="h-5 w-5 shrink-0" style={{ color: '#16a34a' }} aria-hidden />}{t.label}</a>)}
         <section className="space-y-3">
           <h2 className="text-2xl font-bold">שאלות נפוצות</h2>
           {guide.faqs.map(f => <details key={f.q} className="rounded-2xl border border-border bg-card p-4">
@@ -65,7 +69,7 @@ export function GuidePageView({ guide }: { guide: Guide }) {
         </section>
       </article>
       <SignupBox />
-      <section className="space-y-3"><h2 className="text-lg font-bold">מדריכים נוספים</h2><GuideList current={guide.slug} /></section>
+      <section className="space-y-3"><h2 className="text-lg font-bold">{`עוד ב${KNOWLEDGE_CATEGORIES.find(c => c.key === guide.category)?.title ?? 'מרכז הידע'}`}</h2><GuideList current={guide} /><a href="/guides" className="inline-block text-sm font-semibold text-primary underline underline-offset-2">לכל התכנים במרכז הידע</a></section>
     </main>
   </div>;
 }
@@ -74,12 +78,9 @@ export function GuidesIndexView() {
   return <div dir="rtl" data-no-hero-wave className="min-h-[100dvh] bg-background text-foreground">
     <Header />
     <main className="mx-auto max-w-3xl space-y-6 px-4 py-8">
-      <h1 className="text-3xl font-black">מדריכים למתווכי נדל״ן</h1>
-      <p className="text-lg text-muted-foreground">כל מה שמתווך צריך לדעת: ניהול לקוחות, מענה לפניות, וואטסאפ, הזמנת תיווך, בלעדיות, פרסום נכסים והשוואות.</p>
-      <GuideList />
-      <section className="space-y-3"><h2 className="text-lg font-bold">מחשבונים חינמיים</h2>
-        <div className="flex flex-wrap gap-2">{TOOL_PAGES.map(t => <a key={t.slug} href={toolPath(t)} className="rounded-full border border-border bg-card px-3 py-1.5 text-sm hover:bg-muted">{t.name}</a>)}</div>
-      </section>
+      <h1 className="text-3xl font-black">מרכז הידע למתווכי נדל״ן</h1>
+      <p className="text-lg text-muted-foreground">מדריכים מעשיים לכל שלב בעבודה: לקוחות ומכירה, שיווק נכסים, חוזים ורגולציה, מיסוי ומימון, וניהול משרד.</p>
+      <KnowledgeCenter />
       <SignupBox />
     </main>
   </div>;

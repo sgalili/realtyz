@@ -1,3 +1,9 @@
+import type { KnowledgeCategoryKey } from './knowledgeCategories';
+import { CLIENTS_ARTICLES } from './articles/clients';
+import { MARKETING_ARTICLES } from './articles/marketing';
+import { LEGAL_ARTICLES } from './articles/legal';
+import { FINANCE_ARTICLES } from './articles/finance';
+import { OFFICE_ARTICLES } from './articles/office';
 // Guides for real estate brokers (public pages under /guides).
 // Written for what brokers search in Google. Plain text only: no hyphens or dashes in the copy.
 
@@ -13,11 +19,17 @@ export type Guide = {
   tool?: { href: string; label: string };
   /** Comparison table: first column is the feature, then one column per option. */
   table?: { cols: string[]; rows: string[][] };
+  /** Where the article sits in the knowledge center (knowledgeCategories.ts). */
+  category?: KnowledgeCategoryKey;
+  subcategory?: string;
+  /** TORAFF tools the article points to, shown as buttons after the text. */
+  tools?: Array<{ href: string; label: string }>;
 };
 
-export const GUIDES: Guide[] = [
+const BASE_GUIDES: Guide[] = [
   {
     slug: 'crm-for-real-estate-brokers',
+    category: 'office', subcategory: 'טכנולוגיה ומערכות',
     title: 'מערכת CRM למתווכי נדל״ן: מה באמת צריך לבדוק',
     metaTitle: 'מערכת CRM למתווכי נדל״ן: המדריך לבחירה נכונה | טוראף',
     description: 'איך בוחרים מערכת CRM למתווך נדל״ן: ניהול לקוחות ונכסים, התאמה אוטומטית, וואטסאפ, ייבוא מיד2 ומענה מהיר לפניות. המדריך המלא.',
@@ -51,6 +63,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'respond-to-real-estate-leads-fast',
+    category: 'clients', subcategory: 'פניות ושיחות',
     title: 'איך לענות מהר לפניות מיד2 ומפייסבוק, ולא לאבד לקוחות',
     metaTitle: 'מענה מהיר לפניות נדל״ן מיד2 ומפייסבוק: המדריך למתווך | טוראף',
     description: 'לקוח שפנה על נכס ולא קיבל תשובה תוך דקות עובר למתווך הבא. איך עונים מהר לכל פנייה מיד2, מפייסבוק ומוואטסאפ, גם כשאתה בסיור.',
@@ -78,6 +91,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'whatsapp-for-real-estate-brokers',
+    category: 'marketing', subcategory: 'וואטסאפ ורשתות',
     title: 'וואטסאפ למתווך נדל״ן: אישי, עסקי או רשמי, ואיך לא להיחסם',
     metaTitle: 'וואטסאפ עסקי למתווך נדל״ן: איך לעבוד נכון ולא להיחסם | טוראף',
     description: 'וואטסאפ הוא הכלי המרכזי של מתווכים. מה ההבדל בין וואטסאפ אישי, וואטסאפ ביזנס וחשבון רשמי, ואיך שולחים נכסים ללקוחות בלי להיחסם.',
@@ -106,6 +120,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'brokerage-order-form',
+    category: 'legal', subcategory: 'הסכמים וטפסים',
     title: 'הזמנת שירותי תיווך: מה חייב להופיע כדי לקבל עמלה',
     metaTitle: 'הזמנת שירותי תיווך בכתב: מה חייב להופיע לפי החוק | טוראף',
     description: 'בלי הזמנה בכתב חתומה, מתווך עלול להפסיד את העמלה. מה חוק המתווכים במקרקעין דורש, אילו פרטים חייבים להופיע, ואיך מחתימים לקוח בנייד.',
@@ -142,6 +157,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'exclusivity-agreement-real-estate',
+    category: 'legal', subcategory: 'הסכמים וטפסים',
     title: 'הסכם בלעדיות בתיווך: הכללים, והדרך להשיג בלעדיות',
     metaTitle: 'בלעדיות בתיווך נדל״ן: הכללים לפי החוק ואיך משיגים בלעדיות | טוראף',
     description: 'מה מותר ומה חובה בהסכם בלעדיות בתיווך דירה: עד כמה זמן, אילו פעולות שיווק חייבים לבצע, ואיך משכנעים מוכר לתת בלעדיות.',
@@ -175,6 +191,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'marketing-properties-in-facebook-groups',
+    category: 'marketing', subcategory: 'וואטסאפ ורשתות',
     title: 'פרסום נכסים בקבוצות פייסבוק ווואטסאפ: איך עושים את זה נכון',
     metaTitle: 'פרסום נכסים בקבוצות פייסבוק ווואטסאפ: המדריך למתווך | טוראף',
     description: 'קבוצות הנדל״ן בפייסבוק ובוואטסאפ הן מקור מצוין לקונים ולשוכרים. איך כותבים פוסט שמביא פניות, כמה לפרסם, ואיך חוסכים שעות של העתק הדבק.',
@@ -207,6 +224,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'toraff-vs-excel',
+    category: 'compare', subcategory: 'השוואות',
     title: 'טוראף מול אקסל: מתי הגיע הזמן לעבור למערכת',
     metaTitle: 'מערכת למתווכים מול אקסל: השוואה מלאה | טוראף',
     description: 'אקסל חינמי ומוכר, אבל לא מזכיר, לא מתאים נכסים ולא עונה ללקוחות. השוואה בין ניהול באקסל לבין טוראף, מערכת העבודה למתווכי נדל״ן.',
@@ -243,6 +261,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'real-estate-crm-vs-generic-crm',
+    category: 'compare', subcategory: 'השוואות',
     title: 'CRM למתווכים מול CRM כללי: מה ההבדל',
     metaTitle: 'CRM למתווכי נדל״ן מול CRM כללי: השוואה | טוראף',
     description: 'מערכות CRM כלליות מתאימות לכל עסק, אבל לא מכירות נכסים, יד2 וסוגי עסקאות. השוואה בין CRM כללי לבין מערכת שנבנתה למתווכים.',
@@ -274,6 +293,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'ai-assistant-vs-manual-whatsapp',
+    category: 'compare', subcategory: 'השוואות',
     title: 'עוזרת חכמה מול מענה ידני בוואטסאפ: כמה זה שווה למתווך',
     metaTitle: 'עוזרת AI למתווך מול מענה ידני בוואטסאפ: השוואה | טוראף',
     description: 'מתווך עונה בעצמו לכל פנייה, או שעוזרת חכמה עונה תוך שניות והוא רק מאשר? השוואה בין מענה ידני לבין ריטה של טוראף.',
@@ -305,6 +325,9 @@ export const GUIDES: Guide[] = [
     ],
   },
 ];
+
+/** The original guides and comparisons, then the knowledge center articles. */
+export const GUIDES: Guide[] = [...BASE_GUIDES, ...CLIENTS_ARTICLES, ...MARKETING_ARTICLES, ...LEGAL_ARTICLES, ...FINANCE_ARTICLES, ...OFFICE_ARTICLES];
 
 export const guideBySlug = (slug: string) => GUIDES.find(g => g.slug === slug) ?? null;
 export const guidePath = (g: Guide) => `/guides/${g.slug}`;
