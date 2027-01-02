@@ -8,6 +8,7 @@
 // The raw cookie payload is encrypted with AES-GCM (FB_SESSION_ENC_KEY) before
 // it touches the database and is NEVER returned to the client.
 
+import { reportDeployed } from "../_shared/deployMark.ts";
 import { attachIsraeliProxy as attachIsraeliProxy_, diagnoseGoLogin403, ensureToraffProfile, goLoginToken, toraffProfileName } from "../_shared/gologin.ts";
 import { findSavedGoLoginProfile } from "../_shared/goLoginProfileRecovery.ts";
 import { logIntegrationError } from "../_shared/logIntegrationError.ts";
@@ -18,6 +19,7 @@ import { acceptsFacebookConnectionRequest } from "../_shared/facebookConnectionP
 import { handleGroupFetchRequest } from "../_shared/cloudCallbacks.ts";
 import { safeEqual } from "../_shared/authz.ts";
 import { pullGoLoginSession } from "../_shared/goLoginSessionSync.ts";
+reportDeployed('fb-session-vault', '2027-01-02b');
 
 const SUPABASE_URL = Deno.env.get("SUPABASE_URL")!;
 const SERVICE_KEY = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -196,9 +198,11 @@ Deno.serve(async (req) => {
         console.error("gologin web launch failed", w.status);
         if (w.status === 402) throw Object.assign(new Error("web_402"), { billing: { step: "launch", body: (await w.text().catch(() => "")).slice(0, 300) } });
         if (w.status === 401 || w.status === 403) {
-          const d = await diagnoseGoLogin403(token, "launch", await w.text().catch(() => ""));
-          console.error("gologin launch 403", d.status);
-          await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: w.status, errorMessage: `GoLogin ${d.status}: ${d.message}`, context: { step: "launch", workspace_owner_id: owner } });
+          // Keep the provider's own words (no secrets in them), so the admin sees why the saved profile was refused.
+          const body = await w.text().catch(() => "");
+          const d = await diagnoseGoLogin403(token, "launch", body);
+          console.error("gologin launch 403", d.status, body.slice(0, 300));
+          await logIntegrationError({ integration: "meta", functionName: "fb-session-vault", errorCode: w.status, errorMessage: `GoLogin ${d.status}: ${d.message}`, context: { step: "launch", workspace_owner_id: owner, profile_id: profileId, provider_response: body.slice(0, 500) } });
           return json({ error: "remote_forbidden", reason: d.status, message: d.message }, 200);
         }
         throw new Error(`web_${w.status}`);
