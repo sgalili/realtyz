@@ -13,9 +13,9 @@ import { ExplainerCard } from './TutorialHost';
  */
 export function buildAppTour(menus: { path: string; title: string }[]): Tutorial {
   const slides: TutorialSlide[] = [{
-    icon: 'dashboard', medallion: 'intro',
-    title: { m: 'בוא נראה מה המשרד שלך יכול', f: 'בואי נראה מה המשרד שלך יכול' },
-    body: 'סיבוב קצר בכל המסכים: מה כל אחד עושה בשבילך, ואיך הוא חוסך לך שעות בשבוע. בכל שלב אפשר לקפוץ ישר למסך.',
+    icon: 'guide', medallion: 'intro', hub: true,
+    title: 'איך אפשר לעזור?',
+    body: { m: 'בחר מה מתאים לך עכשיו, או החלק לסיור בכל המסכים.', f: 'בחרי מה מתאים לך עכשיו, או החליקי לסיור בכל המסכים.' },
   }];
   const seen = new Set<string>();
   for (const menu of menus) {
@@ -30,8 +30,6 @@ export function buildAppTour(menus: { path: string; title: string }[]): Tutorial
   if (!seen.has(tutorialForPath('/social-connect')?.id ?? '')) {
     slides.splice(1, 0, { icon: 'whatsapp', title: 'הצעד שמדליק הכול', body: 'מחברים את הוואטסאפ האישי שלך בדקה, וכל הכלים מתחילים לעבוד בשבילך: קמפיינים, מענה אוטומטי וניטור קבוצות. בלי להחליף מספר.', action: { label: 'לחיבור הוואטסאפ', to: '/campaigns?tab=broadcast&channel=whatsapp&wa=personal' } });
   }
-  // The knowledge center right after the opening, so a broker looking for an answer does not walk the whole tour.
-  slides.splice(slides[1]?.icon === 'whatsapp' ? 2 : 1, 0, { icon: 'guide', medallion: 'icon', title: 'מרכז הידע למתווכים', body: 'יותר ממאה מדריכים מעשיים בחמישה נושאים: לקוחות ומכירה, שיווק נכסים, חוזים ורגולציה, מיסוי ומימון, וניהול משרד. עם חיפוש ומחשבונים חינמיים.', action: { label: 'למרכז הידע', to: '/learn' } });
   slides.push({ icon: 'auto', medallion: 'pointing', title: 'ואני תמיד כאן', body: 'בכל מסך יש סימן שאלה שפותח את ההסבר מחדש, ואני בתפריט הצדדי לכל בקשה.', cta: 'יאללה, לעבודה.', celebrate: true });
   return { id: 'tour:app', title: 'סיור במערכת', slides };
 }

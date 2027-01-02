@@ -1,20 +1,13 @@
 import { Link } from '@/lib/router-compat';
 import { useMemo, useState } from 'react';
-import { BookOpen, Briefcase, Calculator, ChevronDown, GitCompareArrows, Landmark, Megaphone, Scale, Search, Users } from 'lucide-react';
+import { BookOpen, Calculator, ChevronDown, Search } from 'lucide-react';
+import { CATEGORY_LOOK } from './categoryLook';
 import { GUIDES, guidePath, type Guide } from '@/lib/site/guides';
 import { TOOL_PAGES, toolPath } from '@/lib/site/calculators';
 import { KNOWLEDGE_CATEGORIES, type KnowledgeCategoryKey } from '@/lib/site/knowledgeCategories';
 
 // The knowledge center: all guides, comparisons, articles and calculators in a few groups.
 // Groups start folded so the page stays light; plain links, so search engines read every title.
-const CATEGORY_LOOK: Record<KnowledgeCategoryKey, { icon: typeof Users; color: string }> = {
-  clients: { icon: Users, color: '#f97316' },
-  marketing: { icon: Megaphone, color: '#ff5fa8' },
-  legal: { icon: Scale, color: '#2563eb' },
-  finance: { icon: Landmark, color: '#16a34a' },
-  office: { icon: Briefcase, color: '#7c3aed' },
-  compare: { icon: GitCompareArrows, color: '#06b6c4' },
-};
 
 const normalize = (s: string) => s.replace(/[״"׳']/g, '').toLowerCase();
 
@@ -25,9 +18,9 @@ function ArticleLink({ guide }: { guide: Guide }) {
   </Link></li>;
 }
 
-export function KnowledgeCenter() {
+export function KnowledgeCenter({ initial }: { initial?: string }) {
   const [query, setQuery] = useState('');
-  const [active, setActive] = useState<KnowledgeCategoryKey | null>(null);
+  const [active, setActive] = useState<KnowledgeCategoryKey | null>(() => KNOWLEDGE_CATEGORIES.find(c => c.key === initial)?.key ?? null);
   const q = normalize(query.trim());
   const found = useMemo(() => q ? GUIDES.filter(g => normalize(`${g.title} ${g.description}`).includes(q)) : [], [q]);
   const categories = active ? KNOWLEDGE_CATEGORIES.filter(c => c.key === active) : KNOWLEDGE_CATEGORIES;
